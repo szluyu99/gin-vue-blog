@@ -22,6 +22,20 @@ function upsertMeta(attr, key, content) {
   el.setAttribute('content', content)
 }
 
+function upsertLink(rel, href) {
+  let el = document.head.querySelector(`link[rel="${rel}"]`)
+  if (!href) {
+    el?.remove()
+    return
+  }
+  if (!el) {
+    el = document.createElement('link')
+    el.setAttribute('rel', rel)
+    document.head.appendChild(el)
+  }
+  el.setAttribute('href', href)
+}
+
 function absoluteUrl(url) {
   if (!url) {
     return ''
@@ -52,4 +66,6 @@ export function setPageMeta({ title, description, image, type = 'website' } = {}
   upsertMeta('property', 'og:type', type)
   upsertMeta('property', 'og:image', cover)
   upsertMeta('name', 'twitter:card', cover ? 'summary_large_image' : 'summary')
+  // 规范化链接: 去掉查询串和 hash, 避免 ?from=xxx 这类参数被当成不同页面收录
+  upsertLink('canonical', window.location.origin + window.location.pathname)
 }

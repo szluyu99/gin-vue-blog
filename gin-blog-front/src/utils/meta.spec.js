@@ -19,6 +19,8 @@ describe('setPageMeta', () => {
     expect(metaContent('property', 'og:description')).toBe('文章简介')
     expect(metaContent('property', 'og:image')).toBe('https://cdn.example.com/a.png')
     expect(metaContent('name', 'twitter:card')).toBe('summary_large_image')
+    expect(document.head.querySelector('link[rel="canonical"]')?.getAttribute('href'))
+      .toBe(window.location.origin + window.location.pathname)
   })
 
   it('没有描述/封面时移除对应标签, 不残留上一页的内容', () => {

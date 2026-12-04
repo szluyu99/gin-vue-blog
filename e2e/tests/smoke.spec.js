@@ -75,6 +75,17 @@ test('后台登录后进入仪表盘', async ({ page }) => {
   expect(csp, csp.join('\n')).toEqual([])
 })
 
+test('首页响应带严格 CSP', async ({ request }) => {
+  // dev server 没有 nginx, 这条只在 compose 起来的环境里跑
+  test.skip(!process.env.CI, '只在 nginx 环境校验')
+
+  const resp = await request.get('/')
+  const csp = resp.headers()['content-security-policy'] || ''
+  expect(csp).toContain("script-src 'self'")
+  expect(csp).toContain("object-src 'none'")
+  expect(csp).not.toContain("'unsafe-eval'")
+})
+
 test('sitemap / RSS / robots.txt 可访问', async ({ request }) => {
   const cases = [
     ['/sitemap.xml', '<urlset'],
