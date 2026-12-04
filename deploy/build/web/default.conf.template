@@ -3,6 +3,12 @@ server {
     server_name ${SERVER_NAME};
     root /usr/share/nginx/html;
 
+    # 基础安全响应头。没有加 CSP: 前台首屏有一段内联的主题初始化脚本,
+    # 严格的 script-src 会把它挡掉, 而 XSS 的主要入口(文章/评论)已经在渲染前消毒。
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options SAMEORIGIN always;
+    add_header Referrer-Policy strict-origin-when-cross-origin always;
+
     ######### 反向代理 start ########
     location /api {
         proxy_pass http://${BACKEND_HOST}:${SERVER_PORT};
@@ -10,7 +16,7 @@ server {
         proxy_set_header Host $http_host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $remote_addr;
-        proxy_set_header X-Forwarded-Proto $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
 
         # 后端限制单个上传文件 10MB, 这里留一点 multipart 的余量,
         # 超出的请求在 Nginx 就挡掉, 不用把整个 body 转给后端

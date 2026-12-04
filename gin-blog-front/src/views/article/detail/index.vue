@@ -15,6 +15,7 @@ import AppFooter from '@/components/layout/AppFooter.vue'
 import { convertImgUrl } from '@/utils'
 import { addCopyButtons } from '@/utils/code-block'
 import { typesetMath } from '@/utils/mathjax'
+import { setPageMeta } from '@/utils/meta'
 import { sanitizeHtml } from '@/utils/sanitize'
 import BannerInfo from './components/BannerInfo.vue'
 import Catalogue from './components/Catalogue.vue'
@@ -78,6 +79,13 @@ onMounted(async () => {
       // 解析结果必须消毒: markdown 里可以直接写 HTML, marked 不做任何过滤
       content: sanitizeHtml(await marked.parse(resp.data.content ?? '', { async: true })),
     }
+    // 分享到微信/Twitter 和搜索结果里的摘要、封面: 纯前端只能运行时写 meta
+    setPageMeta({
+      title: resp.data.title ? `${resp.data.title} - ${import.meta.env.VITE_APP_TITLE}` : undefined,
+      description: resp.data.desc || '',
+      image: resp.data.img || '',
+      type: 'article',
+    })
     await nextTick()
     // highlight.js 代码高亮
     document.querySelectorAll('pre code').forEach(el => hljs.highlightElement(el))

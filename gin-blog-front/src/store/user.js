@@ -48,8 +48,17 @@ export const useUserStore = defineStore('user', {
       this.keepLastUsername(() => this.$reset())
     },
     async logout() {
-      await api.logout()
-      this.keepLastUsername(() => this.$reset())
+      // 退出接口失败(断网/后端已经重启)也要清掉本地登录态,
+      // 否则 token 留在 localStorage 里, 页面还显示已登录
+      try {
+        await api.logout()
+      }
+      catch (err) {
+        console.error(err)
+      }
+      finally {
+        this.keepLastUsername(() => this.$reset())
+      }
     },
     // $reset 会把 lastUsername 一起清掉, 但退出登录不该忘记用户名 ——
     // 下次进来还是给他填好, 只是要重新输密码

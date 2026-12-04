@@ -1,0 +1,55 @@
+/*
+页面分享元信息
+
+纯 SPA 以前只设 document.title, 分享到微信 / Twitter / 搜索引擎时没有摘要和封面。
+这里在运行时维护 description 和 og:* 标签 —— 不引 SSR, 但至少分享卡片和搜索结果
+里能看到文章标题与简介。
+
+用法: 路由切换时先 setPageMeta({ title }) 清掉上一篇的描述, 详情数据回来后再补全。
+*/
+
+function upsertMeta(attr, key, content) {
+  if (!content) {
+    document.head.querySelector(`meta[${attr}="${key}"]`)?.remove()
+    return
+  }
+  let el = document.head.querySelector(`meta[${attr}="${key}"]`)
+  if (!el) {
+    el = document.createElement('meta')
+    el.setAttribute(attr, key)
+    document.head.appendChild(el)
+  }
+  el.setAttribute('content', content)
+}
+
+function absoluteUrl(url) {
+  if (!url) {
+    return ''
+  }
+  try {
+    return new URL(url, window.location.origin).href
+  }
+  catch {
+    return ''
+  }
+}
+
+/**
+ * @param {{title?: string, description?: string, image?: string, type?: string}} meta
+ */
+export function setPageMeta({ title, description, image, type = 'website' } = {}) {
+  if (title) {
+    document.title = title
+  }
+
+  const url = window.location.href
+  const cover = absoluteUrl(image)
+
+  upsertMeta('name', 'description', description)
+  upsertMeta('property', 'og:title', title)
+  upsertMeta('property', 'og:description', description)
+  upsertMeta('property', 'og:url', url)
+  upsertMeta('property', 'og:type', type)
+  upsertMeta('property', 'og:image', cover)
+  upsertMeta('name', 'twitter:card', cover ? 'summary_large_image' : 'summary')
+}

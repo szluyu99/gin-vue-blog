@@ -19,7 +19,7 @@ COPY gin-blog-admin .
 RUN pnpm build
 
 # 阶段二: 将静态资源部署到 Nginx
-FROM nginx:1.24.0-alpine
+FROM nginx:1.30.8-alpine
 
 # 从第一个阶段拷贝构建好的静态资源到容器
 COPY --from=BUILD /app/front/dist /usr/share/nginx/html
@@ -36,3 +36,5 @@ CMD [ "nginx", "-g", "daemon off;" ]
 
 EXPOSE 80
 EXPOSE 443
+
+HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 CMD wget -qO- http://127.0.0.1/ > /dev/null || exit 1

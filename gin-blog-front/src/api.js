@@ -3,7 +3,8 @@ import { baseRequest, request } from '@/utils/http'
 export default {
   login: (data = {}) => baseRequest.post('/login', data),
   register: (data = {}) => baseRequest.post('/register', data),
-  logout: () => baseRequest.get('/logout'),
+  // 带上 token: 后端退出登录时会把 token 版本 +1, 让泄露出去的 token 也失效
+  logout: () => baseRequest.get('/logout', { needToken: true }),
   /** 发送验证码 */
   sendCode: params => baseRequest.get('/code', { params }),
   /** 上报访客信息: 统计访问量与访客地域, 匿名接口 */

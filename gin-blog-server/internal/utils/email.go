@@ -130,7 +130,7 @@ func SendEmail(email string, data *EmailData) error {
 
 	var body bytes.Buffer
 	// 解析模板
-	template, err := ParseTemplateDir("../assets/templates")
+	template, err := ParseTemplateDir(AssetsPath("templates"))
 	if err != nil {
 		return errors.New("解析模板失败")
 	}

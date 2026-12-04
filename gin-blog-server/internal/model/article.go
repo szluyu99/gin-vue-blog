@@ -218,6 +218,15 @@ func GetNextArticle(db *gorm.DB, id int) (data ArticlePaginationVO, err error) {
 	return data, result.Error
 }
 
+// 公开文章是否存在: 点赞前校验, 避免拿任意 id 往 Redis 和备份表里写垃圾数据
+func IsArticlePublic(db *gorm.DB, id int) (bool, error) {
+	var count int64
+	err := db.Model(&Article{}).
+		Where("id = ? AND is_delete = 0 AND status = ?", id, STATUS_PUBLIC).
+		Count(&count).Error
+	return count > 0, err
+}
+
 // 查询最新的 n 篇文章
 func GetNewestList(db *gorm.DB, n int) (data []RecommendArticleVO, err error) {
 	result := db.Model(&Article{}).

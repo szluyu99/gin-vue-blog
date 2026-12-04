@@ -3174,6 +3174,27 @@ paths:
       summary: 修改当前用户信息
       tags:
       - User
+  /healthz:
+    get:
+      description: 数据库可连返回 200, 否则 503; 容器 HEALTHCHECK 与编排系统使用, 不检查 Redis
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "503":
+          description: Service Unavailable
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: 健康检查
+      tags:
+      - Health
   /home:
     get:
       description: 文章数, 用户数, 留言数, 访问量

@@ -12,7 +12,9 @@ const userStore = useUserStore()
 const router = useRouter()
 
 const form = reactive({
-  avatar: userStore.avatar,
+  // 取原始值而不是 avatar getter: getter 在没有头像时会退回默认图,
+  // 保存表单就把默认头像的地址写进库里了
+  avatar: userStore.userInfo.avatar ?? '',
   nickname: userStore.nickname,
   intro: userStore.intro,
   website: userStore.website,
@@ -28,7 +30,7 @@ onMounted(async () => {
   // form 是在 setup 阶段拷的一次性快照, getUserInfo 返回后必须重新同步,
   // 否则页面显示默认头像和空表单, 只改昵称提交还会把头像/简介/网站清空
   Object.assign(form, {
-    avatar: userStore.avatar,
+    avatar: userStore.userInfo.avatar ?? '',
     nickname: userStore.nickname,
     intro: userStore.intro,
     website: userStore.website,

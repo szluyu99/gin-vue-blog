@@ -30,3 +30,8 @@ node_modules
 # 本机临时脚本
 .dev-run.sh
 .dev-install.sh
+
+# 本地 SQLite 数据库及其 WAL 文件
+gin-blog-server/cmd/gvb.db
+gin-blog-server/cmd/gvb.db-wal
+gin-blog-server/cmd/gvb.db-shm

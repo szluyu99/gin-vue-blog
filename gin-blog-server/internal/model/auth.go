@@ -21,11 +21,14 @@ type UserAuth struct {
 	Username      string     `gorm:"unique;type:varchar(50)" json:"username"`
 	Password      string     `gorm:"type:varchar(100)" json:"-"`
 	LoginType     int        `gorm:"type:tinyint(1);comment:登录类型" json:"login_type"`
-	IpAddress     string     `gorm:"type:varchar(20);comment:登录IP地址" json:"ip_address"`
+	IpAddress     string     `gorm:"type:varchar(45);comment:登录IP地址" json:"ip_address"`
 	IpSource      string     `gorm:"type:varchar(50);comment:IP来源" json:"ip_source"`
 	LastLoginTime *time.Time `json:"last_login_time"`
 	IsDisable     bool       `json:"is_disable"`
 	IsSuper       bool       `json:"is_super"` // 超级管理员只能后台设置
+	// 签发 token 时的版本号。改密码 / 退出登录 / 强制下线时 +1,
+	// 旧的 token 版本对不上就失效 —— 以前 JWT 签发后无法撤销, 只能等它过期
+	TokenVersion int `gorm:"not null;default:0" json:"-"`
 
 	UserInfoId int       `json:"user_info_id"`
 	UserInfo   *UserInfo `json:"info"`

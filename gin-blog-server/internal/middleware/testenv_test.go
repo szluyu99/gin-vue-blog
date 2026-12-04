@@ -163,7 +163,7 @@ func bearer(t *testing.T, userId, expireHour int) map[string]string {
 
 func bearerWithSecret(t *testing.T, secret string, userId, expireHour int) map[string]string {
 	t.Helper()
-	token, err := jwt.GenToken(secret, g.Conf.JWT.Issuer, expireHour, userId, nil)
+	token, err := jwt.GenToken(secret, g.Conf.JWT.Issuer, expireHour, userId, nil, 0)
 	assert.Nil(t, err)
 	return map[string]string{"Authorization": "Bearer " + token}
 }

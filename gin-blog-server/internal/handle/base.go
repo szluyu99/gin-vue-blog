@@ -59,11 +59,16 @@ func ReturnError(c *gin.Context, r g.Result, data any) {
 	if data != nil {
 		switch v := data.(type) {
 		case error:
-			val = v.Error()
+			slog.Error(v.Error()) // 日志记全量, 排障要用
+			// 数据库错误原文里可能有表名、字段名甚至 SQL 片段, 不能原样返回给客户端。
+			// 业务错误(参数校验等)的文案是写给用户看的, 照常返回。
+			if r.Code() != g.ErrDbOp.Code() {
+				val = v.Error()
+			}
 		case string:
 			val = v
+			slog.Error(val) // 错误日志
 		}
-		slog.Error(val) // 错误日志
 	}
 
 	c.AbortWithStatusJSON(
@@ -145,6 +150,10 @@ func CurrentUserAuth(c *gin.Context) (*model.UserAuth, error) {
 	user, err := model.GetUserAuthInfoById(db, id.(int))
 	if err != nil {
 		return nil, err
+	}
+	// 禁用要即时生效: 走 session 兜底时以前不检查, 被禁用的账号还能继续操作
+	if user.IsDisable {
+		return nil, errors.New("账号已被禁用")
 	}
 
 	c.Set(key, user)

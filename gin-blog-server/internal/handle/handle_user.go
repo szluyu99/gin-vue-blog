@@ -6,6 +6,7 @@ import (
 	g "gin-blog/internal/global"
 	"gin-blog/internal/model"
 	"gin-blog/internal/utils"
+	"log/slog"
 	"sort"
 	"strconv"
 	"strings"
@@ -240,7 +241,10 @@ func (*User) UpdateCurrentPassword(c *gin.Context) {
 		return
 	}
 
-	// TODO: 修改完密码后，强制用户下线
+	// 改完密码把已签发的 token 全部作废: 旧密码泄露时对方不能再继续用
+	if err := model.RevokeTokens(GetDB(c), auth.ID); err != nil {
+		slog.Error("改密码后撤销 token 失败", "username", auth.Username, "err", err)
+	}
 
 	ReturnSuccess(c, nil)
 }
@@ -343,6 +347,12 @@ func (*User) ForceOffline(c *gin.Context) {
 	rdb := GetRDB(c)
 	onlineKey := g.ONLINE_USER + strconv.Itoa(uid)
 	offlineKey := g.OFFLINE_USER + strconv.Itoa(uid)
+
+	// 强制下线要真的生效: 只写一个 1 小时的标记挡不住已经签发的 JWT,
+	// 直接把 token 版本 +1, 下一个请求就会因为版本不一致被拒
+	if err := model.RevokeTokens(GetDB(c), uid); err != nil {
+		slog.Error("强制下线时撤销 token 失败", "user_id", uid, "err", err)
+	}
 
 	rdb.Del(rctx, onlineKey)
 	rdb.Set(rctx, offlineKey, auth, time.Hour)

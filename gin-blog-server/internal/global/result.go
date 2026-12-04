@@ -78,6 +78,10 @@ var (
 	ErrForceOffline     = RegisterResult(1207, "您已被强制下线")
 	ErrForceOfflineSelf = RegisterResult(1208, "不能强制下线自己")
 	ErrUserDisabled     = RegisterResult(1209, "该账号已被禁用")
+	// 改密码 / 退出登录 / 强制下线后旧 token 会被撤销, 前端应按未登录处理
+	ErrTokenRevoked = RegisterResult(1210, "登录状态已失效，请重新登录")
+	// 接口限流: 同一 IP 在时间窗口内请求过多
+	ErrTooManyRequests = RegisterResult(1211, "操作太频繁，请稍后再试")
 
 	ErrFileUpload  = RegisterResult(9100, "文件上传失败")
 	ErrFileReceive = RegisterResult(9101, "文件接收失败")

@@ -187,7 +187,7 @@ func Recovery(stack bool) gin.HandlerFunc {
 				// 	v2.Return(c, g.FAIL, nil)
 				// }
 
-				httpRequest, _ := httputil.DumpRequest(c.Request, false)
+				httpRequest := dumpRequestRedacted(c.Request)
 				if brokenPipe {
 					slog.Error(c.Request.URL.Path,
 						slog.Any("error", err),
@@ -216,4 +216,17 @@ func Recovery(stack bool) gin.HandlerFunc {
 		}()
 		c.Next()
 	}
+}
+
+// panic 时把请求打进日志, 但不能带上凭证: Authorization / Cookie 能直接复用登录态
+func dumpRequestRedacted(r *http.Request) []byte {
+	clone := r.Clone(r.Context())
+	clone.Header = r.Header.Clone()
+	for _, key := range []string{"Authorization", "Cookie", "Set-Cookie"} {
+		if clone.Header.Get(key) != "" {
+			clone.Header.Set(key, "***")
+		}
+	}
+	out, _ := httputil.DumpRequest(clone, false)
+	return out
 }

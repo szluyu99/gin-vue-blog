@@ -68,8 +68,8 @@ function responseSuccess(response) {
   const responseData = response.data
   const { code, message } = responseData
   if (code !== 0) { // 与后端约定业务状态码
-    // 1203-token 不正确, 1209-账号被禁用: 本地登录态已经无效, 清掉
-    if (code === 1203 || code === 1209) {
+    // 这些码都表示本地登录态已经无效: token 格式错/过期/被吊销、账号被禁用
+    if ([1201, 1202, 1203, 1207, 1209, 1210].includes(code)) {
       // 移除 token
       const userStore = useUserStore()
       userStore.resetLoginState()

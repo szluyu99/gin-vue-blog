@@ -94,6 +94,12 @@ func JWTAuth(requireLogin bool) gin.HandlerFunc {
 			return
 		}
 
+		// token 版本对不上: 用户改过密码 / 退出过登录 / 被强制下线
+		if claims.TokenVersion != user.TokenVersion {
+			handle.ReturnError(c, g.ErrTokenRevoked, nil)
+			return
+		}
+
 		// session: 每次请求都刷新一次, 避免 10 分钟后失效
 		session := sessions.Default(c)
 		session.Set(g.CTX_USER_AUTH, claims.UserId)

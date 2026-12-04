@@ -1,6 +1,7 @@
 package handle
 
 import (
+	"errors"
 	g "gin-blog/internal/global"
 	"gin-blog/internal/model"
 	"gin-blog/internal/utils"
@@ -11,6 +12,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/redis/go-redis/v9"
 )
 
 type Front struct{}
@@ -247,7 +249,7 @@ func (*Front) SaveMessage(c *gin.Context) {
 	isReview := model.GetConfigBool(db, g.CONFIG_IS_MESSAGE_REVIEW)
 
 	info := auth.UserInfo
-	message, err := model.SaveMessage(db, info.Nickname, info.Nickname, req.Content, ipAddress, ipSource, req.Speed, isReview)
+	message, err := model.SaveMessage(db, info.Nickname, info.Avatar, req.Content, ipAddress, ipSource, req.Speed, isReview)
 	if err != nil {
 		ReturnError(c, g.ErrDbOp, err)
 		return
@@ -440,18 +442,35 @@ func (*Front) LikeComment(c *gin.Context) {
 		return
 	}
 
+	// 评论必须存在: 以前不校验, 一个账号循环请求就能把 Redis 和备份表撑大
+	if ok, err := model.IsCommentExists(GetDB(c), id); err != nil {
+		ReturnError(c, g.ErrDbOp, err)
+		return
+	} else if !ok {
+		ReturnError(c, g.ErrRequest, errors.New("评论不存在"))
+		return
+	}
+
 	// 记录某个用户已经对某个评论点过赞
 	commentLikeUserKey := g.COMMENT_USER_LIKE_SET + strconv.Itoa(auth.ID)
-	// 该评论已经被记录过, 再点赞就是取消点赞
-	if rdb.SIsMember(rctx, commentLikeUserKey, id).Val() {
-		rdb.SRem(rctx, commentLikeUserKey, id)
-		rdb.HIncrBy(rctx, g.COMMENT_LIKE_COUNT, strconv.Itoa(id), -1)
-	} else { // 未被记录过, 则是增加点赞
-		rdb.SAdd(rctx, commentLikeUserKey, id)
+	// 用 SRem / SAdd 的返回值判断"这次真的改变了集合没有":
+	// 原来先 SIsMember 再改, 并发双击两次判断都会说"没点过", 计数被加两次
+	if rdb.SRem(rctx, commentLikeUserKey, id).Val() == 1 {
+		decrLikeCount(rdb, g.COMMENT_LIKE_COUNT, id)
+	} else if rdb.SAdd(rctx, commentLikeUserKey, id).Val() == 1 {
 		rdb.HIncrBy(rctx, g.COMMENT_LIKE_COUNT, strconv.Itoa(id), 1)
 	}
 
 	ReturnSuccess(c, nil)
+}
+
+// 点赞数减一, 但不允许减成负数: 用户集合被清掉、计数从备份恢复时会出现不成对的情况
+func decrLikeCount(rdb *redis.Client, key string, id int) {
+	member := strconv.Itoa(id)
+	n, err := rdb.HIncrBy(rctx, key, member, -1).Result()
+	if err == nil && n < 0 {
+		rdb.HSet(rctx, key, member, 0)
+	}
 }
 
 /*
@@ -630,16 +649,23 @@ func (*Front) LikeArticle(c *gin.Context) {
 		return
 	}
 
+	// 文章必须存在且公开: 以前不校验, 可以拿任意 id 刷计数
+	if ok, err := model.IsArticlePublic(GetDB(c), articleId); err != nil {
+		ReturnError(c, g.ErrDbOp, err)
+		return
+	} else if !ok {
+		ReturnError(c, g.ErrRequest, errors.New("文章不存在"))
+		return
+	}
+
 	rdb := GetRDB(c)
 
 	// 记录某个用户已经对某个文章点过赞
 	articleLikeUserKey := g.ARTICLE_USER_LIKE_SET + strconv.Itoa(auth.ID)
-	// 该文章已经被记录过, 再点赞就是取消点赞
-	if rdb.SIsMember(rctx, articleLikeUserKey, articleId).Val() {
-		rdb.SRem(rctx, articleLikeUserKey, articleId)
-		rdb.HIncrBy(rctx, g.ARTICLE_LIKE_COUNT, strconv.Itoa(articleId), -1)
-	} else { // 未被记录过, 则是增加点赞
-		rdb.SAdd(rctx, articleLikeUserKey, articleId)
+	// SRem / SAdd 的返回值表示这次是否真的改了集合, 用它决定计数, 避免并发重复加减
+	if rdb.SRem(rctx, articleLikeUserKey, articleId).Val() == 1 {
+		decrLikeCount(rdb, g.ARTICLE_LIKE_COUNT, articleId)
+	} else if rdb.SAdd(rctx, articleLikeUserKey, articleId).Val() == 1 {
 		rdb.HIncrBy(rctx, g.ARTICLE_LIKE_COUNT, strconv.Itoa(articleId), 1)
 	}
 

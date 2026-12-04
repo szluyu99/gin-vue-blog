@@ -6,6 +6,7 @@ import (
 	"gin-blog/internal/model"
 	"log/slog"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/glebarez/sqlite"
@@ -64,6 +65,16 @@ func InitLogger(conf *g.Config) *slog.Logger {
 func InitDatabase(conf *g.Config) *gorm.DB {
 	dbtype := conf.DbType()
 	dsn := conf.DbDSN()
+
+	// SQLite 默认不允许并发写: 两个请求同时写会直接报 "database is locked"。
+	// busy_timeout 让写操作等锁而不是立即失败, WAL 把读写分开(读不阻塞写)。
+	if dbtype == "sqlite" && !strings.Contains(dsn, "_pragma=") {
+		sep := "?"
+		if strings.Contains(dsn, "?") {
+			sep = "&"
+		}
+		dsn += sep + "_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)"
+	}
 
 	var db *gorm.DB
 	var err error

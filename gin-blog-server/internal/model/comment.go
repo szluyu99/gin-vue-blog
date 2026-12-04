@@ -38,6 +38,13 @@ type CommentVO struct {
 	ReplyList  []CommentVO `json:"reply_list" gorm:"-"`
 }
 
+// 评论是否存在: 点赞前校验, 避免拿任意 id 往 Redis 和备份表里写垃圾数据
+func IsCommentExists(db *gorm.DB, id int) (bool, error) {
+	var count int64
+	err := db.Model(&Comment{}).Where("id = ?", id).Count(&count).Error
+	return count > 0, err
+}
+
 // 新增评论
 func AddComment(db *gorm.DB, userId, typ, topicId int, content string, isReview bool) (*Comment, error) {
 	comment := Comment{

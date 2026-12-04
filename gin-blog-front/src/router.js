@@ -1,6 +1,7 @@
 import NProgress from 'nprogress'
-
 import { createRouter, createWebHashHistory, createWebHistory } from 'vue-router'
+
+import { setPageMeta } from '@/utils/meta'
 import './styles/nprogress.css'
 
 const basicRoutes = [
@@ -145,7 +146,8 @@ export const router = createRouter({
 })
 
 router.afterEach((to) => {
-  document.title = `${to.meta?.title ?? import.meta.env.VITE_APP_TITLE}`
+  // 同时清掉上一页的 description / og 标签, 详情页拿到数据后会再补全
+  setPageMeta({ title: `${to.meta?.title ?? import.meta.env.VITE_APP_TITLE}` })
   NProgress.done()
 })
 

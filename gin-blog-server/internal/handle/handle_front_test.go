@@ -18,6 +18,13 @@ func TestFrontLikeArticle(t *testing.T) {
 	user := env.loginAs(7, "tester")
 	env.engine.GET("/front/article/like/:article_id", (&Front{}).LikeArticle)
 
+	// 点赞前会校验文章存在且公开
+	for _, id := range []int{1, 2} {
+		assert.Nil(t, env.db.Create(&model.Article{
+			Model: model.Model{ID: id}, Title: "文章" + strconv.Itoa(id), Status: model.STATUS_PUBLIC,
+		}).Error)
+	}
+
 	likeSetKey := g.ARTICLE_USER_LIKE_SET + strconv.Itoa(user.ID)
 
 	// 第一次: 点赞
@@ -42,6 +49,23 @@ func TestFrontLikeArticle(t *testing.T) {
 	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
 }
 
+// 不存在的文章 / 草稿不能被点赞: 以前拿任意 id 就能往 Redis 和备份表里写数据
+func TestFrontLikeOnlyPublicArticle(t *testing.T) {
+	env := newTestEnv(t)
+	env.loginAs(7, "tester")
+	env.engine.GET("/front/article/like/:article_id", (&Front{}).LikeArticle)
+
+	assert.Nil(t, env.db.Create(&model.Article{
+		Model: model.Model{ID: 5}, Title: "草稿", Status: model.STATUS_DRAFT,
+	}).Error)
+
+	for _, id := range []string{"999", "5"} {
+		resp := env.do(t, http.MethodGet, "/front/article/like/"+id, nil)
+		assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+	}
+	assert.Empty(t, env.rdb.HGetAll(rctx, g.ARTICLE_LIKE_COUNT).Val())
+}
+
 // 点赞评论: 与文章点赞是两套独立的 key
 func TestFrontLikeComment(t *testing.T) {
 	env := newTestEnv(t)
@@ -49,6 +73,11 @@ func TestFrontLikeComment(t *testing.T) {
 	env.engine.GET("/front/comment/like/:comment_id", (&Front{}).LikeComment)
 
 	likeSetKey := g.COMMENT_USER_LIKE_SET + strconv.Itoa(user.ID)
+
+	// 评论要存在才允许点赞
+	assert.Nil(t, env.db.Create(&model.Comment{
+		Model: model.Model{ID: 3}, Content: "评论", Type: 1, TopicId: 1, UserId: user.ID,
+	}).Error)
 
 	resp := env.do(t, http.MethodGet, "/front/comment/like/3", nil)
 	assert.Equal(t, g.SUCCESS, resp.Code)
@@ -68,6 +97,10 @@ func TestFrontLikeComment(t *testing.T) {
 func TestFrontLikeArticleMultiUser(t *testing.T) {
 	env := newTestEnv(t)
 	env.engine.GET("/front/article/like/:article_id", (&Front{}).LikeArticle)
+
+	assert.Nil(t, env.db.Create(&model.Article{
+		Model: model.Model{ID: 9}, Title: "文章9", Status: model.STATUS_PUBLIC,
+	}).Error)
 
 	env.loginAs(1, "user1")
 	env.do(t, http.MethodGet, "/front/article/like/9", nil)
