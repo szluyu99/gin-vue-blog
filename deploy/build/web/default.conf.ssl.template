@@ -41,6 +41,16 @@ server {
         # 超出的请求在 Nginx 就挡掉, 不用把整个 body 转给后端
         client_max_body_size 12M;
     }
+    # 站点地图 / RSS / robots.txt 由后端按数据库里的公开文章生成
+    location = /sitemap.xml {
+        proxy_pass http://${BACKEND_HOST}:${SERVER_PORT};
+    }
+    location = /rss.xml {
+        proxy_pass http://${BACKEND_HOST}:${SERVER_PORT};
+    }
+    location = /robots.txt {
+        proxy_pass http://${BACKEND_HOST}:${SERVER_PORT};
+    }
     # Gin 处理静态资源, Nginx 反向代理 Gin (本地文件上传才需要)
     location /public/uploaded {
         proxy_pass http://${BACKEND_HOST}:${SERVER_PORT}/public/uploaded;

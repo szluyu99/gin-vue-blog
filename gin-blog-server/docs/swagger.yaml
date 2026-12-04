@@ -3808,6 +3808,19 @@ paths:
       summary: 获取资源选项（树形）
       tags:
       - Resource
+  /robots.txt:
+    get:
+      description: 允许抓取公开页面, 禁止抓取后台, 并声明 sitemap 地址
+      produces:
+      - text/plain
+      responses:
+        "200":
+          description: robots.txt
+          schema:
+            type: string
+      summary: robots.txt
+      tags:
+      - SEO
   /role:
     delete:
       consumes:
@@ -3900,6 +3913,19 @@ paths:
       summary: 获取角色选项
       tags:
       - Role
+  /rss.xml:
+    get:
+      description: 最新 20 篇公开文章的 RSS 2.0 订阅源
+      produces:
+      - application/rss+xml
+      responses:
+        "200":
+          description: rss.xml
+          schema:
+            type: string
+      summary: RSS 订阅
+      tags:
+      - SEO
   /setting/about:
     get:
       description: 获取关于我的内容
@@ -3936,6 +3962,19 @@ paths:
       summary: 更新关于我
       tags:
       - BlogInfo
+  /sitemap.xml:
+    get:
+      description: 生成 sitemap.xml, 供搜索引擎抓取公开文章与固定页面
+      produces:
+      - application/xml
+      responses:
+        "200":
+          description: sitemap.xml
+          schema:
+            type: string
+      summary: 站点地图
+      tags:
+      - SEO
   /tag:
     delete:
       consumes:

@@ -39,6 +39,9 @@ var (
 
 	frontAPI        handle.Front        // 博客前台接口汇总
 	notificationAPI handle.Notification // 站内通知(前台, 需登录)
+
+	// 站点级输出(不在 /api 下): 站点地图 / RSS / robots.txt
+	seoAPI handle.SEO
 )
 
 // TODO: 前端修改 PUT 和 PATCH 请求
@@ -46,6 +49,11 @@ func RegisterHandlers(r *gin.Engine) {
 	// Swagger
 	docs.SwaggerInfo.BasePath = "/api"
 	r.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
+
+	// 这三个路径由 nginx 直接转发给后端, 不经过前端静态文件
+	r.GET("/sitemap.xml", seoAPI.Sitemap)
+	r.GET("/rss.xml", seoAPI.RSS)
+	r.GET("/robots.txt", seoAPI.Robots)
 
 	registerBaseHandler(r)
 	registerAdminHandler(r)

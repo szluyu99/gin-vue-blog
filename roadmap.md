@@ -218,7 +218,6 @@ ReturnSuccess(c, list)
 - **ElasticSearch 搜索**：数据库 LIKE 在几百篇文章的量级完全够用，引 ES 等于多一个要运维的中间件
 - **SSR / SSG**：博客确实适合，但这是把整个前台重写，且前后台以后要拆库，现在动是双倍工作
 - **微服务 / 分库分表**：规模完全不适用
-- **RSS / sitemap / robots.txt**：学习项目，暫时不需要
 - **第三方登录（QQ / 微信 / GitHub）**：暫时不需要
 - **国际化**：体力活为主，学习收益低
 - **后端日志切割**：目前日志量不需要
@@ -270,6 +269,7 @@ ReturnSuccess(c, list)
 - 部署：数据库端口只绑本机、密码随机生成且不入库、健康检查、基础镜像升级
 - 分享元信息（description / og:*）、后台请求错误提示、退出登录状态清理
 - 数据修复：article.user_id 的 ID 空间、草稿出现在推荐/上一篇、留言头像
+- 站点级输出：sitemap.xml / rss.xml / robots.txt，文章页运行时有 description 与 og 标签
 
 **下一轮候选（按推荐顺序）**：
 
@@ -280,7 +280,9 @@ ReturnSuccess(c, list)
    先把前台首屏的主题内联脚本改成外链，才能上严格的 script-src
 3. **浏览器冒烟测试进 CI**：Playwright 起 mock 构建，至少覆盖首页、文章详情、
    后台登录三条路径。移动端 0×0 按钮那种问题单测抓不到
-4. **sitemap / RSS**：博客能被搜索引擎收录的基础；纯前端可预生成 sitemap.xml
+4. ~~sitemap / RSS~~ —— 2026-12-05 已完成：后端直接按数据库生成 `/sitemap.xml`、`/rss.xml`、`/robots.txt`，
+   nginx 转发这三个路径；`SITE_URL` 可指定站点地址，不配时按请求 Host 拼。
+   纯前端 SPA 对爬虫仍然只给出空壳，真正的正文抓取还是要靠 prerender/SSR，这次先解决"能发现文章"
 
 **仍然不做**：相册（存储与缩略图成本高于收益）、ElasticSearch、SSR/SSG、
 微服务、国际化（理由见上文各节）。

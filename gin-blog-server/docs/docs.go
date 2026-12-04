@@ -2686,6 +2686,26 @@ const docTemplate = `{
                 }
             }
         },
+        "/robots.txt": {
+            "get": {
+                "description": "允许抓取公开页面, 禁止抓取后台, 并声明 sitemap 地址",
+                "produces": [
+                    "text/plain"
+                ],
+                "tags": [
+                    "SEO"
+                ],
+                "summary": "robots.txt",
+                "responses": {
+                    "200": {
+                        "description": "robots.txt",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
         "/role": {
             "post": {
                 "security": [
@@ -2835,6 +2855,26 @@ const docTemplate = `{
                 }
             }
         },
+        "/rss.xml": {
+            "get": {
+                "description": "最新 20 篇公开文章的 RSS 2.0 订阅源",
+                "produces": [
+                    "application/rss+xml"
+                ],
+                "tags": [
+                    "SEO"
+                ],
+                "summary": "RSS 订阅",
+                "responses": {
+                    "200": {
+                        "description": "rss.xml",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
         "/setting/about": {
             "get": {
                 "description": "获取关于我的内容",
@@ -2887,6 +2927,26 @@ const docTemplate = `{
                         "description": "",
                         "schema": {
                             "$ref": "#/definitions/handle.Response-string"
+                        }
+                    }
+                }
+            }
+        },
+        "/sitemap.xml": {
+            "get": {
+                "description": "生成 sitemap.xml, 供搜索引擎抓取公开文章与固定页面",
+                "produces": [
+                    "application/xml"
+                ],
+                "tags": [
+                    "SEO"
+                ],
+                "summary": "站点地图",
+                "responses": {
+                    "200": {
+                        "description": "sitemap.xml",
+                        "schema": {
+                            "type": "string"
                         }
                     }
                 }
