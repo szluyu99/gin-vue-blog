@@ -8,7 +8,7 @@ import CrudTable from '@/components/crud/CrudTable.vue'
 
 import QueryItem from '@/components/crud/QueryItem.vue'
 import { useCRUD } from '@/composables'
-import { convertImgUrl, formatDate, IMG_PLACEHOLDER } from '@/utils'
+import { convertImgUrl, decodeHtml, formatDate, IMG_PLACEHOLDER } from '@/utils'
 
 defineOptions({ name: '留言管理' })
 
@@ -59,6 +59,10 @@ const columns = [
     key: 'content',
     width: 120,
     align: 'center',
+    // 库里存的是转义过的文本, 列表里还原一下再显示
+    render(row) {
+      return h('span', decodeHtml(row.content))
+    },
   },
   {
     title: 'IP 地址',

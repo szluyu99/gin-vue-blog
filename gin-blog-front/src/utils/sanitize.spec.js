@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { safeUrl, sanitizeHtml } from './sanitize'
+import { decodeHtml, safeUrl, sanitizeHtml } from './sanitize'
 
 describe('sanitizeHtml', () => {
   it('去掉 script 标签和事件属性', () => {
@@ -42,5 +42,19 @@ describe('safeUrl', () => {
     expect(safeUrl('/admin')).toBe('')
     expect(safeUrl('//example.com')).toBe('')
     expect(safeUrl(undefined)).toBe('')
+  })
+})
+
+describe('decodeHtml', () => {
+  it('把存储时的 HTML 实体还原成字面量', () => {
+    expect(decodeHtml('I&#39;m &lt;ok&gt; &amp; good')).toBe('I\'m <ok> & good')
+  })
+
+  it('还原后不会变成可执行 HTML', () => {
+    expect(decodeHtml('&lt;script&gt;alert(1)&lt;/script&gt;')).toBe('<script>alert(1)</script>')
+  })
+
+  it('空值返回空字符串', () => {
+    expect(decodeHtml(null)).toBe('')
   })
 })

@@ -8,6 +8,7 @@ import BannerPage from '@/components/BannerPage.vue'
 import UPagination from '@/components/ui/UPagination.vue'
 import { useAppStore, useNotificationStore, useUserStore } from '@/store'
 import { convertImgUrl, notificationTarget } from '@/utils'
+import { decodeHtml } from '@/utils/sanitize'
 
 const router = useRouter()
 const appStore = useAppStore()
@@ -118,7 +119,7 @@ watch(() => userStore.userId, (id) => {
               <span class="ml-1 text-xs color-muted">{{ dayjs(item.created_at).format('YYYY-MM-DD HH:mm') }}</span>
             </p>
             <p class="mt-1 text-sm color-muted">
-              {{ item.content }}
+              {{ decodeHtml(item.content) }}
             </p>
             <p v-if="item.article_title" class="mt-1 truncate text-xs color-muted">
               来自《{{ item.article_title }}》

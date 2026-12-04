@@ -42,3 +42,19 @@ export function safeUrl(raw) {
   }
   return url
 }
+
+/*
+把后端存成 HTML 实体的文本还原成字面量
+
+留言/评论在入库前做了 HTMLEscapeString(存 'I&#39;m &lt;ok&gt;' 这种),
+用 v-html 渲染的评论区显示正常; 但弹幕、通知、后台列表是按纯文本插值的,
+会原样显示成 I&#39;m &lt;ok&gt;。这里只用于文本插值, 还原后仍然是文本, 不会变成 HTML。
+*/
+export function decodeHtml(str) {
+  if (!str) {
+    return ''
+  }
+  const el = document.createElement('textarea')
+  el.innerHTML = String(str)
+  return el.value
+}
