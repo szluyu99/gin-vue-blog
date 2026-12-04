@@ -270,6 +270,7 @@ ReturnSuccess(c, list)
 - 分享元信息（description / og:*）、后台请求错误提示、退出登录状态清理
 - 数据修复：article.user_id 的 ID 空间、草稿出现在推荐/上一篇、留言头像
 - 站点级输出：sitemap.xml / rss.xml / robots.txt，文章页运行时有 description 与 og 标签
+- 浏览器冒烟测试：Playwright 在 deploy job 里跑首页、移动端顶栏、后台登录、站点级输出
 
 **下一轮候选（按推荐顺序）**：
 
@@ -278,8 +279,9 @@ ReturnSuccess(c, list)
    发版对这个项目的传播最直接
 2. **前后台分域 + CSP**：把后台放到独立域名（或子域），token 改 HttpOnly cookie；
    先把前台首屏的主题内联脚本改成外链，才能上严格的 script-src
-3. **浏览器冒烟测试进 CI**：Playwright 起 mock 构建，至少覆盖首页、文章详情、
-   后台登录三条路径。移动端 0×0 按钮那种问题单测抓不到
+3. ~~浏览器冒烟测试进 CI~~ —— 2026-12-05 已完成：`e2e/` 用 Playwright 对着
+   compose 起好的整站跑首页 → 文章详情、移动端顶栏按钮、后台登录、站点级输出，
+   由 deploy job 执行。移动端 0×0 按钮那种问题单测抓不到
 4. ~~sitemap / RSS~~ —— 2026-12-05 已完成：后端直接按数据库生成 `/sitemap.xml`、`/rss.xml`、`/robots.txt`，
    nginx 转发这三个路径；`SITE_URL` 可指定站点地址，不配时按请求 Host 拼。
    纯前端 SPA 对爬虫仍然只给出空壳，真正的正文抓取还是要靠 prerender/SSR，这次先解决"能发现文章"

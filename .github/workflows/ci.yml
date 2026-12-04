@@ -337,6 +337,44 @@ jobs:
           [ "$stale" = "0" ]       # 代码中不存在的资源被清理
           [ "$orphan" = "0" ]      # 角色关联不残留
 
+      # 真实浏览器冒烟: 移动端按钮塌成 0×0 那类问题, 单测和 build 都发现不了。
+      # 对着刚起来的整站跑首页 / 文章详情 / 后台登录 / 站点级输出四条路径
+      - name: Set up Node for e2e
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('e2e/package-lock.json') }}
+
+      - name: Install e2e deps
+        working-directory: e2e
+        run: |
+          npm ci
+          # 命中缓存时 install 只做校验, 已经是幂等的
+          npx playwright install --with-deps chromium
+
+      - name: Export admin password for e2e
+        run: |
+          admin_pwd=$(grep '^INITIAL_ADMIN_PASSWORD=' deploy/start/.env.secrets | cut -d= -f2)
+          echo "::add-mask::$admin_pwd"
+          echo "ADMIN_PASSWORD=$admin_pwd" >> "$GITHUB_ENV"
+
+      - name: E2E smoke tests
+        working-directory: e2e
+        run: npm test
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: e2e/playwright-report
+          retention-days: 7
+
       - name: Dump logs
         if: failure()
         working-directory: deploy/start

@@ -136,12 +136,14 @@ cd gin-blog-front  && pnpm test       # 前台: vitest, 33 个文件 203 条
 cd gin-blog-admin  && pnpm test       # 后台: vitest, 27 个文件 165 条
 ```
 
+浏览器冒烟测试在 [e2e/](./e2e)，需要先起整站（`./dev.sh` 或 `deploy/bootstrap.sh`），覆盖首页 → 文章详情、移动端顶栏、后台登录、sitemap / RSS / robots 四条路径。
+
 前端测试以回归为主：每条都验证过「把修复回退后会变红」，覆盖的具体缺陷见 [code_audit.md](./code_audit.md) 的「组件测试」一节。
 
-`.github/workflows/ci.yml` 在 push 和 PR 时跑四组任务：**Server**（`gofmt` / `go vet` / `go test`，并校验 `docs/` 与 Swagger 注解一致）、**Frontend**（两个前端各跑 lint / test / build）、**Docker**（用 Frontend 的产物构建两个镜像并启动做健康检查，main 有新提交时冒烟通过后推到 GHCR）、**Deploy**（起完整 compose 栈，校验权限种子数据的不变式）。
+`.github/workflows/ci.yml` 在 push 和 PR 时跑四组任务：**Server**（`gofmt` / `go vet` / `go test`，并校验 `docs/` 与 Swagger 注解一致）、**Frontend**（两个前端各跑 lint / test / build）、**Docker**（用 Frontend 的产物构建两个镜像并启动做健康检查，main 有新提交时冒烟通过后推到 GHCR）、**Deploy**（起完整 compose 栈，校验权限种子数据的不变式，再用 Playwright 跑真实浏览器冒烟）。
 
 ## 后续计划
 
 计划、取舍与「为什么不做某些事」都在 [roadmap.md](./roadmap.md)，接手先看那里的「当前状态」一节。
 
-明确不做的：ElasticSearch 搜索、SSR / SSG、第三方登录、国际化、RSS / sitemap、后端日志切割、把后台的 `@iconify/vue` 换成 UnoCSS 图标类 —— 每条的理由见 roadmap。
+明确不做的：ElasticSearch 搜索、SSR / SSG、第三方登录、国际化、后端日志切割、把后台的 `@iconify/vue` 换成 UnoCSS 图标类 —— 每条的理由见 roadmap。
