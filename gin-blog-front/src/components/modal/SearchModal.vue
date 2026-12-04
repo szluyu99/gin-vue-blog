@@ -19,16 +19,38 @@ const keyword = ref('')
 // 搜索结果
 const articleList = ref([])
 
+// 请求序号: 慢的旧请求回来时不能覆盖新结果
+let searchSeq = 0
+
 // 防抖 watch, 节流: throttledWatch
 debouncedWatch(
   keyword,
-  () => keyword.value ? handleSearch() : articleList.value = [],
+  () => {
+    if (keyword.value) {
+      handleSearch()
+    }
+    else {
+      // 清空后让在途请求失效, 避免结果又冒出来
+      searchSeq++
+      articleList.value = []
+    }
+  },
   { debounce: 300 },
 )
 
 async function handleSearch() {
-  const resp = await api.searchArticles({ keyword: keyword.value })
-  articleList.value = resp.data
+  const seq = ++searchSeq
+  try {
+    const resp = await api.searchArticles({ keyword: keyword.value })
+    if (seq !== searchSeq) {
+      return
+    }
+    articleList.value = resp.data ?? []
+  }
+  catch (err) {
+    // 清空输入框时在途的请求可能被取消, 不当作错误
+    console.error(err)
+  }
 }
 </script>
 
