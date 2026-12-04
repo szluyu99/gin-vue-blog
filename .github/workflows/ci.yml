@@ -23,9 +23,9 @@ jobs:
     name: Server (Go)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-go@v6
+      - uses: actions/setup-go@v7
         with:
           go-version-file: gin-blog-server/go.mod
           cache-dependency-path: gin-blog-server/go.sum
@@ -79,13 +79,13 @@ jobs:
       matrix:
         project: [gin-blog-front, gin-blog-admin]
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - uses: pnpm/action-setup@v6
         with:
           version: 11
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -129,7 +129,7 @@ jobs:
       contents: read
       packages: write
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - uses: docker/setup-buildx-action@v3
 
@@ -230,7 +230,7 @@ jobs:
     name: Deploy (compose)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Bring up the stack
         working-directory: deploy
@@ -342,7 +342,7 @@ jobs:
       # 真实浏览器冒烟: 移动端按钮塌成 0×0 那类问题, 单测和 build 都发现不了。
       # 对着刚起来的整站跑首页 / 文章详情 / 后台登录 / 站点级输出四条路径
       - name: Set up Node for e2e
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v7
         with:
           node-version: 22
 
