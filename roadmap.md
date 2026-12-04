@@ -275,8 +275,9 @@ ReturnSuccess(c, list)
 
 **下一轮候选（按推荐顺序）**：
 
-1. **依赖与发布**：合并 dependabot 的 action / vitest 升级；Go 补丁版跟进；
-   打第一个 `v1.0.0` tag 并写 CHANGELOG。issue 区反复有人问「怎么一键跑起来」，
+1. **依赖与发布**：2026-12-05 已把 checkout / setup-node / setup-go 升到 v7
+   （CI 已验证），`CHANGELOG.md` 已写好；还剩 vitest 5 与 pages 的两个 action，
+   以及合并后打第一个 `v1.0.0` tag。issue 区反复有人问「怎么一键跑起来」，
    发版对这个项目的传播最直接
 2. **前后台分域 + 登录态**：把后台放到独立域名（或子域），token 改 HttpOnly cookie。
    2026-12-05 已先把首屏主题脚本外置成 `/js/theme.js`，nginx 启用了严格
