@@ -145,5 +145,6 @@ cd gin-blog-admin  && pnpm test       # 后台: vitest, 27 个文件 165 条
 ## 后续计划
 
 计划、取舍与「为什么不做某些事」都在 [roadmap.md](./roadmap.md)，接手先看那里的「当前状态」一节。
+版本记录见 [CHANGELOG.md](./CHANGELOG.md)。
 
 明确不做的：ElasticSearch 搜索、SSR / SSG、第三方登录、国际化、后端日志切割、把后台的 `@iconify/vue` 换成 UnoCSS 图标类 —— 每条的理由见 roadmap。

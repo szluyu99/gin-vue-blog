@@ -1,0 +1,40 @@
+# 更新日志
+
+格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
+版本号在第一个正式发布（`v1.0.0`）后按语义化版本维护。
+
+## [1.0.0] - 2026-12-05
+
+第一个正式版本，汇总 2026-12 这一轮完整的体检、安全加固与工程化改造。
+逐条的问题定位和取舍见 [code_audit.md](./code_audit.md) 与 [roadmap.md](./roadmap.md)。
+
+### 安全
+
+- 注册用户改用独立的 `user` 角色，不再继承 guest 的后台只读权限；旧数据启动时自动迁移
+- 空库随机生成初始管理员密码；release 启动时重置或禁用示例账号；MySQL 示例数据移除可用的 superadmin
+- JWT 带 `token_version`，改密/退出后旧 token 立即失效；写接口按 IP 限流
+- 文章、评论、留言富文本统一走 DOMPurify 消毒；用户网站只允许 http(s)
+- 点赞用集合语义去重，修复并发下计数漂移；文章 ID 空间与 `article.user_id` 对齐
+- nginx 启用严格 `script-src 'self'` 的 CSP（主题脚本外置），补齐基础安全响应头
+- 数据库端口只绑本机，部署密码随机生成且不进仓库
+
+### 新增
+
+- 站点级输出：`/sitemap.xml`、`/rss.xml`、`/robots.txt`，`SITE_URL` 可指定域名
+- 文章页运行时 description / og:* / twitter:card 与 canonical
+- 浏览器冒烟测试（Playwright）：首页 → 文章详情、移动端顶栏、后台登录、站点级输出
+- 后台仪表盘、站内通知、登录日志、说说、访客地域与访问趋势（前几轮完成，此版本一并发布）
+
+### 修复
+
+- 草稿会出现在推荐列表与「上一篇」；留言头像取错字段
+- 后台列表里被转义的中文文本；详情页 `next()` 废弃用法
+- SQLite 绝对路径 DSN 丢失 WAL / busy_timeout；后台请求失败时提示不明确
+- nginx `X-Forwarded-Proto` 误写成 `$remote_addr`
+- CI 的 Docker 冒烟在新版 Docker 上取不到默认 bridge 的 IP（改用自定义网络）
+- 依赖升级到无已知漏洞的版本（Go 1.26.11、x/net 0.62.0 等）
+
+### 工程化
+
+- 后端 8 个包、前台 215 条、后台 165 条测试；`gofmt` / `go vet` / Swagger 一致性纳入 CI
+- CI 增加完整 compose 栈的权限不变式校验与 Playwright 冒烟，main 通过后才发布 GHCR 镜像
