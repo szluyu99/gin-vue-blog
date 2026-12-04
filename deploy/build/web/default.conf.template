@@ -40,9 +40,12 @@ server {
     # Gin 处理静态资源, Nginx 反向代理 Gin (本地文件上传才需要)
     location /public/uploaded {
         proxy_pass http://${BACKEND_HOST}:${SERVER_PORT}/public/uploaded;
+        # 上传文件名带时间戳, 内容不会原地变, 缓存 7 天减少回源
+        expires 7d;
     }
     location /admin/public/uploaded {
         proxy_pass http://${BACKEND_HOST}:${SERVER_PORT}/public/uploaded;
+        expires 7d;
     }
     ######### 反向代理 end ########
 
@@ -61,6 +64,8 @@ server {
         gzip_comp_level 9;
         gzip_types text/css application/javascript application/json;
         root /usr/share/nginx/html;
+        # Vite 产物名带内容哈希; 少数不带哈希的(theme.js / loading.js) 缓存 7 天也能接受
+        expires 7d;
     }
     ######### 静态资源 end ########
 }
