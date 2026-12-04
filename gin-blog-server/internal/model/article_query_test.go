@@ -173,6 +173,36 @@ func TestArticleNavigationAndRecommend(t *testing.T) {
 	}
 }
 
+// 草稿 / 私密文章不能出现在推荐和上下篇里: 它们会露出标题和封面
+func TestHiddenArticlesNotInPublicNavigation(t *testing.T) {
+	db := newModelDB(t)
+	tag, _ := SaveOrUpdateTag(db, 0, "Go")
+
+	pub1 := seedArticle(t, db, Article{Title: "公开一", Status: STATUS_PUBLIC, Tags: []*Tag{tag}})
+	draft := seedArticle(t, db, Article{Title: "草稿", Status: STATUS_DRAFT, Tags: []*Tag{tag}})
+	pub2 := seedArticle(t, db, Article{Title: "公开二", Status: STATUS_PUBLIC, Tags: []*Tag{tag}})
+	private := seedArticle(t, db, Article{Title: "私密", Status: STATUS_SECRET, Tags: []*Tag{tag}})
+	pub3 := seedArticle(t, db, Article{Title: "公开三", Status: STATUS_PUBLIC, Tags: []*Tag{tag}})
+
+	// 上一篇: 跨过中间的草稿
+	last, err := GetLastArticle(db, pub2.ID)
+	assert.Nil(t, err)
+	assert.Equal(t, pub1.ID, last.ID)
+
+	// 下一篇: 跨过中间的私密文章
+	next, err := GetNextArticle(db, pub2.ID)
+	assert.Nil(t, err)
+	assert.Equal(t, pub3.ID, next.ID)
+
+	// 推荐里不能出现草稿或私密文章
+	recommend, err := GetRecommendList(db, pub1.ID, 10)
+	assert.Nil(t, err)
+	for _, r := range recommend {
+		assert.NotEqual(t, draft.ID, r.ID)
+		assert.NotEqual(t, private.ID, r.ID)
+	}
+}
+
 func TestArticleTopSoftDeleteAndDelete(t *testing.T) {
 	db := newModelDB(t)
 	tag, _ := SaveOrUpdateTag(db, 0, "Go")

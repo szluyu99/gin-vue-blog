@@ -15,6 +15,7 @@ import AppFooter from '@/components/layout/AppFooter.vue'
 import { convertImgUrl } from '@/utils'
 import { addCopyButtons } from '@/utils/code-block'
 import { typesetMath } from '@/utils/mathjax'
+import { sanitizeHtml } from '@/utils/sanitize'
 import BannerInfo from './components/BannerInfo.vue'
 import Catalogue from './components/Catalogue.vue'
 import Copyright from './components/Copyright.vue'
@@ -74,7 +75,8 @@ onMounted(async () => {
       last_article: resp.data.last_article ?? {},
       next_article: resp.data.next_article ?? {},
       // marked 解析 markdown 文本, 正文为空时不能直接丢给 marked
-      content: await marked.parse(resp.data.content ?? '', { async: true }),
+      // 解析结果必须消毒: markdown 里可以直接写 HTML, marked 不做任何过滤
+      content: sanitizeHtml(await marked.parse(resp.data.content ?? '', { async: true })),
     }
     await nextTick()
     // highlight.js 代码高亮

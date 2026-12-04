@@ -26,3 +26,7 @@ node_modules
 # vendor/
 # 本地联调脚本产物 (dev.sh)
 .dev/
+
+# 本机临时脚本
+.dev-run.sh
+.dev-install.sh

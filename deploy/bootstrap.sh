@@ -14,24 +14,46 @@ fi
 # 清理旧容器
 ./clean_docker.sh
 
-# 生成本机独有的签名密钥 (JWT / session), 只在文件不存在时生成
-# config.docker.yml 里是 release 模式, 后端启动时会拒绝空值和仓库里的示例密钥
+gen_secret() {
+  if command -v openssl > /dev/null 2>&1; then
+    openssl rand -hex 32
+  else
+    head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n'
+  fi
+}
+
+# 本机独有的签名密钥 (JWT / session) 和管理员初始密码, 只在文件不存在时生成
+# config.docker.yml 是 release 模式, 后端启动时会拒绝空值和仓库里的示例密钥
 SECRET_FILE=start/.env.secrets
 if [ ! -f "$SECRET_FILE" ]; then
-  gen_secret() {
-    if command -v openssl > /dev/null 2>&1; then
-      openssl rand -hex 32
-    else
-      head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n'
-    fi
-  }
   {
-    echo "# 本机自动生成的签名密钥, 不要提交到仓库, 删掉后 bootstrap.sh 会重新生成"
-    echo "# 注意: 更换后所有已签发的 token 和 session 立即失效"
+    echo "# 本机自动生成的密钥, 不要提交到仓库, 删掉后 bootstrap.sh 会重新生成"
+    echo "# 注意: 更换 JWT_SECRET / SESSION_SALT 后所有已签发的 token 和 session 立即失效"
     echo "JWT_SECRET=$(gen_secret)"
     echo "SESSION_SALT=$(gen_secret)"
+    echo "# 数据库里的管理员还是默认密码时, 首次启动会被重置成这个值"
+    echo "INITIAL_ADMIN_PASSWORD=$(gen_secret | cut -c1-20)"
   } > "$SECRET_FILE"
+  chmod 600 "$SECRET_FILE"
   echo "已生成 $SECRET_FILE"
+fi
+
+# 兼容旧版本生成的 .env.secrets: 补上管理员初始密码
+if ! grep -q '^INITIAL_ADMIN_PASSWORD=' "$SECRET_FILE"; then
+  echo "INITIAL_ADMIN_PASSWORD=$(gen_secret | cut -c1-20)" >> "$SECRET_FILE"
+  echo "已给 $SECRET_FILE 补充 INITIAL_ADMIN_PASSWORD"
+fi
+
+# 数据库密码不再写死在仓库里: 从模板生成 .env 并填入随机密码
+ENV_FILE=start/.env
+if [ ! -f "$ENV_FILE" ]; then
+  redis_pwd=$(gen_secret | cut -c1-24)
+  mysql_pwd=$(gen_secret | cut -c1-24)
+  sed -e "s|^REDIS_PASSWORD=.*|REDIS_PASSWORD=$redis_pwd|" \
+      -e "s|^MYSQL_ROOT_PASSWORD=.*|MYSQL_ROOT_PASSWORD=$mysql_pwd|" \
+      start/.env.example > "$ENV_FILE"
+  chmod 600 "$ENV_FILE"
+  echo "已生成 $ENV_FILE (数据库密码随机生成)"
 fi
 
 # 启动新容器

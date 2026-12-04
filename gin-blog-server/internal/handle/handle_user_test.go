@@ -181,6 +181,15 @@ func TestUserUpdateCurrent(t *testing.T) {
 	resp = env.do(t, http.MethodPut, "/user/current", map[string]any{"intro": "只改简介"})
 	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
 
+	// 个人网站只允许 http(s): 否则会被渲染成可点击的 javascript: 链接
+	resp = env.do(t, http.MethodPut, "/user/current", map[string]any{
+		"nickname": "新昵称",
+		"website":  "javascript:alert(1)",
+	})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+	got, _ = model.GetUserInfoById(env.db, info.ID)
+	assert.Equal(t, "https://test.com", got.Website)
+
 	// 未登录
 	env.user = nil
 	resp = env.do(t, http.MethodPut, "/user/current", map[string]any{"nickname": "匿名"})

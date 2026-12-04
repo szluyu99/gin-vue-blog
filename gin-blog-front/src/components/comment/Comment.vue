@@ -11,6 +11,7 @@ import ULoading from '@/components/ui/ULoading.vue'
 import { useAppStore, useUserStore } from '@/store'
 
 import { convertImgUrl } from '@/utils'
+import { safeUrl, sanitizeHtml } from '@/utils/sanitize'
 import CommentField from './CommentField.vue'
 // 评论 / 回复 框
 import Paging from './Paging.vue'
@@ -254,10 +255,10 @@ const isLike = computed(() => id => userStore.commentLikeSet.includes(id))
         <div class="ml-3 flex flex-1 flex-col">
           <!-- 评论人名称: 根据是否有 website 显示不同效果 -->
           <div>
-            <span v-if="!comment.user?.info?.website" class="text-sm">
+            <span v-if="!safeUrl(comment.user?.info?.website)" class="text-sm">
               {{ comment.user?.info?.nickname }}
             </span>
-            <a v-else :href="comment.user?.info?.website" target="_blank" class="color-[#1abc9c] font-500 transition-300">
+            <a v-else :href="safeUrl(comment.user?.info?.website)" target="_blank" rel="noopener noreferrer" class="color-[#1abc9c] font-500 transition-300">
               {{ comment.user?.info?.nickname }}
             </a>
             <!-- TODO: 博主标记 -->
@@ -282,7 +283,7 @@ const isLike = computed(() => id => userStore.commentLikeSet.includes(id))
             </button>
           </div>
           <!-- 评论内容 -->
-          <div class="my-1" v-html="comment.content" />
+          <div class="my-1" v-html="sanitizeHtml(comment.content)" />
           <!-- 评论回复 start -->
           <div
             v-for="reply of comment.reply_list" :id="`comment-${reply.id}`"
@@ -333,7 +334,7 @@ const isLike = computed(() => id => userStore.commentLikeSet.includes(id))
                     @{{ reply.reply_user?.info?.nickname }}
                   </span>，
                 </template>
-                <span class="my-3" v-html="reply.content" />
+                <span class="my-3" v-html="sanitizeHtml(reply.content)" />
               </div>
             </div>
           </div>

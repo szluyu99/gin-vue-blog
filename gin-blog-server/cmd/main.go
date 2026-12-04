@@ -39,6 +39,9 @@ func main() {
 	db := ginblog.InitDatabase(conf)
 	rdb := ginblog.InitRedis(conf)
 
+	// release 模式下把仓库示例数据里带出来的默认密码清掉, 见 internal/security.go
+	ginblog.HardenDefaultAccounts(db, conf)
+
 	/*
 		点赞数 / 浏览数 / 站点访问量 / 访客地域只在 Redis 里累加, 数据库没有对应字段。
 		启动时把备份里有、Redis 里没有的补回去(见 internal/counter.go),

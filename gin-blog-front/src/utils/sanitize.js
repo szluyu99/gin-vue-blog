@@ -1,0 +1,44 @@
+import DOMPurify from 'dompurify'
+
+/*
+富文本渲染前的消毒
+
+文章正文、关于我、评论都是 markdown 渲染成 HTML 后用 v-html 塞进页面的。
+marked 不做任何过滤: 正文里写一个 <img src=x onerror=...> 就会在读者浏览器里执行。
+后台是同一套账号体系, 评论里带脚本等于能偷走管理员的 token。
+
+这里统一走 DOMPurify, 默认配置会去掉 <script>、事件属性和 javascript: 链接。
+*/
+
+// 文章里的外链一般会带 target=_blank, 补上 rel 防止反向 tabnabbing
+DOMPurify.addHook('afterSanitizeAttributes', (node) => {
+  if (node.tagName === 'A' && node.getAttribute('target') === '_blank') {
+    node.setAttribute('rel', 'noopener noreferrer')
+  }
+})
+
+export function sanitizeHtml(html) {
+  if (!html) {
+    return ''
+  }
+  // ADD_ATTR target: markdown 里写的 target=_blank 默认会被去掉, 这里保留并由上面的钩子补 rel
+  return DOMPurify.sanitize(html, { ADD_ATTR: ['target'] })
+}
+
+/*
+用户填写的个人网站等外部地址
+
+后端已经只接受 http(s), 这里再挡一次: 老数据里可能留着 javascript: / data:,
+它们会被直接拼到 <a href> 上, 读者点一下就执行脚本。
+返回空字符串时模板里不要把值写进 href。
+*/
+export function safeUrl(raw) {
+  if (typeof raw !== 'string') {
+    return ''
+  }
+  const url = raw.trim()
+  if (!/^https?:\/\//i.test(url)) {
+    return ''
+  }
+  return url
+}

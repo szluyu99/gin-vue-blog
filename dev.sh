@@ -9,15 +9,17 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 RUN_DIR="$ROOT/.dev"
 LOG_DIR="$RUN_DIR/log"
 REDIS_CONTAINER="gvb-dev-redis"
-REDIS_IMAGE="redis:7.0-alpine"
+# 机器上已经有服务占着默认端口时可以用环境变量覆盖, 例如:
+#   FRONT_PORT=8890 REDIS_PORT=6380 REDIS_IMAGE=registry-mirror.baidu-int.com/redis:7.0-alpine ./dev.sh start
+REDIS_IMAGE="${REDIS_IMAGE:-redis:7.0-alpine}"
 
 # sqlite 库文件: 后端工作目录是 cmd/, 配置里写的是相对路径 gvb.db
 DB_FILE="$ROOT/gin-blog-server/cmd/gvb.db"
 
-SERVER_PORT=8765
-FRONT_PORT=8888
-ADMIN_PORT=8889
-REDIS_PORT=6379
+SERVER_PORT="${SERVER_PORT:-8765}"
+FRONT_PORT="${FRONT_PORT:-8888}"
+ADMIN_PORT="${ADMIN_PORT:-8889}"
+REDIS_PORT="${REDIS_PORT:-6379}"
 
 mkdir -p "$LOG_DIR"
 
@@ -181,7 +183,8 @@ start_web() {
     (cd "$dir" && pnpm install) || die "$name pnpm install 失败"
   }
   info "启动 $name :$port (VITE_USE_MOCK=false)"
-  spawn "$name" "$dir" env VITE_USE_MOCK=false pnpm dev
+  # vite.config 里的端口是写死的, 端口被覆盖时(--port)要一起传给 vite, 否则还是去抢默认端口
+  spawn "$name" "$dir" env VITE_USE_MOCK=false pnpm dev --port "$port" --strictPort
   wait_port "$port" "$name" 60
 }
 
@@ -257,12 +260,9 @@ do_start() {
   command -v pnpm >/dev/null 2>&1 || die "未找到 pnpm"
 
   start_redis
-  # 没有库文件就先灌基础数据: generate-data 自己会 AutoMigrate 建表,
-  # 不用先把后端拉起来建表再停掉
-  [ -f "$DB_FILE" ] || {
-    warn "没有 $(basename "$DB_FILE"), 视为首次启动, 先建表灌基础数据"
-    do_seed
-  }
+  # 每次启动都对账一次基础数据: 切换分支后新增的接口资源 / 菜单 / 角色要同步到库里,
+  # 否则后台接口会因为资源表里没有而 404 或权限不对。脚本可重复执行, 已存在的跳过。
+  do_seed
 
   ensure_free "$SERVER_PORT" server
   ensure_free "$FRONT_PORT" front

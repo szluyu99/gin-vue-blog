@@ -292,8 +292,10 @@ func TestAuthRegisterWithoutEmail(t *testing.T) {
 	env := newTestEnv(t)
 	env.engine.POST("/register", (&UserAuth{}).Register)
 
-	// 游客角色, CreateNewUser 里固定关联 role_id = 2
-	env.db.Create(&model.Role{Model: model.Model{ID: 2}, Name: "游客"})
+	// 新的前台用户角色, 默认不带任何后台权限
+	env.db.Create(&model.Role{Name: model.FrontUserRoleName, Label: "普通用户"})
+	// 同时放一个 guest 角色: 以前的实现会把新用户挂到它上面(后台只读)
+	env.db.Create(&model.Role{Name: "guest", Label: "游客"})
 
 	resp := env.do(t, http.MethodPost, "/register", map[string]any{
 		"email": "new@qq.com", "password": "123456",
@@ -303,6 +305,15 @@ func TestAuthRegisterWithoutEmail(t *testing.T) {
 	var auth model.UserAuth
 	assert.Nil(t, env.db.Where("username", "new@qq.com").First(&auth).Error)
 	assert.True(t, utils.BcryptCheck("123456", auth.Password))
+
+	// 注册用户只能拿到 user 角色, 不能继承 guest 的后台只读权限
+	var roles []model.Role
+	assert.Nil(t, env.db.Table("role").
+		Joins("JOIN user_auth_role ON user_auth_role.role_id = role.id").
+		Where("user_auth_role.user_auth_id = ?", auth.ID).
+		Find(&roles).Error)
+	assert.Len(t, roles, 1)
+	assert.Equal(t, model.FrontUserRoleName, roles[0].Name)
 
 	// 没有写入邮箱验证 token
 	assert.Empty(t, env.mr.Keys())
@@ -314,13 +325,27 @@ func TestAuthRegisterWithoutEmail(t *testing.T) {
 	assert.Equal(t, g.ErrUserExist.Code(), resp.Code)
 }
 
+// 角色表里没有 user 角色时, 注册要明确失败, 而不是挂到一个不存在的 id 上
+func TestAuthRegisterWithoutFrontRole(t *testing.T) {
+	env := newTestEnv(t)
+	env.engine.POST("/register", (&UserAuth{}).Register)
+
+	resp := env.do(t, http.MethodPost, "/register", map[string]any{
+		"email": "new@qq.com", "password": "123456",
+	})
+	assert.Equal(t, g.ErrDbOp.Code(), resp.Code)
+
+	var count int64
+	env.db.Model(&model.UserAuth{}).Count(&count)
+	assert.Zero(t, count)
+}
+
 // 邮箱验证链接: info 由注册时写入 Redis, 命中后才真正创建用户
 func TestAuthVerifyCode(t *testing.T) {
 	env := newTestEnv(t)
 	env.engine.GET("/verify", (&UserAuth{}).VerifyCode)
 
-	// 游客角色, CreateNewUser 里固定关联 role_id = 2
-	env.db.Create(&model.Role{Model: model.Model{ID: 2}, Name: "游客"})
+	env.db.Create(&model.Role{Name: model.FrontUserRoleName, Label: "普通用户"})
 
 	info := utils.GenEmailVerificationInfo("new@qq.com", "123456")
 	assert.Nil(t, SetMailInfo(env.rdb, info, time.Minute))

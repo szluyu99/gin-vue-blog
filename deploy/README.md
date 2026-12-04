@@ -138,19 +138,22 @@ docker compose up -d --build
 
 > 如果你不在乎安全性，可以忽略这些建议，直接部署项目。
 
-1、执行 `docker compose up -d` 前建议修改 `.env` 文件中的环境变量
+1、数据库密码不再写死在仓库里
 
-为了保证安全性，以下几项建议修改：
-- `REDIS_PASSWORD` Redis 连接密码 
-- `MYSQL_ROOT_PASSWORD` MySQL 连接密码
+`bootstrap.sh` 第一次运行会从 `start/.env.example` 生成 `start/.env`，并把
+`REDIS_PASSWORD`、`MYSQL_ROOT_PASSWORD` 换成随机值（`.env` 已加入 `.gitignore`，
+不要提交）。想自己指定密码，在生成 `.env` 之后再改这两个值。
 
 其他根据需求修改，一般不用动
 
-> JWT 密钥和 session 盐不在 `.env` 里：`bootstrap.sh` 第一次运行会生成 `start/.env.secrets`
-> （已在 `.gitignore` 中），compose 通过 `env_file` 注入给后端。`config.docker.yml` 是 release
-> 模式，后端启动时会拒绝空值和仓库里的示例密钥，所以第一次部署必须走 `bootstrap.sh`，
-> 直接在 `start` 目录 `docker compose up` 会因为缺 `.env.secrets` 报错。
-> 换掉这两个值会让所有已签发的 token 和 session 立即失效。
+> MySQL / Redis 的端口只绑定在 `127.0.0.1`，不暴露到公网；本机客户端连
+> `127.0.0.1:${MYSQL_PORT}` 即可。
+>
+> JWT 密钥、session 盐和管理员初始密码不在 `.env` 里：`bootstrap.sh` 第一次运行会生成
+> `start/.env.secrets`（已在 `.gitignore` 中），compose 通过 `env_file` 注入给后端。
+> `config.docker.yml` 是 release 模式，后端启动时会拒绝空值和仓库里的示例密钥，
+> 所以第一次部署必须走 `bootstrap.sh`，直接在 `start` 目录 `docker compose up`
+> 会因为缺 `.env.secrets` 报错。换掉 JWT / session 会让所有已签发的 token 和 session 立即失效。
 
 2、后端镜像的构建直接依赖于 gin-blog-server 中的源码，构建时加载的是 gin-blog-server/config.docker.yml 配置文件。
 
@@ -158,7 +161,11 @@ docker compose up -d --build
 
 ---
 
-注意，默认管理员用户为 admin 123456。<font color=red> 项目运行成功后，务必使用管理员登录后台，修改其登录密码。</font>
+管理员账号是 admin，初始密码在 `start/.env.secrets` 的 `INITIAL_ADMIN_PASSWORD` 里。
+<font color=red>首次启动会把数据库里的默认密码自动换成这个值；登录后请立即修改。</font>
+
+> release 模式下不会创建 `guest` 这个只读演示账号；示例数据里仍然是默认密码的账号
+> （guest / superadmin / 演示的 test、user）会在启动时被自动禁用，superadmin 的超级管理员标记一并清掉。
 
 # 3、运行可能遇到的问题
 

@@ -5,6 +5,7 @@ import { computed, ref } from 'vue'
 import api from '@/api'
 import UModal from '@/components/ui/UModal.vue'
 import { useAppStore } from '@/store'
+import { sanitizeHtml } from '@/utils/sanitize'
 
 const appStore = useAppStore()
 
@@ -53,10 +54,10 @@ async function handleSearch() {
           <ul v-if="articleList.length">
             <li v-for="item of articleList" :key="item.id" class="text-sm">
               <RouterLink :to="`/article/${item.id}`">
-                <span class="border-b-1 border-#999 border-solid text-lg" @click="searchFlag = false" v-html="item.title" />
+                <span class="border-b-1 border-#999 border-solid text-lg" @click="searchFlag = false" v-html="sanitizeHtml(item.title)" />
               </RouterLink>
               <div class="ell-4 mt-1">
-                <p class="cursor-pointer color-muted" v-html="item.content" />
+                <p class="cursor-pointer color-muted" v-html="sanitizeHtml(item.content)" />
               </div>
               <hr class="my-3 border-1 border-divider border-dashed">
             </li>

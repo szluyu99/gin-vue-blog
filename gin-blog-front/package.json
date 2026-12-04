@@ -16,6 +16,7 @@
     "@vueuse/core": "^14.4.0",
     "axios": "^1.6.2",
     "dayjs": "^1.11.10",
+    "dompurify": "^3.5.1",
     "easy-typer-js": "^2.1.0",
     "highlight.js": "^11.9.0",
     "marked": "^18.0.11",

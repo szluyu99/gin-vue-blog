@@ -3,6 +3,7 @@ package model
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"gin-blog/internal/utils"
 	"strconv"
 	"time"
@@ -388,7 +389,14 @@ func GetUserAuthInfoById(db *gorm.DB, id int) (*UserAuth, error) {
 // 新注册用户的默认头像: 原来是 bing 的一张外链图, 换成本仓库 images/ 下的图片
 const DefaultAvatar = "https://raw.githubusercontent.com/szluyu99/gin-vue-blog/main/images/config/user_avatar.jpeg"
 
-// 注册新用户
+// 新注册用户默认关联的角色。
+//
+// 这里以前写死 role_id = 2, 而 2 在种子数据里是 guest —— 一个拥有后台所有
+// GET 权限的只读演示账号。等于任何人注册一下就能看后台的用户邮箱、登录日志、
+// 草稿和私密文章。现在单独建一个没有任何后台资源的 user 角色, 按名字查。
+const FrontUserRoleName = "user"
+
+// 注册新用户: 用户信息 + 账号 + 前台角色, 三步在一个事务里
 //
 // 三张表必须一起成功: 以前没有事务, 中途失败会留下孤儿 user_info,
 // 或者一个没有任何角色的用户(能登录, 但 PermissionCheck 查不到角色)。
@@ -436,8 +444,14 @@ func CreateNewUser(db *gorm.DB, username, password string) (*UserAuth, *UserInfo
 			return err
 		}
 
+		// 前台用户角色: 不能按固定 id 查 —— id 取决于建库顺序, 而且以前那个 id 是 guest
+		var role Role
+		if err := tx.Where("name = ?", FrontUserRoleName).First(&role).Error; err != nil {
+			return fmt.Errorf("前台用户角色 %q 不存在, 请先执行 generate-data: %w", FrontUserRoleName, err)
+		}
+
 		userRole.UserAuthId = userauth.ID
-		userRole.RoleId = 2 // 默认身份为游客
+		userRole.RoleId = role.ID
 		return tx.Create(userRole).Error
 	})
 	if err != nil {

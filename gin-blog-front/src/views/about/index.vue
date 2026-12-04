@@ -13,6 +13,7 @@ import { useAppStore } from '@/store'
 import { convertImgUrl } from '@/utils'
 import { addCopyButtons } from '@/utils/code-block'
 import { typesetMath } from '@/utils/mathjax'
+import { sanitizeHtml } from '@/utils/sanitize'
 import 'highlight.js/styles/a11y-dark.css'
 
 hljs.registerLanguage('go', go)
@@ -29,7 +30,7 @@ onMounted(async () => {
   try {
     const { data } = await api.about()
     // marked 解析 markdown 文本, 内容为空时不能直接丢给 marked
-    html.value = await marked.parse(data ?? '', { async: true })
+    html.value = sanitizeHtml(await marked.parse(data ?? '', { async: true }))
   }
   catch (err) {
     console.error(err)

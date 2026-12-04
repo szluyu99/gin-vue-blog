@@ -182,10 +182,11 @@ func GetRecommendList(db *gorm.DB, id, n int) (list []RecommendArticleVO, err er
 		Joins("JOIN article_tag t ON t.tag_id = t1.tag_id").
 		Where("article_id != ?", id)
 	// 根据 文章id列表 查出文章信息 (前 n 个)
+	// status = 1: 推荐文章会露出标题和封面, 草稿/私密文章不能出现在这里
 	result := db.Table("(?) t2", sub2).
 		Select("id, title, img, created_at").
 		Joins("JOIN article a ON t2.article_id = a.id").
-		Where("a.is_delete = 0").
+		Where("a.is_delete = 0 AND a.status = 1").
 		Order("is_top, id DESC").
 		Limit(n).
 		Find(&list)
@@ -194,7 +195,11 @@ func GetRecommendList(db *gorm.DB, id, n int) (list []RecommendArticleVO, err er
 
 // 查询上一篇文章 (id < 当前文章 id)
 func GetLastArticle(db *gorm.DB, id int) (val ArticlePaginationVO, err error) {
-	sub := db.Table("article").Select("max(id)").Where("id < ?", id)
+	// 子查询也要过滤: 只在外层过滤的话, 上一篇恰好是草稿时会取到草稿 id,
+	// 外层再筛掉, 结果整条链接消失(明明前面还有公开文章)
+	sub := db.Table("article").
+		Select("max(id)").
+		Where("id < ? AND is_delete = 0 AND status = 1", id)
 	result := db.Table("article").
 		Select("id, title, img").
 		Where("is_delete = 0 AND status = 1 AND id = (?)", sub).

@@ -248,13 +248,17 @@ jobs:
           curl -sf http://127.0.0.1/admin/ > /dev/null
 
       # generate-data 是权限数据的唯一来源, 这里锁住它的结果:
-      # admin 能改配置, guest 不能, 未登录也不能
+      # admin 能改配置; 新注册的前台用户既不能改配置, 也不能读后台数据; 未登录更不能
       - name: Permission invariants
         run: |
+          # release 模式启动时会把默认密码换成 bootstrap 生成的初始密码
+          admin_pwd=$(grep '^INITIAL_ADMIN_PASSWORD=' deploy/start/.env.secrets | cut -d= -f2)
+          echo "::add-mask::$admin_pwd"
+
           login() {
             curl -s -X POST http://127.0.0.1:8765/api/login \
               -H 'Content-Type: application/json' \
-              -d "{\"username\":\"$1\",\"password\":\"123456\"}"
+              -d "{\"username\":\"$1\",\"password\":\"$2\"}"
           }
           patch_config() {
             curl -s -X PATCH http://127.0.0.1:8765/api/config \
@@ -263,16 +267,33 @@ jobs:
               -d '{"blog_name":"gin-vue-blog"}'
           }
 
-          admin_token=$(login admin | python3 -c 'import json,sys; print(json.load(sys.stdin)["data"]["token"])')
-          guest_token=$(login guest | python3 -c 'import json,sys; print(json.load(sys.stdin)["data"]["token"])')
+          admin_token=$(login admin "$admin_pwd" | python3 -c 'import json,sys; print(json.load(sys.stdin)["data"]["token"])')
 
           admin_resp=$(patch_config "$admin_token")
           echo "admin: $admin_resp"
           echo "$admin_resp" | grep -q '"code":0'
 
-          guest_resp=$(patch_config "$guest_token")
+          # 注册一个普通用户, 它只该拿到前台角色
+          curl -s -X POST http://127.0.0.1:8765/api/register \
+            -H 'Content-Type: application/json' \
+            -d '{"email":"ci-user@example.com","password":"Ci-Passw0rd!"}' | grep -q '"code":0'
+
+          user_token=$(login ci-user@example.com 'Ci-Passw0rd!' | python3 -c 'import json,sys; print(json.load(sys.stdin)["data"]["token"])')
+
+          user_resp=$(patch_config "$user_token")
+          echo "registered user: $user_resp"
+          echo "$user_resp" | grep -q '"code":1206'
+
+          # 关键回归: 注册用户不能读后台数据(以前会被挂到 guest 角色, 拥有全部 GET 权限)
+          list_resp=$(curl -s http://127.0.0.1:8765/api/user/list \
+            -H "Authorization: Bearer $user_token")
+          echo "registered user reads user list: $list_resp"
+          echo "$list_resp" | grep -q '"code":1206'
+
+          # guest 是只读演示账号, release 模式不创建
+          guest_resp=$(login guest 123456)
           echo "guest: $guest_resp"
-          echo "$guest_resp" | grep -q '"code":1206'
+          echo "$guest_resp" | grep -qv '"code":0'
 
           # 没有 token 的请求必须被拦住 (资源表中登记的接口)
           anon_resp=$(curl -s -X PATCH http://127.0.0.1:8765/api/config \
@@ -284,9 +305,11 @@ jobs:
       - name: Seeding reconciles the resource table
         working-directory: deploy/start
         run: |
-          # 密码见 deploy/start/.env 的 MYSQL_ROOT_PASSWORD
+          # 数据库密码由 bootstrap.sh 生成在 .env 里
+          mysql_pwd=$(grep '^MYSQL_ROOT_PASSWORD=' .env | cut -d= -f2)
+          echo "::add-mask::$mysql_pwd"
           mysql() {
-            docker exec gvb-mysql mysql -uroot -p12345566 -N -B -e "$1" 2>/dev/null
+            docker exec gvb-mysql mysql -uroot -p"$mysql_pwd" -N -B -e "$1" 2>/dev/null
           }
           before=$(mysql "SELECT COUNT(*) FROM gvb.resource")
 
