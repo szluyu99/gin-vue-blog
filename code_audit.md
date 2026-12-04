@@ -897,3 +897,137 @@ P2（展示问题 / 潜在 / 清理）：
 - `api.deleteArticle(ids)` 收到的是 `JSON.stringify(array)` 字符串而 `softDeleteArticle`
   收到的是数组，两边不对称但都能用：`handle_article.go:159` 的 `ShouldBindJSON` 不看
   Content-Type，`"[1,2]"` 作为请求体也能正确解析成 `[]int`。
+
+## 第二轮全量体检（2026-12-05）
+
+这一轮不是靠读代码找线索，而是把项目真正跑起来：后端 8 个包测试、govulncheck、
+staticcheck、两个前端的 lint / vitest / build、依赖审计，再逐文件复查权限和数据流。
+下面只记新发现的问题，前面已经修过的不重复。
+
+### 安全
+
+**S9 任何注册用户都能读后台数据 — 已修复**
+
+`model/auth.go` 的 `CreateNewUser` 写死 `RoleId = 2`，而 2 在种子数据里是 `guest`。
+guest 拥有后台所有 GET 资源：任何人注册后登录，就能看用户邮箱与 IP、登录日志、
+操作日志（含请求体）、草稿与私密文章。
+已改为独立的 `user` 角色（不带任何资源与菜单），按名字查；旧库里挂在 guest 下的
+非 guest 账号在 `generate-data` 第一次建出 user 角色时自动迁移（`migrateRegistrantsToFrontRole`）。
+测试：`TestAuthRegisterWithoutEmail` 断言新用户只有 user 角色；
+`TestAuthRegisterWithoutFrontRole` 断言角色缺失时注册失败而不是写脏关联。
+
+**S10 默认账号与授权每次启动都会被补回来 — 已修复**
+
+`docker-entrypoint.sh` 每次启动都跑 `generate-data`，原来它会重建被删掉的 guest、
+并把 guest 的 GET 权限和菜单重新挂上，管理员在后台撤销也无效。
+现在用户只在空库时创建，guest 的接口/菜单授权只在初始化时挂一次；
+admin 角色仍然每次对账（新增接口升级后要能用）。
+
+**S11 示例数据自带 superadmin/superadmin — 已修复**
+
+`deploy/build/mysql/gvb.sql` 里有一个 `is_super = 1` 的 superadmin，密码与用户名相同，
+README 没提。已改成禁用、去掉超管标记、密码换成随机 bcrypt。
+另外 release 启动时 `internal/security.go` 会兜底：仍在用默认密码的管理员被重置成
+`INITIAL_ADMIN_PASSWORD`（bootstrap 生成），演示账号直接禁用。
+
+**S12 数据库端口暴露 + 密码写死在仓库 — 已修复**
+
+compose 把 MySQL/Redis 发布到 0.0.0.0，密码明文在 `deploy/start/.env` 里。
+现在两个端口只绑 `127.0.0.1`，`.env` 不再入库，由 `bootstrap.sh` 从 `.env.example` 生成并填随机密码。
+
+**S13 富文本无消毒 + 用户网站可填 javascript: — 已修复**
+
+文章正文、关于我、评论、搜索结果都走 `v-html`，marked 不过滤 HTML；个人网站字段
+不限协议，会被拼成 `<a href="javascript:...">`。前后台同源，前台一次 XSS 就能读走
+管理员 localStorage 里的 token。
+现在统一过 DOMPurify（`gin-blog-front/src/utils/sanitize.js`），链接只放行 http(s)，
+后端也校验（`utils.IsHTTPURL`）。评论链接只对安全地址渲染 `<a>`，并补 `rel`。
+测试：`sanitize.spec.js` 7 条、`TestIsHTTPURL`、`TestUserUpdateCurrent` 补一条 javascript: 用例。
+
+**S14 JWT 签发后无法撤销 — 已修复**
+
+改密码、退出登录、强制下线都不会让旧 token 失效，最多能再用 24 小时。
+`UserAuth.TokenVersion` + claims 里的 `tv` 版本号：中间件比对不上返回 1210。
+改密码/退出/强制下线都会 +1。测试：`TestJWTAuthRejectsRevokedToken`。
+
+**S15 写接口没有频率限制 — 已修复**
+
+注册、评论、留言、点赞、上传都可以无限刷。新增 `middleware.RateLimit`
+（Redis 固定窗口，Redis 出错时放行）：登录 20/分、注册 5/10 分、评论与留言 10/分、
+上传 30/分、点赞 60/分，均按 IP。测试：`ratelimit_test.go` 3 条。
+
+**S16 点赞的竞态与任意 ID — 已修复**
+
+先 `SIsMember` 再改，双击并发会重复 +1；不校验文章/评论是否存在，可以拿任意 ID
+把 Redis 和 `counter_snapshot` 撑大。改为用 `SRem`/`SAdd` 的返回值驱动计数，
+先校验目标存在且公开，减到负数时归零。测试：`TestFrontLikeOnlyPublicArticle`。
+
+**S17 数据库错误原文回传客户端 — 已修复**
+
+`ReturnError` 把 `err.Error()` 放进 `data`，SQL 错误会带表名/字段名。
+`ErrDbOp` 现在只返回通用文案，详细错误只进日志。
+
+**S18 Docker 里 assets 路径是错的 — 已修复**
+
+IP 库和邮件模板写死 `../assets`。容器 WORKDIR 是 `/gvb`，实际解析成 `/assets`，
+表现是 IP 归属全空、邮件模板解析失败，且不报错退出。
+新增 `utils.AssetsDir()`：环境变量 > 可执行文件同级目录 > 常见工作目录。
+
+### 功能 / 数据
+
+**F15 推荐文章、上一篇会露出草稿与私密文章 — 已修复**
+
+`GetRecommendList` 只过滤 `is_delete = 0`；`GetLastArticle` 的子查询没有过滤状态，
+上一篇恰好是草稿时整条链接消失。两处都补上 `status = 1`。
+测试：`TestHiddenArticlesNotInPublicNavigation`。
+
+**F16 article.user_id 写的是 user_info.id — 已修复**
+
+模型注释和关联都按 `user_auth.id`，保存/导入文章时却取 `auth.UserInfoId`。
+两个自增 ID 在全新库里刚好一致，导入过数据或回滚过的库里就会错位：
+作者显示成别人、评论通知发给别人。已改为 `auth.ID`，并在 `generate-data`
+里做一次幂等修复（只改「找不到 user_auth、但能通过 user_info 找到」的行）。
+测试：`TestReconcileArticleAuthorIds` 两条、`TestArticleImport` 同步改为断言 user_auth 主键。
+
+**F17 留言头像存成昵称 — 已修复**：`SaveMessage` 第二个参数传成了 nickname。
+
+**F18 操作日志写库失败会写两次响应 — 已修复**：响应已经发出后再 `ReturnError`
+会在 body 后追加一段 JSON，改为只记日志。
+
+**F19 上传文件名同一秒会覆盖 — 已修复**：文件名补了纳秒后缀。
+
+**F20 SQLite 并发写直接报错 — 已修复**：DSN 加 `busy_timeout(5000)` 与 `journal_mode(WAL)`。
+
+**F21 session 兜底不检查禁用 — 已修复**。
+
+**F22 panic 日志带 Authorization / Cookie — 已修复**：转储前脱敏。
+
+### 前端
+
+**FE8 后台请求层对断网/超时/5xx 没有任何提示 — 已修复**：补齐文案，413/502/504 单独说明。
+**FE9 1201 只跳登录页不清 token — 已修复**：路由守卫会把 `/login` 又弹回首页，用户卡死。
+现在 1201/1202/1203/1204/1207/1209/1210 统一 `forceOffline`。
+**FE10 前台退出登录接口失败时本地状态不清 — 已修复**：`try/finally`。
+**FE11 个人中心会把默认头像地址写进库 — 已修复**：表单取 `userInfo.avatar` 原始值。
+**FE12 分享元信息 — 已修复**：运行时写 description / og:* / twitter:card（`utils/meta.js`）。
+**FE13 `lang` 属性 — 已修复**：两个入口都改为 `zh-CN`。
+
+### 运维
+
+- Go 标准库漏洞（govulncheck 40 条，均为 1.26.0 标准库，1.26.1 已修复）→ Dockerfile 的
+  `golang:1.26-alpine` 会取最新补丁版；本地开发按需升级 toolchain。
+- 基础镜像 alpine 3.19 / nginx 1.24 均已 EOL → alpine 3.25、nginx 1.30.8。
+- 新增 `/api/healthz`（ping 数据库）与两个镜像的 HEALTHCHECK。
+- nginx 的 `X-Forwarded-Proto` 原来写的是 `$remote_addr`，改为 `$scheme`；
+  补 `X-Content-Type-Options` / `X-Frame-Options` / `Referrer-Policy`。
+
+### 明确暂缓（附理由）
+
+- **前后台拆到不同域名**：彻底解决同源 XSS 的连带影响。需要改部署拓扑和登录态存储，
+  不是改几行代码的事；当前先用消毒 + 安全响应头缓解，CSP 留到内联主题脚本改造之后。
+- **后端加 service 层 / 统一 user_info 与 user_auth 的 ID 空间**：是架构级重构，
+  F16 已经把实际出问题的地方修掉，剩下的属于长期整理。
+- **容器以非 root 运行**：上传目录是 bind mount，由 Docker 以 root 创建，
+  非 root 进程会写不进去；要先改卷策略，单独一轮做。
+- **版本化数据库迁移（goose/atlas）**：现在依赖 AutoMigrate + generate-data 对账，
+  对这个规模够用；换 MySQL 之外的结构变更再引入。

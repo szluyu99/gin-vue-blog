@@ -378,3 +378,23 @@ func ImportArticle(db *gorm.DB, userId int, title, content, img string) (*Articl
 	result := db.Create(&article)
 	return &article, result.Error
 }
+
+/*
+历史数据修复: article.user_id 曾经写入的是 user_info.id
+
+Article.UserId 按模型定义关联 user_auth.id(后台权限、通知接收人都按这个 ID 走),
+但保存文章时取过一次 auth.UserInfoId。两个自增 ID 在全新库里恰好一致,
+在导入过数据或回滚过的库里就会错位: 文章作者显示成别人、评论通知发给别人。
+
+只改「找不到对应账号、但能通过 user_info 找到」的行, 可以重复执行。
+返回改写的行数。
+*/
+func ReconcileArticleAuthorIds(db *gorm.DB) (int64, error) {
+	result := db.Exec(`
+		UPDATE article SET user_id = (
+			SELECT ua.id FROM user_auth ua WHERE ua.user_info_id = article.user_id
+		)
+		WHERE user_id NOT IN (SELECT id FROM user_auth)
+		  AND EXISTS (SELECT 1 FROM user_auth ua WHERE ua.user_info_id = article.user_id)`)
+	return result.RowsAffected, result.Error
+}

@@ -108,7 +108,7 @@ func (*Article) SaveOrUpdate(c *gin.Context) {
 		Status:      req.Status,
 		OriginalUrl: req.OriginalUrl,
 		IsTop:       req.IsTop,
-		UserId:      auth.UserInfoId,
+		UserId:      auth.ID,
 	}
 
 	err := model.SaveOrUpdateArticle(db, &article, req.CategoryName, req.TagNames)
@@ -410,7 +410,7 @@ func (*Article) Import(c *gin.Context) {
 
 	defaultImg := model.GetConfig(db, g.CONFIG_ARTICLE_COVER)
 	// 用 UserInfoId 而不是 auth.ID: Article.UserId 指向 user_info, 与新建文章的逻辑保持一致
-	article, err := model.ImportArticle(db, auth.UserInfoId, title, content, defaultImg)
+	article, err := model.ImportArticle(db, auth.ID, title, content, defaultImg)
 	if err != nil {
 		ReturnError(c, g.ErrDbOp, err)
 		return

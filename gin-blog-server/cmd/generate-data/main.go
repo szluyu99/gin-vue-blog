@@ -80,6 +80,13 @@ func generateDefaultAuths(db *gorm.DB, release bool) {
 	generateDefaultRolesAndUsers(db, release, firstInit)
 	generateDefaultResources(db, firstInit)
 	generateDefaultMenus(db, firstInit)
+
+	// 老库里 article.user_id 可能存的是 user_info.id, 顺手修一下
+	if n, err := model.ReconcileArticleAuthorIds(db); err != nil {
+		slog.Error("修复文章作者 ID 失败" + err.Error())
+	} else if n > 0 {
+		slog.Info(fmt.Sprintf("修复了 %d 篇文章的作者 ID (user_info.id -> user_auth.id)", n))
+	}
 }
 
 // 用户表为空才算第一次初始化。不能用角色表判断: 角色在每次启动时都会对账。

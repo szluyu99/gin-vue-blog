@@ -257,3 +257,30 @@ ReturnSuccess(c, list)
 - 评论定位改成后端算页码：当前评论量下前端逐页找足够用
 
 **本地环境要点**：`./dev.sh` 一键起 Redis + 后端 + 前台 + 后台（日志在 `.dev/log/`）；连 github 要先 `export https_proxy=http://agent.baidu.com:8891`；docker daemon 在容器外，改不了它的代理配置。
+
+## 2026-12 第二轮：安全与工程化
+
+这一轮从一次完整体检开始（测试、漏洞扫描、依赖审计、前后端逐文件复查），
+问题清单见 `code_audit.md` 的「第二轮全量体检」。做完的：
+
+- 权限模型：注册用户独立 `user` 角色，不再继承 guest 的后台只读权限；旧数据自动迁移
+- 默认口令：空库随机初始密码；release 启动时重置/禁用示例账号；MySQL 示例数据去掉可用的 superadmin
+- JWT 可撤销（token_version）、写接口按 IP 限流、点赞竞态与 ID 校验
+- 富文本统一 DOMPurify，用户网站只允许 http(s)
+- 部署：数据库端口只绑本机、密码随机生成且不入库、健康检查、基础镜像升级
+- 分享元信息（description / og:*）、后台请求错误提示、退出登录状态清理
+- 数据修复：article.user_id 的 ID 空间、草稿出现在推荐/上一篇、留言头像
+
+**下一轮候选（按推荐顺序）**：
+
+1. **依赖与发布**：合并 dependabot 的 action / vitest 升级；Go 补丁版跟进；
+   打第一个 `v1.0.0` tag 并写 CHANGELOG。issue 区反复有人问「怎么一键跑起来」，
+   发版对这个项目的传播最直接
+2. **前后台分域 + CSP**：把后台放到独立域名（或子域），token 改 HttpOnly cookie；
+   先把前台首屏的主题内联脚本改成外链，才能上严格的 script-src
+3. **浏览器冒烟测试进 CI**：Playwright 起 mock 构建，至少覆盖首页、文章详情、
+   后台登录三条路径。移动端 0×0 按钮那种问题单测抓不到
+4. **sitemap / RSS**：博客能被搜索引擎收录的基础；纯前端可预生成 sitemap.xml
+
+**仍然不做**：相册（存储与缩略图成本高于收益）、ElasticSearch、SSR/SSG、
+微服务、国际化（理由见上文各节）。
