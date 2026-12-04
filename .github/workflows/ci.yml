@@ -180,14 +180,16 @@ jobs:
 
       - name: Smoke test server image
         run: |
-          docker run -d --name gvb-redis redis:7.0-alpine
-          redis_ip=$(docker inspect -f '{{.NetworkSettings.IPAddress}}' gvb-redis)
+          # 放进同一个用户自定义网络, 直接按容器名连 Redis: 新版 Docker 上
+          # 默认 bridge 的 NetworkSettings.IPAddress 可能为空, inspect 取 IP 会失败
+          docker network create gvb-ci
+          docker run -d --name gvb-redis --network gvb-ci redis:7.0-alpine
           # 用 sqlite 起, 不依赖 MySQL 容器
           # config.docker.yml 是 release 模式, 必须注入签名密钥, 否则启动就被拒绝 (S1)
-          docker run -d --name gvb-server -p 8765:8765 \
+          docker run -d --name gvb-server --network gvb-ci -p 8765:8765 \
             -e SERVER_DBTYPE=sqlite -e SQLITE_DSN=/tmp/gvb-ci.db \
             -e JWT_SECRET=ci-only-jwt-secret -e SESSION_SALT=ci-only-session-salt \
-            -e REDIS_ADDR="$redis_ip:6379" gvb-server:ci
+            -e REDIS_ADDR=gvb-redis:6379 gvb-server:ci
           for i in $(seq 15); do
             curl -sf http://127.0.0.1:8765/api/config > /dev/null && break
             sleep 1
