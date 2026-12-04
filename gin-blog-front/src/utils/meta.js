@@ -49,9 +49,9 @@ function absoluteUrl(url) {
 }
 
 /**
- * @param {{title?: string, description?: string, image?: string, type?: string}} meta
+ * @param {{title?: string, description?: string, image?: string, type?: string, keywords?: string}} meta
  */
-export function setPageMeta({ title, description, image, type = 'website' } = {}) {
+export function setPageMeta({ title, description, image, type = 'website', keywords = '' } = {}) {
   if (title) {
     document.title = title
   }
@@ -60,12 +60,15 @@ export function setPageMeta({ title, description, image, type = 'website' } = {}
   const cover = absoluteUrl(image)
 
   upsertMeta('name', 'description', description)
+  upsertMeta('name', 'keywords', keywords)
   upsertMeta('property', 'og:title', title)
   upsertMeta('property', 'og:description', description)
   upsertMeta('property', 'og:url', url)
   upsertMeta('property', 'og:type', type)
   upsertMeta('property', 'og:image', cover)
   upsertMeta('name', 'twitter:card', cover ? 'summary_large_image' : 'summary')
+  upsertMeta('name', 'twitter:title', title)
+  upsertMeta('name', 'twitter:description', description)
   // 规范化链接: 去掉查询串和 hash, 避免 ?from=xxx 这类参数被当成不同页面收录
   upsertLink('canonical', window.location.origin + window.location.pathname)
 }

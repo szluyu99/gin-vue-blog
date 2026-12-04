@@ -126,13 +126,18 @@ func (*SEO) RSS(c *gin.Context) {
 	writeXMLTag(&b, "lastBuildDate", time.Now().Format(time.RFC1123Z))
 	for _, article := range articles {
 		link := base + "/article/" + strconv.Itoa(article.ID)
+		desc := article.Desc
+		if desc == "" {
+			// 有些文章没填摘要, 空 description 会让某些阅读器显示成空白卡片
+			desc = article.Title
+		}
 		b.WriteString("<item>\n")
 		writeXMLTag(&b, "title", article.Title)
 		writeXMLTag(&b, "link", link)
 		b.WriteString("<guid isPermaLink=\"true\">")
 		b.WriteString(html.EscapeString(link))
 		b.WriteString("</guid>\n")
-		writeXMLTag(&b, "description", article.Desc)
+		writeXMLTag(&b, "description", desc)
 		writeXMLTag(&b, "pubDate", article.CreatedAt.Format(time.RFC1123Z))
 		b.WriteString("</item>\n")
 	}

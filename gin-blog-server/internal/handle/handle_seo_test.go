@@ -58,6 +58,8 @@ func TestSEORSS(t *testing.T) {
 	env := newTestEnv(t)
 	env.engine.GET("/rss.xml", (&SEO{}).RSS)
 	seedSEOArticles(t, env)
+	// 没填摘要时回退到标题, 避免阅读器里出现空白卡片
+	assert.Nil(t, env.db.Create(&model.Article{Title: "没有摘要的文章", Status: model.STATUS_PUBLIC}).Error)
 
 	w := seoRequest(t, env, "/rss.xml")
 	assert.Equal(t, http.StatusOK, w.Code)
@@ -67,6 +69,7 @@ func TestSEORSS(t *testing.T) {
 	assert.Contains(t, body, "<title>我的博客</title>")
 	assert.Contains(t, body, "记录 &lt;思考&gt;")
 	assert.Contains(t, body, "<link>https://blog.example.com/article/")
+	assert.Contains(t, body, "<description>没有摘要的文章</description>")
 	assert.NotContains(t, body, "草稿")
 	assert.NotContains(t, body, "<script>")
 }

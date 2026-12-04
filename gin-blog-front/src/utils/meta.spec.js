@@ -11,24 +11,28 @@ describe('setPageMeta', () => {
   })
 
   it('设置标题、描述与 og 标签', () => {
-    setPageMeta({ title: '文章标题', description: '文章简介', image: 'https://cdn.example.com/a.png' })
+    setPageMeta({ title: '文章标题', description: '文章简介', image: 'https://cdn.example.com/a.png', keywords: 'Go,Vue' })
 
     expect(document.title).toBe('文章标题')
     expect(metaContent('name', 'description')).toBe('文章简介')
+    expect(metaContent('name', 'keywords')).toBe('Go,Vue')
     expect(metaContent('property', 'og:title')).toBe('文章标题')
     expect(metaContent('property', 'og:description')).toBe('文章简介')
     expect(metaContent('property', 'og:image')).toBe('https://cdn.example.com/a.png')
     expect(metaContent('name', 'twitter:card')).toBe('summary_large_image')
+    expect(metaContent('name', 'twitter:title')).toBe('文章标题')
+    expect(metaContent('name', 'twitter:description')).toBe('文章简介')
     expect(document.head.querySelector('link[rel="canonical"]')?.getAttribute('href'))
       .toBe(window.location.origin + window.location.pathname)
   })
 
   it('没有描述/封面时移除对应标签, 不残留上一页的内容', () => {
-    setPageMeta({ title: '文章标题', description: '文章简介', image: 'https://cdn.example.com/a.png' })
+    setPageMeta({ title: '文章标题', description: '文章简介', image: 'https://cdn.example.com/a.png', keywords: 'Go' })
     setPageMeta({ title: '首页' })
 
     expect(document.title).toBe('首页')
     expect(metaContent('name', 'description')).toBeUndefined()
+    expect(metaContent('name', 'keywords')).toBeUndefined()
     expect(metaContent('property', 'og:image')).toBeUndefined()
     expect(metaContent('name', 'twitter:card')).toBe('summary')
   })

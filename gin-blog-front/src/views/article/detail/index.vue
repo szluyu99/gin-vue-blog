@@ -85,6 +85,8 @@ onMounted(async () => {
       description: resp.data.desc || '',
       image: resp.data.img || '',
       type: 'article',
+      // 标签名做关键词, 比分类更能描述文章内容
+      keywords: (resp.data.tags ?? []).map(tag => tag.name).filter(Boolean).join(','),
     })
     await nextTick()
     // highlight.js 代码高亮
