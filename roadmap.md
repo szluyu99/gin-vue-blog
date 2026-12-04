@@ -271,14 +271,16 @@ ReturnSuccess(c, list)
 - 数据修复：article.user_id 的 ID 空间、草稿出现在推荐/上一篇、留言头像
 - 站点级输出：sitemap.xml / rss.xml / robots.txt，文章页运行时有 description 与 og 标签
 - 浏览器冒烟测试：Playwright 在 deploy job 里跑首页、移动端顶栏、后台登录、站点级输出
+- CSP：主题脚本外置，nginx 下发严格的 `script-src 'self'`，冒烟测试同时收 CSP 违规
 
 **下一轮候选（按推荐顺序）**：
 
 1. **依赖与发布**：合并 dependabot 的 action / vitest 升级；Go 补丁版跟进；
    打第一个 `v1.0.0` tag 并写 CHANGELOG。issue 区反复有人问「怎么一键跑起来」，
    发版对这个项目的传播最直接
-2. **前后台分域 + CSP**：把后台放到独立域名（或子域），token 改 HttpOnly cookie；
-   先把前台首屏的主题内联脚本改成外链，才能上严格的 script-src
+2. **前后台分域 + 登录态**：把后台放到独立域名（或子域），token 改 HttpOnly cookie。
+   2026-12-05 已先把首屏主题脚本外置成 `/js/theme.js`，nginx 启用了严格
+   `script-src 'self'` 的 CSP（冒烟测试会收集 CSP 违规）；剩下的是拓扑改造
 3. ~~浏览器冒烟测试进 CI~~ —— 2026-12-05 已完成：`e2e/` 用 Playwright 对着
    compose 起好的整站跑首页 → 文章详情、移动端顶栏按钮、后台登录、站点级输出，
    由 deploy job 执行。移动端 0×0 按钮那种问题单测抓不到

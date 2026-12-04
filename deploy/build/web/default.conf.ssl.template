@@ -22,11 +22,12 @@ server {
 
     root /usr/share/nginx/html;
 
-    # 基础安全响应头。没有加 CSP: 前台首屏有一段内联的主题初始化脚本,
-    # 严格的 script-src 会把它挡掉, 而 XSS 的主要入口(文章/评论)已经在渲染前消毒。
+    # 基础安全响应头
     add_header X-Content-Type-Options nosniff always;
     add_header X-Frame-Options SAMEORIGIN always;
     add_header Referrer-Policy strict-origin-when-cross-origin always;
+    # CSP 说明见 default.conf.template (两份必须保持一致)
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data: https://cdn.jsdelivr.net; connect-src 'self' https://v1.hitokoto.cn https://api.iconify.design; media-src 'self' https:; frame-src 'self' https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'" always;
 
     ######### 反向代理 start ########
     location /api {

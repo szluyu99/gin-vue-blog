@@ -4,7 +4,20 @@ const adminBaseURL = process.env.ADMIN_BASE_URL || '/admin/'
 const adminUser = process.env.ADMIN_USER || 'admin'
 const adminPassword = process.env.ADMIN_PASSWORD || '123456'
 
+// 严格的 script-src 上线后, 内联脚本或没放行的第三方资源会在控制台报 CSP 违规。
+// 冒烟测试顺带守住这条: 以后谁往 index.html 塞一段内联脚本会直接红。
+function watchCsp(page) {
+  const violations = []
+  page.on('console', (msg) => {
+    if (msg.type() === 'error' && /Content Security Policy/i.test(msg.text())) {
+      violations.push(msg.text())
+    }
+  })
+  return violations
+}
+
 test('首页加载文章列表, 点进详情能看到正文', async ({ page }) => {
+  const csp = watchCsp(page)
   await page.goto('/')
 
   // 首页的卡片是异步拉的, 等到第一个文章链接出现
@@ -21,6 +34,7 @@ test('首页加载文章列表, 点进详情能看到正文', async ({ page }) =
   const content = page.locator('main .prose').first()
   await expect(content).toBeVisible()
   expect((await content.innerText()).trim().length).toBeGreaterThan(0)
+  expect(csp, csp.join('\n')).toEqual([])
 })
 
 // 移动端顶栏的 0×0 按钮: 单测和 build 都发现不了, 只有真实布局能抓到。
@@ -29,6 +43,7 @@ test.describe('移动端', () => {
   test.use({ viewport: { width: 390, height: 844 } })
 
   test('顶栏菜单按钮可见且能打开侧边栏', async ({ page }) => {
+    const csp = watchCsp(page)
     await page.goto('/')
 
     const menuButton = page.locator('button:has([class*="i-ic:sharp-menu"])')
@@ -41,10 +56,12 @@ test.describe('移动端', () => {
     await menuButton.click()
     // 侧边栏里的归档入口可见, 说明抽屉确实打开了
     await expect(page.locator('a[href="/archives"]:visible').first()).toBeVisible()
+    expect(csp, csp.join('\n')).toEqual([])
   })
 })
 
 test('后台登录后进入仪表盘', async ({ page }) => {
+  const csp = watchCsp(page)
   await page.goto(adminBaseURL)
   await expect(page).toHaveURL(/\/login/)
 
@@ -55,6 +72,7 @@ test('后台登录后进入仪表盘', async ({ page }) => {
   await expect(page).not.toHaveURL(/\/login/, { timeout: 15_000 })
   // 仪表盘上的固定模块, 比断言某个接口返回更能说明页面真的渲染了
   await expect(page.getByText('访问趋势')).toBeVisible()
+  expect(csp, csp.join('\n')).toEqual([])
 })
 
 test('sitemap / RSS / robots.txt 可访问', async ({ request }) => {

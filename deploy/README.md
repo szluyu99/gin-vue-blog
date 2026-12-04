@@ -111,6 +111,8 @@ cd deploy
 
 如果是线上部署，建议修改 start 中 .env 配置文件中的重要参数（数据库密码等）
 
+> 有独立域名时建议在 `.env` 里设置 `SITE_URL=https://你的域名`，`/sitemap.xml` 和 `/rss.xml` 里的链接会用这个地址。不设置也能用，会按请求的 `X-Forwarded-Proto` + `Host` 推断。
+
 ## 修改源码后，进行运行
 
 修改 gin-blog-server 后端源码，不需要额外做什么，因为后端构建镜像时直接依赖 gin-blog-server 中的 Dockerfile

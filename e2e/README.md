@@ -8,6 +8,9 @@
 3. 后台用初始管理员账号登录后能进仪表盘
 4. `/sitemap.xml`、`/rss.xml`、`/robots.txt` 能返回预期内容（顺带验证 nginx 转发）
 
+页面用例还会收集控制台里的 CSP 违规：`script-src` 设为 `'self'` 之后，谁再往
+`index.html` 里塞内联脚本、或者第三方资源没加进白名单，这里会直接失败。
+
 CI 里由 `deploy` job 执行，测试失败会上传 `playwright-report/`。
 
 ## 本地运行

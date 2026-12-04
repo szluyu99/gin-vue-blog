@@ -71,6 +71,8 @@ services:
       - TZ=Asia/Shanghai
       # SERVER
       - SERVER_PORT=:${SERVER_PORT} # 服务端口
+      # SEO: 留空时按请求 Host 推断, 显式配置能让 sitemap/RSS 里的域名固定下来
+      - SITE_URL=${SITE_URL:-}
       # MySQL
       - MYSQL_HOST=${MYSQL_HOST}
       - MYSQL_PORT=3306

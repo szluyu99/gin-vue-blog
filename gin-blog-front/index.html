@@ -18,16 +18,9 @@
   <!-- mathjax 配置: 真正的 MathJax 由 utils/mathjax.js 在正文含公式时才动态加载 -->
   <script src="/js/mathjax.js"></script>
 
-  <!-- 主题要在首屏渲染前定好, 否则深色模式下会先闪一下白底 -->
-  <script>
-    (function () {
-      try {
-        var saved = localStorage.getItem('blog-theme')
-        var dark = saved ? saved === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches
-        document.documentElement.classList.toggle('dark', dark)
-      } catch (e) { /* localStorage 被禁用时保持默认浅色 */ }
-    })()
-  </script>
+  <!-- 主题要在首屏渲染前定好, 否则深色模式下会先闪一下白底。
+       放外部文件是为了能用严格的 script-src CSP, 内联脚本会被挡掉 -->
+  <script src="/js/theme.js"></script>
 </head>
 
 

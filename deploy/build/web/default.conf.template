@@ -3,11 +3,16 @@ server {
     server_name ${SERVER_NAME};
     root /usr/share/nginx/html;
 
-    # 基础安全响应头。没有加 CSP: 前台首屏有一段内联的主题初始化脚本,
-    # 严格的 script-src 会把它挡掉, 而 XSS 的主要入口(文章/评论)已经在渲染前消毒。
+    # 基础安全响应头
     add_header X-Content-Type-Options nosniff always;
     add_header X-Frame-Options SAMEORIGIN always;
     add_header Referrer-Policy strict-origin-when-cross-origin always;
+    # CSP: 首屏主题脚本已外置成 /js/theme.js, 内联脚本一律不放行。
+    # script-src 的 jsdelivr 是 MathJax; connect-src 的 hitokoto 是首页一句话,
+    # api.iconify.design 是后台菜单图标(图标名存在数据库里, 运行时要在线取);
+    # 图片来自用户配置的图床, 只能放开 https:。
+    # style-src 需要 unsafe-inline: Vue 的 :style 绑定和 Naive UI 都是内联样式。
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data: https://cdn.jsdelivr.net; connect-src 'self' https://v1.hitokoto.cn https://api.iconify.design; media-src 'self' https:; frame-src 'self' https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'" always;
 
     ######### 反向代理 start ########
     location /api {
