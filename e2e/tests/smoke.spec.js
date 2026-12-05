@@ -114,6 +114,23 @@ test('登录下发 HttpOnly cookie, 且能直接用这个 cookie 鉴权', async 
   expect((await me.json()).code).toBe(0)
 })
 
+test('点赞只接受 POST, GET 不再能改状态', async ({ request }) => {
+  const login = await request.post('/api/login', {
+    data: { username: adminUser, password: adminPassword },
+  })
+  expect((await login.json()).code).toBe(0)
+
+  // 点一下再点一下, 恢复原状; 都走 POST + cookie
+  const like = await request.post('/api/front/article/like/1')
+  expect((await like.json()).code).toBe(0)
+  const unlike = await request.post('/api/front/article/like/1')
+  expect((await unlike.json()).code).toBe(0)
+
+  // 状态变更接口不再注册 GET, 跨站图片/链接没法顺带触发
+  const viaGet = await request.get('/api/front/article/like/1')
+  expect(viaGet.status()).toBe(404)
+})
+
 test('首页响应带严格 CSP', async ({ request }) => {
   // dev server 没有 nginx, 这条只在 compose 起来的环境里跑
   test.skip(!process.env.CI, '只在 nginx 环境校验')
