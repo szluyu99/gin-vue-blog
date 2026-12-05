@@ -7,6 +7,7 @@ import api from '@/api'
 import BannerPage from '@/components/BannerPage.vue'
 import UPagination from '@/components/ui/UPagination.vue'
 import { convertImgUrl, stripMarkdown } from '@/utils'
+import { setPageMeta } from '@/utils/meta'
 
 const route = useRoute()
 
@@ -56,7 +57,34 @@ async function getArticles() {
   }
 }
 
+// 直接打开 /categories/:id 或 /tags/:id 时不带 ?name=, 从列表接口补名称
+async function resolveName() {
+  if (name.value || (!route.params.categoryId && !route.params.tagId)) {
+    return
+  }
+  const id = route.params.categoryId ?? route.params.tagId
+  try {
+    const resp = route.params.categoryId ? await api.getCategorys() : await api.getTags()
+    name.value = (resp.data ?? []).find(e => String(e.id) === String(id))?.name ?? ''
+  }
+  catch (err) {
+    console.error(err)
+  }
+}
+
+// 标题/描述跟着分类或标签名走, 分享和搜索结果里不会出现「分类 - undefined」
+watch(name, (val) => {
+  if (!val) {
+    return
+  }
+  setPageMeta({
+    title: `${route.meta?.title} - ${val}`,
+    description: `${val} 相关的文章`,
+  })
+}, { immediate: true })
+
 onMounted(() => {
+  resolveName()
   getArticles()
 })
 </script>
