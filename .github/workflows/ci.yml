@@ -505,6 +505,15 @@ jobs:
           tar -tzf "$archive" > /tmp/gvb-backup-list.txt
           grep -q 'db/gvb.db' /tmp/gvb-backup-list.txt
 
+          # 保留策略: 造 3 份旧备份, KEEP_BACKUPS=2 备份一次后应该只剩 2 份
+          keep_dir=/tmp/gvb-backup-keep
+          mkdir -p "$keep_dir"
+          for ts in 20200101-000000 20200102-000000 20200103-000000; do
+            touch -d '2020-01-01' "$keep_dir/gvb-backup-$ts.tar.gz"
+          done
+          KEEP_BACKUPS=2 ./backup.sh "$keep_dir" > /tmp/gvb-keep.log
+          [ "$(ls -1 "$keep_dir"/gvb-backup-*.tar.gz | wc -l)" -eq 2 ]
+
           patch '{"blog_name":"after-backup"}' | grep -q '"code":0'
           ./restore.sh "$archive" -y
 
