@@ -1,14 +1,13 @@
-# 二次开发指南
+# MySQL 初始化数据
 
-mysql 镜像的主要作用是 **初始化数据库中数据**，核心在于 `gvb.sql` 文件
+不再单独构建 mysql 镜像，`docker-compose.mysql.yml` 直接用官方 `mysql:8.0`，
+把这两个文件挂进容器：
 
-这是启动 mysql 容器后会自动执行的 sql 文件
+- `gvb.sql` → `/docker-entrypoint-initdb.d/01-gvb.sql`，数据目录为空时自动执行
+- `mysql.cnf` → `/etc/mysql/conf.d/gvb.cnf`，统一字符集
 
-如需更改数据库初始数据，修改 `gvb.sql` 文件
-
-> 如果已经运行过一次，需要删除原本的数据文件 `start/gvb` 目录（注意数据备份）
-
-然后重新一键运行脚本 `./bootstrap.sh`
+如需更改数据库初始数据，修改 `gvb.sql`。注意它只在首次初始化（数据目录为空）时执行，
+已经跑过一次的部署不会重复导入；需要重来时先备份，再清空 `start/gvb/data/mysql`。
 
 ## 注意：权限数据不在这里
 

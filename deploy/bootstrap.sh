@@ -1,18 +1,47 @@
 #!/bin/bash
 
-# 用 = 而不是 ==: == 是 bash 扩展, 用 sh(dash) 执行时会报错并被当成 false,
-# 导致 `sh bootstrap.sh dev` 静默走到生产分支
-if [ "$1" = "dev" ]; then
+# 用法:
+#   ./bootstrap.sh            # MySQL 四容器 + 源码构建 (默认, 与旧版一致)
+#   ./bootstrap.sh lite       # SQLite 三容器 + 源码构建
+#   ./bootstrap.sh pull       # MySQL 四容器 + 直接拉 GHCR 预构建镜像
+#   ./bootstrap.sh lite pull  # SQLite 三容器 + 拉 GHCR 镜像
+#   ./bootstrap.sh dev        # MySQL 四容器 + 本机 pnpm 打包前端
+#
+# 第一次运行会生成 start/.env (数据库密码) 和 start/.env.secrets (签名密钥/初始管理员密码)。
+
+DEPLOY_MODE=mysql   # mysql | lite
+BUILD_MODE=build    # build | pull
+LOCAL_BUILD=0
+
+for arg in "$@"; do
+  case "$arg" in
+    lite) DEPLOY_MODE=lite ;;
+    pull) BUILD_MODE=pull ;;
+    dev) LOCAL_BUILD=1 ;;
+    -h|--help)
+      sed -n '3,11p' "$0"
+      exit 0
+      ;;
+    *)
+      echo "未知参数: $arg (可用: lite / pull / dev)" >&2
+      exit 1
+      ;;
+  esac
+done
+
+if [ "$LOCAL_BUILD" = "1" ] && [ "$BUILD_MODE" = "pull" ]; then
+  echo "dev 和 pull 不能同时使用" >&2
+  exit 1
+fi
+
+if [ "$LOCAL_BUILD" = "1" ]; then
   # 开发环境, 使用本机的 pnpm 环境打包 (相对于 start/Dockerfile 的路径)
   export WEB_BUILD_CONTEXT="../build/web"
   ./build_web.sh
 else
-  # 生产环境, 使用 docker 容器的 node 打包
+  # 源码构建, 用 docker 里的 node 打包
   export WEB_BUILD_CONTEXT="../.."
 fi
-
-# 清理旧容器
-./clean_docker.sh
 
 gen_secret() {
   if command -v openssl > /dev/null 2>&1; then
@@ -68,11 +97,26 @@ for cert_file in start/server.crt start/server.key; do
   fi
 done
 
-# 启动新容器
 cd start
 # 新版 Docker 的 compose 是插件形式(docker compose), 老版本是独立命令(docker-compose)
 if docker compose version > /dev/null 2>&1; then
-  docker compose up -d --build
+  COMPOSE="docker compose"
 else
-  docker-compose up -d --build
+  COMPOSE="docker-compose"
+fi
+
+COMPOSE_FILES="-f docker-compose.yml"
+if [ "$DEPLOY_MODE" = "mysql" ]; then
+  COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.mysql.yml"
+fi
+
+# 不再先 stop/rm 所有容器: compose up 会只重建配置或镜像有变化的服务,
+# 手动先停一遍等于多一次没必要的停机。
+if [ "$BUILD_MODE" = "pull" ]; then
+  echo "拉取 GHCR 预构建镜像并启动 ($DEPLOY_MODE 模式)"
+  $COMPOSE $COMPOSE_FILES pull
+  $COMPOSE $COMPOSE_FILES up -d --no-build
+else
+  echo "从源码构建并启动 ($DEPLOY_MODE 模式)"
+  $COMPOSE $COMPOSE_FILES up -d --build
 fi

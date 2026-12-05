@@ -3,6 +3,8 @@ name: CI
 on:
   push:
     branches: [main]
+    # 打 v* tag 时也跑一遍并发布对应版本镜像, 方便部署时固定版本/回滚
+    tags: ['v*']
     # 纯文档改动不值得跑一遍完整 CI
     paths-ignore:
       - '**.md'
@@ -217,11 +219,11 @@ jobs:
           docker logs gvb-server
           curl -sf http://127.0.0.1:8765/api/config > /dev/null
 
-      # 发布只在 main 有新提交时做:
+      # 发布只在 main 有新提交或打 v* tag 时做:
       # PR(尤其是 fork 来的)拿不到 packages 写权限, 不加这个条件 PR 一律红。
       # 而且冒烟测试通过之后才推 —— 反过来的话, 测失败时坏镜像已经在仓库里了
       - name: Log in to GHCR
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
@@ -229,24 +231,31 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Push images to GHCR
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
         run: |
           # 镜像名必须全小写, 仓库 owner 带大写字母时 docker push 会直接拒绝
           owner=$(echo "${{ github.repository_owner }}" | tr 'A-Z' 'a-z')
-          sha=$(echo "${{ github.sha }}" | cut -c1-7)
-          # 两个 tag: latest 给部署用, main-<sha> 用于回滚到具体某次提交
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            # v1.0.1 -> v1.0.1, 1.0.1, latest
+            tags="${GITHUB_REF_NAME} ${GITHUB_REF_NAME#v} latest"
+          else
+            # 两个 tag: latest 给部署用, main-<sha> 用于回滚到具体某次提交
+            tags="latest main-$(echo "$GITHUB_SHA" | cut -c1-7)"
+          fi
           for name in web server; do
             src="gvb-$name:ci"
             dst="ghcr.io/$owner/gvb-$name"
-            docker tag "$src" "$dst:latest"
-            docker tag "$src" "$dst:main-$sha"
-            docker push "$dst:latest"
-            docker push "$dst:main-$sha"
+            for tag in $tags; do
+              docker tag "$src" "$dst:$tag"
+              docker push "$dst:$tag"
+            done
           done
 
   # 一键部署的端到端验证: 起完整的 compose 栈, 校验权限种子数据的不变式
+  # tag 只是给已经测过的 main 提交打版本号, 不再重复跑部署测试
   deploy:
     name: Deploy (compose)
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -395,6 +404,47 @@ jobs:
           name: playwright-report
           path: e2e/playwright-report
           retention-days: 7
+
+      - name: Dump logs
+        if: failure()
+        working-directory: deploy/start
+        run: docker compose logs --tail 200
+
+      - name: Tear down
+        if: always()
+        working-directory: deploy/start
+        run: docker compose down -v
+
+  # 三容器模式 (SQLite) 也要真起一遍: 不能只靠 MySQL 那条路径验证
+  deploy-lite:
+    name: Deploy (compose lite)
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Bring up the lite stack
+        working-directory: deploy
+        run: sh bootstrap.sh lite
+
+      - name: Wait for backend
+        run: |
+          for i in $(seq 60); do
+            curl -sf http://127.0.0.1:8765/api/config > /dev/null && break
+            sleep 2
+          done
+          curl -sf http://127.0.0.1:8765/api/config > /dev/null
+
+      - name: Web is served
+        run: |
+          curl -sf http://127.0.0.1/ > /dev/null
+          curl -sf http://127.0.0.1/admin/ > /dev/null
+
+      - name: SQLite file is persisted
+        run: |
+          docker exec gvb-server test -f /gvb/data/gvb.db
+          # lite 模式不应该出现 mysql 容器
+          test -z "$(docker ps -q -f name=gvb-mysql)"
 
       - name: Dump logs
         if: failure()
