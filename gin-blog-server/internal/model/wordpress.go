@@ -32,14 +32,27 @@ type wxrItem struct {
 	PostDate string `xml:"http://wordpress.org/export/1.2/ post_date"`
 	Status   string `xml:"http://wordpress.org/export/1.2/ status"`
 	PostType string `xml:"http://wordpress.org/export/1.2/ post_type"`
+	PostId   string `xml:"http://wordpress.org/export/1.2/ post_id"`
+	// 附件(attachment)才有: 图片的真实地址
+	AttachmentUrl string `xml:"http://wordpress.org/export/1.2/ attachment_url"`
+	// 文章的 _thumbnail_id 指向附件的 post_id
+	PostMeta []wxrPostMeta `xml:"http://wordpress.org/export/1.2/ postmeta"`
 
 	// 老版本 WordPress 导出的是 WXR 1.1, 命名空间不同, 同一字段再收一份
-	Excerpt11  string `xml:"http://wordpress.org/export/1.1/excerpt/ encoded"`
-	PostDate11 string `xml:"http://wordpress.org/export/1.1/ post_date"`
-	Status11   string `xml:"http://wordpress.org/export/1.1/ status"`
-	PostType11 string `xml:"http://wordpress.org/export/1.1/ post_type"`
+	Excerpt11       string        `xml:"http://wordpress.org/export/1.1/excerpt/ encoded"`
+	PostDate11      string        `xml:"http://wordpress.org/export/1.1/ post_date"`
+	Status11        string        `xml:"http://wordpress.org/export/1.1/ status"`
+	PostType11      string        `xml:"http://wordpress.org/export/1.1/ post_type"`
+	PostId11        string        `xml:"http://wordpress.org/export/1.1/ post_id"`
+	AttachmentUrl11 string        `xml:"http://wordpress.org/export/1.1/ attachment_url"`
+	PostMeta11      []wxrPostMeta `xml:"http://wordpress.org/export/1.1/ postmeta"`
 
 	Categories []wxrCategory `xml:"category"`
+}
+
+type wxrPostMeta struct {
+	Key   string `xml:"meta_key"`
+	Value string `xml:"meta_value"`
 }
 
 type wxrCategory struct {
@@ -63,6 +76,21 @@ func ImportWordPress(db *gorm.DB, userId int, r io.Reader, img string) (*WordPre
 	}
 
 	result := &WordPressImportResult{}
+
+	// 附件先收集起来: 文章的「特色图像」用 postmeta._thumbnail_id 指向附件,
+	// 附件的 attachment_url 才是要显示在外面的图片地址。
+	attachments := make(map[string]string)
+	for _, item := range rss.Channel.Items {
+		if firstNonEmpty(item.PostType, item.PostType11) != "attachment" {
+			continue
+		}
+		id := strings.TrimSpace(firstNonEmpty(item.PostId, item.PostId11))
+		url := strings.TrimSpace(firstNonEmpty(item.AttachmentUrl, item.AttachmentUrl11))
+		if id != "" && url != "" {
+			attachments[id] = url
+		}
+	}
+
 	for _, item := range rss.Channel.Items {
 		if firstNonEmpty(item.PostType, item.PostType11) != "post" {
 			result.Skipped++
@@ -88,11 +116,15 @@ func ImportWordPress(db *gorm.DB, userId int, r io.Reader, img string) (*WordPre
 		}
 
 		category, tags := splitWordPressTerms(item.Categories)
+		cover := wxrThumbnail(item, attachments)
+		if cover == "" {
+			cover = img
+		}
 		article := &Article{
 			Title:       wxrTitle(item.Title),
 			Desc:        wxrDesc(firstNonEmpty(item.Excerpt, item.Excerpt11), content),
 			Content:     content,
-			Img:         img,
+			Img:         cover,
 			Type:        TYPE_ORIGINAL,
 			Status:      STATUS_DRAFT,
 			OriginalUrl: item.Link,
@@ -109,6 +141,23 @@ func ImportWordPress(db *gorm.DB, userId int, r io.Reader, img string) (*WordPre
 		result.Imported++
 	}
 	return result, nil
+}
+
+// wxrThumbnail 返回文章特色图像的地址: postmeta._thumbnail_id -> 附件的 attachment_url。
+// 没有设置特色图像时返回空串, 由调用方用默认封面。
+func wxrThumbnail(item wxrItem, attachments map[string]string) string {
+	// 1.2 / 1.1 各看一遍: 同一个文件通常只有一种, 但不必假设
+	for _, metas := range [][]wxrPostMeta{item.PostMeta, item.PostMeta11} {
+		for _, meta := range metas {
+			if strings.TrimSpace(meta.Key) != "_thumbnail_id" {
+				continue
+			}
+			if url := attachments[strings.TrimSpace(meta.Value)]; url != "" {
+				return url
+			}
+		}
+	}
+	return ""
 }
 
 func wxrTitle(title string) string {
