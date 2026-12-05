@@ -326,7 +326,10 @@ async function exportArticles(ids) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(ids),
     })
-    if (!resp.ok) {
+    // 后端业务错误也是 HTTP 200 + JSON(比如登录过期、选中的文章已被删光),
+    // 只看 resp.ok 会把报错内容存成假的 zip, 用户点开才发现坏了
+    const contentType = resp.headers.get('Content-Type') ?? ''
+    if (!resp.ok || !contentType.includes('application/zip')) {
       const body = await resp.json().catch(() => null)
       throw new Error(body?.message || `导出失败 (${resp.status})`)
     }

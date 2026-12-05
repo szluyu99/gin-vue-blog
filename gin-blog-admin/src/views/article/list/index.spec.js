@@ -189,7 +189,7 @@ describe('文章列表', () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
-      headers: { get: () => 'attachment; filename="articles-20261206-001122.zip"' },
+      headers: { get: key => (key === 'Content-Type' ? 'application/zip' : 'attachment; filename="articles-20261206-001122.zip"') },
       blob: async () => blob,
     })
     vi.stubGlobal('fetch', fetchMock)
@@ -207,6 +207,25 @@ describe('文章列表', () => {
     }))
     expect(click).toHaveBeenCalled()
     expect(window.$message.success).toHaveBeenCalledWith('已导出 2 篇文章')
+    click.mockRestore()
+  })
+
+  // 业务错误也是 HTTP 200 + JSON, 不能把报错内容存成假的 zip
+  it('导出接口返回 JSON 错误时不下载文件', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: { get: key => (key === 'Content-Type' ? 'application/json; charset=utf-8' : null) },
+      json: async () => ({ code: 1201, message: 'TOKEN 不存在，请重新登陆' }),
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    const wrapper = mountPage()
+
+    await wrapper.vm.exportArticles([3])
+
+    expect(click).not.toHaveBeenCalled()
+    expect(window.$message.error).toHaveBeenCalledWith('TOKEN 不存在，请重新登陆')
     click.mockRestore()
   })
 
