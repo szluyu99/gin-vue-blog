@@ -43,11 +43,11 @@ export async function setupMock() {
  */
 function requestSuccess(config) {
   if (config.needToken) {
-    const { token } = useUserStore()
-    if (!token) {
+    // 凭据由浏览器自动带上(HttpOnly cookie), 这里只做"看起来没登录就别发"的前置判断
+    const { loggedIn } = useUserStore()
+    if (!loggedIn) {
       return Promise.reject(new axios.AxiosError('当前没有登录，请先登录！', 401))
     }
-    config.headers.Authorization = config.headers.Authorization || `Bearer ${token}`
   }
   return config
 }

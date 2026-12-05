@@ -50,27 +50,34 @@ func JWTAuth(requireLogin bool) gin.HandlerFunc {
 		// 资源表中登记且非匿名的接口必须; 没登记的接口由 requireLogin 决定
 		mustLogin := (registered && !resource.Anonymous) || (!registered && requireLogin)
 
+		// 凭据来源: Authorization 头优先(脚本 / Swagger), 浏览器用登录时
+		// 下发的 HttpOnly cookie —— token 不进 localStorage, XSS 读不到
+		var tokenString string
 		authorization := c.Request.Header.Get("Authorization")
-		if authorization == "" {
+		if authorization != "" {
+			// 带了头就必须是有效格式: `Bearer [tokenString]`
+			parts := strings.Split(authorization, " ")
+			if len(parts) != 2 || parts[0] != "Bearer" {
+				handle.ReturnError(c, g.ErrTokenType, nil)
+				return
+			}
+			tokenString = parts[1]
+		} else if ck, err := c.Cookie(g.COOKIE_TOKEN); err == nil {
+			tokenString = ck
+		}
+		if tokenString == "" {
 			if mustLogin {
 				handle.ReturnError(c, g.ErrTokenNotExist, nil)
 				return
 			}
 			// 匿名访问: 后续 handler 自己决定要不要用户信息
-			slog.Debug("[middleware-JWTAuth] no authorization header, continue as anonymous")
+			slog.Debug("[middleware-JWTAuth] no token, continue as anonymous")
 			return
 		}
 
-		// 带了凭证就必须是有效的, 坏掉的 token 直接报错而不是降级成匿名,
+		// 凭证必须有效, 坏掉的 token 直接报错而不是降级成匿名,
 		// 否则前端无法区分"没登录"和"登录过期"
-		// token 的正确格式: `Bearer [tokenString]`
-		parts := strings.Split(authorization, " ")
-		if len(parts) != 2 || parts[0] != "Bearer" {
-			handle.ReturnError(c, g.ErrTokenType, nil)
-			return
-		}
-
-		claims, err := jwt.ParseToken(g.Conf.JWT.Secret, parts[1])
+		claims, err := jwt.ParseToken(g.Conf.JWT.Secret, tokenString)
 		if err != nil {
 			handle.ReturnError(c, g.ErrTokenWrong, err)
 			return

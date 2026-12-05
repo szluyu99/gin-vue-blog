@@ -22,18 +22,9 @@ export async function setupMock() {
 }
 
 request.interceptors.request.use(
-  // 请求成功拦截
-  (config) => {
-    if (config.noNeedToken) {
-      return config
-    }
-
-    const { token } = useAuthStore()
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`
-    }
-    return config
-  },
+  // 请求成功拦截: 凭据是后端下发的 HttpOnly cookie, 浏览器会自动带上,
+  // 前端不再接触 token, 这里也就没有需要塞的请求头
+  config => config,
   // 请求失败拦截
   (error) => {
     return Promise.reject(error)

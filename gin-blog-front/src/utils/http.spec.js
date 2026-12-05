@@ -59,20 +59,20 @@ describe('http 拦截器', () => {
 
   it('业务码 1203 (token 失效) 会清掉登录态', async () => {
     const userStore = useUserStore()
-    userStore.setToken('expired-token')
+    userStore.setLoggedIn()
     responseBody = { code: 1203, message: 'token 已失效', data: null }
 
     await expect(baseRequest.get('/user/info')).rejects.toMatchObject({ code: 1203 })
-    expect(userStore.token).toBeNull()
+    expect(userStore.loggedIn).toBe(false)
   })
 
-  it('needToken 的请求会带上 Authorization', async () => {
+  it('needToken 的请求不再往请求头塞 token (凭据走 HttpOnly cookie)', async () => {
     const userStore = useUserStore()
-    userStore.setToken('my-token')
+    userStore.setLoggedIn()
 
     await baseRequest.get('/user/info', { needToken: true })
 
-    expect(lastConfig.headers.Authorization).toBe('Bearer my-token')
+    expect(lastConfig.headers.Authorization).toBeUndefined()
   })
 
   it('不需要 token 的请求不会带 Authorization', async () => {

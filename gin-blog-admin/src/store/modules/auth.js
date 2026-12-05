@@ -7,14 +7,15 @@ import { usePermissionStore, useTagStore, useUserStore } from '@/store'
 export const useAuthStore = defineStore('auth', {
   persist: {
     key: 'gvb_admin_auth',
-    pick: ['token'],
+    // 凭据在 HttpOnly cookie 里; localStorage 只留一个登录标记给路由守卫用
+    pick: ['loggedIn'],
   },
   state: () => ({
-    token: null,
+    loggedIn: false,
   }),
   actions: {
-    setToken(token) {
-      this.token = token
+    setLoggedIn() {
+      this.loggedIn = true
     },
     toLogin() {
       const currentRoute = unref(router.currentRoute)
@@ -34,8 +35,8 @@ export const useAuthStore = defineStore('auth', {
      * 主动退出登录
      */
     async logout() {
-      // 退出接口失败也要清掉本地登录态并跳登录页, 否则 token 留在 localStorage 里、
-      // 页面不跳转也没有提示, 用户会以为还登录着
+      // 退出接口失败也要清掉本地登录态并跳登录页, 否则页面不跳转也没有提示,
+      // 用户会以为还登录着; cookie 由后端在 logout 接口里清
       try {
         await api.logout()
       }

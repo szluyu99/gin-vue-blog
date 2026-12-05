@@ -45,7 +45,7 @@ describe('个人中心', () => {
     // 不重新同步的话页面显示默认头像和空表单
     api.getUser.mockResolvedValue({ code: 0, data: userData })
     const store = useUserStore()
-    store.setToken('t')
+    store.setLoggedIn()
 
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.vm.form.nickname).toBe('阵雨'))
@@ -60,7 +60,7 @@ describe('个人中心', () => {
   it('提交时发送的是原始相对路径, 不是展示地址', async () => {
     api.getUser.mockResolvedValue({ code: 0, data: userData })
     const store = useUserStore()
-    store.setToken('t')
+    store.setLoggedIn()
 
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.vm.form.nickname).toBe('阵雨'))
@@ -74,6 +74,7 @@ describe('个人中心', () => {
 
   it('未登录时跳回首页', async () => {
     api.getUser.mockResolvedValue({ code: 0, data: { ...userData, id: '' } })
+    useUserStore().setLoggedIn()
     mountPage()
     await vi.waitFor(() => expect(push).toHaveBeenCalledWith('/'))
   })

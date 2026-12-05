@@ -272,6 +272,8 @@ ReturnSuccess(c, list)
 - 站点级输出：sitemap.xml / rss.xml / robots.txt，文章页运行时有 description 与 og 标签
 - 浏览器冒烟测试：Playwright 在 deploy job 里跑首页、移动端顶栏、后台登录、站点级输出
 - CSP：主题脚本外置，nginx 下发严格的 `script-src 'self'`，冒烟测试同时收 CSP 违规
+- 登录态：token 只放 HttpOnly + SameSite=Lax cookie，前端不再写 localStorage；
+  后台「记住我」只记用户名，旧数据里的明文密码会被清掉
 
 **下一轮候选（按推荐顺序）**：
 
@@ -279,9 +281,9 @@ ReturnSuccess(c, list)
    （CI 已验证），`CHANGELOG.md` 已写好；还剩 vitest 5 与 pages 的两个 action，
    以及合并后打第一个 `v1.0.0` tag。issue 区反复有人问「怎么一键跑起来」，
    发版对这个项目的传播最直接
-2. **前后台分域 + 登录态**：把后台放到独立域名（或子域），token 改 HttpOnly cookie。
-   2026-12-05 已先把首屏主题脚本外置成 `/js/theme.js`，nginx 启用了严格
-   `script-src 'self'` 的 CSP（冒烟测试会收集 CSP 违规）；剩下的是拓扑改造
+2. **前后台分域**：把后台放到独立域名（或子域），需要改部署拓扑与 nginx server_name。
+   登录态已经不再依赖前端存储：2026-12-05 起 token 只放在 HttpOnly + SameSite=Lax
+   的 cookie 里（Authorization 头仍兼容），前端只保留一个 `loggedIn` 标记
 3. ~~浏览器冒烟测试进 CI~~ —— 2026-12-05 已完成：`e2e/` 用 Playwright 对着
    compose 起好的整站跑首页 → 文章详情、移动端顶栏按钮、后台登录、站点级输出，
    由 deploy job 执行。移动端 0×0 按钮那种问题单测抓不到

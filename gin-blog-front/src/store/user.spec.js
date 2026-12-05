@@ -18,18 +18,18 @@ describe('useUserStore', () => {
     vi.clearAllMocks()
   })
 
-  it('setToken 后 resetLoginState 能恢复初始状态', () => {
+  it('登录标记在 resetLoginState 后恢复初始状态', () => {
     const store = useUserStore()
-    expect(store.token).toBeNull()
+    expect(store.loggedIn).toBe(false)
 
-    store.setToken('fake-token')
-    expect(store.token).toBe('fake-token')
+    store.setLoggedIn()
+    expect(store.loggedIn).toBe(true)
 
     store.resetLoginState()
-    expect(store.token).toBeNull()
+    expect(store.loggedIn).toBe(false)
   })
 
-  it('没有 token 时 getUserInfo 直接返回, 不发请求', async () => {
+  it('未登录时 getUserInfo 直接返回, 不发请求', async () => {
     const store = useUserStore()
     await store.getUserInfo()
     expect(api.getUser).not.toHaveBeenCalled()
@@ -51,7 +51,7 @@ describe('useUserStore', () => {
     })
 
     const store = useUserStore()
-    store.setToken('fake-token')
+    store.setLoggedIn()
     await store.getUserInfo()
 
     expect(store.nickname).toBe('阵雨')
@@ -79,7 +79,7 @@ describe('useUserStore', () => {
     })
 
     const store = useUserStore()
-    store.setToken('fake-token')
+    store.setLoggedIn()
     await store.getUserInfo()
 
     expect(store.avatar).toContain('/images/config/user_avatar.jpeg')
@@ -89,7 +89,7 @@ describe('useUserStore', () => {
     api.getUser.mockResolvedValue({ code: 1203, message: 'token 已过期' })
 
     const store = useUserStore()
-    store.setToken('fake-token')
+    store.setLoggedIn()
     await expect(store.getUserInfo()).rejects.toMatchObject({ code: 1203 })
   })
 
@@ -100,7 +100,7 @@ describe('useUserStore', () => {
     })
 
     const store = useUserStore()
-    store.setToken('fake-token')
+    store.setLoggedIn()
     await store.getUserInfo()
     expect(store.avatar).toContain('/images/config/user_avatar.jpeg')
   })
@@ -136,10 +136,10 @@ describe('useUserStore', () => {
     api.logout.mockResolvedValue({ code: 0 })
 
     const store = useUserStore()
-    store.setToken('fake-token')
+    store.setLoggedIn()
     await store.logout()
 
     expect(api.logout).toHaveBeenCalledTimes(1)
-    expect(store.token).toBeNull()
+    expect(store.loggedIn).toBe(false)
   })
 })

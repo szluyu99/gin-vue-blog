@@ -1,7 +1,6 @@
 <script setup>
 import { NIcon, NText, NUpload, NUploadDragger } from 'naive-ui'
 import { computed, ref, watch } from 'vue'
-import { useAuthStore } from '@/store'
 import { convertImgUrl, parseJson } from '@/utils'
 
 const props = defineProps({
@@ -17,8 +16,6 @@ const props = defineProps({
 
 const emit = defineEmits(['update:preview'])
 
-// 不解构 token: 解构后失去响应性, 重新登录仍会用旧值
-const authStore = useAuthStore()
 const previewImg = ref(props.preview)
 
 watch(() => props.preview, val => previewImg.value = val)
@@ -46,7 +43,6 @@ defineExpose({ previewImg })
   <div>
     <NUpload
       action="/api/upload"
-      :headers="{ Authorization: `Bearer ${authStore.token}` }"
       accept="image/jpeg,image/png,image/gif,image/webp,image/bmp"
       :show-file-list="false"
       @finish="handleImgUpload"

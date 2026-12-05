@@ -17,27 +17,27 @@ function createPageLoadingGuard(router) {
 }
 
 /**
- * 根据有无 Token 判断能否访问页面
+ * 根据登录标记判断能否访问页面 (凭据本身在 HttpOnly cookie 里, 前端看不到)
  */
 function createPermissionGuard(router) {
   // const base = import.meta.env.VITE_BASE_URL
-  // 路由前置守卫: 根据有没有 Token 判断前往哪个页面
+  // 路由前置守卫: 根据有没有登录判断前往哪个页面
   router.beforeEach(async (to) => {
-    const { token } = useAuthStore()
+    const { loggedIn } = useAuthStore()
 
-    // 没有 Token
-    if (!token) {
-      // login 和 404 不需要 token 即可访问
+    // 没有登录
+    if (!loggedIn) {
+      // login 和 404 不需要登录即可访问
       if (['/login', '/404'].includes(to.path)) {
         return true
       }
 
-      window.$message.error('没有 Token，请先登录！')
+      window.$message.error('请先登录！')
       // 重定向到登录页, 并且携带 redirect 参数, 登录后自动重定向到原本的目标页面
       return { name: 'Login', query: { ...to.query, redirect: to.path } }
     }
 
-    // 有 Token 的时候无需访问登录页面
+    // 已登录的时候无需访问登录页面
     if (to.name === 'Login') {
       window.$message.success('已登录，无需重复登录！')
       return { path: '/' }

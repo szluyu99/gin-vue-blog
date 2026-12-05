@@ -84,8 +84,9 @@ describe('登录框的用户名回填', () => {
 
   it('退出登录不忘记用户名', () => {
     userStore.setLastUsername('me@example.com')
+    userStore.setLoggedIn()
     userStore.resetLoginState()
-    expect(userStore.token).toBeNull()
+    expect(userStore.loggedIn).toBe(false)
     expect(userStore.lastUsername).toBe('me@example.com')
   })
 

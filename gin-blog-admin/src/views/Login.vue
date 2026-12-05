@@ -62,8 +62,9 @@ async function handleLogin() {
 
     // 登录接口
     try {
-      const resp = await api.login({ username, password })
-      authStore.setToken(resp.data.token)
+      await api.login({ username, password })
+      // 登录成功后端会下发 HttpOnly cookie; 前端只记登录标记
+      authStore.setLoggedIn()
 
       await userStore.getUserInfo()
       await addDynamicRoutes()

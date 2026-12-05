@@ -37,6 +37,27 @@ test('首页加载文章列表, 点进详情能看到正文', async ({ page }) =
   expect(csp, csp.join('\n')).toEqual([])
 })
 
+test('前台登录后 token 不进 localStorage, cookie 是 HttpOnly', async ({ page, context }) => {
+  await page.goto('/')
+
+  // 桌面端顶栏的登录入口
+  await page.locator('a.menu-btn', { hasText: '登录' }).first().click()
+  await page.getByPlaceholder('用户名', { exact: true }).fill(adminUser)
+  await page.getByPlaceholder('密码', { exact: true }).fill(adminPassword)
+  await page.getByRole('button', { name: '登录', exact: true }).click()
+
+  // 登录成功后弹框关掉, 说明接口返回成功
+  await expect(page.getByPlaceholder('密码', { exact: true })).toBeHidden()
+
+  const stored = await page.evaluate(() => localStorage.getItem('gvb_blog_user') || '')
+  expect(stored).toContain('"loggedIn":true')
+  expect(stored).not.toContain('token')
+
+  const tokenCookie = (await context.cookies()).find(c => c.name === 'gvb_token')
+  expect(tokenCookie).toBeTruthy()
+  expect(tokenCookie.httpOnly).toBe(true)
+})
+
 // 移动端顶栏的 0×0 按钮: 单测和 build 都发现不了, 只有真实布局能抓到。
 // 390×844 是 iPhone 14 的逻辑分辨率
 test.describe('移动端', () => {
@@ -65,14 +86,32 @@ test('后台登录后进入仪表盘', async ({ page }) => {
   await page.goto(adminBaseURL)
   await expect(page).toHaveURL(/\/login/)
 
-  await page.getByPlaceholder('用户名').fill(adminUser)
-  await page.getByPlaceholder('密码').fill(adminPassword)
+  await page.getByPlaceholder('用户名', { exact: true }).fill(adminUser)
+  await page.getByPlaceholder('密码', { exact: true }).fill(adminPassword)
   await page.getByRole('button', { name: '登录' }).click()
 
   await expect(page).not.toHaveURL(/\/login/, { timeout: 15_000 })
   // 仪表盘上的固定模块, 比断言某个接口返回更能说明页面真的渲染了
   await expect(page.getByText('访问趋势')).toBeVisible()
   expect(csp, csp.join('\n')).toEqual([])
+})
+
+test('登录下发 HttpOnly cookie, 且能直接用这个 cookie 鉴权', async ({ request }) => {
+  // 浏览器不再把 token 存 localStorage: 登录后凭据应该是 HttpOnly cookie,
+  // 后面的接口靠浏览器自动带上它。这条从后端行为上锁住这个约定
+  const login = await request.post('/api/login', {
+    data: { username: adminUser, password: adminPassword },
+  })
+  expect((await login.json()).code).toBe(0)
+
+  const setCookie = (login.headers()['set-cookie'] || '').toLowerCase()
+  expect(setCookie).toContain('gvb_token=')
+  expect(setCookie).toContain('httponly')
+  expect(setCookie).toContain('samesite=lax')
+
+  // APIRequestContext 自带 cookie jar, 这里相当于浏览器自动带 cookie
+  const me = await request.get('/api/user/info')
+  expect((await me.json()).code).toBe(0)
 })
 
 test('首页响应带严格 CSP', async ({ request }) => {

@@ -47,6 +47,10 @@ const (
 	CTX_USER_AUTH = "_user_auth_field"
 )
 
+// 登录凭据的 HttpOnly cookie 名。浏览器端不再把 token 存 localStorage,
+// Authorization 头继续保留给脚本 / Swagger 使用。
+const COOKIE_TOKEN = "gvb_token"
+
 // Config Key
 
 const (

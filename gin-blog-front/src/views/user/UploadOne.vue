@@ -1,6 +1,5 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { useUserStore } from '@/store'
 import { convertImgUrl } from '@/utils'
 
 const props = defineProps({
@@ -28,12 +27,9 @@ async function handleFileChange() {
   const formData = new FormData()
   formData.append('file', file)
   try {
-    const { token } = useUserStore()
+    // 同源 fetch 默认带上 cookie, 凭据不用再手动塞请求头
     const response = await fetch('/api/front/upload', {
       method: 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
       body: formData,
     })
 

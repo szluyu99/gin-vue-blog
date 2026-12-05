@@ -204,6 +204,9 @@ func (*UserAuth) Login(c *gin.Context) {
 		return
 	}
 
+	// 浏览器端不再保存 token: 登录成功即下发 HttpOnly cookie (见 setTokenCookie)
+	setTokenCookie(c, token)
+
 	// 更新用户验证信息: ip 信息 + 上次登录时间
 	err = model.UpdateUserLoginInfo(db, userAuth.ID, ipAddress, ipSource)
 	if err != nil {
@@ -241,6 +244,8 @@ func (*UserAuth) Logout(c *gin.Context) {
 	// 先取当前用户再清 context, 否则拿不到 user_auth_id, 没法撤销 token
 	auth, _ := CurrentUserAuth(c)
 	c.Set(g.CTX_USER_AUTH, nil)
+	// 无论当前 token 是否有效, 退出都顺手把浏览器的 cookie 清掉
+	clearTokenCookie(c)
 
 	// 已经退出登录
 	if auth == nil {
@@ -463,4 +468,28 @@ func returnErrorPage(c *gin.Context) {
         </body>
         </html>
     `))
+}
+
+// setTokenCookie 把 JWT 写进 HttpOnly cookie。
+// HttpOnly: 脚本读不到; SameSite=Lax: 第三方站点的 POST 不会带上它。
+// Secure 只有在 https(含反代传来的 X-Forwarded-Proto)时才置位, 本地 http 调试仍可用。
+func setTokenCookie(c *gin.Context, token string) {
+	maxAge := int(g.Conf.JWT.Expire) * 3600
+	c.SetSameSite(http.SameSiteLaxMode)
+	c.SetCookie(g.COOKIE_TOKEN, token, maxAge, "/", "", cookieSecure(c), true)
+}
+
+func clearTokenCookie(c *gin.Context) {
+	c.SetSameSite(http.SameSiteLaxMode)
+	c.SetCookie(g.COOKIE_TOKEN, "", -1, "/", "", cookieSecure(c), true)
+}
+
+func cookieSecure(c *gin.Context) bool {
+	if c.Request.TLS != nil {
+		return true
+	}
+	if c.GetHeader("X-Forwarded-Proto") == "https" {
+		return true
+	}
+	return g.Conf.SessionSecure()
 }
