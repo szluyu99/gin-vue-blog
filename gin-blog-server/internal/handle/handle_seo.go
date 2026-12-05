@@ -44,6 +44,9 @@ var seoStaticPages = []struct {
 // 站点地图最多输出多少篇文章: 再多应该分片, 这里按个人博客的量级取一个上限
 const sitemapMaxArticles = 2000
 
+// 说说同理, 单独给一个上限
+const sitemapMaxTalks = 2000
+
 func siteBaseURL(c *gin.Context) string {
 	if site := strings.TrimSpace(os.Getenv("SITE_URL")); site != "" {
 		return strings.TrimRight(site, "/")
@@ -60,7 +63,7 @@ func siteBaseURL(c *gin.Context) string {
 }
 
 // @Summary 站点地图
-// @Description 生成 sitemap.xml, 供搜索引擎抓取公开文章与固定页面
+// @Description 生成 sitemap.xml, 供搜索引擎抓取公开文章、公开说说与固定页面
 // @Tags SEO
 // @Produce application/xml
 // @Success 200 {string} string "sitemap.xml"
@@ -68,6 +71,11 @@ func siteBaseURL(c *gin.Context) string {
 func (*SEO) Sitemap(c *gin.Context) {
 	base := siteBaseURL(c)
 	articles, err := model.GetPublicArticlesForFeed(GetDB(c), sitemapMaxArticles)
+	if err != nil {
+		ReturnError(c, g.ErrDbOp, err)
+		return
+	}
+	talks, err := model.GetPublicTalksForSitemap(GetDB(c), sitemapMaxTalks)
 	if err != nil {
 		ReturnError(c, g.ErrDbOp, err)
 		return
@@ -88,6 +96,13 @@ func (*SEO) Sitemap(c *gin.Context) {
 		b.WriteString(html.EscapeString(base + "/article/" + strconv.Itoa(article.ID)))
 		b.WriteString("</loc><lastmod>")
 		b.WriteString(article.UpdatedAt.Format(time.RFC3339))
+		b.WriteString("</lastmod></url>\n")
+	}
+	for _, talk := range talks {
+		b.WriteString("  <url><loc>")
+		b.WriteString(html.EscapeString(base + "/talk/" + strconv.Itoa(talk.ID)))
+		b.WriteString("</loc><lastmod>")
+		b.WriteString(talk.UpdatedAt.Format(time.RFC3339))
 		b.WriteString("</lastmod></url>\n")
 	}
 	b.WriteString("</urlset>\n")

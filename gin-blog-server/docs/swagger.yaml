@@ -4065,7 +4065,7 @@ paths:
       - BlogInfo
   /sitemap.xml:
     get:
-      description: 生成 sitemap.xml, 供搜索引擎抓取公开文章与固定页面
+      description: 生成 sitemap.xml, 供搜索引擎抓取公开文章、公开说说与固定页面
       produces:
       - application/xml
       responses:
