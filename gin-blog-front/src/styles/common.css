@@ -8,3 +8,12 @@
 .card-view {
   @apply bg-surface p-3 rounded-xl transition-500 hover:shadow-2xl;
 }
+
+/* 阅读字号: 只改文章正文, 导航和评论区不跟着缩放 */
+html[data-font-size='s'] .article-content {
+  font-size: 0.95rem;
+}
+
+html[data-font-size='l'] .article-content {
+  font-size: 1.15rem;
+}

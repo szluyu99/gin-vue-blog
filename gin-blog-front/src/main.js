@@ -27,7 +27,9 @@ async function bootstrap() {
   const app = createApp(App)
   app.use(router)
   app.use(pinia)
-  useAppStore(pinia).initTheme() // index.html 已经加过 class, 这里把 store 状态对齐
+  const appStore = useAppStore(pinia)
+  appStore.initTheme() // index.html 已经加过 class, 这里把 store 状态对齐
+  appStore.initFontSize()
   app.mount('#app')
 }
 

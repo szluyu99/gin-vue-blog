@@ -163,7 +163,7 @@ const styleVal = computed(() =>
         </div>
         <article
           ref="previewRef"
-          class="max-w-none prose prose-truegray lg:mx-10 dark:prose-invert"
+          class="article-content max-w-none prose prose-truegray lg:mx-10 dark:prose-invert"
           v-html="data.content"
         />
         <!-- 版权声明 -->
