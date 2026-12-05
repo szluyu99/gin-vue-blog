@@ -90,6 +90,8 @@ onMounted(async () => {
       type: 'article',
       // 标签名做关键词, 比分类更能描述文章内容
       keywords: (resp.data.tags ?? []).map(tag => tag.name).filter(Boolean).join(','),
+      publishedTime: resp.data.created_at,
+      modifiedTime: resp.data.updated_at,
     })
     await nextTick()
     // highlight.js 代码高亮
