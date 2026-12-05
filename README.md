@@ -61,13 +61,14 @@
 - 站内通知：评论被回复 / 自己的文章被评论时头部铃铛提醒，有独立通知页；点通知直接跳到文章里那条评论并高亮
 - 点赞与访客统计
 - 用户注册：默认直接建号，可开启邮箱验证码注册（`config.yml` 的 `Captcha.SendEmail`）
+- 分享与 SEO：文章页按数据写 description / og 标签和 `BlogPosting` + `BreadcrumbList` JSON-LD；`sitemap.xml` / `rss.xml` / `robots.txt` 由后端按数据库生成（站点地图收录有公开文章的分类页、标签页）
 
 后台（`gin-blog-admin`）：
 
 - JWT 鉴权 + 基于角色的权限控制，菜单和接口权限均可在后台动态配置
 - 首页仪表盘：待审核评论 / 留言、最新文章、分类分布、访客地域、最近登录、近 14 天访问趋势
 - 前端菜单由后端下发（动态路由）
-- Markdown 文章编辑，支持 `.md` / `.markdown` 和 WordPress 导出文件（WXR `.xml`）导入、`.md` 导出
+- Markdown 文章编辑，支持 `.md` / `.markdown` 和 WordPress 导出文件（WXR `.xml`）导入；批量导出为 zip（每篇一个 `.md`，标题做文件名）
 - 操作日志、登录日志（含失败记录）、在线用户监听与强制下线
 - 前端错误日志：前后台的未捕获异常自动上报到后台列表，同类错误按指纹聚合只累加次数（不引 Sentry）
 - 用户与角色可禁用：禁用后登录被拒、已签发的 token 立即失效
