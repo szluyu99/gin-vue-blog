@@ -51,6 +51,8 @@ export default {
   getUser: () => request.get('/user/info', { needToken: true }),
   /** 修改当前用户信息 */
   updateUser: data => request.put('/user/info', data, { needToken: true }),
+  /** 修改当前用户密码(需要旧密码, 成功后该用户所有 token 失效) */
+  changePassword: data => request.put('/user/password', data, { needToken: true }),
   /** 留言 */
   saveMessage: data => request.post('/message', data, { needToken: true }),
   /** 评论 */

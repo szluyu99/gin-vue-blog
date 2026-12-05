@@ -303,6 +303,8 @@ func registerBlogHandler(r *gin.Engine) {
 		base.POST("/upload", middleware.RateLimit("upload", 30, time.Minute), uploadAPI.UploadFile) // 文件上传
 		base.GET("/user/info", userAPI.GetInfo)                                                     // 根据 Token 获取用户信息
 		base.PUT("/user/info", userAPI.UpdateCurrent)                                               // 根据 Token 更新当前用户信息
+		// 前台用户改密码: 校验旧密码, 成功后撤销该用户所有 token
+		base.PUT("/user/password", middleware.RateLimit("password", 5, time.Minute), userAPI.UpdateCurrentPassword) // 修改当前用户密码
 
 		base.POST("/message", middleware.RateLimit("message", 10, time.Minute), frontAPI.SaveMessage) // 前台新增留言
 		base.POST("/comment", middleware.RateLimit("comment", 10, time.Minute), frontAPI.SaveComment) // 前台新增评论

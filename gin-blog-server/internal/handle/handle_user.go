@@ -212,6 +212,7 @@ func (*User) UpdateDisable(c *gin.Context) {
 // @Success 0 {object} Response[any]
 // @Security ApiKeyAuth
 // @Router /user/current/password [put]
+// @Router /front/user/password [put]
 func (*User) UpdateCurrentPassword(c *gin.Context) {
 	var req UpdateCurrentPasswordReq
 	if err := c.ShouldBindJSON(&req); err != nil {

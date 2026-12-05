@@ -5,9 +5,10 @@ import { useRouter } from 'vue-router'
 import api from '@/api'
 import BannerPage from '@/components/BannerPage.vue'
 
-import { useUserStore } from '@/store'
+import { useAppStore, useUserStore } from '@/store'
 import UploadOne from './UploadOne.vue'
 
+const appStore = useAppStore()
 const userStore = useUserStore()
 const router = useRouter()
 
@@ -48,6 +49,46 @@ async function updateUserInfo() {
     console.error(err)
   }
 }
+
+// 修改密码
+const pwd = reactive({
+  old_password: '',
+  new_password: '',
+  confirm: '',
+})
+
+async function updatePassword() {
+  if (!pwd.old_password || !pwd.new_password) {
+    window.$message?.warning('请填写旧密码和新密码')
+    return
+  }
+  if (pwd.new_password.length < 4 || pwd.new_password.length > 20) {
+    window.$message?.warning('新密码需要 4-20 位')
+    return
+  }
+  if (pwd.new_password !== pwd.confirm) {
+    window.$message?.warning('两次输入的新密码不一致')
+    return
+  }
+
+  try {
+    await api.changePassword({
+      old_password: pwd.old_password,
+      new_password: pwd.new_password,
+    })
+    window.$notify?.success('密码已修改，请用新密码重新登录')
+    pwd.old_password = ''
+    pwd.new_password = ''
+    pwd.confirm = ''
+    // 后端把该用户所有 token 都撤销了, 本地也按退出处理
+    userStore.resetLoginState()
+    appStore.setLoginFlag(true)
+    router.push('/')
+  }
+  catch (err) {
+    console.error(err)
+  }
+}
 </script>
 
 <template>
@@ -83,6 +124,36 @@ async function updateUserInfo() {
         </button>
       </div>
       <div class="col-span-0 lg:col-span-1" />
+    </div>
+
+    <div class="mt-12 max-w-[600px]">
+      <p class="mb-6 text-xl font-bold">
+        修改密码
+      </p>
+      <div class="space-y-3">
+        <div
+          v-for="item of [
+            { label: '旧密码', key: 'old_password' },
+            { label: '新密码', key: 'new_password' },
+            { label: '确认新密码', key: 'confirm' },
+          ]" :key="item.key"
+        >
+          <div class="mb-2">
+            {{ item.label }}
+          </div>
+          <input
+            v-model="pwd[item.key]" type="password" required autocomplete="new-password"
+            :placeholder="`请输入${item.label}`"
+            class="block w-full border-0 rounded-md p-2 text-main shadow-sm outline-none ring-1 ring-line ring-inset placeholder:text-muted focus:ring-2 focus:ring-emerald"
+          >
+        </div>
+      </div>
+      <p class="mt-2 text-xs color-muted">
+        修改成功后所有设备都需要用新密码重新登录。
+      </p>
+      <button class="the-button mt-4" @click="updatePassword">
+        修改密码
+      </button>
     </div>
   </BannerPage>
 </template>

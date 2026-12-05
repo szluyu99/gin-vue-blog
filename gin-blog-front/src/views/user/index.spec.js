@@ -3,13 +3,14 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import api from '@/api'
-import { useUserStore } from '@/store'
+import { useAppStore, useUserStore } from '@/store'
 import UserPage from './index.vue'
 
 vi.mock('@/api', () => ({
   default: {
     getUser: vi.fn(),
     updateUser: vi.fn().mockResolvedValue({ code: 0 }),
+    changePassword: vi.fn().mockResolvedValue({ code: 0 }),
   },
 }))
 
@@ -38,6 +39,7 @@ describe('个人中心', () => {
     setActivePinia(createPinia())
     push.mockClear()
     window.$message = { success: vi.fn(), error: vi.fn(), warning: vi.fn() }
+    window.$notify = { success: vi.fn() }
   })
 
   it('getUserInfo 返回后表单会同步真实资料', async () => {
@@ -77,5 +79,47 @@ describe('个人中心', () => {
     useUserStore().setLoggedIn()
     mountPage()
     await vi.waitFor(() => expect(push).toHaveBeenCalledWith('/'))
+  })
+
+  it('修改密码成功后退出登录并打开登录框', async () => {
+    api.getUser.mockResolvedValue({ code: 0, data: userData })
+    const store = useUserStore()
+    store.setLoggedIn()
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.form.nickname).toBe('阵雨'))
+
+    Object.assign(wrapper.vm.pwd, {
+      old_password: '123456',
+      new_password: '654321',
+      confirm: '654321',
+    })
+    await wrapper.vm.updatePassword()
+
+    expect(api.changePassword).toHaveBeenCalledWith({
+      old_password: '123456',
+      new_password: '654321',
+    })
+    // 后端已经撤销 token, 本地也要退出
+    expect(store.loggedIn).toBe(false)
+    expect(useAppStore().loginFlag).toBe(true)
+    expect(push).toHaveBeenCalledWith('/')
+    expect(window.$notify.success).toHaveBeenCalled()
+  })
+
+  it('两次新密码不一致时不调接口', async () => {
+    api.getUser.mockResolvedValue({ code: 0, data: userData })
+    useUserStore().setLoggedIn()
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.form.nickname).toBe('阵雨'))
+
+    Object.assign(wrapper.vm.pwd, {
+      old_password: '123456',
+      new_password: '654321',
+      confirm: '654',
+    })
+    await wrapper.vm.updatePassword()
+
+    expect(window.$message.warning).toHaveBeenCalled()
+    expect(api.changePassword).not.toHaveBeenCalled()
   })
 })
