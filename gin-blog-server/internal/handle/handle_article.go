@@ -16,12 +16,17 @@ import (
 
 type Article struct{}
 
-// 导入文章的限制: 只收 Markdown, 正文会整个读进内存, 所以要有大小上限
-const maxImportSize = 5 << 20
+// 导入文章的限制: 正文会整个读进内存, 所以要有大小上限。
+// WordPress 导出文件带分类/标签/多篇文章, 给大一点的上限。
+const (
+	maxImportSize    = 5 << 20
+	maxWordPressSize = 20 << 20
+)
 
 var allowedImportExt = map[string]bool{
 	".md":       true,
 	".markdown": true,
+	".xml":      true,
 }
 
 type SoftDeleteReq struct {
@@ -362,12 +367,12 @@ func (*Article) Export(c *gin.Context) {
 }
 
 // @Summary 导入文章
-// @Description 上传 Markdown 文件导入文章, 文件名(去掉扩展名)作为标题。只支持 .md/.markdown, 不超过 5MB。导入后为草稿, 不带分类和标签, 需要到后台编辑时补充
+// @Description 上传 Markdown 文件导入单篇文章 (文件名去掉扩展名作为标题, 不超过 5MB); 或上传 WordPress 导出文件 (.xml, WXR 1.1/1.2, 不超过 20MB) 批量导入文章。两种方式导入后都是草稿, 需要到后台检查后发布
 // @Tags Article
 // @Accept multipart/form-data
 // @Produce json
-// @Param file formData file true "Markdown 文件"
-// @Success 0 {object} Response[model.Article]
+// @Param file formData file true "Markdown 文件或 WordPress 导出的 XML"
+// @Success 0 {object} Response[any]
 // @Security ApiKeyAuth
 // @Router /article/import [post]
 func (*Article) Import(c *gin.Context) {
@@ -389,7 +394,11 @@ func (*Article) Import(c *gin.Context) {
 		ReturnError(c, g.ErrImportType, nil)
 		return
 	}
-	if fileHeader.Size > maxImportSize {
+	limit := int64(maxImportSize)
+	if ext == ".xml" {
+		limit = maxWordPressSize
+	}
+	if fileHeader.Size > limit {
 		ReturnError(c, g.ErrFileSize, nil)
 		return
 	}
@@ -405,6 +414,18 @@ func (*Article) Import(c *gin.Context) {
 	content, err := readFromFileHeader(fileHeader)
 	if err != nil {
 		ReturnError(c, g.ErrFileReceive, err)
+		return
+	}
+
+	// WordPress 导出文件里是多篇文章, 走单独的解析器
+	if ext == ".xml" {
+		defaultImg := model.GetConfig(db, g.CONFIG_ARTICLE_COVER)
+		result, err := model.ImportWordPress(db, auth.ID, strings.NewReader(content), defaultImg)
+		if err != nil {
+			ReturnError(c, g.ErrWXRParse, err)
+			return
+		}
+		ReturnSuccess(c, result)
 		return
 	}
 

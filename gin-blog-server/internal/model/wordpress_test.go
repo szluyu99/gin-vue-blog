@@ -1,0 +1,120 @@
+package model
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+)
+
+const wxr12Sample = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"
+  xmlns:content="http://purl.org/rss/1.0/modules/content/"
+  xmlns:excerpt="http://wordpress.org/export/1.2/excerpt/"
+  xmlns:wp="http://wordpress.org/export/1.2/">
+  <channel>
+    <item>
+      <title>第一篇</title>
+      <link>https://old.blog/2023/05/first</link>
+      <content:encoded><![CDATA[<p>正文 <strong>加粗</strong></p>]]></content:encoded>
+      <excerpt:encoded><![CDATA[这是摘要]]></excerpt:encoded>
+      <wp:post_date>2023-05-01 10:20:30</wp:post_date>
+      <wp:status>publish</wp:status>
+      <wp:post_type>post</wp:post_type>
+      <category domain="category" nicename="go">Go 语言</category>
+      <category domain="post_tag" nicename="web">Web</category>
+      <category domain="post_tag" nicename="web">Web</category>
+    </item>
+    <item>
+      <title>附件</title>
+      <wp:post_type>attachment</wp:post_type>
+    </item>
+    <item>
+      <title>回收站里的文章</title>
+      <wp:status>trash</wp:status>
+      <wp:post_type>post</wp:post_type>
+    </item>
+    <item>
+      <title>第二篇</title>
+      <link>https://old.blog/2023/06/second</link>
+      <content:encoded><![CDATA[<p>第二篇正文</p>]]></content:encoded>
+      <wp:post_date>2023-06-02 08:00:00</wp:post_date>
+      <wp:status>draft</wp:status>
+      <wp:post_type>post</wp:post_type>
+    </item>
+  </channel>
+</rss>`
+
+func TestImportWordPress(t *testing.T) {
+	db := newModelDB(t)
+
+	result, err := ImportWordPress(db, 1, strings.NewReader(wxr12Sample), "cover.png")
+	assert.Nil(t, err)
+	assert.Equal(t, 2, result.Imported)
+	assert.Equal(t, 2, result.Skipped)
+	assert.Zero(t, result.Failed)
+
+	var articles []Article
+	assert.Nil(t, db.Order("id").Find(&articles).Error)
+	assert.Len(t, articles, 2)
+
+	first := articles[0]
+	assert.Equal(t, "第一篇", first.Title)
+	assert.Equal(t, "这是摘要", first.Desc)
+	assert.Equal(t, STATUS_DRAFT, first.Status, "导入后应该是草稿")
+	assert.Equal(t, TYPE_ORIGINAL, first.Type)
+	assert.Equal(t, "https://old.blog/2023/05/first", first.OriginalUrl)
+	assert.Equal(t, "cover.png", first.Img)
+	assert.Contains(t, first.Content, "<strong>加粗</strong>")
+	assert.Equal(t, 2023, first.CreatedAt.Year())
+
+	// 分类和标签被创建, 重复标签只建一条
+	category, err := GetCategoryByName(db, "Go 语言")
+	assert.Nil(t, err)
+	assert.Equal(t, category.ID, first.CategoryId)
+	var tags []Tag
+	assert.Nil(t, db.Find(&tags).Error)
+	assert.Len(t, tags, 1)
+	assert.Equal(t, "Web", tags[0].Name)
+
+	// 再导一次: 两篇按 original_url 跳过, 附件也跳过
+	result, err = ImportWordPress(db, 1, strings.NewReader(wxr12Sample), "cover.png")
+	assert.Nil(t, err)
+	assert.Zero(t, result.Imported)
+	assert.Equal(t, 4, result.Skipped)
+}
+
+// 老版本 WXR 1.1 的命名空间也要能读
+func TestImportWordPressWXR11(t *testing.T) {
+	db := newModelDB(t)
+	const sample = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"
+  xmlns:content="http://purl.org/rss/1.0/modules/content/"
+  xmlns:excerpt="http://wordpress.org/export/1.1/excerpt/"
+  xmlns:wp="http://wordpress.org/export/1.1/">
+  <channel>
+    <item>
+      <title>老导出</title>
+      <link>https://old.blog/2019/old</link>
+      <content:encoded><![CDATA[<p>老版本</p>]]></content:encoded>
+      <wp:post_date>2019-01-02 03:04:05</wp:post_date>
+      <wp:post_type>post</wp:post_type>
+    </item>
+  </channel>
+</rss>`
+
+	result, err := ImportWordPress(db, 1, strings.NewReader(sample), "")
+	assert.Nil(t, err)
+	assert.Equal(t, 1, result.Imported)
+
+	var article Article
+	assert.Nil(t, db.First(&article).Error)
+	assert.Equal(t, "老导出", article.Title)
+	assert.Equal(t, 2019, article.CreatedAt.Year())
+}
+
+func TestImportWordPressRejectsBrokenXML(t *testing.T) {
+	db := newModelDB(t)
+	_, err := ImportWordPress(db, 1, strings.NewReader("<rss><channel>"), "")
+	assert.NotNil(t, err)
+}

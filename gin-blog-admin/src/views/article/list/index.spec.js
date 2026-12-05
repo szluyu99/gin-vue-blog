@@ -114,14 +114,24 @@ describe('文章列表', () => {
     expect(window.$message.success).not.toHaveBeenCalled()
   })
 
-  it('导入放行 .md 与 .markdown, 拦住其他后缀', async () => {
-    // 回归 A20: 后端 F9 之后同时接受两种后缀, 前端只放行 .md
+  it('导入放行 Markdown 与 WordPress 导出文件, 拦住其他后缀', async () => {
     api.getArticles.mockResolvedValue({ code: 0, data: { page_data: [], total: 0 } })
     const wrapper = mountPage()
 
     expect(wrapper.vm.beforeUpload({ file: { name: 'a.md' } })).toBe(true)
     expect(wrapper.vm.beforeUpload({ file: { name: 'a.markdown' } })).toBe(true)
     expect(wrapper.vm.beforeUpload({ file: { name: 'a.MD' } })).toBe(true)
+    expect(wrapper.vm.beforeUpload({ file: { name: 'wordpress.xml' } })).toBe(true)
     expect(wrapper.vm.beforeUpload({ file: { name: 'a.txt' } })).toBe(false)
+  })
+
+  it('wordpress 导入后提示导入/跳过数量', async () => {
+    api.getArticles.mockResolvedValue({ code: 0, data: { page_data: [], total: 0 } })
+    const wrapper = mountPage()
+
+    wrapper.vm.afterUpload({
+      event: { target: { response: JSON.stringify({ code: 0, data: { imported: 3, skipped: 1, failed: 0 } }) } },
+    })
+    expect(window.$message.success).toHaveBeenCalledWith('导入 3 篇，跳过 1 篇')
   })
 })
