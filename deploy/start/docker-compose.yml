@@ -100,6 +100,7 @@ services:
     environment:
       - USE_HTTPS=${USE_HTTPS} # 使用 https 设置为 true
       - SERVER_NAME=${SERVER_NAME} # 域名 或 localhost
+      - ADMIN_SERVER_NAME=${ADMIN_SERVER_NAME:-} # 可选: 后台独立域名, 留空则后台走主域名 /admin
       - BACKEND_HOST=${BACKEND_HOST} # 后端服务地址
       - SERVER_PORT=${SERVER_PORT} # 服务端口
     ports:

@@ -1,0 +1,66 @@
+# 可选的「后台独立域名」server 块。
+# run.sh 只在 ADMIN_SERVER_NAME 非空时生成这个文件; 不配置时后台仍走主域名的 /admin。
+# 这里只暴露后台需要的路径, 其余一律 404 —— 后台域名下不提供博客前台页面。
+server {
+    listen 80;
+    server_name ${ADMIN_SERVER_NAME};
+    root /usr/share/nginx/html;
+
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options SAMEORIGIN always;
+    add_header Referrer-Policy strict-origin-when-cross-origin always;
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+    # 后台用不到 jsdelivr(MathJax) 和 hitokoto, 比前台更严; iconify 图标仍要在线取
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://api.iconify.design; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'" always;
+
+    location /api {
+        proxy_pass http://${BACKEND_HOST}:${SERVER_PORT};
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        client_max_body_size 12M;
+    }
+    # 上传的图片: 后台页面里可能以 /admin/public/uploaded 或 /public/uploaded 出现
+    location /admin/public/uploaded {
+        proxy_pass http://${BACKEND_HOST}:${SERVER_PORT}/public/uploaded;
+        expires 7d;
+    }
+    location /public/uploaded {
+        proxy_pass http://${BACKEND_HOST}:${SERVER_PORT}/public/uploaded;
+        expires 7d;
+    }
+    # 后台构建产物在 /admin 下
+    location /admin {
+        try_files $uri $uri/ /admin/index.html;
+    }
+    # 后台 index.html 引用的静态目录在站点根路径
+    location /resource/ {
+        try_files $uri =404;
+        expires 7d;
+    }
+    location /image/ {
+        try_files $uri =404;
+        expires 7d;
+    }
+    location = /favicon.svg {
+        try_files /favicon.svg =404;
+    }
+    # 构建产物名带内容哈希, 可以放心长缓存
+    location ~ ^/admin/assets/.*\.(js|json|css|svg|png|jpg|jpeg|webp|ico|woff2?)$ {
+        try_files $uri =404;
+        gzip on;
+        gzip_min_length 1k;
+        gzip_comp_level 9;
+        gzip_types text/css application/javascript application/json;
+        expires 7d;
+    }
+    # 根路径直接带到后台入口, 免得访客以为域名挂了
+    location = / {
+        return 302 /admin/;
+    }
+    # 后台域名不暴露前台 SPA
+    location / {
+        return 404;
+    }
+}

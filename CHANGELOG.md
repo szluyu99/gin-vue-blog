@@ -24,6 +24,8 @@
 ### 新增
 
 - 站点级输出：`/sitemap.xml`、`/rss.xml`、`/robots.txt`，`SITE_URL` 可指定域名
+- 部署可选「后台独立域名」：设置 `ADMIN_SERVER_NAME` 后该域名只提供后台页面与 `/api`，
+  其余路径 404，后台 CSP 更严；不配置时后台仍走主域名 `/admin`
 - 文章页运行时 description / og:* / twitter:card 与 canonical
 - 浏览器冒烟测试（Playwright）：首页 → 文章详情、移动端顶栏、后台登录、站点级输出
 - 后台仪表盘、站内通知、登录日志、说说、访客地域与访问趋势（前几轮完成，此版本一并发布）

@@ -5,6 +5,9 @@ FROM nginx:1.24.0-alpine
 # 将 Nginx 配置文件模板拷到容器中
 COPY default.conf.template /etc/nginx/conf.d/default.conf.template
 COPY default.conf.ssl.template /etc/nginx/conf.d/default.conf.ssl.template
+# 可选的后台独立域名(ADMIN_SERVER_NAME), 不配置时 run.sh 不会生成 admin.conf
+COPY admin.conf.template /etc/nginx/conf.d/admin.conf.template
+COPY admin.conf.ssl.template /etc/nginx/conf.d/admin.conf.ssl.template
 
 # 静态资源 拷到容器
 ADD dist_blog/ /usr/share/nginx/html/

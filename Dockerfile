@@ -28,6 +28,9 @@ COPY --from=BUILD /app/admin/dist /usr/share/nginx/html/admin
 # 将 Nginx 配置文件模板拷到容器中, 并执行脚本填充环境变量
 COPY deploy/build/web/default.conf.template /etc/nginx/conf.d/default.conf.template
 COPY deploy/build/web/default.conf.ssl.template /etc/nginx/conf.d/default.conf.ssl.template
+# 可选的后台独立域名(ADMIN_SERVER_NAME), 不配置时 run.sh 不会生成 admin.conf
+COPY deploy/build/web/admin.conf.template /etc/nginx/conf.d/admin.conf.template
+COPY deploy/build/web/admin.conf.ssl.template /etc/nginx/conf.d/admin.conf.ssl.template
 COPY deploy/build/web/run.sh /docker-entrypoint.sh
 RUN chmod a+x /docker-entrypoint.sh
 ENTRYPOINT ["/docker-entrypoint.sh"]

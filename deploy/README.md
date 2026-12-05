@@ -113,6 +113,18 @@ cd deploy
 
 > 有独立域名时建议在 `.env` 里设置 `SITE_URL=https://你的域名`，`/sitemap.xml` 和 `/rss.xml` 里的链接会用这个地址。不设置也能用，会按请求的 `X-Forwarded-Proto` + `Host` 推断。
 
+### 后台独立域名（可选）
+
+默认情况下后台在 `主域名/admin/` 下。想把后台放到单独的子域名（如 `admin.example.com`），在 `.env` 里设置：
+
+```bash
+ADMIN_SERVER_NAME=admin.example.com
+```
+
+这个域名只会提供后台页面和 `/api`，其余路径返回 404，后台的 CSP 也比前台更严（不放开 MathJax、hitokoto）。不配置或不把 DNS 指过来时，后台照旧用主域名的 `/admin`，不需要额外操作。
+
+注意：用 https 时证书要同时包含主域名和后台域名；前后台现在共用同一个 `gvb_token` cookie，两个域名互不相干，各自登录。
+
 ## 修改源码后，进行运行
 
 修改 gin-blog-server 后端源码，不需要额外做什么，因为后端构建镜像时直接依赖 gin-blog-server 中的 Dockerfile
