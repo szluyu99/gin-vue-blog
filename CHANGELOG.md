@@ -27,6 +27,8 @@
 - 站点级输出：`/sitemap.xml`、`/rss.xml`、`/robots.txt`，`SITE_URL` 可指定域名
 - 部署可选「后台独立域名」：设置 `ADMIN_SERVER_NAME` 后该域名只提供后台页面与 `/api`，
   其余路径 404，后台 CSP 更严；不配置时后台仍走主域名 `/admin`
+- 找回密码：前台登录框「忘记密码」发一次性邮件链接（15 分钟内有效、只能用一次），
+  重置成功后撤销该用户全部已登录 token；接口不会暴露邮箱是否注册过
 - 文章页运行时 description / og:* / twitter:card 与 canonical
 - 浏览器冒烟测试（Playwright）：首页 → 文章详情、移动端顶栏、后台登录、站点级输出
 - 后台仪表盘、站内通知、登录日志、说说、访客地域与访问趋势（前几轮完成，此版本一并发布）
@@ -37,6 +39,7 @@
 - 后台列表里被转义的中文文本；详情页 `next()` 废弃用法
 - 入口 HTML 被长缓存，发版后浏览器还在加载旧页面；现在入口 no-cache，带哈希资源仍缓存 7 天
 - 弹窗点外部关不掉（遮罩上的 `click.self` 被中间层挡住），抽屉关闭后仍能被 Tab 到
+- 注册验证邮件的链接改用 `SITE_URL` / 请求域名拼接，docker 部署不再发出 localhost:8765 的死链
 - SQLite 绝对路径 DSN 丢失 WAL / busy_timeout；后台请求失败时提示不明确
 - nginx `X-Forwarded-Proto` 误写成 `$remote_addr`
 - CI 的 Docker 冒烟在新版 Docker 上取不到默认 bridge 的 IP（改用自定义网络）

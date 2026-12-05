@@ -3,6 +3,10 @@ import { baseRequest, request } from '@/utils/http'
 export default {
   login: (data = {}) => baseRequest.post('/login', data),
   register: (data = {}) => baseRequest.post('/register', data),
+  /** 申请重置密码邮件(不管邮箱是否存在都返回成功) */
+  forgotPassword: data => baseRequest.post('/password/forgot', data),
+  /** 用邮件里的一次性 code 重置密码 */
+  resetPassword: data => baseRequest.post('/password/reset', data),
   // 带上凭据: 后端退出登录时会把 token 版本 +1, 让泄露出去的 token 也失效
   logout: () => baseRequest.post('/logout', undefined, { needToken: true }),
   /** 发送验证码 */

@@ -327,7 +327,8 @@ func (*UserAuth) Register(c *gin.Context) {
 	// 通过邮箱验证
 	info := utils.GenEmailVerificationInfo(regreq.Username, regreq.Password)
 	SetMailInfo(GetRDB(c), info, 15*time.Minute) // 15分钟过期
-	EmailData := utils.GetEmailData(regreq.Username, info)
+	// 链接域名按 SITE_URL / 请求 Host 拼, 不再写死 localhost:8765
+	EmailData := utils.GetEmailData(regreq.Username, info, siteBaseURL(c))
 	err = utils.SendEmail(regreq.Username, EmailData)
 	if err != nil {
 		ReturnError(c, g.ErrSendEmail, err)

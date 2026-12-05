@@ -1,8 +1,7 @@
 package utils
 
 import (
-	g "gin-blog/internal/global"
-	"strings"
+	"net/url"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -58,17 +57,27 @@ func TestEmailVerificationInfo(t *testing.T) {
 }
 
 func TestGetEmailData(t *testing.T) {
-	// GetEmailVerifyURL 依赖全局配置中的端口
-	g.Conf = &g.Config{}
-	g.Conf.Server.Port = ":8765"
-	defer func() { g.Conf = nil }()
-
 	info := GenEmailVerificationInfo("abc@qq.com", "123456")
-	data := GetEmailData("abc@qq.com", info)
+	data := GetEmailData("abc@qq.com", info, "https://blog.example.com/")
 
 	assert.Equal(t, "abc@qq.com", data.UserName)
 	assert.NotEmpty(t, data.Subject)
-	assert.True(t, strings.Contains(string(data.URL), "/api/email/verify?info="+info))
-	// 端口以 : 开头时会补上 localhost
-	assert.True(t, strings.HasPrefix(string(data.URL), "localhost:8765/"))
+	assert.Equal(t, "email-verify.tpl", data.Template)
+
+	// 链接用调用方给的域名, 不再写死 localhost:8765
+	u, err := url.Parse(string(data.URL))
+	assert.Nil(t, err)
+	assert.Equal(t, "https://blog.example.com/api/email/verify", u.Scheme+"://"+u.Host+u.Path)
+	// info 是 base64, 可能含 + / =, 必须转义后再拼进 query
+	assert.Equal(t, info, u.Query().Get("info"))
+}
+
+func TestGetResetPasswordEmailData(t *testing.T) {
+	link := "https://blog.example.com/reset-password?code=AbC123"
+	data := GetResetPasswordEmailData("abc@qq.com", link)
+
+	assert.Equal(t, link, string(data.URL))
+	assert.Equal(t, "abc@qq.com", data.UserName)
+	assert.NotEmpty(t, data.Subject)
+	assert.Equal(t, "email-reset-password.tpl", data.Template)
 }

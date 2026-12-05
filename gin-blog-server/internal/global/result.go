@@ -103,4 +103,7 @@ var (
 	ErrCodeNoexit     = RegisterResult(6102, "Code不存在 请重新注册")
 	ErrParseEmailCode = RegisterResult(6103, "解析邮件Code失败 请重试")
 	ErrUserExist      = RegisterResult(6104, "该邮箱已经注册 请重新注册")
+
+	ErrEmailNotConfigured = RegisterResult(6105, "站点未配置邮件服务，暂时无法找回密码")
+	ErrResetCodeInvalid   = RegisterResult(6106, "重置链接无效或已过期，请重新申请")
 )

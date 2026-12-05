@@ -121,6 +121,15 @@ const basicRoutes = [
     },
   },
   {
+    // 邮件里的重置链接: /reset-password?code=xxx
+    name: 'ResetPassword',
+    path: '/reset-password',
+    component: () => import('@/views/user/ResetPassword.vue'),
+    meta: {
+      title: '重置密码',
+    },
+  },
+  {
     name: '404',
     path: '/404',
     component: () => import('@/views/error-page/404.vue'),

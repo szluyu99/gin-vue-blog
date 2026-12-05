@@ -68,6 +68,9 @@ func registerBaseHandler(r *gin.Engine) {
 	// 频率限制: 登录 20 次/分钟, 注册 5 次/10 分钟(按 IP)
 	base.POST("/login", middleware.RateLimit("login", 20, time.Minute), userAuthAPI.Login)            // 登录
 	base.POST("/register", middleware.RateLimit("register", 5, 10*time.Minute), userAuthAPI.Register) // 注册
+	// 找回密码: 发信按 IP 限 3 次/10 分钟, 提交新密码 10 次/分钟
+	base.POST("/password/forgot", middleware.RateLimit("forgot", 3, 10*time.Minute), userAuthAPI.ForgotPassword) // 申请重置密码邮件
+	base.POST("/password/reset", middleware.RateLimit("reset", 10, time.Minute), userAuthAPI.ResetPassword)      // 用邮件里的 code 重置密码
 	// 退出会改状态(撤销 token / 清 cookie), 用 POST, 避免被跨站链接顺带登出
 	base.POST("/logout", middleware.JWTAuth(false), userAuthAPI.Logout) // 退出登录
 	base.POST("/report", blogInfoAPI.Report)                            // 上报信息

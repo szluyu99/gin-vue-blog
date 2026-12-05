@@ -73,6 +73,12 @@ services:
       - SERVER_PORT=:${SERVER_PORT} # 服务端口
       # SEO: 留空时按请求 Host 推断, 显式配置能让 sitemap/RSS 里的域名固定下来
       - SITE_URL=${SITE_URL:-}
+      # 邮件服务 (找回密码 / 注册邮箱验证需要); 留空则沿用 config.docker.yml, 即不启用
+      - EMAIL_HOST=${EMAIL_HOST:-}
+      - EMAIL_PORT=${EMAIL_PORT:-}
+      - EMAIL_FROM=${EMAIL_FROM:-}
+      - EMAIL_SMTP_USER=${EMAIL_SMTP_USER:-}
+      - EMAIL_SMTP_PASS=${EMAIL_SMTP_PASS:-}
       # MySQL
       - MYSQL_HOST=${MYSQL_HOST}
       - MYSQL_PORT=3306

@@ -260,6 +260,13 @@ definitions:
     - content
     - nickname
     type: object
+  handle.ForgotPasswordReq:
+    properties:
+      email:
+        type: string
+    required:
+    - email
+    type: object
   handle.LoginReq:
     properties:
       password:
@@ -672,6 +679,18 @@ definitions:
         type: string
     required:
     - message
+    type: object
+  handle.ResetPasswordReq:
+    properties:
+      code:
+        type: string
+      password:
+        maxLength: 20
+        minLength: 4
+        type: string
+    required:
+    - code
+    - password
     type: object
   handle.ResourceTreeVO:
     properties:
@@ -3669,6 +3688,50 @@ paths:
       summary: 获取页面列表
       tags:
       - Page
+  /password/forgot:
+    post:
+      consumes:
+      - application/json
+      description: 给已注册邮箱发送一次性重置链接。无论账号是否存在都返回成功; 未配置邮件服务时返回 6105
+      parameters:
+      - description: 邮箱
+        in: body
+        name: form
+        required: true
+        schema:
+          $ref: '#/definitions/handle.ForgotPasswordReq'
+      produces:
+      - application/json
+      responses:
+        "0":
+          description: ""
+          schema:
+            $ref: '#/definitions/handle.Response-any'
+      summary: 申请重置密码
+      tags:
+      - UserAuth
+  /password/reset:
+    post:
+      consumes:
+      - application/json
+      description: 用邮件里的一次性 code 设置新密码, 成功后该用户已签发的 token 全部失效
+      parameters:
+      - description: code 与新密码
+        in: body
+        name: form
+        required: true
+        schema:
+          $ref: '#/definitions/handle.ResetPasswordReq'
+      produces:
+      - application/json
+      responses:
+        "0":
+          description: ""
+          schema:
+            $ref: '#/definitions/handle.Response-any'
+      summary: 重置密码
+      tags:
+      - UserAuth
   /register:
     post:
       consumes:

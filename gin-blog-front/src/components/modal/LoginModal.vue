@@ -74,9 +74,10 @@ function openRegister() {
   loginFlag.value = false
 }
 
-// TODO:忘记密码
+// 忘记密码: 换成找回密码弹窗
 function openForget() {
-  window?.$message?.info('暂时不支持找回密码!')
+  appStore.setForgotFlag(true)
+  loginFlag.value = false
 }
 </script>
 

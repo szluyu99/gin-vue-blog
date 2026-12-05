@@ -18,6 +18,7 @@ export const useAppStore = defineStore('app', {
     searchFlag: false,
     loginFlag: false,
     registerFlag: false,
+    forgotFlag: false,
     collapsed: false, // 侧边栏折叠（移动端）
     theme: 'light', // light | dark, 由 initTheme 校正
     // 刚注册完带过去给登录框填的用户名: 只在本次会话有效, 刷新就没了
@@ -53,6 +54,7 @@ export const useAppStore = defineStore('app', {
     setCollapsed(flag) { this.collapsed = flag },
     setLoginFlag(flag) { this.loginFlag = flag },
     setRegisterFlag(flag) { this.registerFlag = flag },
+    setForgotFlag(flag) { this.forgotFlag = flag },
     setSearchFlag(flag) { this.searchFlag = flag },
     setPrefillUsername(username) { this.prefillUsername = username ?? '' },
 

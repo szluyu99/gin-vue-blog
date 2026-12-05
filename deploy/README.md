@@ -125,6 +125,20 @@ ADMIN_SERVER_NAME=admin.example.com
 
 注意：用 https 时证书要同时包含主域名和后台域名；前后台现在共用同一个 `gvb_token` cookie，两个域名互不相干，各自登录。
 
+### 找回密码 / 邮件服务（可选）
+
+前台登录框里的「忘记密码」需要 SMTP。在 `.env` 里填：
+
+```bash
+EMAIL_HOST=smtp.qq.com
+EMAIL_PORT=465
+EMAIL_FROM=你的邮箱
+EMAIL_SMTP_USER=你的邮箱
+EMAIL_SMTP_PASS=SMTP 授权码   # 不是邮箱登录密码
+```
+
+填完重启 `gvb-server` 生效。重置链接里的域名取 `SITE_URL`（没配时按请求的 Host），所以线上建议同时设置 `SITE_URL`。没配邮件服务时，这个接口会明确提示「站点未配置邮件服务」，不会假装发送成功。
+
 ## 修改源码后，进行运行
 
 修改 gin-blog-server 后端源码，不需要额外做什么，因为后端构建镜像时直接依赖 gin-blog-server 中的 Dockerfile

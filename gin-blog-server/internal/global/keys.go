@@ -37,6 +37,11 @@ const (
 
 	PAGE   = "page"   // 页面封面
 	CONFIG = "config" // 博客配置
+
+	// 找回密码的一次性 token: password_reset:<随机码> -> 用户 ID, 带 TTL
+	PASSWORD_RESET = "password_reset:"
+	// 同一账号发送重置邮件的冷却时间, 防止被反复轰炸
+	PASSWORD_RESET_COOLDOWN = "password_reset_cooldown:"
 )
 
 // Gin Context Key | Session Key

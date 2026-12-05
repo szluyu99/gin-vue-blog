@@ -1,0 +1,76 @@
+import { mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import api from '@/api'
+import { useAppStore } from '@/store'
+import ForgotPasswordModal from './ForgotPasswordModal.vue'
+
+vi.mock('@/api', () => ({
+  default: {
+    forgotPassword: vi.fn(),
+  },
+}))
+
+function inputs() {
+  return [...document.querySelectorAll('input')]
+}
+
+async function openModal(wrapper, appStore, email = '') {
+  appStore.setForgotFlag(true)
+  await wrapper.vm.$nextTick()
+  if (email) {
+    const [input] = inputs()
+    input.value = email
+    input.dispatchEvent(new Event('input'))
+    await wrapper.vm.$nextTick()
+  }
+}
+
+beforeEach(() => {
+  document.body.innerHTML = ''
+  setActivePinia(createPinia())
+  api.forgotPassword.mockReset().mockResolvedValue({ code: 0 })
+  window.$message = { warning: vi.fn(), success: vi.fn(), error: vi.fn() }
+  window.$notify = { success: vi.fn() }
+})
+
+describe('找回密码弹窗', () => {
+  it('提交注册邮箱后调用接口并关闭弹窗', async () => {
+    const appStore = useAppStore()
+    const wrapper = mount(ForgotPasswordModal, { attachTo: document.body })
+    await openModal(wrapper, appStore, 'me@example.com')
+
+    const form = document.querySelector('form')
+    form.dispatchEvent(new Event('submit'))
+    await vi.waitFor(() => expect(api.forgotPassword).toHaveBeenCalledWith({ email: 'me@example.com' }))
+
+    expect(appStore.forgotFlag).toBe(false)
+    expect(window.$notify.success).toHaveBeenCalled()
+  })
+
+  it('不填邮箱只提示, 不发请求', async () => {
+    const appStore = useAppStore()
+    const wrapper = mount(ForgotPasswordModal, { attachTo: document.body })
+    await openModal(wrapper, appStore)
+
+    document.querySelector('form').dispatchEvent(new Event('submit'))
+    await wrapper.vm.$nextTick()
+
+    expect(window.$message.warning).toHaveBeenCalled()
+    expect(api.forgotPassword).not.toHaveBeenCalled()
+    expect(appStore.forgotFlag).toBe(true)
+  })
+
+  it('接口失败时保持弹窗打开, 方便重试', async () => {
+    api.forgotPassword.mockRejectedValue({ code: 6105, message: '站点未配置邮件服务' })
+    const appStore = useAppStore()
+    const wrapper = mount(ForgotPasswordModal, { attachTo: document.body })
+    await openModal(wrapper, appStore, 'me@example.com')
+
+    document.querySelector('form').dispatchEvent(new Event('submit'))
+    await vi.waitFor(() => expect(api.forgotPassword).toHaveBeenCalled())
+
+    expect(appStore.forgotFlag).toBe(true)
+  })
+})
