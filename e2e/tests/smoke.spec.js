@@ -154,6 +154,26 @@ test('点赞只接受 POST, GET 不再能改状态', async ({ request }) => {
   expect(viaGet.status()).toBe(404)
 })
 
+test('后台批量导出: 未登录拿不到, 登录后是 zip', async ({ request }) => {
+  // 后台接口先过鉴权, 业务错误统一 HTTP 200 + code
+  const anonymous = await request.post('/api/article/export', { data: [1] })
+  expect((await anonymous.json()).code).toBe(1201)
+
+  const login = await request.post('/api/login', {
+    data: { username: adminUser, password: adminPassword },
+  })
+  expect((await login.json()).code).toBe(0)
+
+  const resp = await request.post('/api/article/export', { data: [1] })
+  expect(resp.status()).toBe(200)
+  expect(resp.headers()['content-type']).toContain('application/zip')
+  expect(resp.headers()['content-disposition']).toContain('.zip')
+
+  // 本地文件头 "PK\x03\x04": 确认返回的是真的压缩包而不是 JSON 错误
+  const body = await resp.body()
+  expect(body.subarray(0, 4).toString('hex')).toBe('504b0304')
+})
+
 test('首页响应头: 安全头与入口不缓存', async ({ request }) => {
   // dev server 没有 nginx, 这条只在 compose 起来的环境里跑
   test.skip(!process.env.CI, '只在 nginx 环境校验')
