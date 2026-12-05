@@ -21,6 +21,11 @@ const wxr12Sample = `<?xml version="1.0" encoding="UTF-8"?>
       <wp:post_date>2023-05-01 10:20:30</wp:post_date>
       <wp:status>publish</wp:status>
       <wp:post_type>post</wp:post_type>
+      <wp:post_id>11</wp:post_id>
+      <wp:postmeta>
+        <wp:meta_key>_thumbnail_id</wp:meta_key>
+        <wp:meta_value>12</wp:meta_value>
+      </wp:postmeta>
       <category domain="category" nicename="go">Go 语言</category>
       <category domain="post_tag" nicename="web">Web</category>
       <category domain="post_tag" nicename="web">Web</category>
@@ -28,6 +33,8 @@ const wxr12Sample = `<?xml version="1.0" encoding="UTF-8"?>
     <item>
       <title>附件</title>
       <wp:post_type>attachment</wp:post_type>
+      <wp:post_id>12</wp:post_id>
+      <wp:attachment_url>https://old.blog/wp-content/uploads/2023/05/cover.jpg</wp:attachment_url>
     </item>
     <item>
       <title>回收站里的文章</title>
@@ -64,9 +71,13 @@ func TestImportWordPress(t *testing.T) {
 	assert.Equal(t, STATUS_DRAFT, first.Status, "导入后应该是草稿")
 	assert.Equal(t, TYPE_ORIGINAL, first.Type)
 	assert.Equal(t, "https://old.blog/2023/05/first", first.OriginalUrl)
-	assert.Equal(t, "cover.png", first.Img)
+	// 设置了特色图像 (postmeta._thumbnail_id) 的文章用附件地址, 不用默认封面
+	assert.Equal(t, "https://old.blog/wp-content/uploads/2023/05/cover.jpg", first.Img)
 	assert.Contains(t, first.Content, "<strong>加粗</strong>")
 	assert.Equal(t, 2023, first.CreatedAt.Year())
+
+	// 没有特色图像的第二篇退回调用方给的默认封面
+	assert.Equal(t, "cover.png", articles[1].Img)
 
 	// 分类和标签被创建, 重复标签只建一条
 	category, err := GetCategoryByName(db, "Go 语言")
@@ -99,6 +110,17 @@ func TestImportWordPressWXR11(t *testing.T) {
       <content:encoded><![CDATA[<p>老版本</p>]]></content:encoded>
       <wp:post_date>2019-01-02 03:04:05</wp:post_date>
       <wp:post_type>post</wp:post_type>
+      <wp:post_id>20</wp:post_id>
+      <wp:postmeta>
+        <wp:meta_key>_thumbnail_id</wp:meta_key>
+        <wp:meta_value>21</wp:meta_value>
+      </wp:postmeta>
+    </item>
+    <item>
+      <title>1.1 的附件</title>
+      <wp:post_type>attachment</wp:post_type>
+      <wp:post_id>21</wp:post_id>
+      <wp:attachment_url>https://old.blog/uploads/old-cover.jpg</wp:attachment_url>
     </item>
   </channel>
 </rss>`
@@ -106,11 +128,14 @@ func TestImportWordPressWXR11(t *testing.T) {
 	result, err := ImportWordPress(db, 1, strings.NewReader(sample), "")
 	assert.Nil(t, err)
 	assert.Equal(t, 1, result.Imported)
+	assert.Equal(t, 1, result.Skipped)
 
 	var article Article
 	assert.Nil(t, db.First(&article).Error)
 	assert.Equal(t, "老导出", article.Title)
 	assert.Equal(t, 2019, article.CreatedAt.Year())
+	// 1.1 的 postmeta / attachment_url 命名空间也要能认出特色图像
+	assert.Equal(t, "https://old.blog/uploads/old-cover.jpg", article.Img)
 }
 
 func TestImportWordPressRejectsBrokenXML(t *testing.T) {
