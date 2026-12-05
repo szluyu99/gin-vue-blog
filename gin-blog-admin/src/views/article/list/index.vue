@@ -161,8 +161,18 @@ const columns = [
     },
   },
   {
-    title: '发布时间',
-    key: 'updateDate',
+    title: '创建时间',
+    key: 'created_at',
+    align: 'center',
+    width: 80,
+    render(row) {
+      return h('span', formatDate(row.created_at))
+    },
+  },
+  {
+    // 这一列一直显示的是 updated_at, 标题却写成「发布时间」; 拆成创建/更新两列
+    title: '更新时间',
+    key: 'updated_at',
     align: 'center',
     width: 80,
     render(row) {

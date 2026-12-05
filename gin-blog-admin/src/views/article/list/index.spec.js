@@ -33,8 +33,26 @@ function mountPage() {
 }
 
 // 导入生成的草稿没有分类, 后端返回 category: null
-const draft = { id: 4, title: 'e2e-import', category: null, tags: [], status: 3, is_delete: 0 }
-const normal = { id: 3, title: '有分类', category: { id: 1, name: '项目' }, tags: [], status: 1, is_delete: 0 }
+const draft = {
+  id: 4,
+  title: 'e2e-import',
+  category: null,
+  tags: [],
+  status: 3,
+  is_delete: 0,
+  created_at: '2026-09-01T00:00:00Z',
+  updated_at: '2026-09-02T00:00:00Z',
+}
+const normal = {
+  id: 3,
+  title: '有分类',
+  category: { id: 1, name: '项目' },
+  tags: [],
+  status: 1,
+  is_delete: 0,
+  created_at: '2026-08-01T00:00:00Z',
+  updated_at: '2026-08-02T00:00:00Z',
+}
 
 describe('文章列表', () => {
   beforeEach(() => {
@@ -62,6 +80,10 @@ describe('文章列表', () => {
     const tagTexts = wrapper.findAllComponents(NTag).map(tag => tag.text())
     expect(tagTexts).toContain('公开')
     expect(tagTexts).toContain('草稿')
+
+    // 创建时间和更新时间分开显示, 不再把 updated_at 标成发布时间
+    expect(text).toContain('2026-08-01')
+    expect(text).toContain('2026-08-02')
   })
 
   it('删除文章会把结果 return 出去, 让 useCRUD 能拿到业务码', async () => {
