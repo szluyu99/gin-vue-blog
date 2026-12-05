@@ -296,10 +296,10 @@ const isLike = computed(() => id => userStore.commentLikeSet.includes(id))
               <!-- 回复人名称 -->
               <div>
                 <!-- 根据是否有 website 显示不同效果 -->
-                <span v-if="!reply.user?.info?.website" class="text-sm">
+                <span v-if="!safeUrl(reply.user?.info?.website)" class="text-sm">
                   {{ reply.user?.info.nickname }}
                 </span>
-                <a v-else :href="reply.user?.info?.website" target="_blank" rel="noopener noreferrer" class="color-#1abc9c font-500 transition-300">
+                <a v-else :href="safeUrl(reply.user?.info?.website)" target="_blank" rel="noopener noreferrer" class="color-#1abc9c font-500 transition-300">
                   {{ reply.user?.info.nickname }}
                 </a>
                 <!-- TODO: 博主标记 -->
@@ -327,7 +327,7 @@ const isLike = computed(() => id => userStore.commentLikeSet.includes(id))
                 <!-- "@名称" 是被回复者(reply_user), 不是回复者自己;
                      回复自己 / 直接回复顶级评论(reply_user_id 为空)时不显示 -->
                 <template v-if="reply.reply_user_id && reply.reply_user_id !== reply.user_id">
-                  <a v-if="reply.reply_user?.info?.website" :href="reply.reply_user?.info?.website" target="_blank" rel="noopener noreferrer" class="color-#1abc9c">
+                  <a v-if="safeUrl(reply.reply_user?.info?.website)" :href="safeUrl(reply.reply_user?.info?.website)" target="_blank" rel="noopener noreferrer" class="color-#1abc9c">
                     @{{ reply.reply_user?.info?.nickname }}
                   </a>
                   <span v-else>
