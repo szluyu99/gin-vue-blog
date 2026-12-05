@@ -137,10 +137,10 @@ async function logout() {
         <div class="flex items-center space-x-4">
           <!-- 搜索 -->
           <div class="menus-item">
-            <a class="menu-btn flex items-center" @click="appStore.setSearchFlag(true)">
+            <button type="button" class="menu-btn flex items-center" aria-label="搜索" @click="appStore.setSearchFlag(true)">
               <span class="i-mdi:magnify text-xl" />
               <span class="ml-1"> 搜索 </span>
-            </a>
+            </button>
           </div>
           <div v-for="item of menuOptions" :key="item.text" class="menus-item">
             <!-- 不包含子菜单 -->
@@ -167,13 +167,26 @@ async function logout() {
           </div>
           <!-- 主题切换 -->
           <div class="menus-item">
-            <a class="menu-btn flex items-center" :title="appStore.isDark ? '切换浅色模式' : '切换深色模式'" @click="appStore.toggleTheme()">
+            <button
+              type="button"
+              class="menu-btn flex items-center"
+              :title="appStore.isDark ? '切换浅色模式' : '切换深色模式'"
+              :aria-label="appStore.isDark ? '切换浅色模式' : '切换深色模式'"
+              @click="appStore.toggleTheme()"
+            >
               <span :class="appStore.isDark ? 'i-mdi:weather-sunny' : 'i-mdi:weather-night'" class="text-xl" />
-            </a>
+            </button>
           </div>
           <!-- 站内通知: 未登录没有通知可看, 整块不渲染 -->
           <div v-if="userStore.userId" class="menus-item" @mouseenter="onBellEnter">
-            <a class="menu-btn relative flex items-center" title="站内通知">
+            <button
+              type="button"
+              class="menu-btn relative flex items-center"
+              title="站内通知"
+              aria-label="站内通知"
+              aria-haspopup="true"
+              @click="router.push('/notifications')"
+            >
               <span class="i-mdi:bell-outline text-xl" />
               <!-- 未读红点: 数字超过 99 就显示 99+, 否则会把导航栏撑开 -->
               <span
@@ -182,7 +195,7 @@ async function logout() {
               >
                 {{ notificationStore.unreadCount > 99 ? '99+' : notificationStore.unreadCount }}
               </span>
-            </a>
+            </button>
             <ul class="menus-submenu w-[320px] text-left">
               <li class="flex items-center justify-between border-b border-color-divider px-3 py-2">
                 <span class="text-sm font-bold">站内通知</span>
@@ -235,12 +248,12 @@ async function logout() {
           </div>
           <!-- 登录 -->
           <div class="menus-item">
-            <a v-if="!userStore.userId" class="menu-btn" @click="appStore.setLoginFlag(true)">
+            <button v-if="!userStore.userId" type="button" class="menu-btn" @click="appStore.setLoginFlag(true)">
               <div class="flex items-center">
                 <span class="i-mdi:account text-xl" />
                 <span class="ml-1"> 登录 </span>
               </div>
-            </a>
+            </button>
             <template v-else>
               <img :src="convertImgUrl(userStore.avatar)" alt="当前用户头像" class="w-8 cursor-pointer rounded-full">
               <ul class="menus-submenu">
@@ -249,11 +262,11 @@ async function logout() {
                     <span class="i-mdi:account-circle mr-1 text-xl" /> 个人中心
                   </div>
                 </RouterLink>
-                <a @click="logout">
+                <button type="button" class="submenu-btn" @click="logout">
                   <div class="flex items-center">
                     <span class="i-mdi:logout mr-1 text-xl" /> 退出登录
                   </div>
-                </a>
+                </button>
               </ul>
             </template>
           </div>
@@ -291,10 +304,10 @@ html.dark .nav-fixed {
   position: relative;
   display: inline-block;
   // margin: 0 0 0 1rem;
-  a {
+  a, button {
     transition: all 0.2s;
   }
-  a::after {
+  .menu-btn::after {
     position: absolute;
     bottom: -5px;
     left: 0;
@@ -313,7 +326,9 @@ html.dark .nav-fixed {
   }
 }
 
-.menus-item:hover .menus-submenu {
+// 键盘聚焦到铃铛/登录时也要能展开下拉, 不能只认 hover
+.menus-item:hover .menus-submenu,
+.menus-item:focus-within .menus-submenu {
   display: block;
 }
 
@@ -340,16 +355,20 @@ html.dark .nav-fixed {
     height: 20px;
     content: "";
   }
-  a {
+  a, .submenu-btn {
     line-height: 2;
     color: var(--c-text) !important;
     text-shadow: none;
     display: block;
     padding: 6px 14px;
   }
-  a:hover {
+  a:hover, .submenu-btn:hover {
     background: #4ab1f4;
     color: #fff !important;
+  }
+  .submenu-btn {
+    width: 100%;
+    text-align: left;
   }
 }
 
