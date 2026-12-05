@@ -13,8 +13,8 @@ const readTime = ref('') // 阅读时间
 onMounted(() => {
   // 统计字数
   wordNum.value = deleteHTMLTag(article.content).length
-  // 计算阅读时间
-  readTime.value = `${Math.round(wordNum.value / 400)}分钟`
+  // 计算阅读时间: 短文至少算 1 分钟, 否则会显示「0分钟」
+  readTime.value = `${Math.max(1, Math.ceil(wordNum.value / 400))}分钟`
 })
 
 // 删除 HTML 标签
@@ -23,7 +23,7 @@ function deleteHTMLTag(str) {
   return String(str ?? '')
     .replace(/<[^>]*>/g, '')
     .replace(/\|*\n/, '')
-    .replace(/&npsp;/gi, '')
+    .replace(/&nbsp;/gi, ' ')
 }
 
 function formatDate(date) {

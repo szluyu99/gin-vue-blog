@@ -17,8 +17,8 @@ vi.mock('vue-router', async importOriginal => ({
 }))
 
 const articles = [
-  { id: 1, title: '第一篇', img: 'public/uploaded/a.png', category_id: 1, category: { name: '项目' }, tags: [], created_at: '2026-09-01T00:00:00Z' },
-  { id: 2, title: '没有分类的文章', img: '', category_id: 0, category: null, tags: null, created_at: '2026-09-02T00:00:00Z' },
+  { id: 1, title: '第一篇', content: '## 小标题\n正文**加粗**', img: 'public/uploaded/a.png', category_id: 1, category: { name: '项目' }, tags: [], created_at: '2026-09-01T00:00:00Z' },
+  { id: 2, title: '没有分类的文章', content: null, img: '', category_id: 0, category: null, tags: null, created_at: '2026-09-02T00:00:00Z' },
 ]
 
 function mountPage() {
@@ -38,6 +38,9 @@ describe('前台文章列表', () => {
     await vi.waitFor(() => expect(wrapper.vm.articleList).toHaveLength(2))
 
     expect(wrapper.text()).toContain('第一篇')
+    // 摘要去掉 Markdown 记号后显示
+    expect(wrapper.text()).toContain('小标题')
+    expect(wrapper.text()).toContain('正文加粗')
     const imgs = wrapper.findAll('img')
     expect(imgs[0].attributes('src')).toBe('/public/uploaded/a.png')
   })

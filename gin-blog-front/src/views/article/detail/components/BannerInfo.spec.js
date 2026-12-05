@@ -29,7 +29,14 @@ describe('文章详情横幅', () => {
 
     // 「标题正文正文正文」共 8 个字
     expect(wrapper.vm.wordNum).toBe(8)
-    expect(wrapper.vm.readTime).toBe('0分钟')
+    // 短文也至少显示 1 分钟, 以前会显示「0分钟」
+    expect(wrapper.vm.readTime).toBe('1分钟')
+  })
+
+  it('&nbsp; 当成一个空格, 不按六个字符计数', () => {
+    const wrapper = mountInfo({ content: 'a&nbsp;b' })
+
+    expect(wrapper.vm.wordNum).toBe(3)
   })
 
   it('按 400 字每分钟估算阅读时间', () => {

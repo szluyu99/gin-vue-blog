@@ -5,6 +5,7 @@ import { computed, ref } from 'vue'
 import api from '@/api'
 import UModal from '@/components/ui/UModal.vue'
 import { useAppStore } from '@/store'
+import { highlightText } from '@/utils/highlight'
 import { sanitizeHtml } from '@/utils/sanitize'
 
 const appStore = useAppStore()
@@ -69,6 +70,7 @@ async function handleSearch() {
             v-model="keyword"
             class="block w-full border-0 rounded-full py-2 pl-8 pr-5 text-main outline-none ring-1 ring-line ring-inset placeholder:text-muted focus:ring-2 focus:ring-green-300"
             placeholder="输入文章标题或内容..."
+            aria-label="搜索文章标题或内容"
           >
         </div>
         <hr class="my-4 border-1.5 border-color-divider border-dashed">
@@ -76,7 +78,7 @@ async function handleSearch() {
           <ul v-if="articleList.length">
             <li v-for="item of articleList" :key="item.id" class="text-sm">
               <RouterLink :to="`/article/${item.id}`">
-                <span class="border-b-1 border-#999 border-solid text-lg" @click="searchFlag = false" v-html="sanitizeHtml(item.title)" />
+                <span class="border-b-1 border-#999 border-solid text-lg" @click="searchFlag = false" v-html="highlightText(item.title, keyword)" />
               </RouterLink>
               <div class="ell-4 mt-1">
                 <p class="cursor-pointer color-muted" v-html="sanitizeHtml(item.content)" />

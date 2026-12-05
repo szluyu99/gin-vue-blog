@@ -6,9 +6,14 @@ import { useRoute } from 'vue-router'
 import api from '@/api'
 import BannerPage from '@/components/BannerPage.vue'
 import UPagination from '@/components/ui/UPagination.vue'
-import { convertImgUrl } from '@/utils'
+import { convertImgUrl, stripMarkdown } from '@/utils'
 
 const route = useRoute()
+
+// 卡片摘要: 列表接口带正文, 去掉 Markdown 记号后截一段
+function excerpt(content) {
+  return stripMarkdown(content ?? '').slice(0, 80)
+}
 
 const loading = ref(true)
 const articleList = ref([])
@@ -85,6 +90,10 @@ onMounted(() => {
                   {{ article.title }}
                 </p>
               </RouterLink>
+              <!-- 摘要: 和首页卡片一致, 让列表页不用点进去也能判断内容 -->
+              <p class="line-clamp-2 min-h-10 px-3 text-sm color-muted">
+                {{ excerpt(article.content) }}
+              </p>
               <div class="flex justify-between px-3">
                 <!-- 发布日期 -->
                 <span class="flex items-center">
