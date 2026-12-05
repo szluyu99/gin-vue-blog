@@ -101,19 +101,36 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "目前由前端导出, 后端只返回空数据",
-                "produces": [
+                "description": "按 id 导出选中文章为 zip, 每个文件是 Markdown 正文; 一次最多 500 篇",
+                "consumes": [
                     "application/json"
+                ],
+                "produces": [
+                    "application/zip"
                 ],
                 "tags": [
                     "Article"
                 ],
-                "summary": "导出文章",
-                "responses": {
-                    "0": {
-                        "description": "",
+                "summary": "批量导出文章",
+                "parameters": [
+                    {
+                        "description": "文章 id 列表",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
                         "schema": {
-                            "$ref": "#/definitions/handle.Response-any"
+                            "type": "array",
+                            "items": {
+                                "type": "integer"
+                            }
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "articles.zip",
+                        "schema": {
+                            "type": "file"
                         }
                     }
                 }

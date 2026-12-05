@@ -67,19 +67,22 @@ export function formatJson(str) {
   return parsed === PARSE_FAILED ? (str ?? '') : JSON.stringify(parsed, null, 2)
 }
 
-// 前端导出, 传入文件内容和文件名称
-export function downloadFile(content, fileName) {
+// 下载二进制/文本内容: 创建临时链接触发浏览器下载, 用完释放 blob URL
+export function downloadBlob(blob, fileName) {
   const aEle = document.createElement('a') // 创建下载链接
   aEle.download = fileName // 设置下载的名称
-  aEle.style.display = 'none'// 隐藏的可下载链接
-  // 字符内容转变成 blob 地址
-  const blob = new Blob([content])
+  aEle.style.display = 'none' // 隐藏的可下载链接
   aEle.href = URL.createObjectURL(blob)
-  // 绑定点击时间
   document.body.appendChild(aEle)
   aEle.click()
-  // 然后移除
   document.body.removeChild(aEle)
+  // 不释放的话大文件会一直占着内存, 直到页面关闭
+  setTimeout(() => URL.revokeObjectURL(aEle.href), 0)
+}
+
+// 前端导出, 传入文件内容和文件名称
+export function downloadFile(content, fileName) {
+  downloadBlob(new Blob([content]), fileName)
 }
 
 // 后端把留言/评论存成了 HTML 实体, 纯文本列表里要还原后才能正常显示

@@ -155,4 +155,42 @@ describe('文章列表', () => {
     })
     expect(window.$message.success).toHaveBeenCalledWith('导入 3 篇，跳过 1 篇')
   })
+
+  // 批量导出走后端 zip: 以前每篇触发一次下载, 选几十篇时会被浏览器拦截
+  it('批量导出下载后端返回的 zip', async () => {
+    const blob = new Blob(['zip'])
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: { get: () => 'attachment; filename="articles-20261206-001122.zip"' },
+      blob: async () => blob,
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    URL.createObjectURL = vi.fn(() => 'blob:mock')
+    URL.revokeObjectURL = vi.fn()
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    const wrapper = mountPage()
+
+    await wrapper.vm.exportArticles([3, 4])
+
+    expect(fetchMock).toHaveBeenCalledWith('/api/article/export', expect.objectContaining({
+      method: 'POST',
+      credentials: 'include',
+      body: '[3,4]',
+    }))
+    expect(click).toHaveBeenCalled()
+    expect(window.$message.success).toHaveBeenCalledWith('已导出 2 篇文章')
+    click.mockRestore()
+  })
+
+  it('导出时没选文章只提示, 不发请求', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    const wrapper = mountPage()
+
+    await wrapper.vm.exportArticles([])
+
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(window.$message.info).toHaveBeenCalledWith('请选择要导出的数据')
+  })
 })

@@ -1,9 +1,14 @@
 package handle
 
 import (
+	"archive/zip"
+	"bytes"
+	"fmt"
 	g "gin-blog/internal/global"
 	"gin-blog/internal/model"
+	"io"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -20,6 +25,7 @@ func newArticleEnv(t *testing.T) *testEnv {
 	env.engine.POST("/article", api.SaveOrUpdate)
 	env.engine.PUT("/article/soft-delete", api.UpdateSoftDelete)
 	env.engine.PUT("/article/top", api.UpdateTop)
+	env.engine.POST("/article/export", api.Export)
 	env.engine.DELETE("/article", api.Delete)
 	env.engine.POST("/article/import", api.Import)
 
@@ -448,12 +454,48 @@ func TestTagGetOption(t *testing.T) {
 	assert.NotZero(t, options[0].ID)
 }
 
-// 导出文章目前由前端完成, 后端只返回成功
-func TestArticleExport(t *testing.T) {
-	env := newTestEnv(t)
-	env.engine.POST("/article/export", (&Article{}).Export)
+// 批量导出: 选中文章打成一个 zip, 文件名用标题且不能带路径分隔符
+func TestArticleExportZip(t *testing.T) {
+	env := newArticleEnv(t)
+	first := &model.Article{Title: `导出/标题: <x>`, Content: "# 一", Status: model.STATUS_DRAFT}
+	second := &model.Article{Title: `导出/标题: <x>`, Content: "二", Status: model.STATUS_DRAFT}
+	assert.Nil(t, env.db.Create(first).Error)
+	assert.Nil(t, env.db.Create(second).Error)
 
-	resp := env.do(t, http.MethodPost, "/article/export", nil)
-	assert.Equal(t, g.SUCCESS, resp.Code)
-	assert.Nil(t, resp.Data)
+	req := httptest.NewRequest(http.MethodPost, "/article/export",
+		strings.NewReader(fmt.Sprintf("[%d,%d]", first.ID, second.ID)))
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	env.engine.ServeHTTP(w, req)
+
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Contains(t, w.Header().Get("Content-Type"), "zip")
+	assert.Contains(t, w.Header().Get("Content-Disposition"), `filename="articles-`)
+
+	zr, err := zip.NewReader(bytes.NewReader(w.Body.Bytes()), int64(w.Body.Len()))
+	assert.Nil(t, err)
+	assert.Len(t, zr.File, 2)
+
+	contents := make(map[string]string, 2)
+	for _, file := range zr.File {
+		rc, err := file.Open()
+		assert.Nil(t, err)
+		raw, err := io.ReadAll(rc)
+		assert.Nil(t, err)
+		assert.Nil(t, rc.Close())
+		assert.NotContains(t, file.Name, "/", "标题里的斜杠要被替换掉")
+		contents[file.Name] = string(raw)
+	}
+	firstName := exportFileName(first.Title, first.ID)
+	secondName := exportFileName(second.Title, second.ID)
+	assert.NotEqual(t, firstName, secondName, "同名文章靠 id 区分, 不能互相覆盖")
+	assert.Equal(t, "# 一", contents[firstName])
+	assert.Equal(t, "二", contents[secondName])
+}
+
+// 没选文章时不返回空 zip, 直接给业务错误
+func TestArticleExportRejectsEmpty(t *testing.T) {
+	env := newArticleEnv(t)
+	resp := env.do(t, http.MethodPost, "/article/export", []int{})
+	assert.NotEqual(t, g.SUCCESS, resp.Code)
 }

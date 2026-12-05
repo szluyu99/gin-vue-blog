@@ -10,7 +10,7 @@ import CommonPage from '@/components/common/CommonPage.vue'
 import CrudTable from '@/components/crud/CrudTable.vue'
 import QueryItem from '@/components/crud/QueryItem.vue'
 import { useCRUD } from '@/composables'
-import { convertImgUrl, downloadFile, formatDate, IMG_PLACEHOLDER, parseJson } from '@/utils'
+import { convertImgUrl, downloadBlob, formatDate, IMG_PLACEHOLDER, parseJson } from '@/utils'
 
 // 需要 KeepAlive 必须写 name 属性, 并且和 router 中 name 对应
 defineOptions({ name: '文章列表' })
@@ -284,17 +284,33 @@ async function handleBatchRestore(ids = []) {
   }
 }
 
-// 导出文章
+// 导出文章: 后端把选中的文章打成一个 zip, 避免一次触发几十个下载被浏览器拦截
 async function exportArticles(ids) {
-  // 方式一: 前端根据文章内容和标题进行导出
-  const list = $table.value?.tableData.filter(e => ids.includes(e.id))
-  for (const item of list)
-    downloadFile(item.content, `${item.title}.md`)
-
-  // 方式二: 后端导出返回链接, 前端根据链接下载
-  // const res = await api.exportArticles(ids)
-  // for (const url of res.data)
-  // downloadFile(url)
+  if (!ids?.length) {
+    $message?.info('请选择要导出的数据')
+    return
+  }
+  try {
+    // zip 是二进制响应, 不能走 axios 拦截器(它按 JSON 解析业务码), 这里直接用 fetch
+    const resp = await fetch(`${import.meta.env.VITE_BASE_API}/article/export`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(ids),
+    })
+    if (!resp.ok) {
+      const body = await resp.json().catch(() => null)
+      throw new Error(body?.message || `导出失败 (${resp.status})`)
+    }
+    const disposition = resp.headers.get('Content-Disposition') ?? ''
+    const fileName = disposition.match(/filename="?([^";]+)"?/)?.[1] || 'articles.zip'
+    downloadBlob(await resp.blob(), fileName)
+    $message?.success(`已导出 ${ids.length} 篇文章`)
+  }
+  catch (err) {
+    console.error(err)
+    $message?.error(err?.message || '导出失败, 请稍后重试')
+  }
 }
 
 // 切换标签页: [全部, 公开, 私密, 草稿箱, 回收站]
