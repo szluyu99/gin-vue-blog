@@ -36,7 +36,7 @@ function upsertLink(rel, href) {
   el.setAttribute('href', href)
 }
 
-function absoluteUrl(url) {
+export function absoluteUrl(url) {
   if (!url) {
     return ''
   }
@@ -48,11 +48,32 @@ function absoluteUrl(url) {
   }
 }
 
+/*
+结构化数据 (JSON-LD)
+搜索引擎靠它把页面识别成「文章」而不是普通网页, 搜索结果里才可能带作者、发布时间。
+纯 SPA 只能运行时插入 <script type="application/ld+json">, 路由切换时由 setPageMeta 清掉。
+*/
+function setStructuredData(data) {
+  let el = document.getElementById('gvb-structured-data')
+  if (!data) {
+    el?.remove()
+    return
+  }
+  if (!el) {
+    el = document.createElement('script')
+    el.type = 'application/ld+json'
+    el.id = 'gvb-structured-data'
+    document.head.appendChild(el)
+  }
+  // 正文里出现 </script> 会提前结束脚本块, 把 < 转义掉最省事
+  el.textContent = JSON.stringify(data).replace(/</g, '\\u003c')
+}
+
 /**
  * @param {{title?: string, description?: string, image?: string, type?: string, keywords?: string,
- *   publishedTime?: string, modifiedTime?: string}} meta
+ *   publishedTime?: string, modifiedTime?: string, structuredData?: object}} meta
  */
-export function setPageMeta({ title, description, image, type = 'website', keywords = '', publishedTime = '', modifiedTime = '' } = {}) {
+export function setPageMeta({ title, description, image, type = 'website', keywords = '', publishedTime = '', modifiedTime = '', structuredData = null } = {}) {
   if (title) {
     document.title = title
   }
@@ -77,4 +98,6 @@ export function setPageMeta({ title, description, image, type = 'website', keywo
   upsertMeta('property', 'article:modified_time', modifiedTime)
   // 规范化链接: 去掉查询串和 hash, 避免 ?from=xxx 这类参数被当成不同页面收录
   upsertLink('canonical', window.location.origin + window.location.pathname)
+  // 每页最多一份结构化数据; 没有传就清掉上一篇留下的
+  setStructuredData(structuredData)
 }

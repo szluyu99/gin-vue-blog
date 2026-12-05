@@ -219,4 +219,18 @@ describe('文章详情', () => {
     expect(wrapper.vm.data.title).toBe('')
     expect(wrapper.vm.data.newest_articles).toEqual([])
   })
+
+  // 结构化数据让搜索引擎把详情页识别成文章, 而不是普通网页
+  it('写入 BlogPosting 结构化数据', async () => {
+    mountPage()
+
+    await vi.waitFor(() => expect(document.getElementById('gvb-structured-data')).toBeTruthy())
+    const schema = JSON.parse(document.getElementById('gvb-structured-data').textContent)
+    expect(schema['@type']).toBe('BlogPosting')
+    expect(schema.headline).toBe('第一篇')
+    expect(schema.datePublished).toBe('2026-09-01T00:00:00Z')
+    expect(schema.author.name).toBe('阵、雨')
+    expect(schema.articleSection).toBe('项目')
+    expect(schema.keywords).toEqual(['Go'])
+  })
 })
