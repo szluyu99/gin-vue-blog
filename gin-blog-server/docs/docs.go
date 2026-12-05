@@ -6099,6 +6099,10 @@ const docTemplate = `{
                 "id": {
                     "type": "integer"
                 },
+                "is_blogger": {
+                    "description": "是否博主(主题作者), 只在前台列表里计算, 不落库",
+                    "type": "boolean"
+                },
                 "is_review": {
                     "type": "boolean"
                 },
@@ -6152,6 +6156,10 @@ const docTemplate = `{
                 },
                 "id": {
                     "type": "integer"
+                },
+                "is_blogger": {
+                    "description": "是否博主(主题作者), 只在前台列表里计算, 不落库",
+                    "type": "boolean"
                 },
                 "is_review": {
                     "type": "boolean"
