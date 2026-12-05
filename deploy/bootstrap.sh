@@ -56,6 +56,18 @@ if [ ! -f "$ENV_FILE" ]; then
   echo "已生成 $ENV_FILE (数据库密码随机生成)"
 fi
 
+# nginx 会挂载 start/server.crt 与 server.key; 文件不存在时 Docker 会把挂载点
+# 建成目录, 之后真放了证书反而起不来(报 is a directory)。先放空占位文件,
+# 需要 https 时直接覆盖内容即可。
+for cert_file in start/server.crt start/server.key; do
+  if [ -d "$cert_file" ]; then
+    rmdir "$cert_file" 2>/dev/null || true
+  fi
+  if [ ! -e "$cert_file" ]; then
+    : > "$cert_file"
+  fi
+done
+
 # 启动新容器
 cd start
 # 新版 Docker 的 compose 是插件形式(docker compose), 老版本是独立命令(docker-compose)
