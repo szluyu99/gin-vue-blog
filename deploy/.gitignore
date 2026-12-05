@@ -14,6 +14,9 @@ start/.env
 # 配了后台独立域名时, bootstrap.sh 会把 Caddyfile 拼上一段后台站点再挂载
 start/Caddyfile.generated
 
+# backup.sh 默认把数据库和上传文件打包到这里, 里面有真实数据, 不能进仓库
+backups/
+
 # 证书挂载点: bootstrap.sh 会放空占位文件, 真实证书也不该进仓库
 start/server.crt
 start/server.key

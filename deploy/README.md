@@ -205,6 +205,8 @@ cd deploy
 
 备份里同时包含数据库和 `file/uploaded` 上传文件。MySQL 用 `mysqldump`，SQLite 有 `sqlite3` 时用 `.backup`，没有就复制 db + WAL（建议低峰期跑）。恢复会先停 `gvb-server`，替换数据后启动整站；旧的 `uploaded` 目录会改名成 `uploaded.bak-<时间>` 留档。
 
+恢复前会先用 `backup.sh` 把当前数据再备份到 `deploy/backups/pre-restore/`，拿错备份文件时还能退回来；全新空库恢复时这步会失败，只告警，不影响恢复。`deploy/backups/` 已在 `.gitignore` 里，不要提交。
+
 > 恢复是覆盖操作，先确认备份文件对应的是 MySQL 还是 SQLite 模式（`backup.info` 里有 `mode`），不要拿 MySQL 备份往三容器 SQLite 栈上恢复。
 
 ## 修改源码后，进行运行

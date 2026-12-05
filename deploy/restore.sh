@@ -75,6 +75,14 @@ fi
 echo "停止 gvb-server ..."
 $COMPOSE $COMPOSE_FILES stop gvb-server > /dev/null 2>&1 || true
 
+# 恢复是覆盖操作: 先把当前数据再备份一份, 万一拿错了备份文件还能退回来。
+# 全新空库上恢复时 backup.sh 找不到数据库会失败, 这时只告警, 不阻止恢复。
+if "$SCRIPT_DIR/backup.sh" "$SCRIPT_DIR/backups/pre-restore"; then
+  echo "恢复前已备份当前数据: $SCRIPT_DIR/backups/pre-restore"
+else
+  echo "[警告] 恢复前备份当前数据失败, 继续恢复" >&2
+fi
+
 TIMESTAMP=$(date +%Y%m%d-%H%M%S)
 
 # 数据目录里的文件是容器以 root 创建的, 宿主机用户不一定有权限删改。
