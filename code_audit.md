@@ -1024,11 +1024,16 @@ IP 库和邮件模板写死 `../assets`。容器 WORKDIR 是 `/gvb`，实际解�
   Playwright 冒烟会收集控制台里的 CSP 违规。
 - CI 的 Docker 冒烟原来用 `docker inspect` 取默认 bridge 的 IP，新版 Docker 上
   `NetworkSettings.IPAddress` 为空导致红；改成 redis/server 共用用户自定义网络按容器名互连。
+- npm 依赖审计（2026-12-05）：前台 0 条；后台残留 2 条，都是 exceljs 的传递依赖——
+  `uuid@8`（漏洞要求调用方自己传入恶意 buffer，exceljs 只用 `uuid.v4()` 生成 ID）、
+  `glob@7`（漏洞要求攻击者控制 ignore 模式且 root/cwd 含大括号，导出流程不经过这条路径）。
+  直接升到 patched 版本要跨过 exceljs 的依赖大版本，收益不抵风险，记录在案。
+  `source-map-js` 的高危已用 pnpm override 升到 1.2.2。
 
 ### 明确暂缓（附理由）
 
-- **前后台拆到不同域名**：彻底解决同源 XSS 的连带影响。需要改部署拓扑和登录态存储，
-  不是改几行代码的事；2026-12-05 主题内联脚本已外置并启用 CSP，剩下的只有拓扑改造。
+- **前后台拆到不同域名**：彻底解决同源 XSS 的连带影响。需要改部署拓扑，
+  不是改几行代码的事；登录态 2026-12-05 已改为 HttpOnly cookie，剩下的只有拓扑改造。
 - **后端加 service 层 / 统一 user_info 与 user_auth 的 ID 空间**：是架构级重构，
   F16 已经把实际出问题的地方修掉，剩下的属于长期整理。
 - **容器以非 root 运行**：上传目录是 bind mount，由 Docker 以 root 创建，

@@ -6,3 +6,7 @@ allowBuilds:
   esbuild: true
   unrs-resolver: true
   vue-demi: true
+
+# css-tree(unocss 的传递依赖) 用的 source-map-js 有 DoS 公告, 锁到 patched 版本
+overrides:
+  source-map-js: ^1.2.2
