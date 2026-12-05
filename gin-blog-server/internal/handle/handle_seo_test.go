@@ -82,7 +82,11 @@ func TestSEORSS(t *testing.T) {
 	t.Setenv("SITE_URL", "https://blog.example.com")
 	env := newTestEnv(t)
 	env.engine.GET("/rss.xml", (&SEO{}).RSS)
-	seedSEOArticles(t, env)
+	pub, _ := seedSEOArticles(t, env)
+	// 文章分类要出现在 item 里, 阅读器可以按分类过滤
+	category := &model.Category{Name: "运维"}
+	assert.Nil(t, env.db.Create(category).Error)
+	assert.Nil(t, env.db.Model(pub).Update("category_id", category.ID).Error)
 	// 没填摘要时回退到标题, 避免阅读器里出现空白卡片
 	assert.Nil(t, env.db.Create(&model.Article{Title: "没有摘要的文章", Status: model.STATUS_PUBLIC}).Error)
 
@@ -90,11 +94,13 @@ func TestSEORSS(t *testing.T) {
 	assert.Equal(t, http.StatusOK, w.Code)
 	body := w.Body.String()
 
-	assert.Contains(t, body, "<rss version=\"2.0\" xmlns:content=\"http://purl.org/rss/1.0/modules/content/\">")
+	assert.Contains(t, body, "<rss version=\"2.0\" xmlns:content=\"http://purl.org/rss/1.0/modules/content/\" xmlns:atom=\"http://www.w3.org/2005/Atom\">")
+	assert.Contains(t, body, "<atom:link href=\"https://blog.example.com/rss.xml\" rel=\"self\" type=\"application/rss+xml\" />")
 	assert.Contains(t, body, "<title>我的博客</title>")
 	assert.Contains(t, body, "记录 &lt;思考&gt;")
 	assert.Contains(t, body, "<link>https://blog.example.com/article/")
 	assert.Contains(t, body, "<description>没有摘要的文章</description>")
+	assert.Contains(t, body, "<category>运维</category>")
 	assert.NotContains(t, body, "草稿")
 	assert.NotContains(t, body, "<script>")
 }
