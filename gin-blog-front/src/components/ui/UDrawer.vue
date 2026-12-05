@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onUnmounted, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
 
 const props = defineProps({
   modelValue: {
@@ -27,12 +27,25 @@ const props = defineProps({
 
 const emit = defineEmits(['update:modelValue', 'close'])
 
+// 打开前的 overflow, 关闭时还原。直接写 auto 会把页面其它地方设的值冲掉。
+let bodyOverflowBeforeOpen = null
+
 watch(
   () => props.modelValue,
   (val) => {
-    val && emit('update:modelValue', val)
-    document.body.style.overflow = (val ? 'hidden' : 'auto')
+    if (val) {
+      if (bodyOverflowBeforeOpen === null) {
+        bodyOverflowBeforeOpen = document.body.style.overflow
+      }
+      document.body.style.overflow = 'hidden'
+    }
+    else if (bodyOverflowBeforeOpen !== null) {
+      document.body.style.overflow = bodyOverflowBeforeOpen
+      bodyOverflowBeforeOpen = null
+    }
   },
+  // 初始就是打开状态时也要锁滚动
+  { immediate: true },
 )
 
 function close() {
@@ -40,8 +53,22 @@ function close() {
   emit('close')
 }
 
-onUnmounted(() => {
-  document.body.style.overflow = 'auto'
+// 抽屉关闭时只是移出屏幕, 仍然在 DOM 里: 不加处理的话 Tab 键和读屏还能走到它。
+// 用 inert + aria-hidden 隐藏, 打开时再放开。
+function onKeydown(e) {
+  if (e.key === 'Escape' && props.modelValue) {
+    close()
+  }
+}
+
+onMounted(() => document.addEventListener('keydown', onKeydown))
+
+onBeforeUnmount(() => {
+  document.removeEventListener('keydown', onKeydown)
+  if (bodyOverflowBeforeOpen !== null) {
+    document.body.style.overflow = bodyOverflowBeforeOpen
+    bodyOverflowBeforeOpen = null
+  }
 })
 
 const styleObject = computed(() => {
@@ -59,12 +86,15 @@ const styleObject = computed(() => {
 
 <template>
   <Teleport to="body">
-    <!-- FIXME: -->
     <div v-if="modelValue" class="fixed inset-0 z-30" @click="close">
       <div class="absolute inset-0 bg-gray-500 opacity-75" />
     </div>
     <div
       v-bind="$attrs"
+      role="dialog"
+      :aria-modal="modelValue ? 'true' : undefined"
+      :aria-hidden="modelValue ? undefined : 'true'"
+      :inert="modelValue ? undefined : ''"
       class="fixed z-35 overflow-y-auto bg-surface transition-all duration-200"
       :class="[`duration-${duration}`, {
         '-left-full top-0': placement === 'left' && !modelValue,
