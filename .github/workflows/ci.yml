@@ -367,6 +367,16 @@ jobs:
           [ "$stale" = "0" ]       # 代码中不存在的资源被清理
           [ "$orphan" = "0" ]      # 角色关联不残留
 
+      # MySQL 模式也走一遍备份/恢复: mysqldump 和 restore.sh 的导入分支此前没测过
+      - name: Backup and restore (MySQL)
+        working-directory: deploy
+        run: |
+          chmod +x backup.sh restore.sh
+          ./backup.sh /tmp/gvb-backup
+          archive=$(ls /tmp/gvb-backup/*.tar.gz | head -1)
+          tar -tzf "$archive" | grep -q 'db/mysql.sql'
+          ./restore.sh "$archive" -y
+
       # 真实浏览器冒烟: 移动端按钮塌成 0×0 那类问题, 单测和 build 都发现不了。
       # 对着刚起来的整站跑首页 / 文章详情 / 后台登录 / 站点级输出四条路径
       - name: Set up Node for e2e
@@ -445,6 +455,34 @@ jobs:
           docker exec gvb-server test -f /gvb/data/gvb.db
           # lite 模式不应该出现 mysql 容器
           test -z "$(docker ps -q -f name=gvb-mysql)"
+
+      # 备份 -> 改数据 -> 恢复, 确认备份里真有数据库且能回到备份时的状态
+      - name: Backup and restore
+        working-directory: deploy
+        run: |
+          chmod +x backup.sh restore.sh
+          admin_pwd=$(grep '^INITIAL_ADMIN_PASSWORD=' start/.env.secrets | cut -d= -f2)
+          echo "::add-mask::$admin_pwd"
+          token=$(curl -s -X POST http://127.0.0.1:8765/api/login \
+            -H 'Content-Type: application/json' \
+            -d "{\"username\":\"admin\",\"password\":\"$admin_pwd\"}" \
+            | python3 -c 'import json,sys; print(json.load(sys.stdin)["data"]["token"])')
+          patch() {
+            curl -s -X PATCH http://127.0.0.1:8765/api/config \
+              -H 'Content-Type: application/json' -H "Authorization: Bearer $token" \
+              -d "$1"
+          }
+
+          patch '{"blog_name":"before-backup"}' | grep -q '"code":0'
+          ./backup.sh /tmp/gvb-backup
+          archive=$(ls /tmp/gvb-backup/*.tar.gz | head -1)
+          tar -tzf "$archive" | grep -q 'db/gvb.db'
+
+          patch '{"blog_name":"after-backup"}' | grep -q '"code":0'
+          ./restore.sh "$archive" -y
+
+          curl -s http://127.0.0.1:8765/api/config | tee /tmp/gvb-config.json
+          grep -q 'before-backup' /tmp/gvb-config.json
 
       - name: Dump logs
         if: failure()
