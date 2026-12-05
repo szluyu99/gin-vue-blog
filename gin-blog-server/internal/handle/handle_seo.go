@@ -63,7 +63,7 @@ func siteBaseURL(c *gin.Context) string {
 }
 
 // @Summary 站点地图
-// @Description 生成 sitemap.xml, 供搜索引擎抓取公开文章、公开说说与固定页面
+// @Description 生成 sitemap.xml, 供搜索引擎抓取公开文章、公开说说、有公开文章的分类/标签页与固定页面
 // @Tags SEO
 // @Produce application/xml
 // @Success 200 {string} string "sitemap.xml"
@@ -80,6 +80,17 @@ func (*SEO) Sitemap(c *gin.Context) {
 		ReturnError(c, g.ErrDbOp, err)
 		return
 	}
+	// 分类 / 标签详情页也是可抓取的入口, 只要下面还有公开文章就收进来
+	categories, err := model.GetPublicCategoriesForSitemap(GetDB(c))
+	if err != nil {
+		ReturnError(c, g.ErrDbOp, err)
+		return
+	}
+	tags, err := model.GetPublicTagsForSitemap(GetDB(c))
+	if err != nil {
+		ReturnError(c, g.ErrDbOp, err)
+		return
+	}
 
 	var b strings.Builder
 	b.WriteString("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
@@ -90,6 +101,16 @@ func (*SEO) Sitemap(c *gin.Context) {
 		b.WriteString("</loc><priority>")
 		b.WriteString(page.Priority)
 		b.WriteString("</priority></url>\n")
+	}
+	for _, category := range categories {
+		b.WriteString("  <url><loc>")
+		b.WriteString(html.EscapeString(base + "/categories/" + strconv.Itoa(category.ID)))
+		b.WriteString("</loc><priority>0.6</priority></url>\n")
+	}
+	for _, tag := range tags {
+		b.WriteString("  <url><loc>")
+		b.WriteString(html.EscapeString(base + "/tags/" + strconv.Itoa(tag.ID)))
+		b.WriteString("</loc><priority>0.5</priority></url>\n")
 	}
 	for _, article := range articles {
 		b.WriteString("  <url><loc>")

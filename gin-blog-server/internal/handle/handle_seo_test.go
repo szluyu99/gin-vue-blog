@@ -38,12 +38,24 @@ func TestSEOSitemap(t *testing.T) {
 	t.Setenv("SITE_URL", "https://blog.example.com/")
 	env := newTestEnv(t)
 	env.engine.GET("/sitemap.xml", (&SEO{}).Sitemap)
-	pub, _ := seedSEOArticles(t, env)
+	pub, draft := seedSEOArticles(t, env)
 	// 说说也进站点地图, 但私密的不行
 	talk := &model.Talk{Content: "公开说说", Status: model.STATUS_PUBLIC}
 	assert.Nil(t, env.db.Create(talk).Error)
 	private := &model.Talk{Content: "私密说说", Status: 2}
 	assert.Nil(t, env.db.Create(private).Error)
+	// 分类 / 标签详情页: 有公开文章的才进, 空分类和只挂草稿的标签不进
+	category := &model.Category{Name: "运维"}
+	emptyCategory := &model.Category{Name: "空分类"}
+	assert.Nil(t, env.db.Create(category).Error)
+	assert.Nil(t, env.db.Create(emptyCategory).Error)
+	assert.Nil(t, env.db.Model(pub).Update("category_id", category.ID).Error)
+	tag := &model.Tag{Name: "Go"}
+	draftTag := &model.Tag{Name: "草稿标签"}
+	assert.Nil(t, env.db.Create(tag).Error)
+	assert.Nil(t, env.db.Create(draftTag).Error)
+	assert.Nil(t, env.db.Create(&model.ArticleTag{ArticleId: pub.ID, TagId: tag.ID}).Error)
+	assert.Nil(t, env.db.Create(&model.ArticleTag{ArticleId: draft.ID, TagId: draftTag.ID}).Error)
 
 	w := seoRequest(t, env, "/sitemap.xml")
 	assert.Equal(t, http.StatusOK, w.Code)
@@ -53,6 +65,10 @@ func TestSEOSitemap(t *testing.T) {
 	assert.Contains(t, body, "<loc>https://blog.example.com/article/")
 	assert.Contains(t, body, fmt.Sprintf("https://blog.example.com/talk/%d", talk.ID))
 	assert.Contains(t, body, "https://blog.example.com/archives")
+	assert.Contains(t, body, fmt.Sprintf("<loc>https://blog.example.com/categories/%d</loc>", category.ID))
+	assert.Contains(t, body, fmt.Sprintf("<loc>https://blog.example.com/tags/%d</loc>", tag.ID))
+	assert.NotContains(t, body, fmt.Sprintf("<loc>https://blog.example.com/categories/%d</loc>", emptyCategory.ID))
+	assert.NotContains(t, body, fmt.Sprintf("<loc>https://blog.example.com/tags/%d</loc>", draftTag.ID))
 	assert.NotContains(t, body, "草稿")
 	// 私密说说的 URL 不能出现在站点地图里(标题本来就不输出, 不能只查标题)
 	assert.NotContains(t, body, fmt.Sprintf("/talk/%d", private.ID))

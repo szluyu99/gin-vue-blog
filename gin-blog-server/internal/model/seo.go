@@ -58,3 +58,33 @@ func GetPublicTalksForSitemap(db *gorm.DB, limit int) ([]SitemapTalk, error) {
 	err := query.Scan(&list).Error
 	return list, err
 }
+
+// SitemapTerm 分类 / 标签页只需要 id, 没有文章的页面是空的, 不进站点地图
+type SitemapTerm struct {
+	ID int
+}
+
+// GetPublicCategoriesForSitemap 只取至少有一篇公开文章的分类
+func GetPublicCategoriesForSitemap(db *gorm.DB) ([]SitemapTerm, error) {
+	list := make([]SitemapTerm, 0, 16)
+	err := db.Table("category c").
+		Select("c.id").
+		Joins("JOIN article a ON a.category_id = c.id AND a.is_delete = 0 AND a.status = ?", STATUS_PUBLIC).
+		Group("c.id").
+		Order("c.id").
+		Scan(&list).Error
+	return list, err
+}
+
+// GetPublicTagsForSitemap 同理, 只取至少有一篇公开文章的标签
+func GetPublicTagsForSitemap(db *gorm.DB) ([]SitemapTerm, error) {
+	list := make([]SitemapTerm, 0, 32)
+	err := db.Table("tag t").
+		Select("t.id").
+		Joins("JOIN article_tag at ON at.tag_id = t.id").
+		Joins("JOIN article a ON a.id = at.article_id AND a.is_delete = 0 AND a.status = ?", STATUS_PUBLIC).
+		Group("t.id").
+		Order("t.id").
+		Scan(&list).Error
+	return list, err
+}
