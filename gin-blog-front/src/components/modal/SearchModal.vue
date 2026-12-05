@@ -21,6 +21,8 @@ const searchFlag = computed({
 const keyword = ref('')
 // 搜索结果
 const articleList = ref([])
+// 请求进行中: 防抖的 300ms 加上网络时间, 不能先闪一下「找不到」
+const searching = ref(false)
 
 // 键盘选中的结果序号, -1 表示没有选中
 const activeIndex = ref(-1)
@@ -46,6 +48,7 @@ debouncedWatch(
       // 清空后让在途请求失效, 避免结果又冒出来
       searchSeq++
       articleList.value = []
+      searching.value = false
     }
   },
   { debounce: 300 },
@@ -53,6 +56,7 @@ debouncedWatch(
 
 async function handleSearch() {
   const seq = ++searchSeq
+  searching.value = true
   try {
     const resp = await api.searchArticles({ keyword: keyword.value })
     if (seq !== searchSeq) {
@@ -63,6 +67,12 @@ async function handleSearch() {
   catch (err) {
     // 清空输入框时在途的请求可能被取消, 不当作错误
     console.error(err)
+  }
+  finally {
+    // 只有最新一次请求能结束 loading, 旧请求回来时新请求可能还在跑
+    if (seq === searchSeq) {
+      searching.value = false
+    }
   }
 }
 
@@ -153,6 +163,9 @@ function handleKeydown(e) {
               <hr class="my-3 border-1 border-divider border-dashed">
             </li>
           </ul>
+          <div v-else-if="searching" role="status" class="text-sm color-muted">
+            搜索中…
+          </div>
           <div v-else-if="keyword" role="status">
             找不到您查询的内容：{{ keyword }}
           </div>

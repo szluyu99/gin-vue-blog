@@ -141,6 +141,27 @@ describe('搜索弹窗', () => {
     expect(wrapper.text()).toContain('找不到您查询的内容')
   })
 
+  it('请求还没回来时显示搜索中, 不提前说找不到', async () => {
+    const { wrapper } = await mountModal()
+    let resolveSearch
+    api.searchArticles.mockReturnValue(new Promise((resolve) => {
+      resolveSearch = resolve
+    }))
+    wrapper.vm.keyword = 'Go'
+
+    const pending = wrapper.vm.handleSearch()
+    await wrapper.vm.$nextTick()
+    expect(wrapper.text()).toContain('搜索中')
+    expect(wrapper.text()).not.toContain('找不到')
+
+    resolveSearch({ code: 0, data: results.map(e => ({ ...e })) })
+    await pending
+    await flushPromises()
+
+    expect(wrapper.text()).not.toContain('搜索中')
+    expect(wrapper.text()).toContain('Go 并发模型')
+  })
+
   it('结果更新后清掉旧的键盘选中', async () => {
     const { wrapper } = await mountModal()
     await search(wrapper)
