@@ -81,6 +81,26 @@ test.describe('移动端', () => {
     await expect(page.locator('a[href="/archives"]:visible').first()).toBeVisible()
     expect(csp, csp.join('\n')).toEqual([])
   })
+
+  test('文章目录抽屉能打开, 点一节后自动收起', async ({ page }) => {
+    const csp = watchCsp(page)
+    // 第 1 篇是种子文章, 正文里有多级标题
+    await page.goto('/article/1')
+
+    const button = page.getByRole('button', { name: '目录', exact: true })
+    await expect(button).toBeVisible()
+    await button.click()
+
+    const dialog = page.getByRole('dialog', { name: '文章目录' })
+    await expect(dialog).toBeVisible()
+    const firstItem = dialog.locator('li').first()
+    await expect(firstItem).toBeVisible()
+    await firstItem.click()
+
+    // 抽屉点完自动关闭, 否则会一直挡住正文
+    await expect(dialog).toBeHidden()
+    expect(csp, csp.join('\n')).toEqual([])
+  })
 })
 
 test('后台登录后进入仪表盘', async ({ page }) => {
