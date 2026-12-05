@@ -1,6 +1,7 @@
 <script setup>
 import { debouncedWatch } from '@vueuse/core'
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 
 import api from '@/api'
 import UModal from '@/components/ui/UModal.vue'
@@ -9,6 +10,7 @@ import { highlightText } from '@/utils/highlight'
 import { sanitizeHtml } from '@/utils/sanitize'
 
 const appStore = useAppStore()
+const router = useRouter()
 
 const searchFlag = computed({
   get: () => appStore.searchFlag,
@@ -19,6 +21,16 @@ const searchFlag = computed({
 const keyword = ref('')
 // 搜索结果
 const articleList = ref([])
+
+// 键盘选中的结果序号, -1 表示没有选中
+const activeIndex = ref(-1)
+// 结果列表容器, 用来把选中的行滚进可视区
+const resultList = ref(null)
+
+// 结果换了之后旧的高亮行没有意义
+watch(articleList, () => {
+  activeIndex.value = -1
+})
 
 // 请求序号: 慢的旧请求回来时不能覆盖新结果
 let searchSeq = 0
@@ -53,6 +65,47 @@ async function handleSearch() {
     console.error(err)
   }
 }
+
+// ↑↓ 在结果里循环移动, 没有选中时按 ↓ 从第一条开始、按 ↑ 从最后一条开始
+function moveActive(step) {
+  const total = articleList.value.length
+  if (!total) {
+    return
+  }
+  if (activeIndex.value < 0) {
+    activeIndex.value = step > 0 ? 0 : total - 1
+  }
+  else {
+    activeIndex.value = (activeIndex.value + step + total) % total
+  }
+  nextTick(() => {
+    const el = resultList.value?.children[activeIndex.value]
+    el?.scrollIntoView?.({ block: 'nearest' })
+  })
+}
+
+function openArticle(item) {
+  if (!item) {
+    return
+  }
+  searchFlag.value = false
+  router.push(`/article/${item.id}`)
+}
+
+function handleKeydown(e) {
+  if (e.key === 'ArrowDown') {
+    e.preventDefault()
+    moveActive(1)
+  }
+  else if (e.key === 'ArrowUp') {
+    e.preventDefault()
+    moveActive(-1)
+  }
+  else if (e.key === 'Enter' && activeIndex.value >= 0) {
+    e.preventDefault()
+    openArticle(articleList.value[activeIndex.value])
+  }
+}
 </script>
 
 <template>
@@ -71,18 +124,24 @@ async function handleSearch() {
             class="block w-full border-0 rounded-full py-2 pl-8 pr-5 text-main outline-none ring-1 ring-line ring-inset placeholder:text-muted focus:ring-2 focus:ring-green-300"
             placeholder="输入文章标题或内容..."
             aria-label="搜索文章标题或内容"
+            @keydown="handleKeydown"
           >
         </div>
         <hr class="my-4 border-1.5 border-color-divider border-dashed">
         <div class="h-[420px] overflow-y-auto">
-          <ul v-if="articleList.length">
-            <li v-for="item of articleList" :key="item.id" class="text-sm">
-              <RouterLink :to="`/article/${item.id}`">
-                <span class="border-b-1 border-#999 border-solid text-lg" @click="searchFlag = false" v-html="highlightText(item.title, keyword)" />
+          <ul v-if="articleList.length" ref="resultList">
+            <li
+              v-for="(item, index) of articleList"
+              :key="item.id"
+              class="rounded px-2 py-1 text-sm transition-colors"
+              :class="{ 'bg-surface-soft': index === activeIndex }"
+            >
+              <RouterLink :to="`/article/${item.id}`" @click="searchFlag = false">
+                <span class="border-b-1 border-#999 border-solid text-lg" v-html="highlightText(item.title, keyword)" />
+                <div class="ell-4 mt-1">
+                  <p class="color-muted" v-html="sanitizeHtml(item.content)" />
+                </div>
               </RouterLink>
-              <div class="ell-4 mt-1">
-                <p class="cursor-pointer color-muted" v-html="sanitizeHtml(item.content)" />
-              </div>
               <hr class="my-3 border-1 border-divider border-dashed">
             </li>
           </ul>
