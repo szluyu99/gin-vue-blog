@@ -1019,7 +1019,8 @@ IP 库和邮件模板写死 `../assets`。容器 WORKDIR 是 `/gvb`，实际解�
 - 基础镜像 alpine 3.19 / nginx 1.24 均已 EOL → alpine 3.25、nginx 1.30.8。
 - 新增 `/api/healthz`（ping 数据库）与两个镜像的 HEALTHCHECK。
 - nginx 的 `X-Forwarded-Proto` 原来写的是 `$remote_addr`，改为 `$scheme`；
-  补 `X-Content-Type-Options` / `X-Frame-Options` / `Referrer-Policy`。
+  补 `X-Content-Type-Options` / `X-Frame-Options` / `Referrer-Policy` / `Permissions-Policy`，
+  https 模板另加 HSTS（180 天，不加 includeSubDomains）。
 - CSP：主题初始化脚本外置为 `/js/theme.js`，nginx 下发 `script-src 'self'`；
   Playwright 冒烟会收集控制台里的 CSP 违规。
 - CI 的 Docker 冒烟原来用 `docker inspect` 取默认 bridge 的 IP，新版 Docker 上
