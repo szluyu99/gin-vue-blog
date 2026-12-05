@@ -4,11 +4,34 @@ import { useAppStore } from '@/store'
 
 const { blogConfig } = storeToRefs(useAppStore())
 const articleHref = window.location.href
+
+// 复制文章链接: 有的浏览器/非 https 环境没有 navigator.clipboard, 用隐藏 textarea 兜底
+async function copyLink() {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(articleHref)
+    }
+    else {
+      const el = document.createElement('textarea')
+      el.value = articleHref
+      el.style.position = 'fixed'
+      el.style.opacity = '0'
+      document.body.appendChild(el)
+      el.select()
+      document.execCommand('copy')
+      document.body.removeChild(el)
+    }
+    window.$message?.success('链接已复制')
+  }
+  catch (err) {
+    console.error(err)
+    window.$message?.error('复制失败，请手动选中链接复制')
+  }
+}
 </script>
 
 <template>
   <div class="border-1 border-lightblue border-dashed px-4 py-3 leading-7">
-    <!-- TODO: 点击复制 -->
     <div class="relative">
       <div class="absolute right-0 top-0 h-5 w-5 border-4px border-blue rounded-full bg-surface" />
       <span class="color-#49b1f5 font-bold"> 文章作者： </span>
@@ -18,9 +41,12 @@ const articleHref = window.location.href
     </div>
     <div>
       <span class="color-#49b1f5 font-bold"> 文章链接： </span>
-      <a :href="articleHref" class="color-muted !underline">
+      <a :href="articleHref" class="break-all color-muted !underline">
         {{ articleHref }}
       </a>
+      <button class="ml-2 inline-flex items-center color-muted hover:color-blue" aria-label="复制文章链接" @click="copyLink">
+        <span class="i-mdi:content-copy" aria-hidden="true" />
+      </button>
     </div>
     <div>
       <span class="color-#49b1f5 font-bold"> 版权声明： </span>
