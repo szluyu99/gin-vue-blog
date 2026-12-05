@@ -274,6 +274,10 @@ ReturnSuccess(c, list)
 - CSP：主题脚本外置，nginx 下发严格的 `script-src 'self'`，冒烟测试同时收 CSP 违规
 - 登录态：token 只放 HttpOnly + SameSite=Lax cookie，前端不再写 localStorage；
   后台「记住我」只记用户名，旧数据里的明文密码会被清掉
+- 升级清理：启动时把旧版本留在 localStorage 的 token、记住的密码删掉，
+  不然升级后旧凭据还能被脚本读到直到过期
+- 前台无障碍：抽屉关闭时 inert + aria-hidden，弹窗支持 Esc / 点外部关闭、
+  打开时锁滚动并把焦点放进输入框，关闭还原焦点
 
 **下一轮候选（按推荐顺序）**：
 
