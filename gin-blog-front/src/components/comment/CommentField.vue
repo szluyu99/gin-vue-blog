@@ -173,6 +173,8 @@ const placeholderText = computed(() =>
         :placeholder="placeholderText"
         rows="5"
         class="w-full rounded bg-light-400 p-2 outline-none"
+        @keydown.ctrl.enter.prevent="submitComment"
+        @keydown.meta.enter.prevent="submitComment"
       />
       <div class="flex justify-between">
         <!-- 表情框: 按钮和弹层放在同一个容器里, 点它们不会被"点外部关闭"误伤 -->
@@ -200,14 +202,17 @@ const placeholderText = computed(() =>
           </div>
         </div>
         <div>
-          <span
+          <button
             v-if="data.nickname"
-            class="the-button mr-4 bg-bluegray hover:bg-bluegray"
+            type="button"
+            class="the-button mr-4 border-none bg-bluegray hover:bg-bluegray"
             @click="emit('cancel')"
           >
             取消
-          </span>
-          <span class="the-button" @click="submitComment"> 提交 </span>
+          </button>
+          <button type="button" class="the-button border-none" @click="submitComment">
+            提交
+          </button>
         </div>
       </div>
     </div>

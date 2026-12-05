@@ -2,6 +2,7 @@ import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { useUserStore } from '@/store'
 import CommentField from './CommentField.vue'
 
 vi.mock('@/api', () => ({
@@ -57,6 +58,21 @@ describe('评论表情框', () => {
     await wrapper.vm.$nextTick()
 
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('ctrl+Enter 直接提交评论, 普通 Enter 不提交', async () => {
+    const wrapper = mountField()
+    useUserStore().userInfo = { ...useUserStore().userInfo, id: 1 }
+    const textarea = wrapper.find('textarea')
+    await textarea.setValue('快捷键评论')
+
+    await textarea.trigger('keydown', { key: 'Enter' })
+    expect(wrapper.emitted('afterSubmit')).toBeUndefined()
+
+    await textarea.trigger('keydown', { key: 'Enter', ctrlKey: true })
+    await vi.waitFor(() => expect(wrapper.emitted('afterSubmit')).toBeTruthy())
+    expect(textarea.element.value).toBe('')
     wrapper.unmount()
   })
 })
