@@ -15,6 +15,13 @@ import { convertImgUrl, downloadBlob, formatDate, IMG_PLACEHOLDER, parseJson } f
 // 需要 KeepAlive 必须写 name 属性, 并且和 router 中 name 对应
 defineOptions({ name: '文章列表' })
 
+// 文章状态: 和写文章页的「公开 / 私密」以及草稿箱保持一致
+const articleStatusMap = {
+  1: { name: '公开', tag: 'success' },
+  2: { name: '私密', tag: 'warning' },
+  3: { name: '草稿', tag: 'default' },
+}
+
 const route = useRoute()
 const router = useRouter()
 
@@ -140,6 +147,17 @@ const columns = [
         { type: articleTypeMap[row.type]?.tag },
         { default: () => articleTypeMap[row.type]?.name },
       )
+    },
+  },
+  {
+    // 「全部」标签页里分不出公开/私密/草稿, 原来只能靠切标签页或点进详情判断
+    title: '状态',
+    key: 'status',
+    width: 50,
+    align: 'center',
+    render(row) {
+      const status = articleStatusMap[row.status] ?? { name: '未知', tag: 'default' }
+      return h(NTag, { type: status.tag, size: 'small' }, { default: () => status.name })
     },
   },
   {
