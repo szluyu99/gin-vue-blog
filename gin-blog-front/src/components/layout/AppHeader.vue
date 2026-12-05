@@ -183,6 +183,7 @@ async function logout() {
               title="站内通知"
               aria-label="站内通知"
               aria-haspopup="true"
+              @focus="onBellEnter"
               @click="router.push('/notifications')"
             >
               <span class="i-mdi:bell-outline text-xl" />
