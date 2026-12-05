@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils'
-import { NDataTable } from 'naive-ui'
+import { NDataTable, NTag } from 'naive-ui'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -57,6 +57,11 @@ describe('文章列表', () => {
     const text = wrapper.text()
     expect(text).toContain('项目')
     expect(text).toContain('无') // 没有分类时展示「无」
+
+    // 「全部」标签页里直接显示状态; 标签页文字也有「草稿箱」, 所以只查 NTag
+    const tagTexts = wrapper.findAllComponents(NTag).map(tag => tag.text())
+    expect(tagTexts).toContain('公开')
+    expect(tagTexts).toContain('草稿')
   })
 
   it('删除文章会把结果 return 出去, 让 useCRUD 能拿到业务码', async () => {
