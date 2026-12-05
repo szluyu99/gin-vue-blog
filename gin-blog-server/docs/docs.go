@@ -3731,6 +3731,45 @@ const docTemplate = `{
                     }
                 }
             }
+        },
+        "/user/password": {
+            "put": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "把指定用户的密码重置为新密码, 并让该用户已签发的 token 失效; 非超管不能重置超管",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "User"
+                ],
+                "summary": "管理员重置用户密码",
+                "parameters": [
+                    {
+                        "description": "用户 ID 与新密码",
+                        "name": "form",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/handle.ResetUserPasswordReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "0": {
+                        "description": "",
+                        "schema": {
+                            "$ref": "#/definitions/handle.Response-any"
+                        }
+                    }
+                }
+            }
         }
     },
     "definitions": {
@@ -4727,6 +4766,23 @@ const docTemplate = `{
             "properties": {
                 "code": {
                     "type": "string"
+                },
+                "password": {
+                    "type": "string",
+                    "maxLength": 20,
+                    "minLength": 4
+                }
+            }
+        },
+        "handle.ResetUserPasswordReq": {
+            "type": "object",
+            "required": [
+                "id",
+                "password"
+            ],
+            "properties": {
+                "id": {
+                    "type": "integer"
                 },
                 "password": {
                     "type": "string",

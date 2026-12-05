@@ -36,6 +36,12 @@ const {
 
 const roleOptions = ref([])
 
+// 重置密码的独立弹窗, 和编辑用户资料不是一套表单
+const passwordModalVisible = ref(false)
+const passwordSaving = ref(false)
+const passwordFormRef = ref(null)
+const passwordForm = ref({ id: 0, username: '', password: '' })
+
 onMounted(() => {
   // 拦截器已经弹过错误提示, 这里补 catch 只是别留下 unhandled rejection
   api.getRoleOption().then(resp => roleOptions.value = resp.data).catch(err => console.error(err))
@@ -169,7 +175,7 @@ const columns = [
   {
     title: '操作',
     key: 'actions',
-    width: 60,
+    width: 110,
     align: 'center',
     fixed: 'right',
     render(row) {
@@ -190,6 +196,16 @@ const columns = [
             default: () => '编辑',
             icon: () => h('i', { class: 'i-material-symbols:edit-outline' }),
           },
+        ),
+        h(
+          NButton,
+          {
+            size: 'small',
+            type: 'warning',
+            style: 'margin-left: 10px;',
+            onClick: () => handleResetPassword(row),
+          },
+          { default: () => '重置密码' },
         ),
       ]
     },
@@ -214,6 +230,31 @@ async function handleUpdateDisable(row) {
   }
   finally {
     row.publishing = false
+  }
+}
+
+// 管理员重置用户密码
+function handleResetPassword(row) {
+  passwordForm.value = { id: row.id, username: row.username, password: '' }
+  passwordModalVisible.value = true
+}
+
+async function handleSavePassword() {
+  const valid = await passwordFormRef.value?.validate().then(() => true).catch(() => false)
+  if (!valid) {
+    return
+  }
+  passwordSaving.value = true
+  try {
+    await api.updateUserPassword(passwordForm.value.id, passwordForm.value.password)
+    $message?.success('密码已重置，该用户需要重新登录')
+    passwordModalVisible.value = false
+  }
+  catch (err) {
+    console.error(err)
+  }
+  finally {
+    passwordSaving.value = false
   }
 }
 </script>
@@ -290,6 +331,48 @@ async function handleUpdateDisable(row) {
             </NSpace>
           </NCheckboxGroup>
         </NFormItem>
+      </NForm>
+    </CrudModal>
+
+    <CrudModal
+      v-model:visible="passwordModalVisible"
+      title="重置密码"
+      :loading="passwordSaving"
+      ok-text="重置"
+      @save="handleSavePassword"
+    >
+      <NForm
+        ref="passwordFormRef"
+        label-placement="left"
+        label-align="left"
+        :label-width="80"
+        :model="passwordForm"
+      >
+        <NFormItem label="用户">
+          <span>{{ passwordForm.username }}</span>
+        </NFormItem>
+        <NFormItem
+          label="新密码"
+          path="password"
+          :rule="{
+            required: true,
+            min: 4,
+            max: 20,
+            message: '密码长度为 4-20 位',
+            trigger: ['input', 'blur'],
+          }"
+        >
+          <NInput
+            v-model:value="passwordForm.password"
+            type="password"
+            show-password-on="click"
+            clearable
+            placeholder="请输入新密码"
+          />
+        </NFormItem>
+        <p class="text-xs color-gray-500">
+          重置后该用户已签发的登录状态会立即失效，需要用新密码重新登录。
+        </p>
       </NForm>
     </CrudModal>
   </CommonPage>

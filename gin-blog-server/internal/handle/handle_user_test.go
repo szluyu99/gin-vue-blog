@@ -84,6 +84,51 @@ func TestUserUpdateCurrentPassword(t *testing.T) {
 	assert.False(t, utils.BcryptCheck("123456", got.Password))
 }
 
+// 管理员重置用户密码: 新密码生效, 旧 token 失效, 非超管碰不了超管
+func TestUserUpdatePassword(t *testing.T) {
+	env := newTestEnv(t)
+	env.engine.PUT("/user/password", (&User{}).UpdatePassword)
+
+	admin := createUser(t, env, "admin", "管理员", "123456")
+	super := createUser(t, env, "root", "超管", "123456")
+	super.IsSuper = true
+	assert.Nil(t, env.db.Model(&model.UserAuth{}).Where("id = ?", super.ID).Update("is_super", true).Error)
+	guest := createUser(t, env, "guest", "访客", "123456")
+	env.user = admin
+
+	// 新密码太短
+	resp := env.do(t, http.MethodPut, "/user/password", map[string]any{
+		"id": guest.ID, "password": "1",
+	})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+
+	// 用户不存在
+	resp = env.do(t, http.MethodPut, "/user/password", map[string]any{
+		"id": 9999, "password": "654321",
+	})
+	assert.Equal(t, g.ErrUserNotExist.Code(), resp.Code)
+
+	// 普通管理员不能重置超管的密码
+	resp = env.do(t, http.MethodPut, "/user/password", map[string]any{
+		"id": super.ID, "password": "654321",
+	})
+	assert.Equal(t, g.ErrPermission.Code(), resp.Code)
+
+	// 超管可以重置普通用户
+	env.user = super
+	resp = env.do(t, http.MethodPut, "/user/password", map[string]any{
+		"id": guest.ID, "password": "654321",
+	})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+
+	var got model.UserAuth
+	assert.Nil(t, env.db.First(&got, guest.ID).Error)
+	assert.True(t, utils.BcryptCheck("654321", got.Password))
+	assert.False(t, utils.BcryptCheck("123456", got.Password))
+	// token_version 自增, 旧密码签发的 token 立即失效
+	assert.Equal(t, guest.TokenVersion+1, got.TokenVersion)
+}
+
 // 修改用户禁用状态
 func TestUserUpdateDisable(t *testing.T) {
 	env := newTestEnv(t)

@@ -69,6 +69,7 @@ export default {
     id,
     is_disable,
   }),
+  updateUserPassword: (id, password) => request.put('/user/password', { id, password }), // 管理员重置用户密码
   getOnlineUsers: (params = { keyword: '' }) => request.get('/user/online', { params }), // 在线用户列表
   forceOfflineUser: id => request.post(`/user/offline/${id}`), // 强制离线
 
