@@ -267,6 +267,23 @@ async function handleRestore(row) {
   }
 }
 
+// 回收站批量恢复: 一次删了很多篇时不用逐条点
+async function handleBatchRestore(ids = []) {
+  const keys = ids?.length ? ids : ($table.value?.selections ?? [])
+  if (!keys.length) {
+    $message?.info('请选择要恢复的数据')
+    return
+  }
+  try {
+    await api.softDeleteArticle(keys, false)
+    $message?.success(`已恢复 ${keys.length} 篇文章`)
+    await $table.value?.handleSearch()
+  }
+  catch (err) {
+    console.error(err)
+  }
+}
+
 // 导出文章
 async function exportArticles(ids) {
   // 方式一: 前端根据文章内容和标题进行导出
@@ -348,8 +365,21 @@ function afterUpload({ event }) {
         </template>
         新建文章
       </NButton>
-      <!-- 只有「新建文章」是主操作(填充), 其余三个用 secondary:
+      <!-- 只有「新建文章」是主操作(填充), 其余按钮用 secondary:
            原来四个按钮四种填充色平铺, 看不出主次 -->
+      <!-- 回收站里的批量删除是物理删除, 这里给一个批量恢复的出口 -->
+      <NButton
+        v-if="extraParams.is_delete"
+        type="success"
+        secondary
+        :disabled="!$table?.selections.length"
+        @click="handleBatchRestore($table?.selections)"
+      >
+        <template #icon>
+          <i class="i-material-symbols:restore-from-trash" />
+        </template>
+        批量恢复
+      </NButton>
       <NButton
         type="error"
         secondary

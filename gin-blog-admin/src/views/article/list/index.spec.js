@@ -114,6 +114,27 @@ describe('文章列表', () => {
     expect(window.$message.success).not.toHaveBeenCalled()
   })
 
+  // 回收站批量删除是物理删除, 一次删多了要能批量恢复, 否则只能逐条点
+  it('回收站支持批量恢复', async () => {
+    api.softDeleteArticle.mockResolvedValue({ code: 0 })
+    const wrapper = mountPage()
+
+    await wrapper.vm.handleBatchRestore([3, 4])
+
+    expect(api.softDeleteArticle).toHaveBeenCalledWith([3, 4], false)
+    expect(window.$message.success).toHaveBeenCalledWith('已恢复 2 篇文章')
+  })
+
+  it('没选文章时批量恢复只提示, 不调接口', async () => {
+    api.softDeleteArticle.mockClear()
+    const wrapper = mountPage()
+
+    await wrapper.vm.handleBatchRestore([])
+
+    expect(api.softDeleteArticle).not.toHaveBeenCalled()
+    expect(window.$message.info).toHaveBeenCalledWith('请选择要恢复的数据')
+  })
+
   it('导入放行 Markdown 与 WordPress 导出文件, 拦住其他后缀', async () => {
     api.getArticles.mockResolvedValue({ code: 0, data: { page_data: [], total: 0 } })
     const wrapper = mountPage()
