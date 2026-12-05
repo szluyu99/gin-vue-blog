@@ -103,6 +103,10 @@ function openArticle(item) {
 }
 
 function handleKeydown(e) {
+  // 中文输入法组词时的方向键/回车属于候选词选择, 不能拿来移动或打开搜索结果
+  if (e.isComposing || e.keyCode === 229) {
+    return
+  }
   if (e.key === 'ArrowDown') {
     e.preventDefault()
     moveActive(1)

@@ -78,10 +78,12 @@ async function logout() {
       <!-- 登录 -->
       <div>
         <template v-if="!userStore.userId">
-          <button type="button" class="m-2 w-full flex items-center p-1 text-left" @click="appStore.setLoginFlag(true)">
-            <span class="i-mdi:account text-lg" />
-            <span class="ml-5"> 登录 </span>
-          </button>
+          <div class="m-2">
+            <button type="button" class="w-full flex items-center p-1 text-left" @click="appStore.setLoginFlag(true)">
+              <span class="i-mdi:account text-lg" />
+              <span class="ml-5"> 登录 </span>
+            </button>
+          </div>
         </template>
         <template v-else>
           <!-- 窄屏没有头部铃铛, 通知入口放在侧边栏里 -->
@@ -99,10 +101,12 @@ async function logout() {
             <span class="i-mdi:account-circle text-lg" />
             <span class="ml-5"> 个人中心 </span>
           </RouterLink>
-          <button type="button" class="m-2 w-full flex items-center p-1 text-left" @click="logout">
-            <span class="i-mdi:logout text-lg" />
-            <span class="ml-5"> 退出登录 </span>
-          </button>
+          <div class="m-2">
+            <button type="button" class="w-full flex items-center p-1 text-left" @click="logout">
+              <span class="i-mdi:logout text-lg" />
+              <span class="ml-5"> 退出登录 </span>
+            </button>
+          </div>
         </template>
       </div>
     </div>

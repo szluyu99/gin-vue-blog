@@ -84,6 +84,22 @@ describe('搜索弹窗', () => {
     expect(wrapper.vm.searchFlag).toBe(false)
   })
 
+  it('输入法组词时方向键和回车不抢事件', async () => {
+    const { wrapper, router } = await mountModal()
+    await search(wrapper)
+    const input = wrapper.find('input')
+
+    // 组词中的方向键是选候选词, 不能变成移动搜索结果
+    await input.trigger('keydown', { key: 'ArrowDown', isComposing: true })
+    // 部分浏览器组词时 keyCode 固定为 229
+    await input.trigger('keydown', { key: 'ArrowDown', keyCode: 229 })
+    expect(wrapper.vm.activeIndex).toBe(-1)
+
+    // 组词回车的语义是上屏, 不能打开文章
+    await input.trigger('keydown', { key: 'Enter', isComposing: true })
+    expect(router.currentRoute.value.path).toBe('/')
+  })
+
   it('方向键循环选中结果, 并高亮当前行', async () => {
     const { wrapper } = await mountModal()
     await search(wrapper)

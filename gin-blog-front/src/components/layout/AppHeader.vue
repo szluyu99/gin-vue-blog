@@ -40,10 +40,8 @@ async function openNotification(item) {
   if (!item.is_read) {
     await notificationStore.read([item.id])
   }
-  const target = notificationTarget(item)
-  if (target) {
-    router.push(target)
-  }
+  // 评论/文章被删掉时 target 为空, 至少回到通知列表, 不能点了没反应
+  router.push(notificationTarget(item) || '/notifications')
 }
 
 const menuOptions = [
@@ -148,13 +146,13 @@ async function logout() {
               <span :class="item.icon" class="text-xl" />
               <span class="ml-1"> {{ item.text }} </span>
             </RouterLink>
-            <!-- 包含子菜单 -->
-            <div v-else class="menu-btn">
-              <div class="flex items-center">
+            <!-- 包含子菜单: 触发按钮要可聚焦, 否则键盘用户打不开下拉 -->
+            <template v-else>
+              <button type="button" class="menu-btn flex items-center">
                 <span :class="item.icon" class="text-xl" />
                 <span class="mx-1"> {{ item.text }} </span>
                 <span class="i-ep:arrow-down-bold text-xl" />
-              </div>
+              </button>
               <ul class="menus-submenu">
                 <RouterLink v-for="sub of item.subMenu" :key="sub.text" :to="sub.path">
                   <div class="flex items-center">
@@ -163,7 +161,7 @@ async function logout() {
                   </div>
                 </RouterLink>
               </ul>
-            </div>
+            </template>
           </div>
           <!-- 主题切换 -->
           <div class="menus-item">
@@ -199,12 +197,14 @@ async function logout() {
             <ul class="menus-submenu w-[320px] text-left">
               <li class="flex items-center justify-between border-b border-color-divider px-3 py-2">
                 <span class="text-sm font-bold">站内通知</span>
-                <span
+                <button
                   v-if="notificationStore.unreadCount"
-                  class="cursor-pointer text-xs text-primary" @click="notificationStore.read()"
+                  type="button"
+                  class="cursor-pointer text-xs text-primary"
+                  @click="notificationStore.read()"
                 >
                   全部已读
-                </span>
+                </button>
               </li>
               <li v-if="notificationStore.loading" class="px-3 py-4 text-center text-sm color-muted">
                 加载中...
@@ -215,27 +215,31 @@ async function logout() {
               <template v-else>
                 <li
                   v-for="item of notificationStore.list" :key="item.id"
-                  class="flex cursor-pointer gap-2 px-3 py-2 transition-300 hover:bg-surface-soft"
                   :class="item.is_read ? 'op-60' : ''"
-                  @click="openNotification(item)"
                 >
-                  <img
-                    :src="convertImgUrl(item.from_avatar)" :alt="item.from_nickname"
-                    class="h-8 w-8 shrink-0 rounded-full bg-surface-soft object-cover"
+                  <RouterLink
+                    :to="notificationTarget(item) || '/notifications'"
+                    class="flex cursor-pointer gap-2 px-3 py-2 transition-300 hover:bg-surface-soft"
+                    @click.prevent="openNotification(item)"
                   >
-                  <div class="min-w-0 flex-1">
-                    <p class="truncate text-sm">
-                      <span class="font-bold">{{ item.from_nickname || '有人' }}</span>
-                      {{ item.type === 1 ? '回复了你' : '评论了你的文章' }}
-                    </p>
-                    <p class="truncate text-xs color-muted">
-                      {{ item.content }}
-                    </p>
-                    <p class="mt-0.5 text-xs color-muted">
-                      {{ item.article_title }}
-                    </p>
-                  </div>
-                  <span v-if="!item.is_read" class="mt-1 h-2 w-2 shrink-0 rounded-full bg-accent" />
+                    <img
+                      :src="convertImgUrl(item.from_avatar)" :alt="item.from_nickname"
+                      class="h-8 w-8 shrink-0 rounded-full bg-surface-soft object-cover"
+                    >
+                    <div class="min-w-0 flex-1">
+                      <p class="truncate text-sm">
+                        <span class="font-bold">{{ item.from_nickname || '有人' }}</span>
+                        {{ item.type === 1 ? '回复了你' : '评论了你的文章' }}
+                      </p>
+                      <p class="truncate text-xs color-muted">
+                        {{ item.content }}
+                      </p>
+                      <p class="mt-0.5 text-xs color-muted">
+                        {{ item.article_title }}
+                      </p>
+                    </div>
+                    <span v-if="!item.is_read" class="mt-1 h-2 w-2 shrink-0 rounded-full bg-accent" />
+                  </RouterLink>
                 </li>
               </template>
               <!-- 下拉只放最近 10 条, 更多的去通知页翻 -->
