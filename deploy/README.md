@@ -111,6 +111,34 @@ cd deploy
 
 如果是线上部署，建议修改 start 中 .env 配置文件中的重要参数（数据库密码等）
 
+> 有独立域名时建议在 `.env` 里设置 `SITE_URL=https://你的域名`，`/sitemap.xml` 和 `/rss.xml` 里的链接会用这个地址。不设置也能用，会按请求的 `X-Forwarded-Proto` + `Host` 推断。
+
+### 后台独立域名（可选）
+
+默认情况下后台在 `主域名/admin/` 下。想把后台放到单独的子域名（如 `admin.example.com`），在 `.env` 里设置：
+
+```bash
+ADMIN_SERVER_NAME=admin.example.com
+```
+
+这个域名只会提供后台页面和 `/api`，其余路径返回 404，后台的 CSP 也比前台更严（不放开 MathJax、hitokoto）。不配置或不把 DNS 指过来时，后台照旧用主域名的 `/admin`，不需要额外操作。
+
+注意：用 https 时证书要同时包含主域名和后台域名；前后台现在共用同一个 `gvb_token` cookie，两个域名互不相干，各自登录。
+
+### 找回密码 / 邮件服务（可选）
+
+前台登录框里的「忘记密码」需要 SMTP。在 `.env` 里填：
+
+```bash
+EMAIL_HOST=smtp.qq.com
+EMAIL_PORT=465
+EMAIL_FROM=你的邮箱
+EMAIL_SMTP_USER=你的邮箱
+EMAIL_SMTP_PASS=SMTP 授权码   # 不是邮箱登录密码
+```
+
+填完重启 `gvb-server` 生效。重置链接里的域名取 `SITE_URL`（没配时按请求的 Host），所以线上建议同时设置 `SITE_URL`。没配邮件服务时，这个接口会明确提示「站点未配置邮件服务」，不会假装发送成功。
+
 ## 修改源码后，进行运行
 
 修改 gin-blog-server 后端源码，不需要额外做什么，因为后端构建镜像时直接依赖 gin-blog-server 中的 Dockerfile
@@ -138,19 +166,22 @@ docker compose up -d --build
 
 > 如果你不在乎安全性，可以忽略这些建议，直接部署项目。
 
-1、执行 `docker compose up -d` 前建议修改 `.env` 文件中的环境变量
+1、数据库密码不再写死在仓库里
 
-为了保证安全性，以下几项建议修改：
-- `REDIS_PASSWORD` Redis 连接密码 
-- `MYSQL_ROOT_PASSWORD` MySQL 连接密码
+`bootstrap.sh` 第一次运行会从 `start/.env.example` 生成 `start/.env`，并把
+`REDIS_PASSWORD`、`MYSQL_ROOT_PASSWORD` 换成随机值（`.env` 已加入 `.gitignore`，
+不要提交）。想自己指定密码，在生成 `.env` 之后再改这两个值。
 
 其他根据需求修改，一般不用动
 
-> JWT 密钥和 session 盐不在 `.env` 里：`bootstrap.sh` 第一次运行会生成 `start/.env.secrets`
-> （已在 `.gitignore` 中），compose 通过 `env_file` 注入给后端。`config.docker.yml` 是 release
-> 模式，后端启动时会拒绝空值和仓库里的示例密钥，所以第一次部署必须走 `bootstrap.sh`，
-> 直接在 `start` 目录 `docker compose up` 会因为缺 `.env.secrets` 报错。
-> 换掉这两个值会让所有已签发的 token 和 session 立即失效。
+> MySQL / Redis 的端口只绑定在 `127.0.0.1`，不暴露到公网；本机客户端连
+> `127.0.0.1:${MYSQL_PORT}` 即可。
+>
+> JWT 密钥、session 盐和管理员初始密码不在 `.env` 里：`bootstrap.sh` 第一次运行会生成
+> `start/.env.secrets`（已在 `.gitignore` 中），compose 通过 `env_file` 注入给后端。
+> `config.docker.yml` 是 release 模式，后端启动时会拒绝空值和仓库里的示例密钥，
+> 所以第一次部署必须走 `bootstrap.sh`，直接在 `start` 目录 `docker compose up`
+> 会因为缺 `.env.secrets` 报错。换掉 JWT / session 会让所有已签发的 token 和 session 立即失效。
 
 2、后端镜像的构建直接依赖于 gin-blog-server 中的源码，构建时加载的是 gin-blog-server/config.docker.yml 配置文件。
 
@@ -158,7 +189,11 @@ docker compose up -d --build
 
 ---
 
-注意，默认管理员用户为 admin 123456。<font color=red> 项目运行成功后，务必使用管理员登录后台，修改其登录密码。</font>
+管理员账号是 admin，初始密码在 `start/.env.secrets` 的 `INITIAL_ADMIN_PASSWORD` 里。
+<font color=red>首次启动会把数据库里的默认密码自动换成这个值；登录后请立即修改。</font>
+
+> release 模式下不会创建 `guest` 这个只读演示账号；示例数据里仍然是默认密码的账号
+> （guest / superadmin / 演示的 test、user）会在启动时被自动禁用，superadmin 的超级管理员标记一并清掉。
 
 # 3、运行可能遇到的问题
 

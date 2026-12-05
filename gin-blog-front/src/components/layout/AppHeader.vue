@@ -109,11 +109,16 @@ async function logout() {
         <button :title="appStore.isDark ? '切换浅色模式' : '切换深色模式'" @click="appStore.toggleTheme()">
           <span :class="appStore.isDark ? 'i-mdi:weather-sunny' : 'i-mdi:weather-night'" />
         </button>
-        <button @click="appStore.setSearchFlag(true)">
-          <span class="i-ic:round-search" />
+        <button aria-label="搜索" @click="appStore.setSearchFlag(true)">
+          <span aria-hidden="true" class="i-ic:round-search" />
         </button>
-        <button @click="appStore.setCollapsed(true)">
-          <span class="i-ic:sharp-menu" />
+        <button
+          aria-label="打开菜单"
+          aria-controls="mobile-menu"
+          :aria-expanded="appStore.collapsed"
+          @click="appStore.setCollapsed(true)"
+        >
+          <span aria-hidden="true" class="i-ic:sharp-menu" />
         </button>
       </div>
     </div>
@@ -237,7 +242,7 @@ async function logout() {
               </div>
             </a>
             <template v-else>
-              <img :src="convertImgUrl(userStore.avatar)" class="w-8 cursor-pointer rounded-full">
+              <img :src="convertImgUrl(userStore.avatar)" alt="当前用户头像" class="w-8 cursor-pointer rounded-full">
               <ul class="menus-submenu">
                 <RouterLink to="/user">
                   <div class="flex items-center">

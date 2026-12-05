@@ -260,6 +260,13 @@ definitions:
     - content
     - nickname
     type: object
+  handle.ForgotPasswordReq:
+    properties:
+      email:
+        type: string
+    required:
+    - email
+    type: object
   handle.LoginReq:
     properties:
       password:
@@ -672,6 +679,18 @@ definitions:
         type: string
     required:
     - message
+    type: object
+  handle.ResetPasswordReq:
+    properties:
+      code:
+        type: string
+      password:
+        maxLength: 20
+        minLength: 4
+        type: string
+    required:
+    - code
+    - password
     type: object
   handle.ResourceTreeVO:
     properties:
@@ -1574,6 +1593,9 @@ definitions:
         type: string
       id:
         type: integer
+      is_blogger:
+        description: 是否博主(主题作者), 只在前台列表里计算, 不落库
+        type: boolean
       is_review:
         type: boolean
       parent_id:
@@ -1610,6 +1632,9 @@ definitions:
         type: string
       id:
         type: integer
+      is_blogger:
+        description: 是否博主(主题作者), 只在前台列表里计算, 不落库
+        type: boolean
       is_review:
         type: boolean
       like_count:
@@ -2687,7 +2712,7 @@ paths:
       tags:
       - Front
   /front/article/like/{article_id}:
-    get:
+    post:
       description: 点赞/取消点赞文章, 需要登录
       parameters:
       - description: 文章 ID
@@ -2793,7 +2818,7 @@ paths:
       tags:
       - Front
   /front/comment/like/{comment_id}:
-    get:
+    post:
       description: 点赞/取消点赞评论, 需要登录
       parameters:
       - description: 评论 ID
@@ -3174,6 +3199,51 @@ paths:
       summary: 修改当前用户信息
       tags:
       - User
+  /front/user/password:
+    put:
+      consumes:
+      - application/json
+      description: 需要提供旧密码进行验证
+      parameters:
+      - description: 修改密码
+        in: body
+        name: form
+        required: true
+        schema:
+          $ref: '#/definitions/handle.UpdateCurrentPasswordReq'
+      produces:
+      - application/json
+      responses:
+        "0":
+          description: ""
+          schema:
+            $ref: '#/definitions/handle.Response-any'
+      security:
+      - ApiKeyAuth: []
+      summary: 修改当前用户密码
+      tags:
+      - User
+  /healthz:
+    get:
+      description: 数据库可连返回 200, 否则 503; 容器 HEALTHCHECK 与编排系统使用, 不检查 Redis
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "503":
+          description: Service Unavailable
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: 健康检查
+      tags:
+      - Health
   /home:
     get:
       description: 文章数, 用户数, 留言数, 访问量
@@ -3343,7 +3413,7 @@ paths:
       tags:
       - LoginLog
   /logout:
-    get:
+    post:
       description: 清除 session 与 Redis 中的在线状态
       produces:
       - application/json
@@ -3648,6 +3718,50 @@ paths:
       summary: 获取页面列表
       tags:
       - Page
+  /password/forgot:
+    post:
+      consumes:
+      - application/json
+      description: 给已注册邮箱发送一次性重置链接。无论账号是否存在都返回成功; 未配置邮件服务时返回 6105
+      parameters:
+      - description: 邮箱
+        in: body
+        name: form
+        required: true
+        schema:
+          $ref: '#/definitions/handle.ForgotPasswordReq'
+      produces:
+      - application/json
+      responses:
+        "0":
+          description: ""
+          schema:
+            $ref: '#/definitions/handle.Response-any'
+      summary: 申请重置密码
+      tags:
+      - UserAuth
+  /password/reset:
+    post:
+      consumes:
+      - application/json
+      description: 用邮件里的一次性 code 设置新密码, 成功后该用户已签发的 token 全部失效
+      parameters:
+      - description: code 与新密码
+        in: body
+        name: form
+        required: true
+        schema:
+          $ref: '#/definitions/handle.ResetPasswordReq'
+      produces:
+      - application/json
+      responses:
+        "0":
+          description: ""
+          schema:
+            $ref: '#/definitions/handle.Response-any'
+      summary: 重置密码
+      tags:
+      - UserAuth
   /register:
     post:
       consumes:
@@ -3787,6 +3901,19 @@ paths:
       summary: 获取资源选项（树形）
       tags:
       - Resource
+  /robots.txt:
+    get:
+      description: 允许抓取公开页面, 禁止抓取后台, 并声明 sitemap 地址
+      produces:
+      - text/plain
+      responses:
+        "200":
+          description: robots.txt
+          schema:
+            type: string
+      summary: robots.txt
+      tags:
+      - SEO
   /role:
     delete:
       consumes:
@@ -3879,6 +4006,19 @@ paths:
       summary: 获取角色选项
       tags:
       - Role
+  /rss.xml:
+    get:
+      description: 最新 20 篇公开文章的 RSS 2.0 订阅源
+      produces:
+      - application/rss+xml
+      responses:
+        "200":
+          description: rss.xml
+          schema:
+            type: string
+      summary: RSS 订阅
+      tags:
+      - SEO
   /setting/about:
     get:
       description: 获取关于我的内容
@@ -3915,6 +4055,19 @@ paths:
       summary: 更新关于我
       tags:
       - BlogInfo
+  /sitemap.xml:
+    get:
+      description: 生成 sitemap.xml, 供搜索引擎抓取公开文章与固定页面
+      produces:
+      - application/xml
+      responses:
+        "200":
+          description: sitemap.xml
+          schema:
+            type: string
+      summary: 站点地图
+      tags:
+      - SEO
   /tag:
     delete:
       consumes:
@@ -3980,6 +4133,14 @@ paths:
         in: query
         name: page_size
         type: integer
+      - description: 排序字段(name/article_count/created_at/updated_at)
+        in: query
+        name: order_by
+        type: string
+      - description: 排序方向(asc/desc)
+        in: query
+        name: order
+        type: string
       produces:
       - application/json
       responses:

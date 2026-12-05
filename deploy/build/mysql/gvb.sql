@@ -291,7 +291,9 @@ CREATE TABLE `user_auth`  (
 -- ----------------------------
 -- Records of user_auth
 -- ----------------------------
-INSERT INTO `user_auth` VALUES (1, '2023-12-27 22:40:42.565', '2023-12-29 23:13:11.500', 'superadmin', '$2a$10$R1kus4SbUJ5QzAgcUuxrbOhv10j.CaVtUdmRbZ17C2552frAj7opW', 1, '172.18.45.12', '内网IP', '2023-12-29 23:13:11.500', 0, 1, 1);
+-- superadmin 是早期示例数据里的超级管理员, 密码是公开的 superadmin。
+-- 已经禁用并且去掉 is_super, 密码换成随机值; 文章仍然挂在这个账号名下。
+INSERT INTO `user_auth` VALUES (1, '2023-12-27 22:40:42.565', '2023-12-29 23:13:11.500', 'superadmin', '$2a$10$6dp2emZvOkeM.aTtJenLn.Xk8JGncr0B3XPYkl0.12NlVRDho.gEe', 1, '172.18.45.12', '内网IP', '2023-12-29 23:13:11.500', 1, 0, 1);
 INSERT INTO `user_auth` VALUES (2, '2022-10-31 21:54:11.040', '2023-12-27 23:44:06.416', 'admin', '$2a$10$urGRaFQoLoblBUUdgi1NCei3oGnCHJwtHFmVcIfC94135KdNffy4.', 1, '172.18.45.12', '内网IP', '2023-12-27 23:44:06.416', 0, 0, 2);
 INSERT INTO `user_auth` VALUES (3, '2022-11-01 10:41:13.300', '2023-12-29 23:04:48.284', 'test@qq.com', '$2a$10$FmU4jxwDlibSL9pdt.AsuODkbB4gLp3IyyXeoMmW/XALtT/HdwTsi', 1, '172.18.45.12', '内网IP', '2023-12-29 23:04:48.284', 0, 0, 3);
 INSERT INTO `user_auth` VALUES (4, '2022-10-19 22:31:26.805', '2023-12-26 21:10:35.334', 'user', '$2a$10$9vHpoeT7sF4j9beiZfPsOe0jJ67gOceO2WKJzJtHRZCjNJajl7Fhq', 1, '172.12.0.6:48716', '', '2022-12-24 12:13:52.494', 0, 0, 4);

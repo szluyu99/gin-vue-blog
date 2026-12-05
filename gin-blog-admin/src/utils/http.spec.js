@@ -98,23 +98,23 @@ describe('http 拦截器', () => {
 
   it('业务码 1202 (token 过期) 会清掉登录态', async () => {
     const authStore = useAuthStore()
-    authStore.setToken('expired-token')
+    authStore.setLoggedIn()
     responseBody = { code: 1202, message: 'token 已过期', data: null }
 
     await expect(request.get('/user/info')).rejects.toEqual(responseBody)
-    expect(authStore.token).toBeNull()
+    expect(authStore.loggedIn).toBe(false)
   })
 
-  it('默认请求会带上 Authorization', async () => {
-    useAuthStore().setToken('my-token')
+  it('请求头不再带 Authorization (凭据走 HttpOnly cookie)', async () => {
+    useAuthStore().setLoggedIn()
 
     await request.get('/user/info')
 
-    expect(lastConfig.headers.Authorization).toBe('Bearer my-token')
+    expect(lastConfig.headers.Authorization).toBeUndefined()
   })
 
-  it('noNeedToken 的请求不带 Authorization', async () => {
-    useAuthStore().setToken('my-token')
+  it('noNeedToken 的请求也不带 Authorization', async () => {
+    useAuthStore().setLoggedIn()
 
     await request.get('/config', { noNeedToken: true })
 
@@ -135,10 +135,10 @@ describe('http 拦截器', () => {
     expect(window.$message.error).toHaveBeenCalledWith('服务端异常')
   })
 
-  it('网络异常 (没有 response) 时原样抛出, 不在拦截器里再抛错', async () => {
+  it('网络异常 (没有 response) 时也要给用户提示, 并把错误原样抛出', async () => {
     request.defaults.adapter = () => Promise.reject(new Error('Network Error'))
 
     await expect(request.get('/user/info')).rejects.toThrow('Network Error')
-    expect(window.$message.error).not.toHaveBeenCalled()
+    expect(window.$message.error).toHaveBeenCalledWith('网络异常，请检查网络连接')
   })
 })

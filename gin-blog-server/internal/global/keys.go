@@ -37,6 +37,11 @@ const (
 
 	PAGE   = "page"   // 页面封面
 	CONFIG = "config" // 博客配置
+
+	// 找回密码的一次性 token: password_reset:<随机码> -> 用户 ID, 带 TTL
+	PASSWORD_RESET = "password_reset:"
+	// 同一账号发送重置邮件的冷却时间, 防止被反复轰炸
+	PASSWORD_RESET_COOLDOWN = "password_reset_cooldown:"
 )
 
 // Gin Context Key | Session Key
@@ -46,6 +51,10 @@ const (
 	CTX_RDB       = "_rdb_field"
 	CTX_USER_AUTH = "_user_auth_field"
 )
+
+// 登录凭据的 HttpOnly cookie 名。浏览器端不再把 token 存 localStorage,
+// Authorization 头继续保留给脚本 / Swagger 使用。
+const COOKIE_TOKEN = "gvb_token"
 
 // Config Key
 

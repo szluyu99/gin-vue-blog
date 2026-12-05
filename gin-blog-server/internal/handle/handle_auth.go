@@ -198,11 +198,14 @@ func (*UserAuth) Login(c *gin.Context) {
 	// UUID 生成方法: ip + 浏览器信息 + 操作系统信息
 	// uuid := utils.MD5(ipAddress + browser + os)
 	conf := g.Conf.JWT
-	token, err := jwt.GenToken(conf.Secret, conf.Issuer, int(conf.Expire), userAuth.ID, roleIds)
+	token, err := jwt.GenToken(conf.Secret, conf.Issuer, int(conf.Expire), userAuth.ID, roleIds, userAuth.TokenVersion)
 	if err != nil {
 		ReturnError(c, g.ErrTokenCreate, err)
 		return
 	}
+
+	// 浏览器端不再保存 token: 登录成功即下发 HttpOnly cookie (见 setTokenCookie)
+	setTokenCookie(c, token)
 
 	// 更新用户验证信息: ip 信息 + 上次登录时间
 	err = model.UpdateUserLoginInfo(db, userAuth.ID, ipAddress, ipSource)
@@ -236,12 +239,15 @@ func (*UserAuth) Login(c *gin.Context) {
 // @Tags UserAuth
 // @Produce json
 // @Success 0 {object} Response[any]
-// @Router /logout [get]
+// @Router /logout [post]
 func (*UserAuth) Logout(c *gin.Context) {
+	// 先取当前用户再清 context, 否则拿不到 user_auth_id, 没法撤销 token
+	auth, _ := CurrentUserAuth(c)
 	c.Set(g.CTX_USER_AUTH, nil)
+	// 无论当前 token 是否有效, 退出都顺手把浏览器的 cookie 清掉
+	clearTokenCookie(c)
 
 	// 已经退出登录
-	auth, _ := CurrentUserAuth(c)
 	if auth == nil {
 		ReturnSuccess(c, nil)
 		return
@@ -250,6 +256,11 @@ func (*UserAuth) Logout(c *gin.Context) {
 	session := sessions.Default(c)
 	session.Delete(g.CTX_USER_AUTH)
 	session.Save()
+
+	// 让已经签发出去的 token 失效(包括别的设备上的)
+	if err := model.RevokeTokens(GetDB(c), auth.ID); err != nil {
+		slog.Error("退出登录时撤销 token 失败", "username", auth.Username, "err", err)
+	}
 
 	// 删除 Redis 中的在线状态
 	rdb := GetRDB(c)
@@ -316,7 +327,8 @@ func (*UserAuth) Register(c *gin.Context) {
 	// 通过邮箱验证
 	info := utils.GenEmailVerificationInfo(regreq.Username, regreq.Password)
 	SetMailInfo(GetRDB(c), info, 15*time.Minute) // 15分钟过期
-	EmailData := utils.GetEmailData(regreq.Username, info)
+	// 链接域名按 SITE_URL / 请求 Host 拼, 不再写死 localhost:8765
+	EmailData := utils.GetEmailData(regreq.Username, info, siteBaseURL(c))
 	err = utils.SendEmail(regreq.Username, EmailData)
 	if err != nil {
 		ReturnError(c, g.ErrSendEmail, err)
@@ -457,4 +469,28 @@ func returnErrorPage(c *gin.Context) {
         </body>
         </html>
     `))
+}
+
+// setTokenCookie 把 JWT 写进 HttpOnly cookie。
+// HttpOnly: 脚本读不到; SameSite=Lax: 第三方站点的 POST 不会带上它。
+// Secure 只有在 https(含反代传来的 X-Forwarded-Proto)时才置位, 本地 http 调试仍可用。
+func setTokenCookie(c *gin.Context, token string) {
+	maxAge := int(g.Conf.JWT.Expire) * 3600
+	c.SetSameSite(http.SameSiteLaxMode)
+	c.SetCookie(g.COOKIE_TOKEN, token, maxAge, "/", "", cookieSecure(c), true)
+}
+
+func clearTokenCookie(c *gin.Context) {
+	c.SetSameSite(http.SameSiteLaxMode)
+	c.SetCookie(g.COOKIE_TOKEN, "", -1, "/", "", cookieSecure(c), true)
+}
+
+func cookieSecure(c *gin.Context) bool {
+	if c.Request.TLS != nil {
+		return true
+	}
+	if c.GetHeader("X-Forwarded-Proto") == "https" {
+		return true
+	}
+	return g.Conf.SessionSecure()
 }

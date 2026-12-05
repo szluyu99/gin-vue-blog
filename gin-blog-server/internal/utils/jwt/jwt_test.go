@@ -11,7 +11,7 @@ func TestGenAndParseToken(t *testing.T) {
 	issuer := "issuer"
 	expire := 10
 
-	token, err := GenToken(secret, issuer, expire, 1, []int{1, 2})
+	token, err := GenToken(secret, issuer, expire, 1, []int{1, 2}, 0)
 	assert.Nil(t, err)
 	assert.NotEmpty(t, token)
 

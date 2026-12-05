@@ -1,9 +1,12 @@
 package ginblog
 
 import (
+	"context"
 	"gin-blog/docs"
 	"gin-blog/internal/handle"
 	"gin-blog/internal/middleware"
+	"net/http"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	swaggerFiles "github.com/swaggo/files"
@@ -36,6 +39,9 @@ var (
 
 	frontAPI        handle.Front        // 博客前台接口汇总
 	notificationAPI handle.Notification // 站内通知(前台, 需登录)
+
+	// 站点级输出(不在 /api 下): 站点地图 / RSS / robots.txt
+	seoAPI handle.SEO
 )
 
 // TODO: 前端修改 PUT 和 PATCH 请求
@@ -43,6 +49,11 @@ func RegisterHandlers(r *gin.Engine) {
 	// Swagger
 	docs.SwaggerInfo.BasePath = "/api"
 	r.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
+
+	// 这三个路径由 nginx 直接转发给后端, 不经过前端静态文件
+	r.GET("/sitemap.xml", seoAPI.Sitemap)
+	r.GET("/rss.xml", seoAPI.RSS)
+	r.GET("/robots.txt", seoAPI.Robots)
 
 	registerBaseHandler(r)
 	registerAdminHandler(r)
@@ -54,12 +65,41 @@ func registerBaseHandler(r *gin.Engine) {
 	base := r.Group("/api")
 
 	// TODO: 登录, 注册 记录日志
-	base.POST("/login", userAuthAPI.Login)        // 登录
-	base.POST("/register", userAuthAPI.Register)  // 注册
-	base.GET("/logout", userAuthAPI.Logout)       // 退出登录
-	base.POST("/report", blogInfoAPI.Report)      // 上报信息
-	base.GET("/config", blogInfoAPI.GetConfigMap) // 获取配置
+	// 频率限制: 登录 20 次/分钟, 注册 5 次/10 分钟(按 IP)
+	base.POST("/login", middleware.RateLimit("login", 20, time.Minute), userAuthAPI.Login)            // 登录
+	base.POST("/register", middleware.RateLimit("register", 5, 10*time.Minute), userAuthAPI.Register) // 注册
+	// 找回密码: 发信按 IP 限 3 次/10 分钟, 提交新密码 10 次/分钟
+	base.POST("/password/forgot", middleware.RateLimit("forgot", 3, 10*time.Minute), userAuthAPI.ForgotPassword) // 申请重置密码邮件
+	base.POST("/password/reset", middleware.RateLimit("reset", 10, time.Minute), userAuthAPI.ResetPassword)      // 用邮件里的 code 重置密码
+	// 退出会改状态(撤销 token / 清 cookie), 用 POST, 避免被跨站链接顺带登出
+	base.POST("/logout", middleware.JWTAuth(false), userAuthAPI.Logout) // 退出登录
+	base.POST("/report", blogInfoAPI.Report)                            // 上报信息
+	base.GET("/config", blogInfoAPI.GetConfigMap)                       // 获取配置
 	base.GET("/email/verify", userAuthAPI.VerifyCode)
+	base.GET("/healthz", healthz) // 健康检查: 容器 HEALTHCHECK / 编排系统用, 只 ping 数据库
+}
+
+// /api/healthz: 数据库可连返回 200, 否则 503。
+// 不检查 Redis: 前台大部分读接口不依赖 Redis, Redis 挂了也不该把容器判死重启。
+// @Summary 健康检查
+// @Description 数据库可连返回 200, 否则 503; 容器 HEALTHCHECK 与编排系统使用, 不检查 Redis
+// @Tags Health
+// @Produce json
+// @Success 200 {object} map[string]string
+// @Failure 503 {object} map[string]string
+// @Router /healthz [get]
+func healthz(c *gin.Context) {
+	sqlDB, err := handle.GetDB(c).DB()
+	if err == nil {
+		ctx, cancel := context.WithTimeout(c.Request.Context(), 2*time.Second)
+		defer cancel()
+		err = sqlDB.PingContext(ctx)
+	}
+	if err != nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"status": "db unavailable"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"status": "ok"})
 }
 
 // 后台管理系统的接口: 全部需要 登录 + 鉴权
@@ -258,15 +298,19 @@ func registerBlogHandler(r *gin.Engine) {
 	base.POST("/error/report", errorLogAPI.Report)
 
 	// 需要登录才能进行的操作(由 handler 内的 MustCurrentUserAuth 兜底)
+	// 写接口都按 IP 限流: 评论/留言 10 次每分钟, 上传 30 次每分钟, 点赞 60 次每分钟
 	{
-		base.POST("/upload", uploadAPI.UploadFile)    // 文件上传
-		base.GET("/user/info", userAPI.GetInfo)       // 根据 Token 获取用户信息
-		base.PUT("/user/info", userAPI.UpdateCurrent) // 根据 Token 更新当前用户信息
+		base.POST("/upload", middleware.RateLimit("upload", 30, time.Minute), uploadAPI.UploadFile) // 文件上传
+		base.GET("/user/info", userAPI.GetInfo)                                                     // 根据 Token 获取用户信息
+		base.PUT("/user/info", userAPI.UpdateCurrent)                                               // 根据 Token 更新当前用户信息
+		// 前台用户改密码: 校验旧密码, 成功后撤销该用户所有 token
+		base.PUT("/user/password", middleware.RateLimit("password", 5, time.Minute), userAPI.UpdateCurrentPassword) // 修改当前用户密码
 
-		base.POST("/message", frontAPI.SaveMessage)                 // 前台新增留言
-		base.POST("/comment", frontAPI.SaveComment)                 // 前台新增评论
-		base.GET("/comment/like/:comment_id", frontAPI.LikeComment) // 前台点赞评论
-		base.GET("/article/like/:article_id", frontAPI.LikeArticle) // 前台点赞文章
+		base.POST("/message", middleware.RateLimit("message", 10, time.Minute), frontAPI.SaveMessage) // 前台新增留言
+		base.POST("/comment", middleware.RateLimit("comment", 10, time.Minute), frontAPI.SaveComment) // 前台新增评论
+		// 点赞会改状态, 用 POST; GET 在浏览器里能被跨站图片/链接触发
+		base.POST("/comment/like/:comment_id", middleware.RateLimit("like", 60, time.Minute), frontAPI.LikeComment) // 前台点赞评论
+		base.POST("/article/like/:article_id", middleware.RateLimit("like", 60, time.Minute), frontAPI.LikeArticle) // 前台点赞文章
 
 		// 站内通知: 只能看/改自己的, handler 里从 token 取 user_id, 不接受前端传
 		notification := base.Group("/notification")

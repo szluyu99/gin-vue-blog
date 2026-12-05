@@ -6,6 +6,7 @@ import (
 	"gin-blog/internal/model"
 	"log/slog"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/glebarez/sqlite"
@@ -64,6 +65,27 @@ func InitLogger(conf *g.Config) *slog.Logger {
 func InitDatabase(conf *g.Config) *gorm.DB {
 	dbtype := conf.DbType()
 	dsn := conf.DbDSN()
+
+	// SQLite 默认不允许并发写: 两个请求同时写会直接报 "database is locked"。
+	// busy_timeout 让写操作等锁而不是立即失败, WAL 把读写分开(读不阻塞写)。
+	//
+	// 参数只能挂在 URI 上: 相对路径 "gvb.db?_pragma=..." 恰好能被驱动识别,
+	// 绝对路径会被当成文件名, 所以统一补 "file:" 前缀。内存库不加。
+	if dbtype == "sqlite" && !strings.Contains(dsn, "_pragma=") {
+		pragmas := "_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)"
+		switch {
+		case strings.Contains(dsn, ":memory:"):
+			// 内存库没有并发写问题, 也不支持 WAL
+		case strings.HasPrefix(dsn, "file:"):
+			sep := "?"
+			if strings.Contains(dsn, "?") {
+				sep = "&"
+			}
+			dsn += sep + pragmas
+		default:
+			dsn = "file:" + dsn + "?" + pragmas
+		}
+	}
 
 	var db *gorm.DB
 	var err error

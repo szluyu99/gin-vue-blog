@@ -3,6 +3,8 @@ import api from '@/api'
 import { convertImgUrl } from '@/utils'
 
 const THEME_KEY = 'blog-theme'
+const FONT_SIZE_KEY = 'blog-font-size'
+const FONT_SIZES = ['s', 'm', 'l']
 
 // 没存过偏好时跟随系统, 存过就以用户的选择为准
 function initialTheme() {
@@ -13,13 +15,20 @@ function initialTheme() {
   return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
 }
 
+function initialFontSize() {
+  const saved = localStorage.getItem(FONT_SIZE_KEY)
+  return FONT_SIZES.includes(saved) ? saved : 'm'
+}
+
 export const useAppStore = defineStore('app', {
   state: () => ({
     searchFlag: false,
     loginFlag: false,
     registerFlag: false,
+    forgotFlag: false,
     collapsed: false, // 侧边栏折叠（移动端）
     theme: 'light', // light | dark, 由 initTheme 校正
+    fontSize: 'm', // s | m | l, 只影响文章正文
     // 刚注册完带过去给登录框填的用户名: 只在本次会话有效, 刷新就没了
     prefillUsername: '',
 
@@ -53,6 +62,7 @@ export const useAppStore = defineStore('app', {
     setCollapsed(flag) { this.collapsed = flag },
     setLoginFlag(flag) { this.loginFlag = flag },
     setRegisterFlag(flag) { this.registerFlag = flag },
+    setForgotFlag(flag) { this.forgotFlag = flag },
     setSearchFlag(flag) { this.searchFlag = flag },
     setPrefillUsername(username) { this.prefillUsername = username ?? '' },
 
@@ -67,6 +77,21 @@ export const useAppStore = defineStore('app', {
     },
     toggleTheme() {
       this.setTheme(this.theme === 'dark' ? 'light' : 'dark')
+    },
+
+    // 阅读字号: 入口处对齐一次, 点击工具条循环切换
+    initFontSize() {
+      this.setFontSize(initialFontSize())
+    },
+    setFontSize(size) {
+      this.fontSize = FONT_SIZES.includes(size) ? size : 'm'
+      localStorage.setItem(FONT_SIZE_KEY, this.fontSize)
+      document.documentElement.dataset.fontSize = this.fontSize
+    },
+    cycleFontSize() {
+      const index = FONT_SIZES.indexOf(this.fontSize)
+      this.setFontSize(FONT_SIZES[(index + 1) % FONT_SIZES.length])
+      return this.fontSize
     },
 
     async getBlogInfo() {

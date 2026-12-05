@@ -48,7 +48,8 @@ func (*ipUtil) GetIpAddress(c *gin.Context) (ipAddress string) {
 
 // 获取 IP 来源
 // https://github.com/lionsoul2014/ip2region
-const xdbPath = "../assets/ip2region.xdb" // IP 数据库文件, 路径相对于 main.go
+// 路径不能写死: 容器里的工作目录和本地开发不一样, 见 assets.go
+var xdbPath = AssetsPath("ip2region.xdb") // IP 数据库文件
 
 var (
 	xdbOnce    sync.Once

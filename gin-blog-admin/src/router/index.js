@@ -29,17 +29,17 @@ export async function setupRouter(app) {
 export async function addDynamicRoutes() {
   const authStore = useAuthStore()
 
-  if (!authStore.token) {
+  if (!authStore.loggedIn) {
     authStore.toLogin()
     return
   }
 
-  // 有 token 的情况
+  // 已登录: 凭据由浏览器随请求自动带上(HttpOnly cookie)
   try {
     const userStore = useUserStore()
     const permissionStore = usePermissionStore()
 
-    // userId 不存在, 则调用接口根据 token 获取用户信息
+    // userId 不存在, 则调用接口获取用户信息
     if (!userStore.userId) {
       await userStore.getUserInfo()
     }

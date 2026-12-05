@@ -13,6 +13,7 @@ import (
 	"gopkg.in/gomail.v2"
 	"html/template"
 	"log/slog"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -23,6 +24,7 @@ type EmailData struct {
 	URL      template.URL // 验证链接
 	UserName string       // 用户名即邮箱地址
 	Subject  string       // 邮件主题
+	Template string       // 模板文件名, 为空时用注册邮件模板
 }
 
 // 将邮箱地址转换成小写，并去除空格
@@ -74,24 +76,31 @@ func ParseEmailVerificationInfo(info string) (string, string, error) {
 	return str[0], str[1], nil
 }
 
-// 生成验证链接
-func GetEmailVerifyURL(info string) string {
-	baseurl := g.GetConfig().Server.Port
-	if baseurl[0] == ':' {
-		baseurl = fmt.Sprintf("localhost%s", baseurl)
-	}
-	// 如果是用docker部署,则 注释上面的代码，使用下面的代码
-	// baseurl := "你的域名"   切记不需要加端口
-
-	return fmt.Sprintf("%s/api/email/verify?info=%s", baseurl, info) // form数据
+// 生成注册验证链接
+// baseURL 由调用方按 SITE_URL / 请求 Host 拼好, 不再用 Server.Port:
+// 之前 docker 部署时生成的是 localhost:8765 的链接, 收件人根本打不开。
+func GetEmailVerifyURL(baseURL, info string) string {
+	return fmt.Sprintf("%s/api/email/verify?info=%s", strings.TrimRight(baseURL, "/"), url.QueryEscape(info))
 }
 
-// 生成邮件数据
-func GetEmailData(email string, info string) *EmailData {
+// 生成注册邮件数据
+func GetEmailData(email, info, baseURL string) *EmailData {
 	return &EmailData{
-		URL:      template.URL(GetEmailVerifyURL(info)), // 验证链接
-		UserName: email,                                 // 用户邮箱地址
-		Subject:  "请完成帐号注册",                             // 邮件主题
+		URL:      template.URL(GetEmailVerifyURL(baseURL, info)),
+		UserName: email,
+		Subject:  "请完成帐号注册",
+		Template: "email-verify.tpl",
+	}
+}
+
+// 生成重置密码邮件数据
+// resetURL 是前端页面地址(带一次性 code), 由 handle 层按 SITE_URL / 请求 Host 拼好
+func GetResetPasswordEmailData(email, resetURL string) *EmailData {
+	return &EmailData{
+		URL:      template.URL(resetURL),
+		UserName: email,
+		Subject:  "重置你的账号密码",
+		Template: "email-reset-password.tpl",
 	}
 }
 
@@ -126,26 +135,30 @@ func SendEmail(email string, data *EmailData) error {
 	to := email
 	Host := config.Host
 	Port := config.Port
-	slog.Info("User:" + User + "  Pass:" + Pass + "  Host:" + Host + "  Port:")
+	// 不要打印密码/验证码/重置链接: 这些都会进容器日志
+	slog.Debug("准备发送邮件", "host", Host, "port", Port)
 
 	var body bytes.Buffer
 	// 解析模板
-	template, err := ParseTemplateDir("../assets/templates")
+	tmpl, err := ParseTemplateDir(AssetsPath("templates"))
 	if err != nil {
 		return errors.New("解析模板失败")
 	}
-	slog.Info("解析模板成功\n")
 
-	fmt.Println("URL:", data.URL)
-	// 执行模板
-	template.ExecuteTemplate(&body, "email-verify.tpl", &data) // 把html数据存储在body中， 第二个参数是模板名称， 第三个参数是模板数据（把模板中的占位符换成data数据）
+	tmplName := data.Template
+	if tmplName == "" {
+		tmplName = "email-verify.tpl"
+	}
+	// 把html数据存储在body中, 第二个参数是模板名称, 第三个参数把占位符换成 data
+	if err := tmpl.ExecuteTemplate(&body, tmplName, &data); err != nil {
+		return errors.New("渲染邮件模板失败")
+	}
 	//为了确保html文件在各个邮件客户端都能正常显示，把html转换成内联模式
 	htmlString := body.String()
 	prem, _ := premailer.NewPremailerFromString(htmlString, nil)
 	htmlline, _ := prem.Transform()
 	m := gomail.NewMessage() // 使用gomail库发送邮件
 
-	slog.Info("准备发送邮件\n")
 	// 设定m头
 	m.SetHeader("From", from)
 	m.SetHeader("To", to)
@@ -158,7 +171,6 @@ func SendEmail(email string, data *EmailData) error {
 	//配置SMTP连接
 	d := gomail.NewDialer(Host, Port, User, Pass)
 	d.TLSConfig = &tls.Config{InsecureSkipVerify: true}
-	slog.Info("smtp 连接已建立")
 	if err := d.DialAndSend(m); err != nil {
 		return err
 	}

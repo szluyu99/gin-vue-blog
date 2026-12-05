@@ -43,11 +43,11 @@ export async function setupMock() {
  */
 function requestSuccess(config) {
   if (config.needToken) {
-    const { token } = useUserStore()
-    if (!token) {
+    // 凭据由浏览器自动带上(HttpOnly cookie), 这里只做"看起来没登录就别发"的前置判断
+    const { loggedIn } = useUserStore()
+    if (!loggedIn) {
       return Promise.reject(new axios.AxiosError('当前没有登录，请先登录！', 401))
     }
-    config.headers.Authorization = config.headers.Authorization || `Bearer ${token}`
   }
   return config
 }
@@ -68,8 +68,8 @@ function responseSuccess(response) {
   const responseData = response.data
   const { code, message } = responseData
   if (code !== 0) { // 与后端约定业务状态码
-    // 1203-token 不正确, 1209-账号被禁用: 本地登录态已经无效, 清掉
-    if (code === 1203 || code === 1209) {
+    // 这些码都表示本地登录态已经无效: token 格式错/过期/被吊销、账号被禁用
+    if ([1201, 1202, 1203, 1207, 1209, 1210].includes(code)) {
       // 移除 token
       const userStore = useUserStore()
       userStore.resetLoginState()

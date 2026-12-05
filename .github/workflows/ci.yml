@@ -23,9 +23,9 @@ jobs:
     name: Server (Go)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-go@v6
+      - uses: actions/setup-go@v7
         with:
           go-version-file: gin-blog-server/go.mod
           cache-dependency-path: gin-blog-server/go.sum
@@ -79,13 +79,13 @@ jobs:
       matrix:
         project: [gin-blog-front, gin-blog-admin]
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - uses: pnpm/action-setup@v6
         with:
           version: 11
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -129,7 +129,7 @@ jobs:
       contents: read
       packages: write
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - uses: docker/setup-buildx-action@v3
 
@@ -177,17 +177,38 @@ jobs:
           done
           curl -sf http://127.0.0.1:8080/ > /dev/null
           curl -sf http://127.0.0.1:8080/admin/ > /dev/null
+          # 没配后台域名时不应该生成 admin.conf
+          docker exec gvb-web test ! -e /etc/nginx/conf.d/admin.conf
+
+          # 配了后台独立域名: 该域名只给后台, 前台 / 站点输出一律 404
+          docker run -d --name gvb-web-admin -p 8081:80 \
+            -e USE_HTTPS=false -e SERVER_NAME=localhost -e ADMIN_SERVER_NAME=admin.localhost \
+            -e BACKEND_HOST=127.0.0.1 -e SERVER_PORT=8765 gvb-web:ci
+          for i in $(seq 15); do
+            curl -sf -H 'Host: admin.localhost' http://127.0.0.1:8081/admin/ > /dev/null && break
+            sleep 1
+          done
+          docker exec gvb-web-admin test -e /etc/nginx/conf.d/admin.conf
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: admin.localhost' http://127.0.0.1:8081/)" = "302"
+          curl -sf -H 'Host: admin.localhost' http://127.0.0.1:8081/admin/ > /dev/null
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: admin.localhost' http://127.0.0.1:8081/rss.xml)" = "404"
+          curl -s -H 'Host: admin.localhost' http://127.0.0.1:8081/robots.txt | grep -q 'Disallow: /'
+          curl -sI -H 'Host: admin.localhost' http://127.0.0.1:8081/admin/ | grep -qi 'X-Robots-Tag: noindex'
+          # 主域名不受影响
+          curl -sf http://127.0.0.1:8081/ > /dev/null
 
       - name: Smoke test server image
         run: |
-          docker run -d --name gvb-redis redis:7.0-alpine
-          redis_ip=$(docker inspect -f '{{.NetworkSettings.IPAddress}}' gvb-redis)
+          # 放进同一个用户自定义网络, 直接按容器名连 Redis: 新版 Docker 上
+          # 默认 bridge 的 NetworkSettings.IPAddress 可能为空, inspect 取 IP 会失败
+          docker network create gvb-ci
+          docker run -d --name gvb-redis --network gvb-ci redis:7.0-alpine
           # 用 sqlite 起, 不依赖 MySQL 容器
           # config.docker.yml 是 release 模式, 必须注入签名密钥, 否则启动就被拒绝 (S1)
-          docker run -d --name gvb-server -p 8765:8765 \
+          docker run -d --name gvb-server --network gvb-ci -p 8765:8765 \
             -e SERVER_DBTYPE=sqlite -e SQLITE_DSN=/tmp/gvb-ci.db \
             -e JWT_SECRET=ci-only-jwt-secret -e SESSION_SALT=ci-only-session-salt \
-            -e REDIS_ADDR="$redis_ip:6379" gvb-server:ci
+            -e REDIS_ADDR=gvb-redis:6379 gvb-server:ci
           for i in $(seq 15); do
             curl -sf http://127.0.0.1:8765/api/config > /dev/null && break
             sleep 1
@@ -228,7 +249,7 @@ jobs:
     name: Deploy (compose)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Bring up the stack
         working-directory: deploy
@@ -248,13 +269,17 @@ jobs:
           curl -sf http://127.0.0.1/admin/ > /dev/null
 
       # generate-data 是权限数据的唯一来源, 这里锁住它的结果:
-      # admin 能改配置, guest 不能, 未登录也不能
+      # admin 能改配置; 新注册的前台用户既不能改配置, 也不能读后台数据; 未登录更不能
       - name: Permission invariants
         run: |
+          # release 模式启动时会把默认密码换成 bootstrap 生成的初始密码
+          admin_pwd=$(grep '^INITIAL_ADMIN_PASSWORD=' deploy/start/.env.secrets | cut -d= -f2)
+          echo "::add-mask::$admin_pwd"
+
           login() {
             curl -s -X POST http://127.0.0.1:8765/api/login \
               -H 'Content-Type: application/json' \
-              -d "{\"username\":\"$1\",\"password\":\"123456\"}"
+              -d "{\"username\":\"$1\",\"password\":\"$2\"}"
           }
           patch_config() {
             curl -s -X PATCH http://127.0.0.1:8765/api/config \
@@ -263,16 +288,33 @@ jobs:
               -d '{"blog_name":"gin-vue-blog"}'
           }
 
-          admin_token=$(login admin | python3 -c 'import json,sys; print(json.load(sys.stdin)["data"]["token"])')
-          guest_token=$(login guest | python3 -c 'import json,sys; print(json.load(sys.stdin)["data"]["token"])')
+          admin_token=$(login admin "$admin_pwd" | python3 -c 'import json,sys; print(json.load(sys.stdin)["data"]["token"])')
 
           admin_resp=$(patch_config "$admin_token")
           echo "admin: $admin_resp"
           echo "$admin_resp" | grep -q '"code":0'
 
-          guest_resp=$(patch_config "$guest_token")
+          # 注册一个普通用户, 它只该拿到前台角色
+          curl -s -X POST http://127.0.0.1:8765/api/register \
+            -H 'Content-Type: application/json' \
+            -d '{"email":"ci-user@example.com","password":"Ci-Passw0rd!"}' | grep -q '"code":0'
+
+          user_token=$(login ci-user@example.com 'Ci-Passw0rd!' | python3 -c 'import json,sys; print(json.load(sys.stdin)["data"]["token"])')
+
+          user_resp=$(patch_config "$user_token")
+          echo "registered user: $user_resp"
+          echo "$user_resp" | grep -q '"code":1206'
+
+          # 关键回归: 注册用户不能读后台数据(以前会被挂到 guest 角色, 拥有全部 GET 权限)
+          list_resp=$(curl -s http://127.0.0.1:8765/api/user/list \
+            -H "Authorization: Bearer $user_token")
+          echo "registered user reads user list: $list_resp"
+          echo "$list_resp" | grep -q '"code":1206'
+
+          # guest 是只读演示账号, release 模式不创建
+          guest_resp=$(login guest 123456)
           echo "guest: $guest_resp"
-          echo "$guest_resp" | grep -q '"code":1206'
+          echo "$guest_resp" | grep -qv '"code":0'
 
           # 没有 token 的请求必须被拦住 (资源表中登记的接口)
           anon_resp=$(curl -s -X PATCH http://127.0.0.1:8765/api/config \
@@ -284,9 +326,11 @@ jobs:
       - name: Seeding reconciles the resource table
         working-directory: deploy/start
         run: |
-          # 密码见 deploy/start/.env 的 MYSQL_ROOT_PASSWORD
+          # 数据库密码由 bootstrap.sh 生成在 .env 里
+          mysql_pwd=$(grep '^MYSQL_ROOT_PASSWORD=' .env | cut -d= -f2)
+          echo "::add-mask::$mysql_pwd"
           mysql() {
-            docker exec gvb-mysql mysql -uroot -p12345566 -N -B -e "$1" 2>/dev/null
+            docker exec gvb-mysql mysql -uroot -p"$mysql_pwd" -N -B -e "$1" 2>/dev/null
           }
           before=$(mysql "SELECT COUNT(*) FROM gvb.resource")
 
@@ -313,6 +357,44 @@ jobs:
           [ "$before" = "$after" ] # 重复执行不新增
           [ "$stale" = "0" ]       # 代码中不存在的资源被清理
           [ "$orphan" = "0" ]      # 角色关联不残留
+
+      # 真实浏览器冒烟: 移动端按钮塌成 0×0 那类问题, 单测和 build 都发现不了。
+      # 对着刚起来的整站跑首页 / 文章详情 / 后台登录 / 站点级输出四条路径
+      - name: Set up Node for e2e
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('e2e/package-lock.json') }}
+
+      - name: Install e2e deps
+        working-directory: e2e
+        run: |
+          npm ci
+          # 命中缓存时 install 只做校验, 已经是幂等的
+          npx playwright install --with-deps chromium
+
+      - name: Export admin password for e2e
+        run: |
+          admin_pwd=$(grep '^INITIAL_ADMIN_PASSWORD=' deploy/start/.env.secrets | cut -d= -f2)
+          echo "::add-mask::$admin_pwd"
+          echo "ADMIN_PASSWORD=$admin_pwd" >> "$GITHUB_ENV"
+
+      - name: E2E smoke tests
+        working-directory: e2e
+        run: npm test
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: e2e/playwright-report
+          retention-days: 7
 
       - name: Dump logs
         if: failure()

@@ -111,6 +111,12 @@ var envBindings = map[string]string{
 	"mysql.password": "MYSQL_PASSWORD",
 	"redis.addr":     "REDIS_ADDR",
 	"redis.password": "REDIS_PASSWORD",
+	// 找回密码 / 邮箱验证需要 SMTP; 允许部署时用环境变量配置, 不用改镜像里的配置文件
+	"email.host":     "EMAIL_HOST",
+	"email.port":     "EMAIL_PORT",
+	"email.from":     "EMAIL_FROM",
+	"email.smtpuser": "EMAIL_SMTP_USER",
+	"email.smtppass": "EMAIL_SMTP_PASS",
 }
 
 // 仓库里配置文件自带的示例密钥, 谁都能从 GitHub 上读到,

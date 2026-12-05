@@ -1,6 +1,8 @@
 package main
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"flag"
 	"fmt"
@@ -9,6 +11,7 @@ import (
 	"gin-blog/internal/model"
 	"gin-blog/internal/utils"
 	"log/slog"
+	"os"
 	"strings"
 	"time"
 
@@ -36,12 +39,13 @@ func main() {
 	conf.Server.DbLogMode = "silent"
 
 	db := ginblog.InitDatabase(conf)
+	release := conf.Server.Mode == "release"
 
 	switch *typeName {
 	case "config":
 		generateDefaultConfigs(db)
 	case "auth":
-		generateDefaultAuths(db)
+		generateDefaultAuths(db, release)
 	case "page":
 		generateDefaultPages(db)
 	case "demo":
@@ -51,7 +55,7 @@ func main() {
 	default:
 		generateDefaultConfigs(db)
 		generateDefaultPages(db)
-		generateDefaultAuths(db)
+		generateDefaultAuths(db, release)
 	}
 }
 
@@ -68,10 +72,32 @@ func generateDemoContent(db *gorm.DB) {
 }
 
 // 生成验证相关信息: 角色, 用户, 资源, 菜单
-func generateDefaultAuths(db *gorm.DB) {
-	generateDefaultRolesAndUsers(db)
-	generateDefaultResources(db)
-	generateDefaultMenus(db)
+//
+// 每次启动都对账资源/菜单/角色关联(代码改了要同步到库里),
+// 但默认用户只在空库时创建一次 —— 以前每次启动都重建, 管理员删掉的账号会自己回来。
+func generateDefaultAuths(db *gorm.DB, release bool) {
+	firstInit := isFirstInit(db)
+	generateDefaultRolesAndUsers(db, release, firstInit)
+	generateDefaultResources(db, firstInit)
+	generateDefaultMenus(db, firstInit)
+
+	// 老库里 article.user_id 可能存的是 user_info.id, 顺手修一下
+	if n, err := model.ReconcileArticleAuthorIds(db); err != nil {
+		slog.Error("修复文章作者 ID 失败" + err.Error())
+	} else if n > 0 {
+		slog.Info(fmt.Sprintf("修复了 %d 篇文章的作者 ID (user_info.id -> user_auth.id)", n))
+	}
+}
+
+// 用户表为空才算第一次初始化。不能用角色表判断: 角色在每次启动时都会对账。
+func isFirstInit(db *gorm.DB) bool {
+	var count int64
+	if err := db.Model(&model.UserAuth{}).Count(&count).Error; err != nil {
+		slog.Error("查询用户数量失败", "err", err)
+		// 查不出来时按"不是第一次"处理: 宁可少建几个演示账号, 也不要覆盖现网数据
+		return false
+	}
+	return count == 0
 }
 
 // 生成默认的页面
@@ -143,45 +169,88 @@ func generateDefaultConfigs(db *gorm.DB) {
 	slog.Info("-----初始化博客配置 end-----")
 }
 
-// 生成 2 个默认角色及验证信息: admin, guest
-func generateDefaultRolesAndUsers(db *gorm.DB) {
+// 生成默认角色和默认用户: admin(管理员), guest(只读演示), user(前台注册用户)
+//
+// 角色每次启动都确保存在(资源和菜单要挂到角色上);
+// 用户只在第一次初始化(用户表为空)时创建 —— 以前每次启动都补建,
+// 管理员删掉的演示账号会自己回来, 还带着默认密码。
+func generateDefaultRolesAndUsers(db *gorm.DB, release, firstInit bool) {
 	slog.Info("-----初始化默认角色用户 start-----")
 
 	roles := []model.Role{
 		{Name: "admin", Label: "管理员"},
 		{Name: "guest", Label: "游客"},
+		{Name: model.FrontUserRoleName, Label: "普通用户"},
 	}
 
+	var userRoleCreated bool
 	for i := range roles {
 		if err := db.Create(&roles[i]).Error; err != nil {
-			if isDuplicate(err) {
-				slog.Debug(roles[i].Name + " 角色已经存在")
-				// 取回已有 ID, 否则后面的关联关系会写成 0
-				db.Where("name", roles[i].Name).First(&roles[i])
-			} else {
+			if !isDuplicate(err) {
 				slog.Error(roles[i].Name + " 角色初始化失败" + err.Error())
+				continue
 			}
+			slog.Debug(roles[i].Name + " 角色已经存在")
+			// 取回已有 ID, 否则后面的关联关系会写成 0
+			if err := db.Where("name", roles[i].Name).First(&roles[i]).Error; err != nil {
+				slog.Error(roles[i].Name + " 角色已存在但查询失败" + err.Error())
+			}
+		} else if roles[i].Name == model.FrontUserRoleName {
+			userRoleCreated = true
 		}
 	}
 
-	pwd, _ := utils.BcryptHash("123456")
-	auths := []model.UserAuth{
-		{
-			Username: "admin",
-			Password: pwd,
-			UserInfo: &model.UserInfo{
-				Nickname: "admin",
-				Avatar:   imgBase + "/config/user_avatar.jpeg",
-			},
+	// 旧版本注册用户直接挂在 guest 角色上(那个角色有后台所有 GET 权限),
+	// 第一次建出 user 角色时, 把这些账号迁过来
+	if userRoleCreated {
+		migrateRegistrantsToFrontRole(db, roles)
+	}
+
+	if !firstInit {
+		// 用户已存在(比如 MySQL 镜像里已经导入过 gvb.sql):
+		// 只补角色关联, 不新建账号、不改密码
+		ensureDefaultUserRoles(db, roles)
+		slog.Info("用户表非空, 跳过默认用户创建")
+		slog.Info("-----初始化默认角色用户 end-----")
+		return
+	}
+
+	adminPassword := "123456"
+	if release {
+		// 线上部署不能带着仓库里写死的密码上线:
+		// 优先用部署脚本注入的初始密码, 没有就随机生成, 只打印在初始化日志里
+		adminPassword = os.Getenv("INITIAL_ADMIN_PASSWORD")
+		if adminPassword == "" {
+			adminPassword = randomPassword()
+		}
+	}
+	pwd, err := utils.BcryptHash(adminPassword)
+	if err != nil {
+		slog.Error("默认用户密码加密失败" + err.Error())
+		return
+	}
+
+	auths := []model.UserAuth{{
+		Username: "admin",
+		Password: pwd,
+		UserInfo: &model.UserInfo{
+			Nickname: "admin",
+			Avatar:   imgBase + "/config/user_avatar.jpeg",
 		},
-		{
+	}}
+	roleIDs := []int{roles[0].ID}
+
+	// guest 是只读演示账号, 线上不创建: 默认密码 + 后台只读权限没有存在价值
+	if !release {
+		auths = append(auths, model.UserAuth{
 			Username: "guest",
 			Password: pwd,
 			UserInfo: &model.UserInfo{
 				Nickname: "guest",
 				Avatar:   imgBase + "/config/user_avatar.jpeg",
 			},
-		},
+		})
+		roleIDs = append(roleIDs, roles[1].ID)
 	}
 
 	for i := range auths {
@@ -192,15 +261,98 @@ func generateDefaultRolesAndUsers(db *gorm.DB) {
 				db.Where("username", auths[i].Username).First(&auths[i])
 			} else {
 				slog.Error(auths[i].Username + " 用户初始化失败" + err.Error())
+				continue
 			}
 		}
 		// 创建用户角色关联关系
-		if auths[i].ID != 0 && roles[i].ID != 0 {
-			db.Create(&model.UserAuthRole{UserAuthId: auths[i].ID, RoleId: roles[i].ID})
+		if auths[i].ID != 0 && roleIDs[i] != 0 {
+			if err := db.Create(&model.UserAuthRole{UserAuthId: auths[i].ID, RoleId: roleIDs[i]}).Error; err != nil && !isDuplicate(err) {
+				slog.Error(auths[i].Username + " 用户角色关联失败" + err.Error())
+			}
 		}
 	}
 
+	if release {
+		// 不走 slog: 部署配置里日志级别是 error, 这条必须让人看见
+		fmt.Printf("\n[安全] 已创建管理员账号 admin, 初始密码: %s\n"+
+			"      请登录后台后立即修改, 这条密码不会再次出现。\n\n", adminPassword)
+	}
+
 	slog.Info("-----初始化默认角色用户 end-----")
+}
+
+// 给已存在的 admin / guest 账号补上角色关联(MySQL 镜像预置了用户, 角色由这里创建)。
+// 只补关联, 不新建账号: 管理员删掉的账号不应该被重新创建。
+func ensureDefaultUserRoles(db *gorm.DB, roles []model.Role) {
+	for i, name := range []string{"admin", "guest"} {
+		if i >= len(roles) || roles[i].ID == 0 {
+			continue
+		}
+		var auth model.UserAuth
+		if err := db.Where("username = ?", name).First(&auth).Error; err != nil {
+			continue // 账号不存在(被删掉了)就跳过
+		}
+		err := db.Create(&model.UserAuthRole{UserAuthId: auth.ID, RoleId: roles[i].ID}).Error
+		if err != nil && !isDuplicate(err) {
+			slog.Error(name + " 用户角色关联修复失败" + err.Error())
+		}
+	}
+}
+
+// 把旧版本里挂在 guest 角色下的注册用户迁到 user 角色。
+//
+// 判断条件是"有 guest 角色、没有 admin 角色、用户名不是 guest 种子账号"。
+// guest 种子账号本身不动; 管理员手动配过 admin 角色的也不动。
+func migrateRegistrantsToFrontRole(db *gorm.DB, roles []model.Role) {
+	var guestRoleID, adminRoleID, userRoleID int
+	for _, role := range roles {
+		switch role.Name {
+		case "guest":
+			guestRoleID = role.ID
+		case "admin":
+			adminRoleID = role.ID
+		case model.FrontUserRoleName:
+			userRoleID = role.ID
+		}
+	}
+	if guestRoleID == 0 || userRoleID == 0 {
+		return
+	}
+
+	var authIDs []int
+	err := db.Model(&model.UserAuth{}).
+		Where("username <> ?", "guest").
+		Where("id IN (?)", db.Model(&model.UserAuthRole{}).Select("user_auth_id").Where("role_id = ?", guestRoleID)).
+		Where("id NOT IN (?)", db.Model(&model.UserAuthRole{}).Select("user_auth_id").Where("role_id = ?", adminRoleID)).
+		Pluck("id", &authIDs).Error
+	if err != nil {
+		slog.Error("查询旧版本注册用户失败" + err.Error())
+		return
+	}
+	if len(authIDs) == 0 {
+		return
+	}
+
+	if err := db.Delete(&model.UserAuthRole{}, "role_id = ? AND user_auth_id IN ?", guestRoleID, authIDs).Error; err != nil {
+		slog.Error("迁移旧注册用户失败" + err.Error())
+		return
+	}
+	for _, id := range authIDs {
+		if err := db.Create(&model.UserAuthRole{UserAuthId: id, RoleId: userRoleID}).Error; err != nil && !isDuplicate(err) {
+			slog.Error(fmt.Sprintf("用户 %d 迁移到前台角色失败: %v", id, err))
+		}
+	}
+	slog.Info(fmt.Sprintf("已把 %d 个旧注册用户从 guest 角色迁移到 %s 角色", len(authIDs), model.FrontUserRoleName))
+}
+
+// 生成随机初始密码: release 模式首次建库时用, 避免线上带着 123456 上线
+func randomPassword() string {
+	buf := make([]byte, 12)
+	if _, err := rand.Read(buf); err != nil {
+		// 取不到随机数时不要退回固定密码
+		panic("生成随机密码失败: " + err.Error())
+	}
+	return hex.EncodeToString(buf)
 }
 
 // 生成默认的接口资源
@@ -208,7 +360,7 @@ func generateDefaultRolesAndUsers(db *gorm.DB) {
 // 资源定义见 internal/model/seed_resource.go, 与后台路由一一对应。
 // 这里是对账而不是只增不删: 接口下线或改名后, 旧资源如果留在表里会继续
 // 挂在角色上, 之后路由被复用时权限就凭空对上了。
-func generateDefaultResources(db *gorm.DB) {
+func generateDefaultResources(db *gorm.DB, firstInit bool) {
 	slog.Info("-----初始化接口资源 start-----")
 
 	// 期望存在的接口资源, key 为 "METHOD URL"
@@ -300,16 +452,22 @@ func generateDefaultResources(db *gorm.DB) {
 		return
 	}
 
-	// 给 admin 角色添加所有资源访问权限
+	// admin 角色每次都对账成"全部资源": 新增的接口要立刻能用, 否则升级后管理员会被挡
 	var adminRole model.Role
 	if err := db.Where("name", "admin").First(&adminRole).Error; err == nil {
 		bindRoleResources(db, adminRole, all, func(model.Resource) bool { return true })
 	}
 
-	// 给 guest 添加查询资源访问权限
+	// guest 只读演示角色的权限只在空库初始化时挂一次。
+	// 每次启动都补回来等于管理员在后台撤销的权限重启就复原, 新接口也会自动给到它。
+	// 已有库里要补, 用空库重跑或直接在后台给角色授权。
 	var guestRole model.Role
 	if err := db.Where("name", "guest").First(&guestRole).Error; err == nil {
-		bindRoleResources(db, guestRole, all, func(r model.Resource) bool { return r.Method == "GET" })
+		var count int64
+		db.Model(&model.RoleResource{}).Where("role_id = ?", guestRole.ID).Count(&count)
+		if firstInit || count == 0 {
+			bindRoleResources(db, guestRole, all, func(r model.Resource) bool { return r.Method == "GET" })
+		}
 	}
 
 	slog.Info("-----初始化接口资源 end-----")
@@ -329,7 +487,7 @@ func bindRoleResources(db *gorm.DB, role model.Role, resources []model.Resource,
 }
 
 // 生成默认的菜单
-func generateDefaultMenus(db *gorm.DB) {
+func generateDefaultMenus(db *gorm.DB, firstInit bool) {
 	slog.Info("-----初始化菜单 start-----")
 
 	parents := []model.Menu{
@@ -406,13 +564,20 @@ func generateDefaultMenus(db *gorm.DB) {
 	// 加载所有菜单
 	db.Find(&menus)
 
-	// 给 admin 和 guest 角色添加所有菜单访问权限
-	for _, name := range []string{"admin", "guest"} {
-		var role model.Role
-		if err := db.Where("name", name).First(&role).Error; err != nil {
-			continue
+	// admin 角色每次对账: 新增页面重启即可见
+	var adminRole model.Role
+	if err := db.Where("name", "admin").First(&adminRole).Error; err == nil {
+		bindRoleMenus(db, adminRole, menus)
+	}
+
+	// guest 的菜单只在空库初始化时给一次, 之后不再补(理由同 guest 的接口权限)
+	var guestRole model.Role
+	if err := db.Where("name", "guest").First(&guestRole).Error; err == nil {
+		var count int64
+		db.Model(&model.RoleMenu{}).Where("role_id = ?", guestRole.ID).Count(&count)
+		if firstInit || count == 0 {
+			bindRoleMenus(db, guestRole, menus)
 		}
-		bindRoleMenus(db, role, menus)
 	}
 
 	slog.Info("-----初始化菜单 end-----")

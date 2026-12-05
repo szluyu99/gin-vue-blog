@@ -1,6 +1,5 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { useUserStore } from '@/store'
 import { convertImgUrl } from '@/utils'
 
 const props = defineProps({
@@ -22,18 +21,24 @@ watch(() => props.preview, val => previewImg.value = val)
 const imgUrl = computed(() => convertImgUrl(previewImg.value))
 
 const fileRef = ref(null)
+const dragging = ref(false)
+const ACCEPT = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/bmp']
 
-async function handleFileChange() {
-  const file = fileRef.value.files[0]
+async function uploadFile(file) {
+  if (!file) {
+    return
+  }
+  if (!ACCEPT.includes(file.type)) {
+    window.$message?.error('只支持 JPG / PNG / GIF / WebP / BMP 图片')
+    return
+  }
+
   const formData = new FormData()
   formData.append('file', file)
   try {
-    const { token } = useUserStore()
+    // 同源 fetch 默认带上 cookie, 凭据不用再手动塞请求头
     const response = await fetch('/api/front/upload', {
       method: 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
       body: formData,
     })
 
@@ -50,13 +55,35 @@ async function handleFileChange() {
     console.error(err)
     window.$message?.error('文件上传失败')
   }
+  finally {
+    // 清空选择, 同一个文件改完再选一次也能触发 change
+    if (fileRef.value) {
+      fileRef.value.value = ''
+    }
+  }
+}
+
+function handleFileChange() {
+  uploadFile(fileRef.value?.files?.[0])
+}
+
+function handleDrop(e) {
+  dragging.value = false
+  uploadFile(e.dataTransfer?.files?.[0])
 }
 </script>
 
 <template>
-  <!-- TODO: 拖拽文件上传 -->
   <main class="flex items-center justify-center bg-surface-soft font-sans">
-    <label for="dropzone-file" class="mx-auto max-w-[300px] w-full cursor-pointer items-center border-1 border-blue-400 rounded-xl border-dashed bg-surface p-2 text-center">
+    <label
+      for="dropzone-file"
+      class="mx-auto max-w-[300px] w-full cursor-pointer items-center border-1 border-blue-400 rounded-xl bg-surface p-2 text-center"
+      :class="dragging ? 'border-solid bg-blue-50' : 'border-dashed'"
+      @dragenter.prevent="dragging = true"
+      @dragover.prevent="dragging = true"
+      @dragleave.prevent="dragging = false"
+      @drop.prevent="handleDrop"
+    >
       <template v-if="previewImg">
         <div class="group relative">
           <img class="h-[160px] w-[160px] object-cover" :src="imgUrl" alt="user avatar">
@@ -69,7 +96,7 @@ async function handleFileChange() {
         <div class="f-c-c lg:h-[160px] lg:w-[160px]">
           <div class="flex flex-col items-center">
             <span class="i-mdi:upload text-[58px] text-blue-500" />
-            <span class="text-blue-400"> 点击上传文件</span>
+            <span class="text-blue-400"> 点击或拖拽图片到这里</span>
           </div>
         </div>
       </template>

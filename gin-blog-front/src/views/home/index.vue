@@ -2,15 +2,26 @@
 // 无限轮播图
 import InfiniteLoading from 'v3-infinite-loading'
 
-import { onMounted, reactive, ref } from 'vue'
+import { onMounted, reactive, ref, watch } from 'vue'
 
 import api from '@/api'
 import AppFooter from '@/components/layout/AppFooter.vue'
+import { useAppStore } from '@/store'
 import { stripMarkdown } from '@/utils'
+import { setPageMeta } from '@/utils/meta'
 import ArticleCard from './components/ArticleCard.vue'
 import HomeBanner from './components/HomeBanner.vue'
 import SiteInfoCard from './components/SiteInfoCard.vue'
 import TalkingCarousel from './components/TalkingCarousel.vue'
+
+const appStore = useAppStore()
+
+// 首页的分享摘要用站点名和站点简介; 配置是异步来的, 拿到后再补一次
+watch(() => appStore.blogConfig, (config) => {
+  if (config?.website_name) {
+    setPageMeta({ title: config.website_name, description: config.website_intro || '' })
+  }
+}, { immediate: true, deep: true })
 
 const articleList = ref([])
 const loading = ref(false)

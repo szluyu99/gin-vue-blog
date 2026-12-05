@@ -3,6 +3,7 @@ package model
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"gin-blog/internal/utils"
 	"strconv"
 	"time"
@@ -20,11 +21,14 @@ type UserAuth struct {
 	Username      string     `gorm:"unique;type:varchar(50)" json:"username"`
 	Password      string     `gorm:"type:varchar(100)" json:"-"`
 	LoginType     int        `gorm:"type:tinyint(1);comment:登录类型" json:"login_type"`
-	IpAddress     string     `gorm:"type:varchar(20);comment:登录IP地址" json:"ip_address"`
+	IpAddress     string     `gorm:"type:varchar(45);comment:登录IP地址" json:"ip_address"`
 	IpSource      string     `gorm:"type:varchar(50);comment:IP来源" json:"ip_source"`
 	LastLoginTime *time.Time `json:"last_login_time"`
 	IsDisable     bool       `json:"is_disable"`
 	IsSuper       bool       `json:"is_super"` // 超级管理员只能后台设置
+	// 签发 token 时的版本号。改密码 / 退出登录 / 强制下线时 +1,
+	// 旧的 token 版本对不上就失效 —— 以前 JWT 签发后无法撤销, 只能等它过期
+	TokenVersion int `gorm:"not null;default:0" json:"-"`
 
 	UserInfoId int       `json:"user_info_id"`
 	UserInfo   *UserInfo `json:"info"`
@@ -388,7 +392,14 @@ func GetUserAuthInfoById(db *gorm.DB, id int) (*UserAuth, error) {
 // 新注册用户的默认头像: 原来是 bing 的一张外链图, 换成本仓库 images/ 下的图片
 const DefaultAvatar = "https://raw.githubusercontent.com/szluyu99/gin-vue-blog/main/images/config/user_avatar.jpeg"
 
-// 注册新用户
+// 新注册用户默认关联的角色。
+//
+// 这里以前写死 role_id = 2, 而 2 在种子数据里是 guest —— 一个拥有后台所有
+// GET 权限的只读演示账号。等于任何人注册一下就能看后台的用户邮箱、登录日志、
+// 草稿和私密文章。现在单独建一个没有任何后台资源的 user 角色, 按名字查。
+const FrontUserRoleName = "user"
+
+// 注册新用户: 用户信息 + 账号 + 前台角色, 三步在一个事务里
 //
 // 三张表必须一起成功: 以前没有事务, 中途失败会留下孤儿 user_info,
 // 或者一个没有任何角色的用户(能登录, 但 PermissionCheck 查不到角色)。
@@ -436,8 +447,14 @@ func CreateNewUser(db *gorm.DB, username, password string) (*UserAuth, *UserInfo
 			return err
 		}
 
+		// 前台用户角色: 不能按固定 id 查 —— id 取决于建库顺序, 而且以前那个 id 是 guest
+		var role Role
+		if err := tx.Where("name = ?", FrontUserRoleName).First(&role).Error; err != nil {
+			return fmt.Errorf("前台用户角色 %q 不存在, 请先执行 generate-data: %w", FrontUserRoleName, err)
+		}
+
 		userRole.UserAuthId = userauth.ID
-		userRole.RoleId = 2 // 默认身份为游客
+		userRole.RoleId = role.ID
 		return tx.Create(userRole).Error
 	})
 	if err != nil {

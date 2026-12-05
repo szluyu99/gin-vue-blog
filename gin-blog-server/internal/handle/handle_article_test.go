@@ -300,7 +300,8 @@ func TestArticleDeleteCleansRedis(t *testing.T) {
 
 func TestArticleImport(t *testing.T) {
 	env := newArticleEnv(t)
-	// auth.ID 与 UserInfoId 故意错开: 作者必须是 UserInfoId
+	// auth.ID 与 UserInfoId 故意错开: article.user_id 必须用 user_auth 的主键,
+	// 否则后台按 user_auth 关联作者、评论通知按 user_auth 找接收人都会错位
 	env.user.Model.ID = 9
 	env.user.UserInfoId = 3
 
@@ -313,7 +314,7 @@ func TestArticleImport(t *testing.T) {
 	assert.Equal(t, "导入的文章", article.Title)
 	assert.Equal(t, "# 标题\n正文", article.Content)
 	assert.Equal(t, model.STATUS_DRAFT, article.Status)
-	assert.Equal(t, 3, article.UserId, "作者要用 UserInfoId, 不是 user_auth 的主键")
+	assert.Equal(t, 9, article.UserId, "作者要用 user_auth 的主键, 不是 user_info 的主键")
 
 	// 不带分类和标签, 也不会凭空建出分类标签
 	assert.Zero(t, article.CategoryId)

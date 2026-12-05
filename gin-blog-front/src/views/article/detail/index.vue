@@ -12,9 +12,12 @@ import api from '@/api'
 
 import Comment from '@/components/comment/Comment.vue'
 import AppFooter from '@/components/layout/AppFooter.vue'
+import UDrawer from '@/components/ui/UDrawer.vue'
 import { convertImgUrl } from '@/utils'
 import { addCopyButtons } from '@/utils/code-block'
 import { typesetMath } from '@/utils/mathjax'
+import { setPageMeta } from '@/utils/meta'
+import { sanitizeHtml } from '@/utils/sanitize'
 import BannerInfo from './components/BannerInfo.vue'
 import Catalogue from './components/Catalogue.vue'
 import Copyright from './components/Copyright.vue'
@@ -55,6 +58,8 @@ const data = ref({
 // 文章内容
 const previewRef = ref(null)
 const loading = ref(true)
+// 窄屏没有侧边栏, 目录放进抽屉里
+const tocOpen = ref(false)
 
 onMounted(async () => {
   try {
@@ -74,8 +79,20 @@ onMounted(async () => {
       last_article: resp.data.last_article ?? {},
       next_article: resp.data.next_article ?? {},
       // marked 解析 markdown 文本, 正文为空时不能直接丢给 marked
-      content: await marked.parse(resp.data.content ?? '', { async: true }),
+      // 解析结果必须消毒: markdown 里可以直接写 HTML, marked 不做任何过滤
+      content: sanitizeHtml(await marked.parse(resp.data.content ?? '', { async: true })),
     }
+    // 分享到微信/Twitter 和搜索结果里的摘要、封面: 纯前端只能运行时写 meta
+    setPageMeta({
+      title: resp.data.title ? `${resp.data.title} - ${import.meta.env.VITE_APP_TITLE}` : undefined,
+      description: resp.data.desc || '',
+      image: resp.data.img || '',
+      type: 'article',
+      // 标签名做关键词, 比分类更能描述文章内容
+      keywords: (resp.data.tags ?? []).map(tag => tag.name).filter(Boolean).join(','),
+      publishedTime: resp.data.created_at,
+      modifiedTime: resp.data.updated_at,
+    })
     await nextTick()
     // highlight.js 代码高亮
     document.querySelectorAll('pre code').forEach(el => hljs.highlightElement(el))
@@ -148,7 +165,7 @@ const styleVal = computed(() =>
         </div>
         <article
           ref="previewRef"
-          class="max-w-none prose prose-truegray lg:mx-10 dark:prose-invert"
+          class="article-content max-w-none prose prose-truegray lg:mx-10 dark:prose-invert"
           v-html="data.content"
         />
         <!-- 版权声明 -->
@@ -193,4 +210,26 @@ const styleVal = computed(() =>
   <footer>
     <AppFooter />
   </footer>
+
+  <!-- 窄屏目录: 侧边栏在手机上不显示, 长文章只能靠抽屉里的目录跳转 -->
+  <button
+    v-if="!loading"
+    class="fixed bottom-24 left-4 z-10 flex items-center gap-1 rounded-full bg-#49b1f5 px-4 py-2 text-sm text-white shadow lg:hidden"
+    aria-haspopup="dialog"
+    aria-controls="article-toc"
+    @click="tocOpen = true"
+  >
+    <span class="i-fa-solid:list-ul" />目录
+  </button>
+  <UDrawer id="article-toc" v-model="tocOpen" aria-label="文章目录" placement="left" :width="280">
+    <div class="p-4">
+      <div class="mb-3 flex items-center justify-between">
+        <span class="font-bold">文章目录</span>
+        <button class="h-8 w-8 flex items-center justify-center rounded hover-bg-primary/10" aria-label="关闭目录" @click="tocOpen = false">
+          <span class="i-mdi:close text-lg" />
+        </button>
+      </div>
+      <Catalogue v-if="!loading" :preview-ref="previewRef" hide-header @navigate="tocOpen = false" />
+    </div>
+  </UDrawer>
 </template>

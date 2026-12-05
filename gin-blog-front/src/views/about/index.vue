@@ -13,6 +13,8 @@ import { useAppStore } from '@/store'
 import { convertImgUrl } from '@/utils'
 import { addCopyButtons } from '@/utils/code-block'
 import { typesetMath } from '@/utils/mathjax'
+import { setPageMeta } from '@/utils/meta'
+import { sanitizeHtml } from '@/utils/sanitize'
 import 'highlight.js/styles/a11y-dark.css'
 
 hljs.registerLanguage('go', go)
@@ -29,7 +31,12 @@ onMounted(async () => {
   try {
     const { data } = await api.about()
     // marked 解析 markdown 文本, 内容为空时不能直接丢给 marked
-    html.value = await marked.parse(data ?? '', { async: true })
+    html.value = sanitizeHtml(await marked.parse(data ?? '', { async: true }))
+    // 关于页也带一份摘要, 分享时不是空白卡片
+    setPageMeta({
+      title: `关于 - ${import.meta.env.VITE_APP_TITLE}`,
+      description: (data ?? '').replace(/[#*>`_~-]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120),
+    })
   }
   catch (err) {
     console.error(err)

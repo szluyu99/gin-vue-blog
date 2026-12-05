@@ -78,6 +78,10 @@ var (
 	ErrForceOffline     = RegisterResult(1207, "您已被强制下线")
 	ErrForceOfflineSelf = RegisterResult(1208, "不能强制下线自己")
 	ErrUserDisabled     = RegisterResult(1209, "该账号已被禁用")
+	// 改密码 / 退出登录 / 强制下线后旧 token 会被撤销, 前端应按未登录处理
+	ErrTokenRevoked = RegisterResult(1210, "登录状态已失效，请重新登录")
+	// 接口限流: 同一 IP 在时间窗口内请求过多
+	ErrTooManyRequests = RegisterResult(1211, "操作太频繁，请稍后再试")
 
 	ErrFileUpload  = RegisterResult(9100, "文件上传失败")
 	ErrFileReceive = RegisterResult(9101, "文件接收失败")
@@ -99,4 +103,7 @@ var (
 	ErrCodeNoexit     = RegisterResult(6102, "Code不存在 请重新注册")
 	ErrParseEmailCode = RegisterResult(6103, "解析邮件Code失败 请重试")
 	ErrUserExist      = RegisterResult(6104, "该邮箱已经注册 请重新注册")
+
+	ErrEmailNotConfigured = RegisterResult(6105, "站点未配置邮件服务，暂时无法找回密码")
+	ErrResetCodeInvalid   = RegisterResult(6106, "重置链接无效或已过期，请重新申请")
 )

@@ -14,6 +14,13 @@ type AddOrEditTagReq struct {
 	Name string `json:"name" binding:"required"`
 }
 
+// 后台标签列表: 在通用分页参数之外支持按列排序
+type TagListQuery struct {
+	PageQuery
+	OrderBy string `form:"order_by"` // name / article_count / created_at / updated_at
+	Order   string `form:"order"`    // asc / desc
+}
+
 // @Summary 条件查询标签列表
 // @Description 标签列表, 附带每个标签下的文章数
 // @Tags Tag
@@ -21,17 +28,19 @@ type AddOrEditTagReq struct {
 // @Param keyword query string false "关键字"
 // @Param page_num query int false "页码"
 // @Param page_size query int false "每页数量"
+// @Param order_by query string false "排序字段(name/article_count/created_at/updated_at)"
+// @Param order query string false "排序方向(asc/desc)"
 // @Success 0 {object} Response[PageResult[model.TagVO]]
 // @Security ApiKeyAuth
 // @Router /tag/list [get]
 func (*Tag) GetList(c *gin.Context) {
-	var query PageQuery
+	var query TagListQuery
 	if err := c.ShouldBindQuery(&query); err != nil {
 		ReturnError(c, g.ErrRequest, err)
 		return
 	}
 
-	data, total, err := model.GetTagList(GetDB(c), query.Page, query.Size, query.Keyword)
+	data, total, err := model.GetTagList(GetDB(c), query.Page, query.Size, query.Keyword, query.OrderBy, query.Order)
 	if err != nil {
 		ReturnError(c, g.ErrDbOp, err)
 		return

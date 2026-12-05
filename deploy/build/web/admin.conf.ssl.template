@@ -1,0 +1,85 @@
+# 后台独立域名的 https 版本, 说明见 admin.conf.template
+# 和主域名一样, http 先 301 到 https; 否则这个 Host 落不到任何 server 块,
+# 会被默认 server(主域名) 接走, 后台域名下反而出现博客前台
+server {
+    listen 80;
+    server_name ${ADMIN_SERVER_NAME};
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    server_name ${ADMIN_SERVER_NAME};
+    ssl_certificate /etc/nginx/crt/server.crt;
+    ssl_certificate_key /etc/nginx/crt/server.key;
+    ssl_session_timeout 5m;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_ciphers ECDHE-RSA-AES128-GCM-SHA256:HIGH:!aNULL:!MD5:!RC4:!DHE;
+    ssl_prefer_server_ciphers on;
+
+    root /usr/share/nginx/html;
+
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options SAMEORIGIN always;
+    add_header Referrer-Policy strict-origin-when-cross-origin always;
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+    # 后台页面和静态资源都不该被搜索引擎收录
+    add_header X-Robots-Tag "noindex, nofollow" always;
+    add_header Strict-Transport-Security "max-age=15552000" always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://api.iconify.design; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'" always;
+
+    location /api {
+        proxy_pass http://${BACKEND_HOST}:${SERVER_PORT};
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        client_max_body_size 12M;
+    }
+    location /admin/public/uploaded {
+        proxy_pass http://${BACKEND_HOST}:${SERVER_PORT}/public/uploaded;
+        expires 7d;
+    }
+    location /public/uploaded {
+        proxy_pass http://${BACKEND_HOST}:${SERVER_PORT}/public/uploaded;
+        expires 7d;
+    }
+    location /admin {
+        try_files $uri $uri/ /admin/index.html;
+        # 入口 HTML 不长缓存, 发版后立刻生效; 带哈希的资源走下面的正则
+        expires -1;
+    }
+    location /resource/ {
+        try_files $uri =404;
+        expires 7d;
+    }
+    location /image/ {
+        try_files $uri =404;
+        expires 7d;
+    }
+    location = /favicon.svg {
+        try_files /favicon.svg =404;
+    }
+    # 万一后台域名被抓到, 也不要让搜索引擎收录(页面本身也有 noindex)
+    location = /robots.txt {
+        default_type text/plain;
+        return 200 "User-agent: *\nDisallow: /\n";
+    }
+    # 构建产物名带内容哈希, 可以放心长缓存
+    location ~ ^/admin/assets/.*\.(js|json|css|svg|png|jpg|jpeg|webp|ico|woff2?)$ {
+        try_files $uri =404;
+        gzip on;
+        gzip_min_length 1k;
+        gzip_comp_level 9;
+        gzip_types text/css application/javascript application/json;
+        expires 7d;
+    }
+    # 根路径直接带到后台入口, 免得访客以为域名挂了
+    location = / {
+        return 302 /admin/;
+    }
+    # 后台域名不暴露前台 SPA
+    location / {
+        return 404;
+    }
+}

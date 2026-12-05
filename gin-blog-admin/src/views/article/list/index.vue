@@ -10,7 +10,6 @@ import CommonPage from '@/components/common/CommonPage.vue'
 import CrudTable from '@/components/crud/CrudTable.vue'
 import QueryItem from '@/components/crud/QueryItem.vue'
 import { useCRUD } from '@/composables'
-import { useAuthStore } from '@/store'
 import { convertImgUrl, downloadFile, formatDate, IMG_PLACEHOLDER, parseJson } from '@/utils'
 
 // 需要 KeepAlive 必须写 name 属性, 并且和 router 中 name 对应
@@ -18,8 +17,6 @@ defineOptions({ name: '文章列表' })
 
 const route = useRoute()
 const router = useRouter()
-// 不解构, 否则重新登录后拿到的还是旧 token
-const authStore = useAuthStore()
 
 const categoryOptions = ref([])
 const tagOptions = ref([])
@@ -370,7 +367,6 @@ function afterUpload({ event }) {
       <div class="inline-block">
         <NUpload
           action="/api/article/import"
-          :headers="{ Authorization: `Bearer ${authStore.token}` }"
           :show-file-list="false"
           multiple
           @before-upload="beforeUpload"

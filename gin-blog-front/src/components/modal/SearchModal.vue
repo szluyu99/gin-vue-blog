@@ -5,6 +5,7 @@ import { computed, ref } from 'vue'
 import api from '@/api'
 import UModal from '@/components/ui/UModal.vue'
 import { useAppStore } from '@/store'
+import { sanitizeHtml } from '@/utils/sanitize'
 
 const appStore = useAppStore()
 
@@ -18,21 +19,43 @@ const keyword = ref('')
 // 搜索结果
 const articleList = ref([])
 
+// 请求序号: 慢的旧请求回来时不能覆盖新结果
+let searchSeq = 0
+
 // 防抖 watch, 节流: throttledWatch
 debouncedWatch(
   keyword,
-  () => keyword.value ? handleSearch() : articleList.value = [],
+  () => {
+    if (keyword.value) {
+      handleSearch()
+    }
+    else {
+      // 清空后让在途请求失效, 避免结果又冒出来
+      searchSeq++
+      articleList.value = []
+    }
+  },
   { debounce: 300 },
 )
 
 async function handleSearch() {
-  const resp = await api.searchArticles({ keyword: keyword.value })
-  articleList.value = resp.data
+  const seq = ++searchSeq
+  try {
+    const resp = await api.searchArticles({ keyword: keyword.value })
+    if (seq !== searchSeq) {
+      return
+    }
+    articleList.value = resp.data ?? []
+  }
+  catch (err) {
+    // 清空输入框时在途的请求可能被取消, 不当作错误
+    console.error(err)
+  }
 }
 </script>
 
 <template>
-  <UModal v-model="searchFlag" :width="600">
+  <UModal v-model="searchFlag" aria-label="搜索" :width="600">
     <div class="m-0">
       <div class="mb-4 text-xl font-bold">
         本地搜索
@@ -53,10 +76,10 @@ async function handleSearch() {
           <ul v-if="articleList.length">
             <li v-for="item of articleList" :key="item.id" class="text-sm">
               <RouterLink :to="`/article/${item.id}`">
-                <span class="border-b-1 border-#999 border-solid text-lg" @click="searchFlag = false" v-html="item.title" />
+                <span class="border-b-1 border-#999 border-solid text-lg" @click="searchFlag = false" v-html="sanitizeHtml(item.title)" />
               </RouterLink>
               <div class="ell-4 mt-1">
-                <p class="cursor-pointer color-muted" v-html="item.content" />
+                <p class="cursor-pointer color-muted" v-html="sanitizeHtml(item.content)" />
               </div>
               <hr class="my-3 border-1 border-divider border-dashed">
             </li>

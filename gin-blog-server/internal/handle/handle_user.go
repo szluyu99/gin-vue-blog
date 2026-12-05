@@ -2,9 +2,11 @@ package handle
 
 import (
 	"encoding/json"
+	"errors"
 	g "gin-blog/internal/global"
 	"gin-blog/internal/model"
 	"gin-blog/internal/utils"
+	"log/slog"
 	"sort"
 	"strconv"
 	"strings"
@@ -102,6 +104,11 @@ func (*User) UpdateCurrent(c *gin.Context) {
 
 	auth, ok := MustCurrentUserAuth(c)
 	if !ok {
+		return
+	}
+	// 个人网站会被拼成 <a href>, 只允许 http(s), 挡住 javascript: / data: 这类地址
+	if req.Website != "" && !utils.IsHTTPURL(req.Website) {
+		ReturnError(c, g.ErrRequest, errors.New("个人网站只支持 http:// 或 https:// 开头的地址"))
 		return
 	}
 	err := model.UpdateUserInfo(GetDB(c), auth.UserInfoId, req.Nickname, req.Avatar, req.Intro, req.Website)
@@ -205,6 +212,7 @@ func (*User) UpdateDisable(c *gin.Context) {
 // @Success 0 {object} Response[any]
 // @Security ApiKeyAuth
 // @Router /user/current/password [put]
+// @Router /front/user/password [put]
 func (*User) UpdateCurrentPassword(c *gin.Context) {
 	var req UpdateCurrentPasswordReq
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -234,7 +242,10 @@ func (*User) UpdateCurrentPassword(c *gin.Context) {
 		return
 	}
 
-	// TODO: 修改完密码后，强制用户下线
+	// 改完密码把已签发的 token 全部作废: 旧密码泄露时对方不能再继续用
+	if err := model.RevokeTokens(GetDB(c), auth.ID); err != nil {
+		slog.Error("改密码后撤销 token 失败", "username", auth.Username, "err", err)
+	}
 
 	ReturnSuccess(c, nil)
 }
@@ -337,6 +348,12 @@ func (*User) ForceOffline(c *gin.Context) {
 	rdb := GetRDB(c)
 	onlineKey := g.ONLINE_USER + strconv.Itoa(uid)
 	offlineKey := g.OFFLINE_USER + strconv.Itoa(uid)
+
+	// 强制下线要真的生效: 只写一个 1 小时的标记挡不住已经签发的 JWT,
+	// 直接把 token 版本 +1, 下一个请求就会因为版本不一致被拒
+	if err := model.RevokeTokens(GetDB(c), uid); err != nil {
+		slog.Error("强制下线时撤销 token 失败", "user_id", uid, "err", err)
+	}
 
 	rdb.Del(rctx, onlineKey)
 	rdb.Set(rctx, offlineKey, auth, time.Hour)

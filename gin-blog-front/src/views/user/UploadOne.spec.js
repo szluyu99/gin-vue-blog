@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import UploadOne from './UploadOne.vue'
 
 describe('uploadOne', () => {
@@ -23,5 +23,52 @@ describe('uploadOne', () => {
   it('http 开头的头像原样展示', async () => {
     const wrapper = mount(UploadOne, { props: { preview: 'https://cdn.test/a.png' } })
     expect(wrapper.find('img').attributes('src')).toBe('https://cdn.test/a.png')
+  })
+})
+
+describe('拖拽上传头像', () => {
+  let fetchMock
+
+  beforeEach(() => {
+    fetchMock = vi.fn().mockResolvedValue({
+      json: async () => ({ code: 0, data: '/public/uploaded/avatar.png' }),
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    window.$message = { error: vi.fn(), info: vi.fn(), success: vi.fn() }
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('拖拽图片上传成功后回传预览地址', async () => {
+    const wrapper = mount(UploadOne)
+    const label = wrapper.find('label')
+
+    await label.trigger('dragenter')
+    expect(label.classes()).toContain('border-solid')
+
+    await label.trigger('drop', {
+      dataTransfer: { files: [new File(['x'], 'avatar.png', { type: 'image/png' })] },
+    })
+
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled())
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/front/upload')
+    await vi.waitFor(() => expect(wrapper.emitted('update:preview')).toBeTruthy())
+    expect(wrapper.emitted('update:preview')[0]).toEqual(['/public/uploaded/avatar.png'])
+    // 拖拽状态在放下后复位
+    expect(label.classes()).toContain('border-dashed')
+  })
+
+  it('拖进来的不是图片时只提示, 不发请求', async () => {
+    const wrapper = mount(UploadOne)
+
+    await wrapper.find('label').trigger('drop', {
+      dataTransfer: { files: [new File(['x'], 'a.txt', { type: 'text/plain' })] },
+    })
+    await wrapper.vm.$nextTick()
+
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(window.$message.error).toHaveBeenCalledWith('只支持 JPG / PNG / GIF / WebP / BMP 图片')
   })
 })

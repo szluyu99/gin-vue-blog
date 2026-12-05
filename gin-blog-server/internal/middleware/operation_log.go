@@ -106,9 +106,8 @@ func OperationLog() gin.HandlerFunc {
 
 			db := c.MustGet(g.CTX_DB).(*gorm.DB)
 			if err := db.Create(&operationLog).Error; err != nil {
+				// 此时 handler 已经把响应写回去了, 再 ReturnError 会在 body 后面追加一段 JSON
 				slog.Error("操作日志记录失败", "err", err)
-				handle.ReturnError(c, g.ErrDbOp, err)
-				return
 			}
 		} else {
 			c.Next()

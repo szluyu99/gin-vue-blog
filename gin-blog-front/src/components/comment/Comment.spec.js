@@ -184,6 +184,52 @@ describe('前台评论列表', () => {
     expect(wrapper.text()).not.toContain('@admin')
   })
 
+  // 博主标记由后端按「是不是主题作者」计算, 前端只负责展示
+  it('只给博主的评论和回复显示标记', async () => {
+    const root = makeComment(1, 2)
+    root.is_blogger = true
+    root.reply_list = [
+      {
+        id: 11,
+        user_id: 10,
+        reply_user_id: 10,
+        content: '博主的回复',
+        created_at: '2026-09-01T00:00:00Z',
+        like_count: 0,
+        is_blogger: true,
+        user: { info: { nickname: '博主', avatar: '' } },
+        reply_user: { info: { nickname: '游客', avatar: '' } },
+      },
+      {
+        id: 12,
+        user_id: 20,
+        reply_user_id: 10,
+        content: '游客的回复',
+        created_at: '2026-09-01T00:00:00Z',
+        like_count: 0,
+        is_blogger: false,
+        user: { info: { nickname: '游客', avatar: '' } },
+        reply_user: { info: { nickname: '博主', avatar: '' } },
+      },
+    ]
+    const wrapper = await mountComment([root])
+
+    const badges = wrapper.findAll('span').filter(s => s.classes().includes('bg-#ffa51e'))
+    expect(badges).toHaveLength(2)
+  })
+
+  // 图标按钮没有文字, 读屏和键盘用户需要可读名称与按下状态
+  it('刷新和点赞按钮有无障碍名称', async () => {
+    const root = makeComment(1)
+    root.like_count = 2
+    const wrapper = await mountComment([root])
+
+    expect(wrapper.find('button[aria-label="刷新评论"]').exists()).toBe(true)
+    const like = wrapper.find('button[aria-label="点赞"]')
+    expect(like.exists()).toBe(true)
+    expect(like.attributes('aria-pressed')).toBe('false')
+  })
+
   // 站内通知点进来: 目标评论可能在第二页往后, 要自动翻到它
   it('带 ?comment= 时翻页找到那条回复, 滚过去并高亮', async () => {
     route.query = { comment: '22' }

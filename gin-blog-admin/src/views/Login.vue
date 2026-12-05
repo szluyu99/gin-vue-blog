@@ -34,12 +34,15 @@ const loginForm = reactive({
 
 initLoginInfo()
 
-// 从 localStorage 中获取记住的用户名和密码
+// 从 localStorage 中获取记住的用户名
 function initLoginInfo() {
   const localLoginInfo = getLocal('loginInfo')
   if (localLoginInfo) {
-    loginForm.username = localLoginInfo.username
-    loginForm.password = localLoginInfo.password
+    loginForm.username = localLoginInfo.username || ''
+    // 旧版本把密码也存了进来; 读到就顺手清掉, 不在浏览器里留明文口令
+    if (localLoginInfo.password) {
+      setLocal('loginInfo', { username: loginForm.username })
+    }
   }
 }
 
@@ -59,15 +62,17 @@ async function handleLogin() {
 
     // 登录接口
     try {
-      const resp = await api.login({ username, password })
-      authStore.setToken(resp.data.token)
+      await api.login({ username, password })
+      // 登录成功后端会下发 HttpOnly cookie; 前端只记登录标记
+      authStore.setLoggedIn()
 
       await userStore.getUserInfo()
       await addDynamicRoutes()
 
       // isRemember 是 useStorage 返回的 Ref, 必须取 .value:
-      // 直接判断 Ref 恒为真, 取消勾选也会把账号密码存进 localStorage
-      isRemember.value ? setLocal('loginInfo', { username, password }) : removeLocal('loginInfo')
+      // 直接判断 Ref 恒为真, 取消勾选也会写进 localStorage。
+      // 只记用户名, 密码不落盘 —— 浏览器里留明文口令比省一次输入危险得多
+      isRemember.value ? setLocal('loginInfo', { username }) : removeLocal('loginInfo')
       $message.success('登录成功')
 
       // 页面跳转: 根据 URL 中的 redirect 进行跳转

@@ -182,10 +182,11 @@ func GetRecommendList(db *gorm.DB, id, n int) (list []RecommendArticleVO, err er
 		Joins("JOIN article_tag t ON t.tag_id = t1.tag_id").
 		Where("article_id != ?", id)
 	// 根据 文章id列表 查出文章信息 (前 n 个)
+	// status = 1: 推荐文章会露出标题和封面, 草稿/私密文章不能出现在这里
 	result := db.Table("(?) t2", sub2).
 		Select("id, title, img, created_at").
 		Joins("JOIN article a ON t2.article_id = a.id").
-		Where("a.is_delete = 0").
+		Where("a.is_delete = 0 AND a.status = 1").
 		Order("is_top, id DESC").
 		Limit(n).
 		Find(&list)
@@ -194,7 +195,11 @@ func GetRecommendList(db *gorm.DB, id, n int) (list []RecommendArticleVO, err er
 
 // 查询上一篇文章 (id < 当前文章 id)
 func GetLastArticle(db *gorm.DB, id int) (val ArticlePaginationVO, err error) {
-	sub := db.Table("article").Select("max(id)").Where("id < ?", id)
+	// 子查询也要过滤: 只在外层过滤的话, 上一篇恰好是草稿时会取到草稿 id,
+	// 外层再筛掉, 结果整条链接消失(明明前面还有公开文章)
+	sub := db.Table("article").
+		Select("max(id)").
+		Where("id < ? AND is_delete = 0 AND status = 1", id)
 	result := db.Table("article").
 		Select("id, title, img").
 		Where("is_delete = 0 AND status = 1 AND id = (?)", sub).
@@ -211,6 +216,15 @@ func GetNextArticle(db *gorm.DB, id int) (data ArticlePaginationVO, err error) {
 		Limit(1).
 		Find(&data)
 	return data, result.Error
+}
+
+// 公开文章是否存在: 点赞前校验, 避免拿任意 id 往 Redis 和备份表里写垃圾数据
+func IsArticlePublic(db *gorm.DB, id int) (bool, error) {
+	var count int64
+	err := db.Model(&Article{}).
+		Where("id = ? AND is_delete = 0 AND status = ?", id, STATUS_PUBLIC).
+		Count(&count).Error
+	return count > 0, err
 }
 
 // 查询最新的 n 篇文章
@@ -296,13 +310,18 @@ func UpdateArticleSoftDelete(db *gorm.DB, ids []int, isDelete bool) (int64, erro
 // 新增/编辑文章, 同时根据 分类名称, 标签名称 维护关联表
 func SaveOrUpdateArticle(db *gorm.DB, article *Article, categoryName string, tagNames []string) error {
 	return db.Transaction(func(tx *gorm.DB) error {
-		// 分类不存在则创建
-		category := Category{Name: categoryName}
-		result := tx.Model(&Category{}).Where("name", categoryName).FirstOrCreate(&category)
-		if result.Error != nil {
-			return result.Error
+		// 分类不存在则创建; 保存草稿时允许不选分类, 不能凭空建一个空名字的分类
+		var result *gorm.DB
+		if categoryName != "" {
+			category := Category{Name: categoryName}
+			result = tx.Model(&Category{}).Where("name", categoryName).FirstOrCreate(&category)
+			if result.Error != nil {
+				return result.Error
+			}
+			article.CategoryId = category.ID
+		} else if article.ID == 0 {
+			article.CategoryId = 0
 		}
-		article.CategoryId = category.ID
 
 		// 先 添加/更新 文章, 获取到其 ID
 		if article.ID == 0 {
@@ -363,4 +382,24 @@ func ImportArticle(db *gorm.DB, userId int, title, content, img string) (*Articl
 	}
 	result := db.Create(&article)
 	return &article, result.Error
+}
+
+/*
+历史数据修复: article.user_id 曾经写入的是 user_info.id
+
+Article.UserId 按模型定义关联 user_auth.id(后台权限、通知接收人都按这个 ID 走),
+但保存文章时取过一次 auth.UserInfoId。两个自增 ID 在全新库里恰好一致,
+在导入过数据或回滚过的库里就会错位: 文章作者显示成别人、评论通知发给别人。
+
+只改「找不到对应账号、但能通过 user_info 找到」的行, 可以重复执行。
+返回改写的行数。
+*/
+func ReconcileArticleAuthorIds(db *gorm.DB) (int64, error) {
+	result := db.Exec(`
+		UPDATE article SET user_id = (
+			SELECT ua.id FROM user_auth ua WHERE ua.user_info_id = article.user_id
+		)
+		WHERE user_id NOT IN (SELECT id FROM user_auth)
+		  AND EXISTS (SELECT 1 FROM user_auth ua WHERE ua.user_info_id = article.user_id)`)
+	return result.RowsAffected, result.Error
 }

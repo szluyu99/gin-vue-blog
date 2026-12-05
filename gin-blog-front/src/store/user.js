@@ -7,7 +7,8 @@ const DEFAULT_AVATAR = 'https://raw.githubusercontent.com/szluyu99/gin-vue-blog/
 export const useUserStore = defineStore('user', {
   persist: {
     key: 'gvb_blog_user',
-    pick: ['token', 'lastUsername'],
+    // 只持久化"是否登录"这个标记; 真正的凭据在 HttpOnly cookie 里, 脚本读不到
+    pick: ['loggedIn', 'lastUsername'],
   },
   state: () => ({
     userInfo: {
@@ -20,7 +21,8 @@ export const useUserStore = defineStore('user', {
       articleLikeSet: [],
       commentLikeSet: [],
     },
-    token: null,
+    // 是否已登录: 真正的凭据在 HttpOnly cookie 里, 这里只存标记给 UI 用
+    loggedIn: false,
     // 上次登录成功的用户名, 只做登录框回填用
     lastUsername: '',
   }),
@@ -37,8 +39,8 @@ export const useUserStore = defineStore('user', {
     commentLikeSet: state => state.userInfo.commentLikeSet || [],
   },
   actions: {
-    setToken(token) {
-      this.token = token
+    setLoggedIn() {
+      this.loggedIn = true
     },
     // 只在登录成功后记, 所以从没登录成功过的机器上永远是空的
     setLastUsername(username) {
@@ -48,8 +50,17 @@ export const useUserStore = defineStore('user', {
       this.keepLastUsername(() => this.$reset())
     },
     async logout() {
-      await api.logout()
-      this.keepLastUsername(() => this.$reset())
+      // 退出接口失败(断网/后端已经重启)也要清掉本地登录态,
+      // 否则页面还显示已登录; cookie 由后端在 logout 接口里清
+      try {
+        await api.logout()
+      }
+      catch (err) {
+        console.error(err)
+      }
+      finally {
+        this.keepLastUsername(() => this.$reset())
+      }
     },
     // $reset 会把 lastUsername 一起清掉, 但退出登录不该忘记用户名 ——
     // 下次进来还是给他填好, 只是要重新输密码
@@ -59,7 +70,7 @@ export const useUserStore = defineStore('user', {
       this.lastUsername = last
     },
     async getUserInfo() {
-      if (!this.token) {
+      if (!this.loggedIn) {
         return
       }
       try {

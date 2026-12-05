@@ -1,6 +1,7 @@
 package model
 
 import (
+	"strings"
 	"time"
 
 	"gorm.io/gorm"
@@ -22,22 +23,46 @@ type TagVO struct {
 	ArticleCount int    `json:"article_count"`
 }
 
-func GetTagList(db *gorm.DB, page, size int, keyword string) (list []TagVO, total int64, err error) {
-	db = db.Table("tag t").
-		Joins("LEFT JOIN article_tag at ON t.id = at.tag_id").
-		Select("t.id", "t.name", "COUNT(at.article_id) AS article_count", "t.created_at", "t.updated_at")
+// 后台表格允许排序的列: 只接受白名单里的键, 不能把请求参数直接拼进 ORDER BY
+var tagSortColumns = map[string]string{
+	"name":          "t.name",
+	"article_count": "article_count",
+	"created_at":    "t.created_at",
+	"updated_at":    "t.updated_at",
+}
 
-	if keyword != "" {
-		db = db.Where("name LIKE ?", "%"+keyword+"%")
+func GetTagList(db *gorm.DB, page, size int, keyword, orderBy, order string) (list []TagVO, total int64, err error) {
+	column, ok := tagSortColumns[orderBy]
+	if !ok {
+		column = "t.updated_at"
+	}
+	direction := "DESC"
+	if strings.EqualFold(order, "asc") {
+		direction = "ASC"
 	}
 
-	result := db.
-		Group("t.id").Order("t.updated_at DESC").
-		Count(&total).
-		Scopes(Paginate(page, size)).
-		Find(&list)
+	// Count 和 Find 各用一份查询: Count 会把 Select 换成 count(*), 排序里的
+	// article_count 别名在 COUNT 查询里不存在, 放在一起会报 no such column
+	countDB := db.Table("tag t").Joins("LEFT JOIN article_tag at ON t.id = at.tag_id")
+	if keyword != "" {
+		countDB = countDB.Where("t.name LIKE ?", "%"+keyword+"%")
+	}
+	if err = countDB.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
 
-	return list, total, result.Error
+	findDB := db.Table("tag t").
+		Joins("LEFT JOIN article_tag at ON t.id = at.tag_id").
+		Select("t.id", "t.name", "COUNT(at.article_id) AS article_count", "t.created_at", "t.updated_at")
+	if keyword != "" {
+		findDB = findDB.Where("t.name LIKE ?", "%"+keyword+"%")
+	}
+	err = findDB.
+		Group("t.id").Order(column + " " + direction).
+		Scopes(Paginate(page, size)).
+		Find(&list).Error
+
+	return list, total, err
 }
 
 func GetTagOption(db *gorm.DB) ([]OptionVO, error) {

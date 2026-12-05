@@ -10,6 +10,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -19,10 +20,11 @@ type Local struct{}
 
 // 文件上传到本地
 func (*Local) UploadFile(file *multipart.FileHeader) (filePath, fileName string, err error) {
-	ext := path.Ext(file.Filename)                                     // 读取文件后缀
-	name := strings.TrimSuffix(file.Filename, ext)                     // 读取文件名
-	name = utils.MD5(name)                                             // 加密文件名
-	filename := name + "_" + time.Now().Format("20060102150405") + ext // 拼接新文件名
+	ext := path.Ext(file.Filename)                 // 读取文件后缀
+	name := strings.TrimSuffix(file.Filename, ext) // 读取文件名
+	name = utils.MD5(name)                         // 加密文件名
+	// 原来只精确到秒: 同一秒上传两个同名文件会互相覆盖。补一个纳秒后缀
+	filename := name + "_" + time.Now().Format("20060102150405") + strconv.FormatInt(time.Now().UnixNano(), 10) + ext
 
 	conf := g.Conf.Upload
 	mkdirErr := os.MkdirAll(conf.StorePath, os.ModePerm) // 尝试创建存储路径

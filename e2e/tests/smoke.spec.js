@@ -1,0 +1,195 @@
+import { expect, test } from '@playwright/test'
+
+const adminBaseURL = process.env.ADMIN_BASE_URL || '/admin/'
+const adminUser = process.env.ADMIN_USER || 'admin'
+const adminPassword = process.env.ADMIN_PASSWORD || '123456'
+
+// 严格的 script-src 上线后, 内联脚本或没放行的第三方资源会在控制台报 CSP 违规。
+// 冒烟测试顺带守住这条: 以后谁往 index.html 塞一段内联脚本会直接红。
+function watchCsp(page) {
+  const violations = []
+  page.on('console', (msg) => {
+    if (msg.type() === 'error' && /Content Security Policy/i.test(msg.text())) {
+      violations.push(msg.text())
+    }
+  })
+  return violations
+}
+
+test('首页加载文章列表, 点进详情能看到正文', async ({ page }) => {
+  const csp = watchCsp(page)
+  await page.goto('/')
+
+  // 首页的卡片是异步拉的, 等到第一个文章链接出现
+  const firstArticle = page.locator('a[href^="/article/"]').first()
+  await expect(firstArticle).toBeVisible()
+
+  const href = await firstArticle.getAttribute('href')
+  expect(href).toMatch(/^\/article\/\d+/)
+
+  await page.goto(href)
+  await expect(page).toHaveURL(/\/article\/\d+/)
+
+  // 正文由 marked 渲染进 .prose, 空内容说明接口或渲染挂了
+  const content = page.locator('main .prose').first()
+  await expect(content).toBeVisible()
+  expect((await content.innerText()).trim().length).toBeGreaterThan(0)
+  expect(csp, csp.join('\n')).toEqual([])
+})
+
+test('前台登录后 token 不进 localStorage, cookie 是 HttpOnly', async ({ page, context }) => {
+  await page.goto('/')
+
+  // 桌面端顶栏的登录入口
+  await page.locator('a.menu-btn', { hasText: '登录' }).first().click()
+  await page.getByPlaceholder('用户名', { exact: true }).fill(adminUser)
+  await page.getByPlaceholder('密码', { exact: true }).fill(adminPassword)
+  await page.getByRole('button', { name: '登录', exact: true }).click()
+
+  // 登录成功后弹框关掉, 说明接口返回成功
+  await expect(page.getByPlaceholder('密码', { exact: true })).toBeHidden()
+
+  const stored = await page.evaluate(() => localStorage.getItem('gvb_blog_user') || '')
+  expect(stored).toContain('"loggedIn":true')
+  expect(stored).not.toContain('token')
+
+  const tokenCookie = (await context.cookies()).find(c => c.name === 'gvb_token')
+  expect(tokenCookie).toBeTruthy()
+  expect(tokenCookie.httpOnly).toBe(true)
+})
+
+// 移动端顶栏的 0×0 按钮: 单测和 build 都发现不了, 只有真实布局能抓到。
+// 390×844 是 iPhone 14 的逻辑分辨率
+test.describe('移动端', () => {
+  test.use({ viewport: { width: 390, height: 844 } })
+
+  test('顶栏菜单按钮可见且能打开侧边栏', async ({ page }) => {
+    const csp = watchCsp(page)
+    await page.goto('/')
+
+    const menuButton = page.getByRole('button', { name: '打开菜单' })
+    await expect(menuButton).toBeVisible()
+    await expect(menuButton).toHaveAttribute('aria-expanded', 'false')
+
+    const box = await menuButton.boundingBox()
+    expect(box.width).toBeGreaterThan(0)
+    expect(box.height).toBeGreaterThan(0)
+
+    await menuButton.click()
+    await expect(menuButton).toHaveAttribute('aria-expanded', 'true')
+    // 侧边栏里的归档入口可见, 说明抽屉确实打开了
+    await expect(page.locator('a[href="/archives"]:visible').first()).toBeVisible()
+    expect(csp, csp.join('\n')).toEqual([])
+  })
+
+  test('文章目录抽屉能打开, 点一节后自动收起', async ({ page }) => {
+    const csp = watchCsp(page)
+    // 第 1 篇是种子文章, 正文里有多级标题
+    await page.goto('/article/1')
+
+    const button = page.getByRole('button', { name: '目录', exact: true })
+    await expect(button).toBeVisible()
+    await button.click()
+
+    const dialog = page.getByRole('dialog', { name: '文章目录' })
+    await expect(dialog).toBeVisible()
+    const firstItem = dialog.locator('li').first()
+    await expect(firstItem).toBeVisible()
+    await firstItem.click()
+
+    // 抽屉点完自动关闭, 否则会一直挡住正文
+    await expect(dialog).toBeHidden()
+    expect(csp, csp.join('\n')).toEqual([])
+  })
+})
+
+test('后台登录后进入仪表盘', async ({ page }) => {
+  const csp = watchCsp(page)
+  await page.goto(adminBaseURL)
+  await expect(page).toHaveURL(/\/login/)
+
+  await page.getByPlaceholder('用户名', { exact: true }).fill(adminUser)
+  await page.getByPlaceholder('密码', { exact: true }).fill(adminPassword)
+  await page.getByRole('button', { name: '登录' }).click()
+
+  await expect(page).not.toHaveURL(/\/login/, { timeout: 15_000 })
+  // 仪表盘上的固定模块, 比断言某个接口返回更能说明页面真的渲染了
+  await expect(page.getByText('访问趋势')).toBeVisible()
+  expect(csp, csp.join('\n')).toEqual([])
+})
+
+test('登录下发 HttpOnly cookie, 且能直接用这个 cookie 鉴权', async ({ request }) => {
+  // 浏览器不再把 token 存 localStorage: 登录后凭据应该是 HttpOnly cookie,
+  // 后面的接口靠浏览器自动带上它。这条从后端行为上锁住这个约定
+  const login = await request.post('/api/login', {
+    data: { username: adminUser, password: adminPassword },
+  })
+  expect((await login.json()).code).toBe(0)
+
+  const setCookie = (login.headers()['set-cookie'] || '').toLowerCase()
+  expect(setCookie).toContain('gvb_token=')
+  expect(setCookie).toContain('httponly')
+  expect(setCookie).toContain('samesite=lax')
+
+  // APIRequestContext 自带 cookie jar, 这里相当于浏览器自动带 cookie
+  const me = await request.get('/api/user/info')
+  expect((await me.json()).code).toBe(0)
+})
+
+test('点赞只接受 POST, GET 不再能改状态', async ({ request }) => {
+  const login = await request.post('/api/login', {
+    data: { username: adminUser, password: adminPassword },
+  })
+  expect((await login.json()).code).toBe(0)
+
+  // 点一下再点一下, 恢复原状; 都走 POST + cookie
+  const like = await request.post('/api/front/article/like/1')
+  expect((await like.json()).code).toBe(0)
+  const unlike = await request.post('/api/front/article/like/1')
+  expect((await unlike.json()).code).toBe(0)
+
+  // 状态变更接口不再注册 GET, 跨站图片/链接没法顺带触发
+  const viaGet = await request.get('/api/front/article/like/1')
+  expect(viaGet.status()).toBe(404)
+})
+
+test('首页响应头: 安全头与入口不缓存', async ({ request }) => {
+  // dev server 没有 nginx, 这条只在 compose 起来的环境里跑
+  test.skip(!process.env.CI, '只在 nginx 环境校验')
+
+  const resp = await request.get('/')
+  const headers = resp.headers()
+  const csp = headers['content-security-policy'] || ''
+  expect(csp).toContain("script-src 'self'")
+  expect(csp).toContain("object-src 'none'")
+  expect(csp).not.toContain("'unsafe-eval'")
+
+  expect(headers['x-content-type-options']).toBe('nosniff')
+  expect(headers['x-frame-options']).toBe('SAMEORIGIN')
+  expect(headers['referrer-policy']).toBe('strict-origin-when-cross-origin')
+  expect(headers['permissions-policy']).toContain('camera=()')
+
+  // 入口 HTML 不能缓存: 发版后它引用的资源名会变, 缓存旧页面等于白屏
+  expect(headers['cache-control'] || '').toContain('no-cache')
+
+  // 带内容哈希的 js/css 仍然是长缓存
+  const html = await resp.text()
+  const asset = html.match(/src="(\/assets\/[^"]+\.js)"/)?.[1]
+  expect(asset, '首页应引用 /assets 下的脚本').toBeTruthy()
+  const assetResp = await request.get(asset)
+  expect(assetResp.headers()['cache-control'] || '').toContain('max-age=604800')
+})
+
+test('sitemap / RSS / robots.txt 可访问', async ({ request }) => {
+  const cases = [
+    ['/sitemap.xml', '<urlset'],
+    ['/rss.xml', '<rss'],
+    ['/robots.txt', 'Sitemap:'],
+  ]
+
+  for (const [path, marker] of cases) {
+    const resp = await request.get(path)
+    expect(resp.status(), `${path} 应返回 200`).toBe(200)
+    expect(await resp.text(), `${path} 内容不对`).toContain(marker)
+  }
+})

@@ -39,6 +39,9 @@ func main() {
 	db := ginblog.InitDatabase(conf)
 	rdb := ginblog.InitRedis(conf)
 
+	// release 模式下把仓库示例数据里带出来的默认密码清掉, 见 internal/security.go
+	ginblog.HardenDefaultAccounts(db, conf)
+
 	/*
 		点赞数 / 浏览数 / 站点访问量 / 访客地域只在 Redis 里累加, 数据库没有对应字段。
 		启动时把备份里有、Redis 里没有的补回去(见 internal/counter.go),
@@ -90,7 +93,17 @@ func main() {
 	// 定期把 Redis 计数抄一份进数据库, 进程被 kill -9 时最多丢这一个周期的增量
 	go flushCountersPeriodically(ctx, rdb, db)
 
-	srv := &http.Server{Addr: serverAddr, Handler: r}
+	srv := &http.Server{
+		Addr:    serverAddr,
+		Handler: r,
+		// 不加超时的话, 一个只发一半请求头的连接就能一直占着 goroutine。
+		// nginx 前面还有一层, 但后端端口现在只绑本机, 本机/容器里也可能被扫。
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       60 * time.Second, // 够传完 10MB 的上传
+		WriteTimeout:      60 * time.Second,
+		IdleTimeout:       120 * time.Second,
+		MaxHeaderBytes:    1 << 20,
+	}
 	go func() {
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			slog.Error("HTTP 服务启动失败", "addr", serverAddr, "err", err)

@@ -3,7 +3,12 @@ import { baseRequest, request } from '@/utils/http'
 export default {
   login: (data = {}) => baseRequest.post('/login', data),
   register: (data = {}) => baseRequest.post('/register', data),
-  logout: () => baseRequest.get('/logout'),
+  /** 申请重置密码邮件(不管邮箱是否存在都返回成功) */
+  forgotPassword: data => baseRequest.post('/password/forgot', data),
+  /** 用邮件里的一次性 code 重置密码 */
+  resetPassword: data => baseRequest.post('/password/reset', data),
+  // 带上凭据: 后端退出登录时会把 token 版本 +1, 让泄露出去的 token 也失效
+  logout: () => baseRequest.post('/logout', undefined, { needToken: true }),
   /** 发送验证码 */
   sendCode: params => baseRequest.get('/code', { params }),
   /** 上报访客信息: 统计访问量与访客地域, 匿名接口 */
@@ -46,18 +51,22 @@ export default {
   getUser: () => request.get('/user/info', { needToken: true }),
   /** 修改当前用户信息 */
   updateUser: data => request.put('/user/info', data, { needToken: true }),
+  /** 修改当前用户密码(需要旧密码, 成功后该用户所有 token 失效) */
+  changePassword: data => request.put('/user/password', data, { needToken: true }),
   /** 留言 */
   saveMessage: data => request.post('/message', data, { needToken: true }),
   /** 评论 */
   saveComment: data => request.post('/comment', data, { needToken: true }),
   /** 点赞评论 */
-  saveLikeComment: id => request.get(`/comment/like/${id}`, { needToken: true }),
+  saveLikeComment: id => request.post(`/comment/like/${id}`, undefined, { needToken: true }),
   /** 点赞文章 */
-  saveLikeArticle: id => request.get(`/article/like/${id}`, { needToken: true }),
+  saveLikeArticle: id => request.post(`/article/like/${id}`, undefined, { needToken: true }),
   /** 站内通知列表 */
   getNotifications: (params = {}) => request.get('/notification/list', { params, needToken: true }),
   /** 未读通知数 */
   getUnreadNotificationCount: () => request.get('/notification/unread', { needToken: true }),
   /** 标记通知已读, ids 为空表示全部已读 */
   readNotifications: (ids = []) => request.put('/notification/read', { ids }, { needToken: true }),
+  /** 删除通知 */
+  deleteNotifications: ids => request.delete('/notification', { data: { ids }, needToken: true }),
 }

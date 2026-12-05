@@ -81,3 +81,13 @@ export function downloadFile(content, fileName) {
   // 然后移除
   document.body.removeChild(aEle)
 }
+
+// 后端把留言/评论存成了 HTML 实体, 纯文本列表里要还原后才能正常显示
+export function decodeHtml(str) {
+  if (!str) {
+    return ''
+  }
+  const el = document.createElement('textarea')
+  el.innerHTML = String(str)
+  return el.value
+}

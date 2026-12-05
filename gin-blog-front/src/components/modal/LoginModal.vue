@@ -48,9 +48,10 @@ async function handleLogin() {
   }
 
   const doLogin = async (username, password) => {
-    const resp = await api.login({ username, password })
+    await api.login({ username, password })
     window.$notify?.success('登录成功!')
-    userStore.setToken(resp.data.token)
+    // 凭据是后端下发的 HttpOnly cookie, 前端只记一个登录标记
+    userStore.setLoggedIn()
     // 登录成功就记住用户名, 放在 getUserInfo 之前:
     // 拉用户信息失败也不该让这次成功的登录白记一次
     userStore.setLastUsername(username)
@@ -73,14 +74,15 @@ function openRegister() {
   loginFlag.value = false
 }
 
-// TODO:忘记密码
+// 忘记密码: 换成找回密码弹窗
 function openForget() {
-  window?.$message?.info('暂时不支持找回密码!')
+  appStore.setForgotFlag(true)
+  loginFlag.value = false
 }
 </script>
 
 <template>
-  <UModal v-model="loginFlag" :width="480">
+  <UModal v-model="loginFlag" aria-label="登录" :width="480">
     <div class="mx-2 my-1">
       <div class="mb-4 text-xl font-bold">
         登录

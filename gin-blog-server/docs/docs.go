@@ -867,7 +867,7 @@ const docTemplate = `{
             }
         },
         "/front/article/like/{article_id}": {
-            "get": {
+            "post": {
                 "security": [
                     {
                         "ApiKeyAuth": []
@@ -1063,7 +1063,7 @@ const docTemplate = `{
             }
         },
         "/front/comment/like/{comment_id}": {
-            "get": {
+            "post": {
                 "security": [
                     {
                         "ApiKeyAuth": []
@@ -1666,6 +1666,77 @@ const docTemplate = `{
                 }
             }
         },
+        "/front/user/password": {
+            "put": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "需要提供旧密码进行验证",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "User"
+                ],
+                "summary": "修改当前用户密码",
+                "parameters": [
+                    {
+                        "description": "修改密码",
+                        "name": "form",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/handle.UpdateCurrentPasswordReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "0": {
+                        "description": "",
+                        "schema": {
+                            "$ref": "#/definitions/handle.Response-any"
+                        }
+                    }
+                }
+            }
+        },
+        "/healthz": {
+            "get": {
+                "description": "数据库可连返回 200, 否则 503; 容器 HEALTHCHECK 与编排系统使用, 不检查 Redis",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Health"
+                ],
+                "summary": "健康检查",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/home": {
             "get": {
                 "security": [
@@ -1937,7 +2008,7 @@ const docTemplate = `{
             }
         },
         "/logout": {
-            "get": {
+            "post": {
                 "description": "清除 session 与 Redis 中的在线状态",
                 "produces": [
                     "application/json"
@@ -2430,6 +2501,74 @@ const docTemplate = `{
                 }
             }
         },
+        "/password/forgot": {
+            "post": {
+                "description": "给已注册邮箱发送一次性重置链接。无论账号是否存在都返回成功; 未配置邮件服务时返回 6105",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "UserAuth"
+                ],
+                "summary": "申请重置密码",
+                "parameters": [
+                    {
+                        "description": "邮箱",
+                        "name": "form",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/handle.ForgotPasswordReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "0": {
+                        "description": "",
+                        "schema": {
+                            "$ref": "#/definitions/handle.Response-any"
+                        }
+                    }
+                }
+            }
+        },
+        "/password/reset": {
+            "post": {
+                "description": "用邮件里的一次性 code 设置新密码, 成功后该用户已签发的 token 全部失效",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "UserAuth"
+                ],
+                "summary": "重置密码",
+                "parameters": [
+                    {
+                        "description": "code 与新密码",
+                        "name": "form",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/handle.ResetPasswordReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "0": {
+                        "description": "",
+                        "schema": {
+                            "$ref": "#/definitions/handle.Response-any"
+                        }
+                    }
+                }
+            }
+        },
         "/register": {
             "post": {
                 "description": "校验邮箱是否已注册; Captcha.SendEmail 为 false 时直接创建用户, 为 true 时发送验证邮件, 待验证后才创建",
@@ -2654,6 +2793,26 @@ const docTemplate = `{
                 }
             }
         },
+        "/robots.txt": {
+            "get": {
+                "description": "允许抓取公开页面, 禁止抓取后台, 并声明 sitemap 地址",
+                "produces": [
+                    "text/plain"
+                ],
+                "tags": [
+                    "SEO"
+                ],
+                "summary": "robots.txt",
+                "responses": {
+                    "200": {
+                        "description": "robots.txt",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
         "/role": {
             "post": {
                 "security": [
@@ -2803,6 +2962,26 @@ const docTemplate = `{
                 }
             }
         },
+        "/rss.xml": {
+            "get": {
+                "description": "最新 20 篇公开文章的 RSS 2.0 订阅源",
+                "produces": [
+                    "application/rss+xml"
+                ],
+                "tags": [
+                    "SEO"
+                ],
+                "summary": "RSS 订阅",
+                "responses": {
+                    "200": {
+                        "description": "rss.xml",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
         "/setting/about": {
             "get": {
                 "description": "获取关于我的内容",
@@ -2855,6 +3034,26 @@ const docTemplate = `{
                         "description": "",
                         "schema": {
                             "$ref": "#/definitions/handle.Response-string"
+                        }
+                    }
+                }
+            }
+        },
+        "/sitemap.xml": {
+            "get": {
+                "description": "生成 sitemap.xml, 供搜索引擎抓取公开文章与固定页面",
+                "produces": [
+                    "application/xml"
+                ],
+                "tags": [
+                    "SEO"
+                ],
+                "summary": "站点地图",
+                "responses": {
+                    "200": {
+                        "description": "sitemap.xml",
+                        "schema": {
+                            "type": "string"
                         }
                     }
                 }
@@ -2971,6 +3170,18 @@ const docTemplate = `{
                         "type": "integer",
                         "description": "每页数量",
                         "name": "page_size",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "排序字段(name/article_count/created_at/updated_at)",
+                        "name": "order_by",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "排序方向(asc/desc)",
+                        "name": "order",
                         "in": "query"
                     }
                 ],
@@ -3895,6 +4106,17 @@ const docTemplate = `{
                 }
             }
         },
+        "handle.ForgotPasswordReq": {
+            "type": "object",
+            "required": [
+                "email"
+            ],
+            "properties": {
+                "email": {
+                    "type": "string"
+                }
+            }
+        },
         "handle.LoginReq": {
             "type": "object",
             "required": [
@@ -4481,6 +4703,23 @@ const docTemplate = `{
                 },
                 "url": {
                     "type": "string"
+                }
+            }
+        },
+        "handle.ResetPasswordReq": {
+            "type": "object",
+            "required": [
+                "code",
+                "password"
+            ],
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "password": {
+                    "type": "string",
+                    "maxLength": 20,
+                    "minLength": 4
                 }
             }
         },
@@ -5872,6 +6111,10 @@ const docTemplate = `{
                 "id": {
                     "type": "integer"
                 },
+                "is_blogger": {
+                    "description": "是否博主(主题作者), 只在前台列表里计算, 不落库",
+                    "type": "boolean"
+                },
                 "is_review": {
                     "type": "boolean"
                 },
@@ -5925,6 +6168,10 @@ const docTemplate = `{
                 },
                 "id": {
                     "type": "integer"
+                },
+                "is_blogger": {
+                    "description": "是否博主(主题作者), 只在前台列表里计算, 不落库",
+                    "type": "boolean"
                 },
                 "is_review": {
                     "type": "boolean"

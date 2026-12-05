@@ -7,3 +7,11 @@ start/.env.secrets
 # dist
 build/web/dist_admin
 build/web/dist_blog
+
+# bootstrap.sh 生成的本机数据库密码
+start/.env
+
+# 证书挂载点: bootstrap.sh 会放空占位文件, 真实证书也不该进仓库
+start/server.crt
+start/server.key
+

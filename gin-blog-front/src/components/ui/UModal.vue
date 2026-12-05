@@ -1,7 +1,7 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
-// import { useDOMScrollLock } from '../composables/useDOMScrollLock'
+import { focusFirstWithin, trapTabKey } from '@/utils/focus-trap'
 
 const props = defineProps({
   modelValue: {
@@ -37,15 +37,81 @@ const isOpen = computed({
   set: val => emit('update:modelValue', val),
 })
 
+const dialogRef = ref(null)
+
+// 打开前的滚动位置相关状态与焦点, 关闭时还原
+let bodyOverflowBeforeOpen = null
+let focusBeforeOpen = null
+
+function lockScroll() {
+  if (bodyOverflowBeforeOpen === null) {
+    bodyOverflowBeforeOpen = document.body.style.overflow
+  }
+  document.body.style.overflow = 'hidden'
+}
+
+function unlockScroll() {
+  if (bodyOverflowBeforeOpen !== null) {
+    document.body.style.overflow = bodyOverflowBeforeOpen
+    bodyOverflowBeforeOpen = null
+  }
+}
+
+watch(
+  () => props.modelValue,
+  async (val) => {
+    if (val) {
+      lockScroll()
+      focusBeforeOpen = document.activeElement
+      await nextTick()
+      // 打开后把焦点放进弹窗: 输入框优先(登录/搜索直接能打字),
+      // 没有输入框就落到第一个可聚焦元素, 别让焦点留在背后的页面上
+      if (document.activeElement === focusBeforeOpen || !dialogRef.value?.contains(document.activeElement)) {
+        // 输入框优先(登录/搜索直接能打字), 没有输入框再走通用逻辑
+        const input = dialogRef.value?.querySelector(
+          'input:not([disabled]), textarea:not([disabled]), select:not([disabled])',
+        )
+        if (input) {
+          input.focus()
+        }
+        else {
+          focusFirstWithin(dialogRef.value)
+        }
+      }
+    }
+    else {
+      unlockScroll()
+      focusBeforeOpen?.focus?.()
+      focusBeforeOpen = null
+    }
+  },
+)
+
 function close() {
   if (props.dismissible)
     isOpen.value = false
   emit('close')
 }
 
-// Lock DOM scroll when modelValue is `true`
-// !️ We need to use type assertion here because of this issue: https://github.com/johnsoncodehk/volar/issues/2219
-// useDOMScrollLock(toRef(props, 'modelValue') as Ref<boolean>)
+// Esc 关闭可关闭的弹窗; Tab 在弹窗内循环
+function onKeydown(e) {
+  if (!props.modelValue) {
+    return
+  }
+  if (e.key === 'Escape' && props.dismissible) {
+    close()
+  }
+  else if (e.key === 'Tab') {
+    trapTabKey(e, dialogRef.value)
+  }
+}
+
+onMounted(() => document.addEventListener('keydown', onKeydown))
+
+onBeforeUnmount(() => {
+  document.removeEventListener('keydown', onKeydown)
+  unlockScroll()
+})
 </script>
 
 <template>
@@ -55,6 +121,7 @@ function close() {
       :class="[
         isOpen ? 'visible' : 'invisible duration-100 ease-in',
       ]"
+      :aria-hidden="isOpen ? undefined : 'true'"
       :style="{ 'z-index': zIndex }"
     >
       <!-- overlay -->
@@ -65,10 +132,13 @@ function close() {
         ]"
         @click.self="close"
       />
-      <!-- dialog -->
-      <div class="min-h-full flex items-center justify-center p-3">
+      <!-- dialog: 点击外围空白也能关闭(以前只有 overlay 自己响应, 中间那层挡住了) -->
+      <div class="min-h-full flex items-center justify-center p-3" @click.self="close">
         <div
+          ref="dialogRef"
           v-bind="$attrs"
+          role="dialog"
+          :aria-modal="isOpen ? 'true' : undefined"
           class="relative inline-block w-full rounded-lg bg-surface shadow-xl transition-all"
           :class="[
             padded ? 'p-4 lg:py-5 lg:px-7' : 'p-1',
@@ -83,6 +153,7 @@ function close() {
           <button
             v-if="dismissButton"
             class="absolute right-5 top-5 h-6 w-6 rounded-full bg-surface-soft p-1 text-main hover:bg-line focus:outline-none focus:ring-2 focus:ring-gray-500"
+            aria-label="关闭"
             @click="close"
           >
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" stroke="currentColor">
@@ -95,12 +166,3 @@ function close() {
     </div>
   </Teleport>
 </template>
-
-<style lang="scss">
-// html.scroll-lock {
-//   position: fixed;
-//   overflow-y: scroll;
-//   top: var(--window-scroll-top);
-//   width: 100%;
-// }
-</style>

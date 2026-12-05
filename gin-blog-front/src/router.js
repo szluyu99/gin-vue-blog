@@ -1,6 +1,7 @@
 import NProgress from 'nprogress'
-
 import { createRouter, createWebHashHistory, createWebHistory } from 'vue-router'
+
+import { setPageMeta } from '@/utils/meta'
 import './styles/nprogress.css'
 
 const basicRoutes = [
@@ -120,6 +121,15 @@ const basicRoutes = [
     },
   },
   {
+    // 邮件里的重置链接: /reset-password?code=xxx
+    name: 'ResetPassword',
+    path: '/reset-password',
+    component: () => import('@/views/user/ResetPassword.vue'),
+    meta: {
+      title: '重置密码',
+    },
+  },
+  {
     name: '404',
     path: '/404',
     component: () => import('@/views/error-page/404.vue'),
@@ -145,7 +155,8 @@ export const router = createRouter({
 })
 
 router.afterEach((to) => {
-  document.title = `${to.meta?.title ?? import.meta.env.VITE_APP_TITLE}`
+  // 同时清掉上一页的 description / og 标签, 详情页拿到数据后会再补全
+  setPageMeta({ title: `${to.meta?.title ?? import.meta.env.VITE_APP_TITLE}` })
   NProgress.done()
 })
 
@@ -153,9 +164,9 @@ NProgress.configure({ showSpinner: false })
 
 // 路由组件是懒加载的, 进度条要跟着导航结束(afterEach / onError)收尾。
 // 以前是 start() 之后固定 setTimeout 300ms 就 done(), 网速慢时进度条早走完了 chunk 还在下载
-router.beforeEach((to, from, next) => {
+router.beforeEach(() => {
+  // vue-router 5.6 起 next() 已废弃, 直接返回即可
   NProgress.start()
-  next()
 })
 
 router.onError(() => {

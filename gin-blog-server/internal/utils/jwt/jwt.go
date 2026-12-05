@@ -17,14 +17,18 @@ var (
 type MyClaims struct {
 	UserId  int   `json:"user_id"`
 	RoleIds []int `json:"role_ids"`
+	// 签发时用户的 token_version。和库里的不一致, 说明 token 已被撤销
+	// (改密码 / 退出登录 / 强制下线都会把版本号 +1)
+	TokenVersion int `json:"tv"`
 	// UUID    string `json:"uuid"`
 	jwt.RegisteredClaims
 }
 
-func GenToken(secret, issuer string, expireHour, userId int, roleIds []int) (string, error) {
+func GenToken(secret, issuer string, expireHour, userId int, roleIds []int, tokenVersion int) (string, error) {
 	claims := MyClaims{
-		UserId:  userId,
-		RoleIds: roleIds,
+		UserId:       userId,
+		RoleIds:      roleIds,
+		TokenVersion: tokenVersion,
 		// UUID:    uuid,
 		RegisteredClaims: jwt.RegisteredClaims{
 			Issuer:    issuer,

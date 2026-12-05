@@ -15,10 +15,11 @@ vi.mock('@/api', () => ({
 }))
 
 let routeParams = {}
+const routerMock = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }))
 vi.mock('vue-router', async importOriginal => ({
   ...await importOriginal(),
-  useRoute: () => ({ params: routeParams, query: {} }),
-  useRouter: () => ({ push: vi.fn() }),
+  useRoute: () => ({ params: routeParams, query: {}, path: '/article/write' }),
+  useRouter: () => routerMock,
 }))
 
 vi.mock('md-editor-v3', () => ({ MdEditor: { template: '<div />' } }))
@@ -71,5 +72,45 @@ describe('写文章', () => {
 
     expect(wrapper.vm.formModel.tag_names).toEqual([])
     expect(wrapper.vm.formModel.category_name).toBe('')
+  })
+
+  it('保存草稿不校验分类标签, 以草稿状态保存并换成编辑地址', async () => {
+    api.saveOrUpdateArticle.mockResolvedValue({ code: 0, data: { id: 12 } })
+    routerMock.replace.mockClear()
+
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getCategoryOption).toHaveBeenCalled())
+
+    wrapper.vm.formModel.title = '   '
+    wrapper.vm.formModel.content = '还没写完'
+    await wrapper.vm.handleDraft()
+
+    expect(api.saveOrUpdateArticle).toHaveBeenCalledWith(expect.objectContaining({
+      content: '还没写完',
+      status: 3,
+      title: '无标题草稿',
+    }))
+    // 保存完路由换成编辑地址, 第二次保存不会再新建一篇
+    expect(routerMock.replace).toHaveBeenCalledWith('/article/write/12')
+    expect(wrapper.vm.formModel.id).toBe(12)
+    // 表单里的发布形式不受影响, 之后再点发布仍然是公开
+    expect(wrapper.vm.formModel.status).toBe(1)
+  })
+
+  it('编辑已有草稿时保存不跳转', async () => {
+    routeParams = { id: '4' }
+    api.getArticleById.mockResolvedValue({
+      code: 0,
+      data: { id: 4, title: '草稿', content: '正文', category: null, tags: [], status: 3 },
+    })
+    api.saveOrUpdateArticle.mockResolvedValue({ code: 0, data: { id: 4 } })
+    routerMock.replace.mockClear()
+
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.formModel.title).toBe('草稿'))
+    await wrapper.vm.handleDraft()
+
+    expect(api.saveOrUpdateArticle).toHaveBeenCalledWith(expect.objectContaining({ id: 4, status: 3 }))
+    expect(routerMock.replace).not.toHaveBeenCalled()
   })
 })

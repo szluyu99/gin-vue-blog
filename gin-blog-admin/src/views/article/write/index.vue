@@ -2,7 +2,7 @@
 import { MdEditor } from 'md-editor-v3'
 import { NButton, NDynamicTags, NForm, NFormItem, NInput, NRadio, NRadioGroup, NSelect, NSpace, NSwitch, NTag } from 'naive-ui'
 import { h, nextTick, onActivated, onMounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import api from '@/api'
 
 import { articleTypeOptions } from '@/assets/config'
@@ -16,7 +16,7 @@ import 'md-editor-v3/lib/style.css'
 defineOptions({ name: '发布文章' })
 
 const route = useRoute()
-// const router = useRouter()
+const router = useRouter()
 const tagStore = useTagStore()
 
 const categoryOptions = ref([]) // 分类选项
@@ -95,9 +95,37 @@ async function getArticleInfo() {
   }
 }
 
-// TODO: 保存草稿
-function handleDraft() {
-  $message.info('保存草稿开发中')
+// 保存草稿: 不需要分类和标签, 也不校验发布表单
+async function handleDraft() {
+  if (btnLoading.value) {
+    return
+  }
+  const title = formModel.value.title?.trim() ?? ''
+  formModel.value.title = title || '无标题草稿'
+
+  btnLoading.value = true
+  try {
+    // 草稿状态只在请求体里覆盖, 不改表单: 之后再点「发布文章」仍然按公开/私密发
+    const resp = await api.saveOrUpdateArticle({ ...formModel.value, status: 3 })
+    $message.success('草稿已保存')
+
+    const savedId = resp.data?.id || formModel.value.id
+    if (savedId) {
+      formModel.value.id = savedId
+    }
+    // 新建的草稿要换成编辑地址, 否则下一次保存又会新建一篇
+    if (!route.params.id && savedId) {
+      const oldPath = route.path
+      await router.replace(`/article/write/${savedId}`)
+      tagStore.removeTag(oldPath)
+    }
+  }
+  catch (err) {
+    console.error(err)
+  }
+  finally {
+    btnLoading.value = false
+  }
 }
 
 // 发布文章

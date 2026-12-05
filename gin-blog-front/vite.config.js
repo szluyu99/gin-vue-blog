@@ -40,6 +40,10 @@ export default defineConfig((configEnv) => {
           target: env.VITE_BACKEND_URL,
           changeOrigin: true,
         },
+        // 站点地图 / RSS / robots.txt 由后端按数据库生成, 开发时也从后端取
+        '/sitemap.xml': { target: env.VITE_BACKEND_URL, changeOrigin: true },
+        '/rss.xml': { target: env.VITE_BACKEND_URL, changeOrigin: true },
+        '/robots.txt': { target: env.VITE_BACKEND_URL, changeOrigin: true },
       },
     },
     // https://cn.vitejs.dev/guide/api-javascript.html#build

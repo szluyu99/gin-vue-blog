@@ -74,3 +74,22 @@ func TestArticlePreload(t *testing.T) {
 	assert.Equal(t, article.Tags[1].Name, val.Tags[1].Name)
 	assert.Equal(t, u1.ID, val.User.ID)
 }
+
+// 保存草稿时允许不选分类, 但不能因此建出一个空名字的分类
+func TestSaveDraftWithoutCategory(t *testing.T) {
+	db := newModelDB(t)
+
+	article := Article{Title: "草稿", Status: STATUS_DRAFT}
+	assert.Nil(t, SaveOrUpdateArticle(db, &article, "", nil))
+	assert.NotZero(t, article.ID)
+	assert.Zero(t, article.CategoryId)
+
+	var count int64
+	assert.Nil(t, db.Model(&Category{}).Count(&count).Error)
+	assert.Zero(t, count, "不应该生成空分类")
+
+	var got Article
+	assert.Nil(t, db.First(&got, article.ID).Error)
+	assert.Equal(t, STATUS_DRAFT, got.Status)
+	assert.Equal(t, "草稿", got.Title)
+}

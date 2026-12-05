@@ -25,6 +25,9 @@ type Comment struct {
 	Type        int    `gorm:"type:tinyint(1);not null;index:idx_comment_topic,priority:1;comment:评论类型(1.文章 2.友链 3.说说)" json:"type"` // 评论类型 1.文章 2.友链 3.说说
 	IsReview    bool   `json:"is_review"`
 
+	// 是否博主(主题作者), 只在前台列表里计算, 不落库
+	IsBlogger bool `gorm:"-" json:"is_blogger"`
+
 	// Belongs To
 	User      *UserAuth `gorm:"foreignKey:UserId" json:"user"`
 	ReplyUser *UserAuth `gorm:"foreignKey:ReplyUserId" json:"reply_user"`
@@ -36,6 +39,25 @@ type CommentVO struct {
 	LikeCount  int         `json:"like_count" gorm:"-"`
 	ReplyCount int         `json:"reply_count" gorm:"-"`
 	ReplyList  []CommentVO `json:"reply_list" gorm:"-"`
+}
+
+// 评论是否存在: 点赞前校验, 避免拿任意 id 往 Redis 和备份表里写垃圾数据
+func IsCommentExists(db *gorm.DB, id int) (bool, error) {
+	var count int64
+	err := db.Model(&Comment{}).Where("id = ?", id).Count(&count).Error
+	return count > 0, err
+}
+
+// 主题作者: 文章页的博主就是文章作者, 说说页是发布者; 友链页没有主题作者
+func GetTopicAuthorId(db *gorm.DB, typ, topicId int) int {
+	var author int
+	switch typ {
+	case TYPE_ARTICLE:
+		db.Model(&Article{}).Where("id = ?", topicId).Pluck("user_id", &author)
+	case TYPE_TALK:
+		db.Model(&Talk{}).Where("id = ?", topicId).Pluck("user_id", &author)
+	}
+	return author
 }
 
 // 新增评论
@@ -209,6 +231,20 @@ func GetCommentVOList(db *gorm.DB, page, size, topic, typ int) (data []CommentVO
 		})
 	}
 
+	// 标出博主: 前台没有账号体系之外的标识, 只能按「评论者是不是主题作者」判断
+	commentType := typ
+	if commentType == 0 {
+		commentType = list[0].Type
+	}
+	if authorId := GetTopicAuthorId(db, commentType, topic); authorId > 0 {
+		for i := range data {
+			data[i].IsBlogger = data[i].UserId == authorId
+			for j := range data[i].ReplyList {
+				data[i].ReplyList[j].IsBlogger = data[i].ReplyList[j].UserId == authorId
+			}
+		}
+	}
+
 	return data, total, nil
 }
 
@@ -221,7 +257,20 @@ func GetCommentReplyList(db *gorm.DB, id, page, size int) (data []Comment, err e
 		Order("id DESC").
 		Scopes(Paginate(page, size)).
 		Find(&data)
-	return data, result.Error
+	if result.Error != nil {
+		return data, result.Error
+	}
+
+	// 回复的博主标记: 父评论可能已经被删, 查不到就只是不打标记, 不影响返回列表
+	var parent Comment
+	if err := db.Select("id", "type", "topic_id").First(&parent, id).Error; err == nil {
+		if authorId := GetTopicAuthorId(db, parent.Type, parent.TopicId); authorId > 0 {
+			for i := range data {
+				data[i].IsBlogger = data[i].UserId == authorId
+			}
+		}
+	}
+	return data, nil
 }
 
 // 获取某篇文章的评论数

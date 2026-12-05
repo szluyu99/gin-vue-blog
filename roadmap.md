@@ -218,7 +218,6 @@ ReturnSuccess(c, list)
 - **ElasticSearch 搜索**：数据库 LIKE 在几百篇文章的量级完全够用，引 ES 等于多一个要运维的中间件
 - **SSR / SSG**：博客确实适合，但这是把整个前台重写，且前后台以后要拆库，现在动是双倍工作
 - **微服务 / 分库分表**：规模完全不适用
-- **RSS / sitemap / robots.txt**：学习项目，暫时不需要
 - **第三方登录（QQ / 微信 / GitHub）**：暫时不需要
 - **国际化**：体力活为主，学习收益低
 - **后端日志切割**：目前日志量不需要
@@ -257,3 +256,52 @@ ReturnSuccess(c, list)
 - 评论定位改成后端算页码：当前评论量下前端逐页找足够用
 
 **本地环境要点**：`./dev.sh` 一键起 Redis + 后端 + 前台 + 后台（日志在 `.dev/log/`）；连 github 要先 `export https_proxy=http://agent.baidu.com:8891`；docker daemon 在容器外，改不了它的代理配置。
+
+## 2026-12 第二轮：安全与工程化
+
+这一轮从一次完整体检开始（测试、漏洞扫描、依赖审计、前后端逐文件复查），
+问题清单见 `code_audit.md` 的「第二轮全量体检」。做完的：
+
+- 权限模型：注册用户独立 `user` 角色，不再继承 guest 的后台只读权限；旧数据自动迁移
+- 默认口令：空库随机初始密码；release 启动时重置/禁用示例账号；MySQL 示例数据去掉可用的 superadmin
+- JWT 可撤销（token_version）、写接口按 IP 限流、点赞竞态与 ID 校验
+- 富文本统一 DOMPurify，用户网站只允许 http(s)
+- 部署：数据库端口只绑本机、密码随机生成且不入库、健康检查、基础镜像升级
+- 分享元信息（description / og:*）、后台请求错误提示、退出登录状态清理
+- 数据修复：article.user_id 的 ID 空间、草稿出现在推荐/上一篇、留言头像
+- 站点级输出：sitemap.xml / rss.xml / robots.txt，文章页运行时有 description 与 og 标签
+- 浏览器冒烟测试：Playwright 在 deploy job 里跑首页、移动端顶栏、后台登录、站点级输出
+- CSP：主题脚本外置，nginx 下发严格的 `script-src 'self'`，冒烟测试同时收 CSP 违规
+- 登录态：token 只放 HttpOnly + SameSite=Lax cookie，前端不再写 localStorage；
+  后台「记住我」只记用户名，旧数据里的明文密码会被清掉
+- 升级清理：启动时把旧版本留在 localStorage 的 token、记住的密码删掉，
+  不然升级后旧凭据还能被脚本读到直到过期
+- 前台无障碍：抽屉关闭时 inert + aria-hidden，弹窗支持 Esc / 点外部关闭、
+  打开时锁滚动并把焦点放进输入框，关闭还原焦点
+- 找回密码：登录框「忘记密码」发一次性邮件链接（15 分钟、单次有效），
+  重置后撤销全部已登录 token；接口不暴露邮箱是否注册过；注册验证邮件链接
+  也改成按 `SITE_URL` / 请求域名拼，不再写死 localhost
+- 前台小功能：评论框表情选择、站内通知逐条删除、版权区一键复制链接
+- 个人中心支持修改密码：校验旧密码，改完撤销该用户所有 token 并引导重新登录
+
+**下一轮候选（按推荐顺序）**：
+
+1. **依赖与发布**：2026-12-05 已把 checkout / setup-node / setup-go 升到 v7
+   （CI 已验证），`CHANGELOG.md` 已写好；还剩 vitest 5 与 pages 的两个 action，
+   以及合并后打第一个 `v1.0.0` tag。issue 区反复有人问「怎么一键跑起来」，
+   发版对这个项目的传播最直接
+2. ~~前后台分域~~ —— 2026-12-05 已完成：`.env` 里设置 `ADMIN_SERVER_NAME` 即可给后台单独一个域名（或子域），
+   该域名只提供后台页面与 `/api`，其余路径 404，CSP 比前台更严；不配置时后台照旧走主域名的 `/admin`。
+   模板在 `deploy/build/web/admin.conf*.template`，run.sh 按 `ADMIN_SERVER_NAME` 是否非空决定生成或删除。
+   登录态早已不依赖前端存储：token 只放在 HttpOnly + SameSite=Lax 的 cookie 里
+   （Authorization 头仍兼容），前端只保留一个 `loggedIn` 标记
+3. ~~浏览器冒烟测试进 CI~~ —— 2026-12-05 已完成：`e2e/` 用 Playwright 对着
+   compose 起好的整站跑首页 → 文章详情、移动端顶栏按钮、后台登录、站点级输出，
+   由 deploy job 执行。移动端 0×0 按钮那种问题单测抓不到
+4. ~~sitemap / RSS~~ —— 2026-12-05 已完成：后端直接按数据库生成 `/sitemap.xml`、`/rss.xml`、`/robots.txt`，
+   nginx 转发这三个路径；`SITE_URL` 可指定站点地址，不配时按请求 Host 拼。
+   RSS 用 `content:encoded` 输出全文（带 CDATA 转义与站内相对地址补全），
+   纯前端 SPA 对爬虫仍然只给出空壳，真正的正文抓取还是要靠 prerender/SSR，这次先解决"能发现文章"
+
+**仍然不做**：相册（存储与缩略图成本高于收益）、ElasticSearch、SSR/SSG、
+微服务、国际化（理由见上文各节）。

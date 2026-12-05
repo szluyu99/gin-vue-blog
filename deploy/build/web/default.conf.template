@@ -3,6 +3,19 @@ server {
     server_name ${SERVER_NAME};
     root /usr/share/nginx/html;
 
+    # 基础安全响应头
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options SAMEORIGIN always;
+    add_header Referrer-Policy strict-origin-when-cross-origin always;
+    # 站点不用摄像头/麦克风/定位, 直接禁掉, 减少被第三方脚本滥用的面
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+    # CSP: 首屏主题脚本已外置成 /js/theme.js, 内联脚本一律不放行。
+    # script-src 的 jsdelivr 是 MathJax; connect-src 的 hitokoto 是首页一句话,
+    # api.iconify.design 是后台菜单图标(图标名存在数据库里, 运行时要在线取);
+    # 图片来自用户配置的图床, 只能放开 https:。
+    # style-src 需要 unsafe-inline: Vue 的 :style 绑定和 Naive UI 都是内联样式。
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data: https://cdn.jsdelivr.net; connect-src 'self' https://v1.hitokoto.cn https://api.iconify.design; media-src 'self' https:; frame-src 'self' https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'" always;
+
     ######### 反向代理 start ########
     location /api {
         proxy_pass http://${BACKEND_HOST}:${SERVER_PORT};
@@ -10,27 +23,44 @@ server {
         proxy_set_header Host $http_host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $remote_addr;
-        proxy_set_header X-Forwarded-Proto $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
 
         # 后端限制单个上传文件 10MB, 这里留一点 multipart 的余量,
         # 超出的请求在 Nginx 就挡掉, 不用把整个 body 转给后端
         client_max_body_size 12M;
     }
+    # 站点地图 / RSS / robots.txt 由后端按数据库里的公开文章生成
+    location = /sitemap.xml {
+        proxy_pass http://${BACKEND_HOST}:${SERVER_PORT};
+    }
+    location = /rss.xml {
+        proxy_pass http://${BACKEND_HOST}:${SERVER_PORT};
+    }
+    location = /robots.txt {
+        proxy_pass http://${BACKEND_HOST}:${SERVER_PORT};
+    }
     # Gin 处理静态资源, Nginx 反向代理 Gin (本地文件上传才需要)
     location /public/uploaded {
         proxy_pass http://${BACKEND_HOST}:${SERVER_PORT}/public/uploaded;
+        # 上传文件名带时间戳, 内容不会原地变, 缓存 7 天减少回源
+        expires 7d;
     }
     location /admin/public/uploaded {
         proxy_pass http://${BACKEND_HOST}:${SERVER_PORT}/public/uploaded;
+        expires 7d;
     }
     ######### 反向代理 end ########
 
     ######### 静态资源 start ########
     location / {
         try_files $uri $uri/ /index.html;
+        # 入口 HTML 不能长缓存: 发版后 index.html 引用的资源名变了,
+        # 缓存住旧页面会让浏览器白屏到缓存过期。带哈希的 js/css 由下面的正则单独缓存
+        expires -1;
     }
     location /admin {
         try_files $uri $uri/ /admin/index.html;
+        expires -1;
     }
     location ~ .*\.(js|json|css)$ {
         gzip on;
@@ -40,6 +70,8 @@ server {
         gzip_comp_level 9;
         gzip_types text/css application/javascript application/json;
         root /usr/share/nginx/html;
+        # Vite 产物名带内容哈希; 少数不带哈希的(theme.js / loading.js) 缓存 7 天也能接受
+        expires 7d;
     }
     ######### 静态资源 end ########
 }

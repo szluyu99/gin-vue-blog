@@ -114,6 +114,17 @@ func UpdateUserPassword(db *gorm.DB, id int, password string) error {
 	return result.Error
 }
 
+// RevokeTokens 让该用户已经签发的所有 JWT 失效。
+//
+// JWT 本身无状态, 改密码 / 退出登录 / 强制下线都没法直接作废已经发出去的 token。
+// 这里把用户身上的 token_version +1, 中间件会拿 token 里的版本号和库里的比,
+// 对不上就拒绝。改密码时尤其重要: 以前改了密码, 泄露出去的 token 还能用满 24 小时。
+func RevokeTokens(db *gorm.DB, id int) error {
+	return db.Model(&UserAuth{}).
+		Where("id = ?", id).
+		UpdateColumn("token_version", gorm.Expr("token_version + 1")).Error
+}
+
 // 更新用户资料
 //
 // 只更新传进来的非空字段: 原来是 Select("nickname","avatar","intro","website").Updates(...),

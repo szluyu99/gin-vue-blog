@@ -11,6 +11,7 @@ import ULoading from '@/components/ui/ULoading.vue'
 import { useAppStore, useUserStore } from '@/store'
 
 import { convertImgUrl } from '@/utils'
+import { safeUrl, sanitizeHtml } from '@/utils/sanitize'
 import CommentField from './CommentField.vue'
 // 评论 / 回复 框
 import Paging from './Paging.vue'
@@ -237,9 +238,11 @@ const isLike = computed(() => id => userStore.commentLikeSet.includes(id))
       <!-- 评论数量 -->
       <p class="mb-4 mt-7 flex items-center text-xl font-bold">
         <span> {{ commentCount }} 评论 </span>
-        <span
+        <button
+          type="button"
           class="i-uiw:reload ml-4 cursor-pointer text-base"
           :class="listLoading ? 'animate-spin' : ''"
+          aria-label="刷新评论"
           @click="reloadComments"
         />
       </p>
@@ -254,16 +257,15 @@ const isLike = computed(() => id => userStore.commentLikeSet.includes(id))
         <div class="ml-3 flex flex-1 flex-col">
           <!-- 评论人名称: 根据是否有 website 显示不同效果 -->
           <div>
-            <span v-if="!comment.user?.info?.website" class="text-sm">
+            <span v-if="!safeUrl(comment.user?.info?.website)" class="text-sm">
               {{ comment.user?.info?.nickname }}
             </span>
-            <a v-else :href="comment.user?.info?.website" target="_blank" class="color-[#1abc9c] font-500 transition-300">
+            <a v-else :href="safeUrl(comment.user?.info?.website)" target="_blank" rel="noopener noreferrer" class="color-[#1abc9c] font-500 transition-300">
               {{ comment.user?.info?.nickname }}
             </a>
-            <!-- TODO: 博主标记 -->
-            <!-- <span v-if="comment.user_id === 10" class="ml-2 inline-block rounded-3 bg-#ffa51e px-6 py-1 text-xs color-#fff">
+            <span v-if="comment.is_blogger" class="ml-2 inline-block rounded-3 bg-#ffa51e px-2 py-0.5 text-xs color-#fff">
               博主
-            </span> -->
+            </span>
           </div>
           <!-- 楼层 + 时间 + 点赞 + 回复按钮 -->
           <div class="flex justify-between text-sm">
@@ -271,8 +273,11 @@ const isLike = computed(() => id => userStore.commentLikeSet.includes(id))
               <span> {{ commentCount - idx }}楼 </span>
               <span> {{ dayjs(comment.created_at).format('YYYY-MM-DD') }} </span>
               <button
-                class="i-mdi:thumb-up hover-bg-red"
+                type="button"
+                class="i-mdi:thumb-up cursor-pointer hover-bg-red"
                 :class="isLike(comment.id) ? 'bg-red' : ''"
+                :aria-label="isLike(comment.id) ? '取消点赞' : '点赞'"
+                :aria-pressed="isLike(comment.id) ? 'true' : 'false'"
                 @click="likeComment(comment)"
               />
               <span v-show="comment.like_count"> {{ comment.like_count }} </span>
@@ -282,7 +287,7 @@ const isLike = computed(() => id => userStore.commentLikeSet.includes(id))
             </button>
           </div>
           <!-- 评论内容 -->
-          <div class="my-1" v-html="comment.content" />
+          <div class="my-1" v-html="sanitizeHtml(comment.content)" />
           <!-- 评论回复 start -->
           <div
             v-for="reply of comment.reply_list" :id="`comment-${reply.id}`"
@@ -295,24 +300,26 @@ const isLike = computed(() => id => userStore.commentLikeSet.includes(id))
               <!-- 回复人名称 -->
               <div>
                 <!-- 根据是否有 website 显示不同效果 -->
-                <span v-if="!reply.user?.info?.website" class="text-sm">
+                <span v-if="!safeUrl(reply.user?.info?.website)" class="text-sm">
                   {{ reply.user?.info.nickname }}
                 </span>
-                <a v-else :href="reply.user?.info?.website" target="_blank" class="color-#1abc9c font-500 transition-300">
+                <a v-else :href="safeUrl(reply.user?.info?.website)" target="_blank" rel="noopener noreferrer" class="color-#1abc9c font-500 transition-300">
                   {{ reply.user?.info.nickname }}
                 </a>
-                <!-- TODO: 博主标记 -->
-                <!-- <span v-if="reply.user_id === 10" class="ml-6 inline-block rounded-3 bg-#ffa51e px-6 py-1 text-sm color-#fff">
+                <span v-if="reply.is_blogger" class="ml-2 inline-block rounded-3 bg-#ffa51e px-2 py-0.5 text-xs color-#fff">
                   博主
-                </span> -->
+                </span>
               </div>
               <!-- 时间 + 点赞 + 回复按钮 -->
               <div class="flex justify-between text-sm">
                 <div class="flex items-center gap-2 py-1 color-muted">
                   <span> {{ dayjs(reply.created_at).format('YYYY-MM-DD') }} </span>
                   <button
-                    class="i-mdi:thumb-up hover-bg-red"
+                    type="button"
+                    class="i-mdi:thumb-up cursor-pointer hover-bg-red"
                     :class="isLike(reply.id) ? 'bg-red' : ''"
+                    :aria-label="isLike(reply.id) ? '取消点赞' : '点赞'"
+                    :aria-pressed="isLike(reply.id) ? 'true' : 'false'"
                     @click="likeComment(reply)"
                   />
                   <span v-show="reply.like_count"> {{ reply.like_count }} </span>
@@ -326,14 +333,14 @@ const isLike = computed(() => id => userStore.commentLikeSet.includes(id))
                 <!-- "@名称" 是被回复者(reply_user), 不是回复者自己;
                      回复自己 / 直接回复顶级评论(reply_user_id 为空)时不显示 -->
                 <template v-if="reply.reply_user_id && reply.reply_user_id !== reply.user_id">
-                  <a v-if="reply.reply_user?.info?.website" :href="reply.reply_user?.info?.website" target="_blank" class="color-#1abc9c">
+                  <a v-if="safeUrl(reply.reply_user?.info?.website)" :href="safeUrl(reply.reply_user?.info?.website)" target="_blank" rel="noopener noreferrer" class="color-#1abc9c">
                     @{{ reply.reply_user?.info?.nickname }}
                   </a>
                   <span v-else>
                     @{{ reply.reply_user?.info?.nickname }}
                   </span>，
                 </template>
-                <span class="my-3" v-html="reply.content" />
+                <span class="my-3" v-html="sanitizeHtml(reply.content)" />
               </div>
             </div>
           </div>

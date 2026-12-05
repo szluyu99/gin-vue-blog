@@ -42,12 +42,13 @@ describe('登录页', () => {
     api.login.mockResolvedValue({ code: 0, data: { token: 'tk' } })
   })
 
-  it('不勾选记住我时不会保存账号密码', async () => {
+  it('不勾选记住我时不会保存账号', async () => {
     // 回归 A8: isRemember 是 useStorage 返回的 Ref, 少写 .value 会恒为真,
-    // 取消勾选也照样把账号密码写进 localStorage
-    setLocal('loginInfo', { username: 'old', password: 'old' })
+    // 取消勾选也照样写进 localStorage
+    setLocal('loginInfo', { username: 'old' })
     const wrapper = mountPage()
     wrapper.vm.isRemember = false
+    wrapper.vm.loginForm.password = '123456'
 
     await wrapper.vm.handleLogin()
     await vi.waitFor(() => expect(push).toHaveBeenCalled())
@@ -55,7 +56,7 @@ describe('登录页', () => {
     expect(getLocal('loginInfo')).toBeNull()
   })
 
-  it('勾选记住我时保存账号密码', async () => {
+  it('勾选记住我时只保存用户名, 不保存密码', async () => {
     const wrapper = mountPage()
     wrapper.vm.isRemember = true
     wrapper.vm.loginForm.username = 'admin'
@@ -64,7 +65,7 @@ describe('登录页', () => {
     await wrapper.vm.handleLogin()
     await vi.waitFor(() => expect(push).toHaveBeenCalled())
 
-    expect(getLocal('loginInfo')).toEqual({ username: 'admin', password: '123456' })
+    expect(getLocal('loginInfo')).toEqual({ username: 'admin' })
   })
 
   it('登录失败时 loading 会复位, 且不产生未捕获的 rejection', async () => {
@@ -96,11 +97,12 @@ describe('登录页', () => {
     expect(wrapper.vm.loginForm.password).toBe('')
   })
 
-  it('记住的账号仍会回填', async () => {
+  it('记住的账号仍会回填, 旧版本残留的密码会被清掉', async () => {
     setLocal('loginInfo', { username: 'admin', password: '123456' })
     const wrapper = mountPage()
 
     expect(wrapper.vm.loginForm.username).toBe('admin')
-    expect(wrapper.vm.loginForm.password).toBe('123456')
+    expect(wrapper.vm.loginForm.password).toBe('')
+    expect(getLocal('loginInfo')).toEqual({ username: 'admin' })
   })
 })

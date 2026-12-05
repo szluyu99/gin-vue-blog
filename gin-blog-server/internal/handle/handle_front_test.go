@@ -16,41 +16,70 @@ import (
 func TestFrontLikeArticle(t *testing.T) {
 	env := newTestEnv(t)
 	user := env.loginAs(7, "tester")
-	env.engine.GET("/front/article/like/:article_id", (&Front{}).LikeArticle)
+	env.engine.POST("/front/article/like/:article_id", (&Front{}).LikeArticle)
+
+	// 点赞前会校验文章存在且公开
+	for _, id := range []int{1, 2} {
+		assert.Nil(t, env.db.Create(&model.Article{
+			Model: model.Model{ID: id}, Title: "文章" + strconv.Itoa(id), Status: model.STATUS_PUBLIC,
+		}).Error)
+	}
 
 	likeSetKey := g.ARTICLE_USER_LIKE_SET + strconv.Itoa(user.ID)
 
 	// 第一次: 点赞
-	resp := env.do(t, http.MethodGet, "/front/article/like/1", nil)
+	resp := env.do(t, http.MethodPost, "/front/article/like/1", nil)
 	assert.Equal(t, g.SUCCESS, resp.Code)
 	assert.True(t, env.rdb.SIsMember(rctx, likeSetKey, 1).Val())
 	assert.Equal(t, "1", env.rdb.HGet(rctx, g.ARTICLE_LIKE_COUNT, "1").Val())
 
 	// 第二次: 取消点赞
-	resp = env.do(t, http.MethodGet, "/front/article/like/1", nil)
+	resp = env.do(t, http.MethodPost, "/front/article/like/1", nil)
 	assert.Equal(t, g.SUCCESS, resp.Code)
 	assert.False(t, env.rdb.SIsMember(rctx, likeSetKey, 1).Val())
 	assert.Equal(t, "0", env.rdb.HGet(rctx, g.ARTICLE_LIKE_COUNT, "1").Val())
 
 	// 不同文章互不影响
-	env.do(t, http.MethodGet, "/front/article/like/2", nil)
+	env.do(t, http.MethodPost, "/front/article/like/2", nil)
 	assert.Equal(t, "1", env.rdb.HGet(rctx, g.ARTICLE_LIKE_COUNT, "2").Val())
 	assert.Equal(t, "0", env.rdb.HGet(rctx, g.ARTICLE_LIKE_COUNT, "1").Val())
 
 	// 非法的文章 id
-	resp = env.do(t, http.MethodGet, "/front/article/like/abc", nil)
+	resp = env.do(t, http.MethodPost, "/front/article/like/abc", nil)
 	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+}
+
+// 不存在的文章 / 草稿不能被点赞: 以前拿任意 id 就能往 Redis 和备份表里写数据
+func TestFrontLikeOnlyPublicArticle(t *testing.T) {
+	env := newTestEnv(t)
+	env.loginAs(7, "tester")
+	env.engine.POST("/front/article/like/:article_id", (&Front{}).LikeArticle)
+
+	assert.Nil(t, env.db.Create(&model.Article{
+		Model: model.Model{ID: 5}, Title: "草稿", Status: model.STATUS_DRAFT,
+	}).Error)
+
+	for _, id := range []string{"999", "5"} {
+		resp := env.do(t, http.MethodPost, "/front/article/like/"+id, nil)
+		assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+	}
+	assert.Empty(t, env.rdb.HGetAll(rctx, g.ARTICLE_LIKE_COUNT).Val())
 }
 
 // 点赞评论: 与文章点赞是两套独立的 key
 func TestFrontLikeComment(t *testing.T) {
 	env := newTestEnv(t)
 	user := env.loginAs(7, "tester")
-	env.engine.GET("/front/comment/like/:comment_id", (&Front{}).LikeComment)
+	env.engine.POST("/front/comment/like/:comment_id", (&Front{}).LikeComment)
 
 	likeSetKey := g.COMMENT_USER_LIKE_SET + strconv.Itoa(user.ID)
 
-	resp := env.do(t, http.MethodGet, "/front/comment/like/3", nil)
+	// 评论要存在才允许点赞
+	assert.Nil(t, env.db.Create(&model.Comment{
+		Model: model.Model{ID: 3}, Content: "评论", Type: 1, TopicId: 1, UserId: user.ID,
+	}).Error)
+
+	resp := env.do(t, http.MethodPost, "/front/comment/like/3", nil)
 	assert.Equal(t, g.SUCCESS, resp.Code)
 	assert.True(t, env.rdb.SIsMember(rctx, likeSetKey, 3).Val())
 	assert.Equal(t, "1", env.rdb.HGet(rctx, g.COMMENT_LIKE_COUNT, "3").Val())
@@ -59,7 +88,7 @@ func TestFrontLikeComment(t *testing.T) {
 	assert.Empty(t, env.rdb.HGetAll(rctx, g.ARTICLE_LIKE_COUNT).Val())
 
 	// 取消点赞
-	env.do(t, http.MethodGet, "/front/comment/like/3", nil)
+	env.do(t, http.MethodPost, "/front/comment/like/3", nil)
 	assert.False(t, env.rdb.SIsMember(rctx, likeSetKey, 3).Val())
 	assert.Equal(t, "0", env.rdb.HGet(rctx, g.COMMENT_LIKE_COUNT, "3").Val())
 }
@@ -67,13 +96,17 @@ func TestFrontLikeComment(t *testing.T) {
 // 不同用户的点赞记录互相隔离
 func TestFrontLikeArticleMultiUser(t *testing.T) {
 	env := newTestEnv(t)
-	env.engine.GET("/front/article/like/:article_id", (&Front{}).LikeArticle)
+	env.engine.POST("/front/article/like/:article_id", (&Front{}).LikeArticle)
+
+	assert.Nil(t, env.db.Create(&model.Article{
+		Model: model.Model{ID: 9}, Title: "文章9", Status: model.STATUS_PUBLIC,
+	}).Error)
 
 	env.loginAs(1, "user1")
-	env.do(t, http.MethodGet, "/front/article/like/9", nil)
+	env.do(t, http.MethodPost, "/front/article/like/9", nil)
 
 	env.loginAs(2, "user2")
-	env.do(t, http.MethodGet, "/front/article/like/9", nil)
+	env.do(t, http.MethodPost, "/front/article/like/9", nil)
 
 	// 两个用户各自点赞, 计数为 2
 	assert.Equal(t, "2", env.rdb.HGet(rctx, g.ARTICLE_LIKE_COUNT, "9").Val())
@@ -81,7 +114,7 @@ func TestFrontLikeArticleMultiUser(t *testing.T) {
 	assert.True(t, env.rdb.SIsMember(rctx, g.ARTICLE_USER_LIKE_SET+"2", 9).Val())
 
 	// user2 取消, 只影响自己
-	env.do(t, http.MethodGet, "/front/article/like/9", nil)
+	env.do(t, http.MethodPost, "/front/article/like/9", nil)
 	assert.Equal(t, "1", env.rdb.HGet(rctx, g.ARTICLE_LIKE_COUNT, "9").Val())
 	assert.True(t, env.rdb.SIsMember(rctx, g.ARTICLE_USER_LIKE_SET+"1", 9).Val())
 	assert.False(t, env.rdb.SIsMember(rctx, g.ARTICLE_USER_LIKE_SET+"2", 9).Val())
@@ -91,13 +124,13 @@ func TestFrontLikeArticleMultiUser(t *testing.T) {
 // (JWTAuth 对资源表中不存在的接口会跳过鉴权, 因此 handler 必须自己兜住)
 func TestFrontLikeWithoutLogin(t *testing.T) {
 	env := newTestEnv(t) // 不调用 loginAs
-	env.engine.GET("/front/article/like/:article_id", (&Front{}).LikeArticle)
-	env.engine.GET("/front/comment/like/:comment_id", (&Front{}).LikeComment)
+	env.engine.POST("/front/article/like/:article_id", (&Front{}).LikeArticle)
+	env.engine.POST("/front/comment/like/:comment_id", (&Front{}).LikeComment)
 
-	resp := env.do(t, http.MethodGet, "/front/article/like/1", nil)
+	resp := env.do(t, http.MethodPost, "/front/article/like/1", nil)
 	assert.Equal(t, g.ErrTokenNotExist.Code(), resp.Code)
 
-	resp = env.do(t, http.MethodGet, "/front/comment/like/1", nil)
+	resp = env.do(t, http.MethodPost, "/front/comment/like/1", nil)
 	assert.Equal(t, g.ErrTokenNotExist.Code(), resp.Code)
 
 	// 未登录不应产生任何点赞数据

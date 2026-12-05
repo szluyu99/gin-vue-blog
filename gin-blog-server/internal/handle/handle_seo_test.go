@@ -1,0 +1,134 @@
+package handle
+
+import (
+	"gin-blog/internal/model"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+)
+
+func seoRequest(t *testing.T, env *testEnv, path string) *httptest.ResponseRecorder {
+	t.Helper()
+	w := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, path, nil)
+	env.engine.ServeHTTP(w, req)
+	return w
+}
+
+func seedSEOArticles(t *testing.T, env *testEnv) (pub, draft *model.Article) {
+	t.Helper()
+	pub = &model.Article{
+		Title:  `标题 <script>alert(1)</script>`,
+		Desc:   `简介 & "引号"`,
+		Status: model.STATUS_PUBLIC,
+	}
+	draft = &model.Article{Title: "草稿", Status: model.STATUS_DRAFT}
+	assert.Nil(t, env.db.Create(pub).Error)
+	assert.Nil(t, env.db.Create(draft).Error)
+	env.db.Create(&model.Config{Key: "website_name", Value: "我的博客"})
+	env.db.Create(&model.Config{Key: "website_intro", Value: "记录 <思考>"})
+	return pub, draft
+}
+
+// 站点地图只包含公开文章, 标题里的 HTML 要被转义
+func TestSEOSitemap(t *testing.T) {
+	t.Setenv("SITE_URL", "https://blog.example.com/")
+	env := newTestEnv(t)
+	env.engine.GET("/sitemap.xml", (&SEO{}).Sitemap)
+	pub, _ := seedSEOArticles(t, env)
+
+	w := seoRequest(t, env, "/sitemap.xml")
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Contains(t, w.Header().Get("Content-Type"), "xml")
+
+	body := w.Body.String()
+	assert.Contains(t, body, "<loc>https://blog.example.com/article/")
+	assert.Contains(t, body, "https://blog.example.com/archives")
+	assert.NotContains(t, body, "草稿")
+	// 站点地图只有 loc/lastmod, 不输出标题
+	assert.NotContains(t, body, "<script>")
+	assert.Contains(t, body, pub.UpdatedAt.Format("2006-01-02"))
+}
+
+// RSS: 公开文章进 item, 草稿不进; 配置里的站点名与简介要转义
+func TestSEORSS(t *testing.T) {
+	t.Setenv("SITE_URL", "https://blog.example.com")
+	env := newTestEnv(t)
+	env.engine.GET("/rss.xml", (&SEO{}).RSS)
+	seedSEOArticles(t, env)
+	// 没填摘要时回退到标题, 避免阅读器里出现空白卡片
+	assert.Nil(t, env.db.Create(&model.Article{Title: "没有摘要的文章", Status: model.STATUS_PUBLIC}).Error)
+
+	w := seoRequest(t, env, "/rss.xml")
+	assert.Equal(t, http.StatusOK, w.Code)
+	body := w.Body.String()
+
+	assert.Contains(t, body, "<rss version=\"2.0\" xmlns:content=\"http://purl.org/rss/1.0/modules/content/\">")
+	assert.Contains(t, body, "<title>我的博客</title>")
+	assert.Contains(t, body, "记录 &lt;思考&gt;")
+	assert.Contains(t, body, "<link>https://blog.example.com/article/")
+	assert.Contains(t, body, "<description>没有摘要的文章</description>")
+	assert.NotContains(t, body, "草稿")
+	assert.NotContains(t, body, "<script>")
+}
+
+// RSS 输出正文: 站内相对地址要补全成站点地址, ]]> 要拆开 CDATA
+func TestSEORSSContent(t *testing.T) {
+	t.Setenv("SITE_URL", "https://blog.example.com")
+	env := newTestEnv(t)
+	env.engine.GET("/rss.xml", (&SEO{}).RSS)
+	assert.Nil(t, env.db.Create(&model.Article{
+		Title:   "全文文章",
+		Content: `<p>正文</p><img src="/image/a.png"><a href="/article/2">站内</a><a href="//cdn.example.com/x">CDN</a><p>结束]]> 后面</p>`,
+		Status:  model.STATUS_PUBLIC,
+	}).Error)
+
+	body := seoRequest(t, env, "/rss.xml").Body.String()
+	assert.Contains(t, body, "<content:encoded><![CDATA[<p>正文</p>")
+	assert.Contains(t, body, `src="https://blog.example.com/image/a.png"`)
+	assert.Contains(t, body, `href="https://blog.example.com/article/2"`)
+	assert.Contains(t, body, `href="//cdn.example.com/x"`)
+	// 原文里的 ]]> 不能直接出现在 CDATA 里, 要拆成两段
+	assert.Contains(t, body, "]]]]><![CDATA[>")
+	assert.NotContains(t, body, "<p>结束]]></content:encoded>")
+}
+
+// robots.txt: 禁止后台与接口, 声明 sitemap
+func TestSEORobots(t *testing.T) {
+	t.Setenv("SITE_URL", "https://blog.example.com")
+	env := newTestEnv(t)
+	env.engine.GET("/robots.txt", (&SEO{}).Robots)
+
+	w := seoRequest(t, env, "/robots.txt")
+	assert.Equal(t, http.StatusOK, w.Code)
+	body := w.Body.String()
+	assert.Contains(t, body, "Disallow: /admin")
+	assert.Contains(t, body, "Disallow: /api")
+	assert.Contains(t, body, "Sitemap: https://blog.example.com/sitemap.xml")
+}
+
+// 没有配置 SITE_URL 时按请求的 Host 拼, 反向代理传来的协议优先
+func TestSEOSiteBaseURLFromRequest(t *testing.T) {
+	env := newTestEnv(t)
+	env.engine.GET("/robots.txt", (&SEO{}).Robots)
+
+	req := httptest.NewRequest(http.MethodGet, "http://internal:8765/robots.txt", nil)
+	req.Host = "blog.example.com"
+	req.Header.Set("X-Forwarded-Proto", "https")
+	w := httptest.NewRecorder()
+	env.engine.ServeHTTP(w, req)
+
+	assert.Contains(t, w.Body.String(), "Sitemap: https://blog.example.com/sitemap.xml")
+}
+
+// 草稿文章 ID 不会出现在站点地图里
+func TestSEOSitemapExcludesDraft(t *testing.T) {
+	env := newTestEnv(t)
+	env.engine.GET("/sitemap.xml", (&SEO{}).Sitemap)
+	_, draft := seedSEOArticles(t, env)
+
+	body := seoRequest(t, env, "/sitemap.xml").Body.String()
+	assert.NotContains(t, body, "/article/"+itoa(draft.ID))
+}

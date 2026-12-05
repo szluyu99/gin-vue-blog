@@ -126,4 +126,29 @@ describe('useAppStore', () => {
     expect(store.theme).toBe('light')
     expect(document.documentElement.classList.contains('dark')).toBe(false)
   })
+
+  it('阅读字号默认中, 循环切换并持久化', () => {
+    const store = useAppStore()
+    store.initFontSize()
+
+    expect(store.fontSize).toBe('m')
+    expect(document.documentElement.dataset.fontSize).toBe('m')
+
+    expect(store.cycleFontSize()).toBe('l')
+    expect(localStorage.getItem('blog-font-size')).toBe('l')
+
+    expect(store.cycleFontSize()).toBe('s')
+    expect(store.cycleFontSize()).toBe('m')
+  })
+
+  it('存过的字号优先, 非法值回落到中', () => {
+    localStorage.setItem('blog-font-size', 'l')
+
+    const store = useAppStore()
+    store.initFontSize()
+    expect(store.fontSize).toBe('l')
+
+    store.setFontSize('huge')
+    expect(store.fontSize).toBe('m')
+  })
 })
