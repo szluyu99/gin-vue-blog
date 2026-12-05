@@ -310,13 +310,18 @@ func UpdateArticleSoftDelete(db *gorm.DB, ids []int, isDelete bool) (int64, erro
 // 新增/编辑文章, 同时根据 分类名称, 标签名称 维护关联表
 func SaveOrUpdateArticle(db *gorm.DB, article *Article, categoryName string, tagNames []string) error {
 	return db.Transaction(func(tx *gorm.DB) error {
-		// 分类不存在则创建
-		category := Category{Name: categoryName}
-		result := tx.Model(&Category{}).Where("name", categoryName).FirstOrCreate(&category)
-		if result.Error != nil {
-			return result.Error
+		// 分类不存在则创建; 保存草稿时允许不选分类, 不能凭空建一个空名字的分类
+		var result *gorm.DB
+		if categoryName != "" {
+			category := Category{Name: categoryName}
+			result = tx.Model(&Category{}).Where("name", categoryName).FirstOrCreate(&category)
+			if result.Error != nil {
+				return result.Error
+			}
+			article.CategoryId = category.ID
+		} else if article.ID == 0 {
+			article.CategoryId = 0
 		}
-		article.CategoryId = category.ID
 
 		// 先 添加/更新 文章, 获取到其 ID
 		if article.ID == 0 {
