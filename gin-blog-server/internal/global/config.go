@@ -1,6 +1,8 @@
 package g
 
 import (
+	crand "crypto/rand"
+	"encoding/hex"
 	"fmt"
 	"log"
 
@@ -154,15 +156,18 @@ func ReadConfig(path string) *Config {
 // 校验签名密钥: 以前完全不校验, 空值直接跑起来(任何人都能自签 token),
 // 示例值又原样躺在仓库里, 部署的人往往不知道要改
 //
-// release 模式下空值或示例值直接 panic; debug 模式只告警, 不打断本地开发
+// release 模式下空值或示例值直接 panic;
+// debug 模式不打断本地开发, 但会把示例/空密钥换成本次启动随机生成的,
+// 避免用仓库里公开的密钥就能伪造 admin 的 token (重启后登录态失效)
 func CheckSecrets(conf *Config) {
 	release := conf.Server.Mode == "release"
 
 	for _, item := range []struct {
 		name, value, sample, env string
+		ptr                      *string
 	}{
-		{"JWT.Secret", conf.JWT.Secret, sampleJWTSecret, "JWT_SECRET"},
-		{"Session.Salt", conf.Session.Salt, sampleSessionSalt, "SESSION_SALT"},
+		{"JWT.Secret", conf.JWT.Secret, sampleJWTSecret, "JWT_SECRET", &conf.JWT.Secret},
+		{"Session.Salt", conf.Session.Salt, sampleSessionSalt, "SESSION_SALT", &conf.Session.Salt},
 	} {
 		var reason string
 		switch {
@@ -174,12 +179,22 @@ func CheckSecrets(conf *Config) {
 			continue
 		}
 
-		msg := fmt.Sprintf("%s %s, 请在配置文件中修改, 或用环境变量 %s 注入", item.name, reason, item.env)
 		if release {
-			panic(msg)
+			panic(fmt.Sprintf("%s %s, 请在配置文件中修改, 或用环境变量 %s 注入", item.name, reason, item.env))
 		}
-		log.Println("[警告] " + msg)
+
+		*item.ptr = randomSecret()
+		log.Printf("[警告] %s %s, debug 模式本次启动已改用随机密钥(重启后登录态失效), 正式部署请用环境变量 %s 注入", item.name, reason, item.env)
 	}
+}
+
+// 32 字节随机数的十六进制串, 用于 debug 模式下替换仓库里的示例密钥
+func randomSecret() string {
+	buf := make([]byte, 32)
+	if _, err := crand.Read(buf); err != nil {
+		panic("生成随机密钥失败: " + err.Error())
+	}
+	return hex.EncodeToString(buf)
 }
 
 /*
