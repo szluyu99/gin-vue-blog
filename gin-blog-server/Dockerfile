@@ -1,4 +1,8 @@
-FROM golang:1.26-alpine AS builder
+# 多架构构建时在构建机架构上编译, 把 GOOS/GOARCH 指到目标平台,
+# 避免在 QEMU 里跑整个 Go 编译; 两个二进制都是纯 Go (sqlite 用 modernc)。
+FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS builder
+ARG TARGETOS=linux
+ARG TARGETARCH=amd64
 WORKDIR /gvb
 
 COPY go.mod go.mod
@@ -7,9 +11,9 @@ RUN go env -w GO111MODULE=on \
     && go env -w GOPROXY=https://goproxy.cn,direct \
     && go mod download
 COPY . .
-RUN cd cmd && go build -o server .
+RUN cd cmd && CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -o server .
 # 权限数据(资源/菜单/角色)以代码为准, 由 generate-data 初始化, 见 docker-entrypoint.sh
-RUN cd cmd/generate-data && go build -o /gvb/cmd/generate-data-bin .
+RUN cd cmd/generate-data && CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -o /gvb/cmd/generate-data-bin .
 
 FROM alpine:3.25
 ENV WORK_PATH /gvb
