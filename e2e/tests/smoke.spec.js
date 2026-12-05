@@ -67,14 +67,16 @@ test.describe('移动端', () => {
     const csp = watchCsp(page)
     await page.goto('/')
 
-    const menuButton = page.locator('button:has([class*="i-ic:sharp-menu"])')
+    const menuButton = page.getByRole('button', { name: '打开菜单' })
     await expect(menuButton).toBeVisible()
+    await expect(menuButton).toHaveAttribute('aria-expanded', 'false')
 
     const box = await menuButton.boundingBox()
     expect(box.width).toBeGreaterThan(0)
     expect(box.height).toBeGreaterThan(0)
 
     await menuButton.click()
+    await expect(menuButton).toHaveAttribute('aria-expanded', 'true')
     // 侧边栏里的归档入口可见, 说明抽屉确实打开了
     await expect(page.locator('a[href="/archives"]:visible').first()).toBeVisible()
     expect(csp, csp.join('\n')).toEqual([])

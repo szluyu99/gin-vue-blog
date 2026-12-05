@@ -35,6 +35,8 @@
 
 - 草稿会出现在推荐列表与「上一篇」；留言头像取错字段
 - 后台列表里被转义的中文文本；详情页 `next()` 废弃用法
+- 入口 HTML 被长缓存，发版后浏览器还在加载旧页面；现在入口 no-cache，带哈希资源仍缓存 7 天
+- 弹窗点外部关不掉（遮罩上的 `click.self` 被中间层挡住），抽屉关闭后仍能被 Tab 到
 - SQLite 绝对路径 DSN 丢失 WAL / busy_timeout；后台请求失败时提示不明确
 - nginx `X-Forwarded-Proto` 误写成 `$remote_addr`
 - CI 的 Docker 冒烟在新版 Docker 上取不到默认 bridge 的 IP（改用自定义网络）
