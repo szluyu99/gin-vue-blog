@@ -860,7 +860,7 @@
             }
         },
         "/front/article/like/{article_id}": {
-            "get": {
+            "post": {
                 "security": [
                     {
                         "ApiKeyAuth": []
@@ -1056,7 +1056,7 @@
             }
         },
         "/front/comment/like/{comment_id}": {
-            "get": {
+            "post": {
                 "security": [
                     {
                         "ApiKeyAuth": []
@@ -1962,7 +1962,7 @@
             }
         },
         "/logout": {
-            "get": {
+            "post": {
                 "description": "清除 session 与 Redis 中的在线状态",
                 "produces": [
                     "application/json"

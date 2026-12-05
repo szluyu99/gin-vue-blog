@@ -3,8 +3,8 @@ import { baseRequest, request } from '@/utils/http'
 export default {
   login: (data = {}) => baseRequest.post('/login', data),
   register: (data = {}) => baseRequest.post('/register', data),
-  // 带上 token: 后端退出登录时会把 token 版本 +1, 让泄露出去的 token 也失效
-  logout: () => baseRequest.get('/logout', { needToken: true }),
+  // 带上凭据: 后端退出登录时会把 token 版本 +1, 让泄露出去的 token 也失效
+  logout: () => baseRequest.post('/logout', undefined, { needToken: true }),
   /** 发送验证码 */
   sendCode: params => baseRequest.get('/code', { params }),
   /** 上报访客信息: 统计访问量与访客地域, 匿名接口 */
@@ -52,9 +52,9 @@ export default {
   /** 评论 */
   saveComment: data => request.post('/comment', data, { needToken: true }),
   /** 点赞评论 */
-  saveLikeComment: id => request.get(`/comment/like/${id}`, { needToken: true }),
+  saveLikeComment: id => request.post(`/comment/like/${id}`, undefined, { needToken: true }),
   /** 点赞文章 */
-  saveLikeArticle: id => request.get(`/article/like/${id}`, { needToken: true }),
+  saveLikeArticle: id => request.post(`/article/like/${id}`, undefined, { needToken: true }),
   /** 站内通知列表 */
   getNotifications: (params = {}) => request.get('/notification/list', { params, needToken: true }),
   /** 未读通知数 */

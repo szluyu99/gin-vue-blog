@@ -5,7 +5,7 @@ export default {
   report: () => request.post('/report'), // 上报用户信息
   getHomeInfo: () => request.get('/home'), // 获取首页信息
   login: ({ username, password }) => request.post('/login', { username, password }, { noNeedToken: true }),
-  logout: () => request.get('/logout'),
+  logout: () => request.post('/logout'),
 
   // 文章相关接口
   getArticles: (params = {}) => request.get('/article/list', { params }),

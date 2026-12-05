@@ -2687,7 +2687,7 @@ paths:
       tags:
       - Front
   /front/article/like/{article_id}:
-    get:
+    post:
       description: 点赞/取消点赞文章, 需要登录
       parameters:
       - description: 文章 ID
@@ -2793,7 +2793,7 @@ paths:
       tags:
       - Front
   /front/comment/like/{comment_id}:
-    get:
+    post:
       description: 点赞/取消点赞评论, 需要登录
       parameters:
       - description: 评论 ID
@@ -3364,7 +3364,7 @@ paths:
       tags:
       - LoginLog
   /logout:
-    get:
+    post:
       description: 清除 session 与 Redis 中的在线状态
       produces:
       - application/json

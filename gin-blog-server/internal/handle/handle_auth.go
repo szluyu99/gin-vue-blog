@@ -239,7 +239,7 @@ func (*UserAuth) Login(c *gin.Context) {
 // @Tags UserAuth
 // @Produce json
 // @Success 0 {object} Response[any]
-// @Router /logout [get]
+// @Router /logout [post]
 func (*UserAuth) Logout(c *gin.Context) {
 	// 先取当前用户再清 context, 否则拿不到 user_auth_id, 没法撤销 token
 	auth, _ := CurrentUserAuth(c)

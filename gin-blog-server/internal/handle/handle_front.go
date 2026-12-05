@@ -428,7 +428,7 @@ func (*Front) GetReplyListByCommentId(c *gin.Context) {
 // @Param comment_id path int true "评论 ID"
 // @Success 0 {object} Response[any]
 // @Security ApiKeyAuth
-// @Router /front/comment/like/{comment_id} [get]
+// @Router /front/comment/like/{comment_id} [post]
 func (*Front) LikeComment(c *gin.Context) {
 	id, err := strconv.Atoi(c.Param("comment_id"))
 	if err != nil {
@@ -636,7 +636,7 @@ func (*Front) GetArchiveList(c *gin.Context) {
 // @Param article_id path int true "文章 ID"
 // @Success 0 {object} Response[any]
 // @Security ApiKeyAuth
-// @Router /front/article/like/{article_id} [get]
+// @Router /front/article/like/{article_id} [post]
 func (*Front) LikeArticle(c *gin.Context) {
 	auth, ok := MustCurrentUserAuth(c)
 	if !ok {

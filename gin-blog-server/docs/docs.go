@@ -867,7 +867,7 @@ const docTemplate = `{
             }
         },
         "/front/article/like/{article_id}": {
-            "get": {
+            "post": {
                 "security": [
                     {
                         "ApiKeyAuth": []
@@ -1063,7 +1063,7 @@ const docTemplate = `{
             }
         },
         "/front/comment/like/{comment_id}": {
-            "get": {
+            "post": {
                 "security": [
                     {
                         "ApiKeyAuth": []
@@ -1969,7 +1969,7 @@ const docTemplate = `{
             }
         },
         "/logout": {
-            "get": {
+            "post": {
                 "description": "清除 session 与 Redis 中的在线状态",
                 "produces": [
                     "application/json"

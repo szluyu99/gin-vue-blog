@@ -68,9 +68,10 @@ func registerBaseHandler(r *gin.Engine) {
 	// 频率限制: 登录 20 次/分钟, 注册 5 次/10 分钟(按 IP)
 	base.POST("/login", middleware.RateLimit("login", 20, time.Minute), userAuthAPI.Login)            // 登录
 	base.POST("/register", middleware.RateLimit("register", 5, 10*time.Minute), userAuthAPI.Register) // 注册
-	base.GET("/logout", middleware.JWTAuth(false), userAuthAPI.Logout)                                // 退出登录
-	base.POST("/report", blogInfoAPI.Report)                                                          // 上报信息
-	base.GET("/config", blogInfoAPI.GetConfigMap)                                                     // 获取配置
+	// 退出会改状态(撤销 token / 清 cookie), 用 POST, 避免被跨站链接顺带登出
+	base.POST("/logout", middleware.JWTAuth(false), userAuthAPI.Logout) // 退出登录
+	base.POST("/report", blogInfoAPI.Report)                            // 上报信息
+	base.GET("/config", blogInfoAPI.GetConfigMap)                       // 获取配置
 	base.GET("/email/verify", userAuthAPI.VerifyCode)
 	base.GET("/healthz", healthz) // 健康检查: 容器 HEALTHCHECK / 编排系统用, 只 ping 数据库
 }
@@ -300,10 +301,11 @@ func registerBlogHandler(r *gin.Engine) {
 		base.GET("/user/info", userAPI.GetInfo)                                                     // 根据 Token 获取用户信息
 		base.PUT("/user/info", userAPI.UpdateCurrent)                                               // 根据 Token 更新当前用户信息
 
-		base.POST("/message", middleware.RateLimit("message", 10, time.Minute), frontAPI.SaveMessage)              // 前台新增留言
-		base.POST("/comment", middleware.RateLimit("comment", 10, time.Minute), frontAPI.SaveComment)              // 前台新增评论
-		base.GET("/comment/like/:comment_id", middleware.RateLimit("like", 60, time.Minute), frontAPI.LikeComment) // 前台点赞评论
-		base.GET("/article/like/:article_id", middleware.RateLimit("like", 60, time.Minute), frontAPI.LikeArticle) // 前台点赞文章
+		base.POST("/message", middleware.RateLimit("message", 10, time.Minute), frontAPI.SaveMessage) // 前台新增留言
+		base.POST("/comment", middleware.RateLimit("comment", 10, time.Minute), frontAPI.SaveComment) // 前台新增评论
+		// 点赞会改状态, 用 POST; GET 在浏览器里能被跨站图片/链接触发
+		base.POST("/comment/like/:comment_id", middleware.RateLimit("like", 60, time.Minute), frontAPI.LikeComment) // 前台点赞评论
+		base.POST("/article/like/:article_id", middleware.RateLimit("like", 60, time.Minute), frontAPI.LikeArticle) // 前台点赞文章
 
 		// 站内通知: 只能看/改自己的, handler 里从 token 取 user_id, 不接受前端传
 		notification := base.Group("/notification")

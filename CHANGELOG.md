@@ -18,6 +18,7 @@
 - nginx 启用严格 `script-src 'self'` 的 CSP（主题脚本外置），补齐基础安全响应头
 - 登录态只放 HttpOnly + SameSite=Lax cookie，前端不再把 token 写进 localStorage；
   后台「记住我」只保存用户名，不留明文密码
+- 点赞与退出登录从 GET 改为 POST，状态变更不再能被跨站链接/图片顺带触发
 - 数据库端口只绑本机，部署密码随机生成且不进仓库
 
 ### 新增
