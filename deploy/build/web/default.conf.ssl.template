@@ -70,9 +70,13 @@ server {
     ######### 静态资源 start ########
     location / {
         try_files $uri $uri/ /index.html;
+        # 入口 HTML 不能长缓存: 发版后 index.html 引用的资源名变了,
+        # 缓存住旧页面会让浏览器白屏到缓存过期。带哈希的 js/css 由下面的正则单独缓存
+        expires -1;
     }
     location /admin {
         try_files $uri $uri/ /admin/index.html;
+        expires -1;
     }
     location ~ .*\.(js|json|css)$ {
         gzip on;

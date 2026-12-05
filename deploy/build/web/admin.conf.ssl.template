@@ -38,6 +38,8 @@ server {
     }
     location /admin {
         try_files $uri $uri/ /admin/index.html;
+        # 入口 HTML 不长缓存, 发版后立刻生效; 带哈希的资源走下面的正则
+        expires -1;
     }
     location /resource/ {
         try_files $uri =404;

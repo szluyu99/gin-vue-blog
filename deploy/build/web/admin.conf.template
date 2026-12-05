@@ -35,6 +35,8 @@ server {
     # 后台构建产物在 /admin 下
     location /admin {
         try_files $uri $uri/ /admin/index.html;
+        # 入口 HTML 不长缓存, 发版后立刻生效; 带哈希的资源走下面的正则
+        expires -1;
     }
     # 后台 index.html 引用的静态目录在站点根路径
     location /resource/ {
