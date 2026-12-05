@@ -10,6 +10,8 @@ server {
     add_header X-Frame-Options SAMEORIGIN always;
     add_header Referrer-Policy strict-origin-when-cross-origin always;
     add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+    # 后台页面和静态资源都不该被搜索引擎收录
+    add_header X-Robots-Tag "noindex, nofollow" always;
     # 后台用不到 jsdelivr(MathJax) 和 hitokoto, 比前台更严; iconify 图标仍要在线取
     add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://api.iconify.design; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'" always;
 
@@ -45,6 +47,11 @@ server {
     }
     location = /favicon.svg {
         try_files /favicon.svg =404;
+    }
+    # 万一后台域名被抓到, 也不要让搜索引擎收录(页面本身也有 noindex)
+    location = /robots.txt {
+        default_type text/plain;
+        return 200 "User-agent: *\nDisallow: /\n";
     }
     # 构建产物名带内容哈希, 可以放心长缓存
     location ~ ^/admin/assets/.*\.(js|json|css|svg|png|jpg|jpeg|webp|ico|woff2?)$ {
