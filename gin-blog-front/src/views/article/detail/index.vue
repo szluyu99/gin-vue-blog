@@ -6,18 +6,19 @@ import go from 'highlight.js/lib/languages/go'
 import javascript from 'highlight.js/lib/languages/javascript'
 import json from 'highlight.js/lib/languages/json'
 import { marked } from 'marked'
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import api from '@/api'
 
 import Comment from '@/components/comment/Comment.vue'
 import AppFooter from '@/components/layout/AppFooter.vue'
 import UDrawer from '@/components/ui/UDrawer.vue'
+import { useAppStore } from '@/store'
 import { convertImgUrl } from '@/utils'
 import { lazyLoadImages } from '@/utils/article-content'
 import { addCopyButtons } from '@/utils/code-block'
 import { typesetMath } from '@/utils/mathjax'
-import { setPageMeta } from '@/utils/meta'
+import { absoluteUrl, setPageMeta } from '@/utils/meta'
 import { sanitizeHtml } from '@/utils/sanitize'
 import BannerInfo from './components/BannerInfo.vue'
 import Catalogue from './components/Catalogue.vue'
@@ -37,6 +38,7 @@ hljs.registerLanguage('json', json)
 hljs.registerLanguage('javascript', javascript)
 
 const route = useRoute()
+const appStore = useAppStore()
 
 const data = ref({
   id: 0,
@@ -56,11 +58,64 @@ const data = ref({
   recommend_articles: [],
 })
 
+// JSON-LD: 让搜索引擎把详情页识别成文章, 带上作者、发布时间、封面
+function articleStructuredData(article) {
+  const site = appStore.blogConfig ?? {}
+  const siteName = site.website_name || import.meta.env.VITE_APP_TITLE
+  const avatar = absoluteUrl(convertImgUrl(site.website_avatar || ''))
+  const tags = (article.tags ?? []).map(tag => tag.name).filter(Boolean)
+  const url = window.location.origin + window.location.pathname
+  const cover = absoluteUrl(article.img)
+
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'BlogPosting',
+    'headline': article.title,
+    'description': article.desc || '',
+    'image': cover ? [cover] : undefined,
+    'datePublished': article.created_at,
+    'dateModified': article.updated_at || article.created_at,
+    'author': { '@type': 'Person', 'name': site.website_author || siteName },
+    'publisher': {
+      '@type': 'Organization',
+      'name': siteName,
+      'logo': avatar ? { '@type': 'ImageObject', 'url': avatar } : undefined,
+    },
+    'mainEntityOfPage': { '@type': 'WebPage', '@id': url },
+    'url': url,
+    'keywords': tags.length ? tags : undefined,
+    'articleSection': article.category?.name,
+    'inLanguage': 'zh-CN',
+  }
+}
+
+// 分享元信息和结构化数据一起更新, 站点配置晚到时就靠 watch 再补一次
+function applyArticleMeta() {
+  const article = data.value
+  if (!article.title) {
+    return
+  }
+  setPageMeta({
+    title: `${article.title} - ${import.meta.env.VITE_APP_TITLE}`,
+    description: article.desc || '',
+    image: article.img || '',
+    type: 'article',
+    // 标签名做关键词, 比分类更能描述文章内容
+    keywords: (article.tags ?? []).map(tag => tag.name).filter(Boolean).join(','),
+    publishedTime: article.created_at,
+    modifiedTime: article.updated_at,
+    structuredData: articleStructuredData(article),
+  })
+}
+
 // 文章内容
 const previewRef = ref(null)
 const loading = ref(true)
 // 窄屏没有侧边栏, 目录放进抽屉里
 const tocOpen = ref(false)
+
+// 站点配置(作者、头像)是异步加载的, 比文章晚回来时补一次结构化数据
+watch(() => appStore.blogConfig, applyArticleMeta, { deep: true })
 
 onMounted(async () => {
   try {
@@ -83,17 +138,8 @@ onMounted(async () => {
       // 解析结果必须消毒: markdown 里可以直接写 HTML, marked 不做任何过滤
       content: sanitizeHtml(await marked.parse(resp.data.content ?? '', { async: true })),
     }
-    // 分享到微信/Twitter 和搜索结果里的摘要、封面: 纯前端只能运行时写 meta
-    setPageMeta({
-      title: resp.data.title ? `${resp.data.title} - ${import.meta.env.VITE_APP_TITLE}` : undefined,
-      description: resp.data.desc || '',
-      image: resp.data.img || '',
-      type: 'article',
-      // 标签名做关键词, 比分类更能描述文章内容
-      keywords: (resp.data.tags ?? []).map(tag => tag.name).filter(Boolean).join(','),
-      publishedTime: resp.data.created_at,
-      modifiedTime: resp.data.updated_at,
-    })
+    // 分享到微信/Twitter 和搜索引擎的结果: 纯前端只能运行时写 meta
+    applyArticleMeta()
     await nextTick()
     // highlight.js 代码高亮
     document.querySelectorAll('pre code').forEach(el => hljs.highlightElement(el))

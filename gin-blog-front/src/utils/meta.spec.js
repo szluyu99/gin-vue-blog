@@ -55,4 +55,27 @@ describe('setPageMeta', () => {
     expect(metaContent('property', 'article:published_time')).toBeUndefined()
     expect(metaContent('name', 'twitter:card')).toBe('summary')
   })
+
+  // 结构化数据里有文章标题, 标题里出现 </script> 不能把脚本块提前结束
+  it('写入 JSON-LD 并转义尖括号', () => {
+    setPageMeta({
+      title: '文章',
+      structuredData: { '@type': 'BlogPosting', 'headline': '</script><script>alert(1)</script>' },
+    })
+
+    const el = document.getElementById('gvb-structured-data')
+    expect(el.getAttribute('type')).toBe('application/ld+json')
+    expect(el.textContent).not.toContain('</script>')
+    expect(JSON.parse(el.textContent)).toEqual({
+      '@type': 'BlogPosting',
+      'headline': '</script><script>alert(1)</script>',
+    })
+  })
+
+  it('切页时移除上一篇的结构化数据', () => {
+    setPageMeta({ title: '文章', structuredData: { '@type': 'BlogPosting' } })
+    setPageMeta({ title: '首页' })
+
+    expect(document.getElementById('gvb-structured-data')).toBeNull()
+  })
 })

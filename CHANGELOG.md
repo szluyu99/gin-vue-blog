@@ -24,6 +24,7 @@
 - 镜像改为多架构发布（`linux/amd64` + `linux/arm64`）：Go 与前端在构建机架构上编译，只有最终镜像层走 QEMU；PR 也会跑一遍多架构构建，pull 冒烟会检查 manifest 里包含 arm64
 - 部署支持叠加 Caddy 自动 HTTPS（`./bootstrap.sh caddy`，可与 `lite` / `pull` 组合）：Caddy 占 80/443 自动申请续期证书，nginx 退到本机回环端口；本地测试可切 `Caddyfile.internal` 用内部 CA
 - 文章导入支持 WordPress 导出的 WXR `.xml`（1.1 / 1.2）：批量导入文章、分类和标签，按原文链接去重，全部先落成草稿；后台导入按钮同时接受 `.md` / `.markdown` / `.xml`
+- 文章详情页输出 `BlogPosting` JSON-LD 结构化数据（标题、摘要、封面、作者、发布时间、分类、标签），搜索引擎能把页面识别成文章；切页或返回列表时自动移除
 
 ### 修复
 
