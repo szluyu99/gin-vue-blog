@@ -218,6 +218,18 @@ describe('前台评论列表', () => {
     expect(badges).toHaveLength(2)
   })
 
+  // 图标按钮没有文字, 读屏和键盘用户需要可读名称与按下状态
+  it('刷新和点赞按钮有无障碍名称', async () => {
+    const root = makeComment(1)
+    root.like_count = 2
+    const wrapper = await mountComment([root])
+
+    expect(wrapper.find('button[aria-label="刷新评论"]').exists()).toBe(true)
+    const like = wrapper.find('button[aria-label="点赞"]')
+    expect(like.exists()).toBe(true)
+    expect(like.attributes('aria-pressed')).toBe('false')
+  })
+
   // 站内通知点进来: 目标评论可能在第二页往后, 要自动翻到它
   it('带 ?comment= 时翻页找到那条回复, 滚过去并高亮', async () => {
     route.query = { comment: '22' }

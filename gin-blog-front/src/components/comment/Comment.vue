@@ -238,9 +238,11 @@ const isLike = computed(() => id => userStore.commentLikeSet.includes(id))
       <!-- 评论数量 -->
       <p class="mb-4 mt-7 flex items-center text-xl font-bold">
         <span> {{ commentCount }} 评论 </span>
-        <span
+        <button
+          type="button"
           class="i-uiw:reload ml-4 cursor-pointer text-base"
           :class="listLoading ? 'animate-spin' : ''"
+          aria-label="刷新评论"
           @click="reloadComments"
         />
       </p>
@@ -271,8 +273,11 @@ const isLike = computed(() => id => userStore.commentLikeSet.includes(id))
               <span> {{ commentCount - idx }}楼 </span>
               <span> {{ dayjs(comment.created_at).format('YYYY-MM-DD') }} </span>
               <button
-                class="i-mdi:thumb-up hover-bg-red"
+                type="button"
+                class="i-mdi:thumb-up cursor-pointer hover-bg-red"
                 :class="isLike(comment.id) ? 'bg-red' : ''"
+                :aria-label="isLike(comment.id) ? '取消点赞' : '点赞'"
+                :aria-pressed="isLike(comment.id) ? 'true' : 'false'"
                 @click="likeComment(comment)"
               />
               <span v-show="comment.like_count"> {{ comment.like_count }} </span>
@@ -310,8 +315,11 @@ const isLike = computed(() => id => userStore.commentLikeSet.includes(id))
                 <div class="flex items-center gap-2 py-1 color-muted">
                   <span> {{ dayjs(reply.created_at).format('YYYY-MM-DD') }} </span>
                   <button
-                    class="i-mdi:thumb-up hover-bg-red"
+                    type="button"
+                    class="i-mdi:thumb-up cursor-pointer hover-bg-red"
                     :class="isLike(reply.id) ? 'bg-red' : ''"
+                    :aria-label="isLike(reply.id) ? '取消点赞' : '点赞'"
+                    :aria-pressed="isLike(reply.id) ? 'true' : 'false'"
                     @click="likeComment(reply)"
                   />
                   <span v-show="reply.like_count"> {{ reply.like_count }} </span>

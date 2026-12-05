@@ -47,6 +47,7 @@
 - 后台列表里被转义的中文文本；详情页 `next()` 废弃用法
 - 入口 HTML 被长缓存，发版后浏览器还在加载旧页面；现在入口 no-cache，带哈希资源仍缓存 7 天
 - 弹窗点外部关不掉（遮罩上的 `click.self` 被中间层挡住），抽屉关闭后仍能被 Tab 到
+- 评论区的刷新图标用 `span` 监听点击，键盘按不到；刷新/点赞按钮补 `aria-label` 与按下状态
 - 注册验证邮件的链接改用 `SITE_URL` / 请求域名拼接，docker 部署不再发出 localhost:8765 的死链
 - SQLite 绝对路径 DSN 丢失 WAL / busy_timeout；后台请求失败时提示不明确
 - nginx `X-Forwarded-Proto` 误写成 `$remote_addr`
