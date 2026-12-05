@@ -177,6 +177,25 @@ jobs:
           done
           curl -sf http://127.0.0.1:8080/ > /dev/null
           curl -sf http://127.0.0.1:8080/admin/ > /dev/null
+          # 没配后台域名时不应该生成 admin.conf
+          docker exec gvb-web test ! -e /etc/nginx/conf.d/admin.conf
+
+          # 配了后台独立域名: 该域名只给后台, 前台 / 站点输出一律 404
+          docker run -d --name gvb-web-admin -p 8081:80 \
+            -e USE_HTTPS=false -e SERVER_NAME=localhost -e ADMIN_SERVER_NAME=admin.localhost \
+            -e BACKEND_HOST=127.0.0.1 -e SERVER_PORT=8765 gvb-web:ci
+          for i in $(seq 15); do
+            curl -sf -H 'Host: admin.localhost' http://127.0.0.1:8081/admin/ > /dev/null && break
+            sleep 1
+          done
+          docker exec gvb-web-admin test -e /etc/nginx/conf.d/admin.conf
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: admin.localhost' http://127.0.0.1:8081/)" = "302"
+          curl -sf -H 'Host: admin.localhost' http://127.0.0.1:8081/admin/ > /dev/null
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: admin.localhost' http://127.0.0.1:8081/rss.xml)" = "404"
+          curl -s -H 'Host: admin.localhost' http://127.0.0.1:8081/robots.txt | grep -q 'Disallow: /'
+          curl -sI -H 'Host: admin.localhost' http://127.0.0.1:8081/admin/ | grep -qi 'X-Robots-Tag: noindex'
+          # 主域名不受影响
+          curl -sf http://127.0.0.1:8081/ > /dev/null
 
       - name: Smoke test server image
         run: |
