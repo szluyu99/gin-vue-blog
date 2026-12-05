@@ -219,26 +219,28 @@ async function logout() {
                 >
                   <RouterLink
                     :to="notificationTarget(item) || '/notifications'"
-                    class="flex cursor-pointer gap-2 px-3 py-2 transition-300 hover:bg-surface-soft"
+                    class="cursor-pointer"
                     @click.prevent="openNotification(item)"
                   >
-                    <img
-                      :src="convertImgUrl(item.from_avatar)" :alt="item.from_nickname"
-                      class="h-8 w-8 shrink-0 rounded-full bg-surface-soft object-cover"
-                    >
-                    <div class="min-w-0 flex-1">
-                      <p class="truncate text-sm">
-                        <span class="font-bold">{{ item.from_nickname || '有人' }}</span>
-                        {{ item.type === 1 ? '回复了你' : '评论了你的文章' }}
-                      </p>
-                      <p class="truncate text-xs color-muted">
-                        {{ item.content }}
-                      </p>
-                      <p class="mt-0.5 text-xs color-muted">
-                        {{ item.article_title }}
-                      </p>
+                    <div class="flex gap-2">
+                      <img
+                        :src="convertImgUrl(item.from_avatar)" :alt="item.from_nickname"
+                        class="h-8 w-8 shrink-0 rounded-full bg-surface-soft object-cover"
+                      >
+                      <div class="min-w-0 flex-1">
+                        <p class="truncate text-sm">
+                          <span class="font-bold">{{ item.from_nickname || '有人' }}</span>
+                          {{ item.type === 1 ? '回复了你' : '评论了你的文章' }}
+                        </p>
+                        <p class="truncate text-xs color-muted">
+                          {{ item.content }}
+                        </p>
+                        <p class="mt-0.5 text-xs color-muted">
+                          {{ item.article_title }}
+                        </p>
+                      </div>
+                      <span v-if="!item.is_read" class="mt-1 h-2 w-2 shrink-0 rounded-full bg-accent" />
                     </div>
-                    <span v-if="!item.is_read" class="mt-1 h-2 w-2 shrink-0 rounded-full bg-accent" />
                   </RouterLink>
                 </li>
               </template>
