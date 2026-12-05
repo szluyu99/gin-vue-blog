@@ -113,4 +113,22 @@ describe('文章目录', () => {
     expect(() => wrapper.vm.handleClickAnchor('不存在的-id')).not.toThrow()
     expect(scrollTo).not.toHaveBeenCalled()
   })
+
+  // 系统开了「减少动态效果」时不要长距离平滑滚动
+  it('prefers-reduced-motion 时直接跳转', () => {
+    const preview = makePreview('<h2>安装</h2>')
+    const wrapper = mountCatalogue(preview)
+    const scrollTo = vi.fn()
+    window.scrollTo = scrollTo
+    const original = window.matchMedia
+    window.matchMedia = vi.fn().mockReturnValue({ matches: true })
+
+    try {
+      wrapper.vm.handleClickAnchor(wrapper.vm.anchors[0].id)
+      expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ behavior: 'auto' }))
+    }
+    finally {
+      window.matchMedia = original
+    }
+  })
 })
