@@ -1,0 +1,7 @@
+# 本地/内网测试用: 不申请 ACME 证书, Caddy 自己签发内部 CA。
+# 浏览器会提示证书不受信任, 适合 CI 和局域网验证; 生产用 Caddyfile。
+{$CADDY_DOMAIN} {
+	tls internal
+	encode zstd gzip
+	reverse_proxy gvb-web:80
+}

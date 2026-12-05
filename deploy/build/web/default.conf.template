@@ -1,3 +1,10 @@
+# Caddy 在前面终止 TLS 时, 上游已经带了 X-Forwarded-Proto: https;
+# 这里优先透传, 没有再用 nginx 自己的 $scheme, 否则后端会把 https 当成 http。
+map $http_x_forwarded_proto $gvb_forwarded_proto {
+    default $http_x_forwarded_proto;
+    ""      $scheme;
+}
+
 server {
     listen 80;
     server_name ${SERVER_NAME};
@@ -23,7 +30,7 @@ server {
         proxy_set_header Host $http_host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $remote_addr;
-        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Proto $gvb_forwarded_proto;
 
         # 后端限制单个上传文件 10MB, 这里留一点 multipart 的余量,
         # 超出的请求在 Nginx 就挡掉, 不用把整个 body 转给后端

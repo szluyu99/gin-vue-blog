@@ -599,3 +599,49 @@ jobs:
         run: |
           docker rm -f gvb-pull-server gvb-pull-web gvb-pull-redis 2>/dev/null || true
           docker network rm gvb-pull-ci 2>/dev/null || true
+
+  # Caddy 自动 HTTPS 也要真起一遍: 用内部 CA 避免 CI 去申请 ACME 证书
+  deploy-caddy:
+    name: Deploy (caddy)
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Bring up the stack with Caddy
+        working-directory: deploy
+        env:
+          CADDYFILE: Caddyfile.internal
+        run: sh bootstrap.sh lite caddy
+
+      - name: Wait for backend
+        run: |
+          for i in $(seq 60); do
+            curl -sf http://127.0.0.1:8765/api/config > /dev/null && break
+            sleep 2
+          done
+          curl -sf http://127.0.0.1:8765/api/config > /dev/null
+
+      - name: HTTPS via Caddy
+        run: |
+          for i in $(seq 30); do
+            curl -kfsS --resolve localhost:443:127.0.0.1 https://localhost/ > /dev/null && break
+            sleep 1
+          done
+          curl -kfsS --resolve localhost:443:127.0.0.1 https://localhost/ > /dev/null
+          curl -kfsS --resolve localhost:443:127.0.0.1 https://localhost/admin/ > /dev/null
+          curl -kfsS --resolve localhost:443:127.0.0.1 https://localhost/api/config | grep -q '"code":0'
+          # 80 端口由 Caddy 接管, 应该跳转到 https
+          code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1/)
+          echo "http -> $code"
+          [ "$code" = "301" ] || [ "$code" = "308" ]
+
+      - name: Dump logs
+        if: failure()
+        working-directory: deploy/start
+        run: docker compose -f docker-compose.yml -f docker-compose.caddy.yml logs --tail 200
+
+      - name: Tear down
+        if: always()
+        working-directory: deploy/start
+        run: docker compose -f docker-compose.yml -f docker-compose.caddy.yml down -v
