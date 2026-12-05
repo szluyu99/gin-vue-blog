@@ -77,15 +77,31 @@ $COMPOSE $COMPOSE_FILES stop gvb-server > /dev/null 2>&1 || true
 
 TIMESTAMP=$(date +%Y%m%d-%H%M%S)
 
+# 数据目录里的文件是容器以 root 创建的, 宿主机用户不一定有权限删改。
+# 用后端镜像 (alpine) 以 root 身份进去做文件操作, 两边目录都挂进去。
+mkdir -p "$DATA_DIRECTORY"
+DATA_ABS=$(CDPATH= cd -- "$DATA_DIRECTORY" && pwd)
+IMAGE_TAG=$(get_env GVB_IMAGE_TAG)
+IMAGE_TAG=${IMAGE_TAG:-latest}
+SERVER_IMAGE=$(docker inspect -f '{{.Config.Image}}' gvb-server 2>/dev/null || true)
+[ -n "$SERVER_IMAGE" ] || SERVER_IMAGE="ghcr.io/szluyu99/gvb-server:$IMAGE_TAG"
+in_data() {
+  docker run --rm --entrypoint sh -e TS="$TIMESTAMP" \
+    -v "$DATA_ABS:/data" -v "$WORK_DIR:/backup:ro" \
+    "$SERVER_IMAGE" -c "$1"
+}
+
 # 上传文件: 旧目录改名留档, 再解压备份
 if [ -f "$WORK_DIR/uploads.tar.gz" ]; then
-  upload_dir="$DATA_DIRECTORY/file/uploaded"
-  if [ -d "$upload_dir" ]; then
-    mv "$upload_dir" "$upload_dir.bak-$TIMESTAMP"
-  fi
-  mkdir -p "$DATA_DIRECTORY/file"
-  tar -xzf "$WORK_DIR/uploads.tar.gz" -C "$DATA_DIRECTORY/file"
-  echo "上传文件已恢复 (旧目录: $upload_dir.bak-$TIMESTAMP)"
+  in_data '
+    set -e
+    if [ -d /data/file/uploaded ]; then
+      mv /data/file/uploaded "/data/file/uploaded.bak-$TS"
+    fi
+    mkdir -p /data/file
+    tar -xzf /backup/uploads.tar.gz -C /data/file
+  ' || exit 1
+  echo "上传文件已恢复 (旧目录: $DATA_ABS/file/uploaded.bak-$TIMESTAMP)"
 fi
 
 if [ "$MODE" = "mysql" ]; then
@@ -107,16 +123,18 @@ if [ "$MODE" = "mysql" ]; then
     -e "DROP DATABASE IF EXISTS gvb; CREATE DATABASE gvb CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;" || exit 1
   docker exec -i gvb-mysql mysql -uroot -p"$mysql_pwd" gvb < "$WORK_DIR/db/mysql.sql" || exit 1
 else
-  db_dir="$DATA_DIRECTORY/data/sqlite"
   if [ ! -f "$WORK_DIR/db/gvb.db" ]; then
     echo "备份里没有 SQLite 数据库文件" >&2
     exit 1
   fi
-  mkdir -p "$db_dir"
-  rm -f "$db_dir/gvb.db" "$db_dir/gvb.db-wal" "$db_dir/gvb.db-shm"
-  cp "$WORK_DIR/db/gvb.db" "$db_dir/gvb.db"
-  [ -f "$WORK_DIR/db/gvb.db-wal" ] && cp "$WORK_DIR/db/gvb.db-wal" "$db_dir/gvb.db-wal"
-  [ -f "$WORK_DIR/db/gvb.db-shm" ] && cp "$WORK_DIR/db/gvb.db-shm" "$db_dir/gvb.db-shm"
+  in_data '
+    set -e
+    mkdir -p /data/data/sqlite
+    rm -f /data/data/sqlite/gvb.db /data/data/sqlite/gvb.db-wal /data/data/sqlite/gvb.db-shm
+    cp /backup/db/gvb.db /data/data/sqlite/gvb.db
+    if [ -f /backup/db/gvb.db-wal ]; then cp /backup/db/gvb.db-wal /data/data/sqlite/gvb.db-wal; fi
+    if [ -f /backup/db/gvb.db-shm ]; then cp /backup/db/gvb.db-shm /data/data/sqlite/gvb.db-shm; fi
+  ' || exit 1
   echo "SQLite 数据库已恢复"
 fi
 

@@ -374,7 +374,8 @@ jobs:
           chmod +x backup.sh restore.sh
           ./backup.sh /tmp/gvb-backup
           archive=$(ls /tmp/gvb-backup/*.tar.gz | head -1)
-          tar -tzf "$archive" | grep -q 'db/mysql.sql'
+          tar -tzf "$archive" > /tmp/gvb-backup-list.txt
+          grep -q 'db/mysql.sql' /tmp/gvb-backup-list.txt
           ./restore.sh "$archive" -y
 
       # 真实浏览器冒烟: 移动端按钮塌成 0×0 那类问题, 单测和 build 都发现不了。
@@ -476,7 +477,8 @@ jobs:
           patch '{"blog_name":"before-backup"}' | grep -q '"code":0'
           ./backup.sh /tmp/gvb-backup
           archive=$(ls /tmp/gvb-backup/*.tar.gz | head -1)
-          tar -tzf "$archive" | grep -q 'db/gvb.db'
+          tar -tzf "$archive" > /tmp/gvb-backup-list.txt
+          grep -q 'db/gvb.db' /tmp/gvb-backup-list.txt
 
           patch '{"blog_name":"after-backup"}' | grep -q '"code":0'
           ./restore.sh "$archive" -y
