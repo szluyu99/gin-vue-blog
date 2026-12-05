@@ -211,7 +211,7 @@ ReturnSuccess(c, list)
 
 ### 可以考虑
 
-- **部署侧进一步优化**：三容器 SQLite（`bootstrap.sh lite`）已经在 CI 里验证；后面可以考虑 Caddy 自动 HTTPS、备份/恢复脚本、多架构镜像
+- **部署侧进一步优化**：三容器 SQLite（`bootstrap.sh lite`）已经在 CI 里验证；备份/恢复脚本已完成（`backup.sh` / `restore.sh`，MySQL 与 SQLite 都有 CI 测试）；后面可以考虑 Caddy 自动 HTTPS、多架构镜像
 
 ### 不做
 

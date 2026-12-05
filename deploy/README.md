@@ -175,6 +175,21 @@ compose 里同时写了 `image:` 和 `build:`：`pull` 模式直接拉 `ghcr.io/
 - Redis：`start/gvb/data/redis`
 - 上传文件：`start/gvb/file/uploaded`
 
+## 备份与恢复
+
+```bash
+cd deploy
+./backup.sh                 # 输出到 deploy/backups/gvb-backup-<时间>.tar.gz
+./backup.sh /data/backups   # 指定目录
+
+./restore.sh backups/gvb-backup-20261205-120000.tar.gz
+./restore.sh <archive> -y   # 跳过确认, CI / 脚本里用
+```
+
+备份里同时包含数据库和 `file/uploaded` 上传文件。MySQL 用 `mysqldump`，SQLite 有 `sqlite3` 时用 `.backup`，没有就复制 db + WAL（建议低峰期跑）。恢复会先停 `gvb-server`，替换数据后启动整站；旧的 `uploaded` 目录会改名成 `uploaded.bak-<时间>` 留档。
+
+> 恢复是覆盖操作，先确认备份文件对应的是 MySQL 还是 SQLite 模式（`backup.info` 里有 `mode`），不要拿 MySQL 备份往三容器 SQLite 栈上恢复。
+
 ## 修改源码后，进行运行
 
 修改 gin-blog-server 后端源码，不需要额外做什么，因为后端构建镜像时直接依赖 gin-blog-server 中的 Dockerfile
