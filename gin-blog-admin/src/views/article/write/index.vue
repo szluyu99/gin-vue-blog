@@ -11,6 +11,7 @@ import CommonPage from '@/components/common/CommonPage.vue'
 
 import CrudModal from '@/components/crud/CrudModal.vue'
 import { useTagStore } from '@/store'
+import { convertImgUrl } from '@/utils'
 import 'md-editor-v3/lib/style.css'
 
 defineOptions({ name: '发布文章' })
@@ -174,6 +175,33 @@ const rules = {
   },
 }
 
+// 编辑器里选图/粘贴图片: 上传到本站, 回调返回可插入 Markdown 的地址
+async function handleUploadImg(files, callback) {
+  try {
+    const urls = await Promise.all(files.map(async (file) => {
+      const formData = new FormData()
+      formData.append('file', file)
+      // 和封面上传一样走 /api/upload, 登录态在 HttpOnly cookie 里
+      const resp = await fetch('/api/upload', {
+        method: 'POST',
+        body: formData,
+        credentials: 'include',
+      })
+      const data = await resp.json()
+      if (data?.code !== 0) {
+        throw new Error(data?.message || '图片上传失败')
+      }
+      return convertImgUrl(data.data)
+    }))
+    callback(urls)
+  }
+  catch (err) {
+    console.error(err)
+    $message?.error(err.message || '图片上传失败')
+    callback([])
+  }
+}
+
 // 渲染标签
 function renderTag(tag, index) {
   return h(
@@ -212,8 +240,11 @@ function renderTag(tag, index) {
       </NButton>
     </div>
 
-    <!-- TODO: 文件上传 -->
-    <MdEditor v-model="formModel.content" style="height: calc(100vh - 245px)" />
+    <MdEditor
+      v-model="formModel.content"
+      :on-upload-img="handleUploadImg"
+      style="height: calc(100vh - 245px)"
+    />
 
     <CrudModal
       v-model:visible="modalVisible"
