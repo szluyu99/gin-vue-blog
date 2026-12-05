@@ -32,8 +32,9 @@ Session cookie 同理，`internal/handle/base.go` 的 `CurrentUserAuth` 信任 s
 已改为：
 
 - `internal/global/config.go` 新增 `CheckSecrets`，在 `ReadConfig` 反序列化后调用。
-  `Server.Mode == "release"` 时空值或示例值直接 panic；debug 模式只打 `[警告]`，
-  不打断本地开发（仓库自带的 `config.yml` 就是示例值）。
+  `Server.Mode == "release"` 时空值或示例值直接 panic；debug 模式不打断本地开发，
+  但会把空值 / 示例值换成本次启动随机生成的 32 字节密钥并告警——否则知道仓库里
+  `abc123321` 的人可以直接伪造 admin token（#53）。
 - `envBindings` 增加 `jwt.secret` → `JWT_SECRET`、`session.salt` → `SESSION_SALT`，
   部署时不必改源码里的配置文件。CI 的 Docker 冒烟测试也要注入这两个（它用的是
   `config.docker.yml`，release 模式）。
@@ -42,9 +43,9 @@ Session cookie 同理，`internal/handle/base.go` 的 `CurrentUserAuth` 信任 s
   引入。`config.docker.yml` 是 release 模式，所以不跑 bootstrap 直接 `docker compose up`
   会因为缺这个文件报错——这是刻意的，避免用示例密钥上线。
 
-测试：`internal/global/config_test.go`（release 下四种弱密钥组合都 panic、真实密钥通过、
-debug 只告警）。端到端：release 配置 + 示例密钥启动 panic，注入环境变量后正常启动；
-本机 debug 启动打出两条 `[警告]`。
+测试：`internal/global/config_test.go`（release 下四种弱密钥组合都 panic、真实密钥通过；
+debug 下示例值/空值被替换成随机值、真实密钥保持不动）。端到端：release 配置 + 示例密钥
+启动 panic，注入环境变量后正常启动；本机 debug 启动打出两条 `[警告]` 并换用随机密钥。
 
 ### S2 X-Real-IP 可伪造，登录锁定被绕过 — 已修复
 
