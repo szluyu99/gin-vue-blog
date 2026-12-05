@@ -261,10 +261,9 @@ const isLike = computed(() => id => userStore.commentLikeSet.includes(id))
             <a v-else :href="safeUrl(comment.user?.info?.website)" target="_blank" rel="noopener noreferrer" class="color-[#1abc9c] font-500 transition-300">
               {{ comment.user?.info?.nickname }}
             </a>
-            <!-- TODO: 博主标记 -->
-            <!-- <span v-if="comment.user_id === 10" class="ml-2 inline-block rounded-3 bg-#ffa51e px-6 py-1 text-xs color-#fff">
+            <span v-if="comment.is_blogger" class="ml-2 inline-block rounded-3 bg-#ffa51e px-2 py-0.5 text-xs color-#fff">
               博主
-            </span> -->
+            </span>
           </div>
           <!-- 楼层 + 时间 + 点赞 + 回复按钮 -->
           <div class="flex justify-between text-sm">
@@ -302,10 +301,9 @@ const isLike = computed(() => id => userStore.commentLikeSet.includes(id))
                 <a v-else :href="safeUrl(reply.user?.info?.website)" target="_blank" rel="noopener noreferrer" class="color-#1abc9c font-500 transition-300">
                   {{ reply.user?.info.nickname }}
                 </a>
-                <!-- TODO: 博主标记 -->
-                <!-- <span v-if="reply.user_id === 10" class="ml-6 inline-block rounded-3 bg-#ffa51e px-6 py-1 text-sm color-#fff">
+                <span v-if="reply.is_blogger" class="ml-2 inline-block rounded-3 bg-#ffa51e px-2 py-0.5 text-xs color-#fff">
                   博主
-                </span> -->
+                </span>
               </div>
               <!-- 时间 + 点赞 + 回复按钮 -->
               <div class="flex justify-between text-sm">

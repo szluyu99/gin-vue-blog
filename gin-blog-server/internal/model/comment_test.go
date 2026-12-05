@@ -112,6 +112,36 @@ func TestGetCommentVOList(t *testing.T) {
 	assert.Empty(t, data[0].ReplyList)
 }
 
+// 博主标记: 文章作者自己的评论和回复要标出来, 游客的不标
+func TestGetCommentVOListMarksBlogger(t *testing.T) {
+	db := newModelDB(t)
+
+	author := UserAuth{Username: "author", Password: "123456", UserInfo: &UserInfo{Nickname: "博主"}}
+	guest := UserAuth{Username: "guest", Password: "123456", UserInfo: &UserInfo{Nickname: "游客"}}
+	assert.Nil(t, db.Create(&author).Error)
+	assert.Nil(t, db.Create(&guest).Error)
+	article := Article{Title: "title", UserId: author.ID}
+	assert.Nil(t, db.Create(&article).Error)
+
+	root, err := AddComment(db, guest.ID, TYPE_ARTICLE, article.ID, "游客的评论", true)
+	assert.Nil(t, err)
+	_, err = ReplyComment(db, author.ID, guest.ID, root.ID, "博主的回复", true)
+	assert.Nil(t, err)
+
+	data, _, err := GetCommentVOList(db, 1, 10, article.ID, TYPE_ARTICLE)
+	assert.Nil(t, err)
+	assert.Len(t, data, 1)
+	assert.False(t, data[0].IsBlogger)
+	assert.Len(t, data[0].ReplyList, 1)
+	assert.True(t, data[0].ReplyList[0].IsBlogger)
+
+	// 单独展开回复时也要带标记
+	replies, err := GetCommentReplyList(db, root.ID, 1, 10)
+	assert.Nil(t, err)
+	assert.Len(t, replies, 1)
+	assert.True(t, replies[0].IsBlogger)
+}
+
 // 回归: 前台回复只 Preload 了 User, 拿不到被回复者, 那句 "@某人" 只能显示回复者自己
 func TestGetCommentRepliesPreloadReplyUser(t *testing.T) {
 	db := newModelDB(t)
