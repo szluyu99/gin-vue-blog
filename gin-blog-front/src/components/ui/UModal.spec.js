@@ -1,0 +1,89 @@
+import { mount } from '@vue/test-utils'
+import { afterEach, describe, expect, it } from 'vitest'
+
+import UModal from './UModal.vue'
+
+function mountModal(props = {}) {
+  return mount(UModal, {
+    props: { modelValue: false, ...props },
+    slots: { default: '<input aria-label="用户名"><button>提交</button>' },
+    attachTo: document.body,
+  })
+}
+
+function dialog() {
+  return document.body.querySelector('[role="dialog"]')
+}
+
+function backdrop() {
+  return document.body.querySelector('.min-h-full')
+}
+
+afterEach(() => {
+  document.body.innerHTML = ''
+  document.body.style.overflow = ''
+})
+
+describe('前台弹窗', () => {
+  it('关闭时对读屏隐藏, 打开后成为 modal dialog', async () => {
+    const wrapper = mountModal()
+    const overlay = dialog().closest('[aria-hidden="true"]')
+
+    expect(overlay).not.toBeNull()
+    expect(dialog().hasAttribute('aria-modal')).toBe(false)
+
+    await wrapper.setProps({ modelValue: true })
+
+    expect(dialog().getAttribute('aria-modal')).toBe('true')
+    expect(document.body.querySelector('[aria-hidden="true"]')).toBeNull()
+    wrapper.unmount()
+  })
+
+  it('关闭按钮有可读名称', () => {
+    const wrapper = mountModal({ modelValue: true })
+    expect(document.body.querySelector('button[aria-label="关闭"]')).not.toBeNull()
+    wrapper.unmount()
+  })
+
+  it('点弹窗外面的空白关闭弹窗', async () => {
+    const wrapper = mountModal({ modelValue: true })
+
+    backdrop().dispatchEvent(new MouseEvent('click', { bubbles: true }))
+
+    expect(wrapper.emitted('update:modelValue')).toEqual([[false]])
+    wrapper.unmount()
+  })
+
+  it('按 Esc 关闭, 不可关闭时不响应', async () => {
+    const wrapper = mountModal({ modelValue: true })
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    expect(wrapper.emitted('update:modelValue')).toEqual([[false]])
+    wrapper.unmount()
+
+    const fixed = mountModal({ modelValue: true, dismissible: false })
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    expect(fixed.emitted('update:modelValue')).toBeUndefined()
+    fixed.unmount()
+  })
+
+  it('打开时锁滚动并聚焦输入框, 关闭后还原', async () => {
+    const trigger = document.createElement('button')
+    trigger.textContent = '打开'
+    document.body.appendChild(trigger)
+    trigger.focus()
+    document.body.style.overflow = 'scroll'
+
+    const wrapper = mountModal()
+    await wrapper.setProps({ modelValue: true })
+    await wrapper.vm.$nextTick()
+
+    expect(document.body.style.overflow).toBe('hidden')
+    expect(document.activeElement.getAttribute('aria-label')).toBe('用户名')
+
+    await wrapper.setProps({ modelValue: false })
+
+    expect(document.body.style.overflow).toBe('scroll')
+    expect(document.activeElement).toBe(trigger)
+    wrapper.unmount()
+  })
+})

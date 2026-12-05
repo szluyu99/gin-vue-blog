@@ -83,7 +83,9 @@ services:
       - REDIS_ADDR=${REDIS_HOST}:6379
       - REDIS_PASSWORD=${REDIS_PASSWORD}
     ports:
-      - ${SERVER_PORT}:${SERVER_PORT}
+      # 只绑本机: 公网请求一律走 nginx(/api), 后端不需要直接对外。
+      # 想在本机看 Swagger, 访问 http://127.0.0.1:${SERVER_PORT}/swagger/index.html 即可
+      - 127.0.0.1:${SERVER_PORT}:${SERVER_PORT}
     networks:
       gvb-network:
         ipv4_address: ${BACKEND_HOST}
