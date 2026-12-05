@@ -1,0 +1,34 @@
+# Caddy 自动 HTTPS 叠加文件:
+#   docker compose -f docker-compose.yml -f docker-compose.caddy.yml up -d
+#   ./bootstrap.sh caddy  /  ./bootstrap.sh lite caddy /  ./bootstrap.sh pull caddy
+#
+# Caddy 占 80/443 并自动申请证书, nginx 退到本机回环端口, 只做静态文件和 /api 反向代理。
+# 默认用 ACME (需要域名解析到这台机器); 本地/内网测试把 CADDYFILE 改成 Caddyfile.internal。
+services:
+  gvb-web:
+    environment:
+      # 让 nginx 知道自己只做回环端口的内部服务 (端口绑定由 bootstrap.sh 导出)
+      USE_HTTPS: "false"
+
+  gvb-caddy:
+    image: caddy:2-alpine
+    container_name: gvb-caddy
+    restart: always
+    depends_on:
+      gvb-web:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./${CADDYFILE:-Caddyfile}:/etc/caddy/Caddyfile:ro
+      - ${DATA_DIRECTORY}/data/caddy:/data
+      - ${DATA_DIRECTORY}/caddy-config:/config
+    environment:
+      CADDY_DOMAIN: ${SERVER_NAME}
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

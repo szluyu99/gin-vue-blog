@@ -96,8 +96,10 @@ services:
       BACKEND_HOST: gvb-server
       SERVER_PORT: "8765"
     ports:
-      - "80:80"
-      - "443:443"
+      # 默认直接对外; 叠加 docker-compose.caddy.yml 时由 Caddy 占 80/443,
+      # 这两个变量会把 nginx 收回本机回环端口
+      - "${WEB_BIND:-0.0.0.0:80}:80"
+      - "${WEB_TLS_BIND:-0.0.0.0:443}:443"
     logging:
       driver: json-file
       options:

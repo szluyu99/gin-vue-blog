@@ -22,6 +22,7 @@
 - 部署支持三容器 SQLite（`./bootstrap.sh lite`）和直接拉 GHCR 镜像（`./bootstrap.sh pull`），服务间改用 compose 服务名互连，不再固定网段；MySQL 改用官方 `mysql:8.0` + 初始化 SQL，少维护一个自定义镜像；打 `v*` tag 会发布 `v1.0.1` / `1.0.1` / `latest` 三档镜像
 - 部署目录新增 `backup.sh` / `restore.sh`：备份数据库和上传文件，恢复后自动清 Redis 缓存；CI 对 MySQL 和 SQLite 两种模式都跑备份恢复测试
 - 镜像改为多架构发布（`linux/amd64` + `linux/arm64`）：Go 与前端在构建机架构上编译，只有最终镜像层走 QEMU；PR 也会跑一遍多架构构建，pull 冒烟会检查 manifest 里包含 arm64
+- 部署支持叠加 Caddy 自动 HTTPS（`./bootstrap.sh caddy`，可与 `lite` / `pull` 组合）：Caddy 占 80/443 自动申请续期证书，nginx 退到本机回环端口；本地测试可切 `Caddyfile.internal` 用内部 CA
 
 ### 修复
 

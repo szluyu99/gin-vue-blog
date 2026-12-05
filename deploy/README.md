@@ -2,6 +2,7 @@
 - `bootstrap.sh`：一键部署，MySQL 四容器，用 docker 里的 node 打包前端静态资源
 - `bootstrap.sh lite`：一键部署，SQLite 三容器，不需要 MySQL
 - `bootstrap.sh pull`：不本地构建，直接拉 GHCR 上 CI 构建好的镜像（可以叠加 `lite`）
+- `bootstrap.sh caddy`：叠加 Caddy 自动 HTTPS（可以叠加 `lite` / `pull`）
 - `bootstrap.sh dev`：一键部署，改用本机的 pnpm 打包前端静态资源（内部会调 `build_web.sh`）
 - `build_web.sh`：用本机的 pnpm 打包两个前端项目，产物分别放到 `build/web/dist_blog` 和 `build/web/dist_admin`
 - `clean_docker.sh`：手动清理本项目相关的旧 Docker 容器（`bootstrap.sh` 不再自动调用，`docker compose up` 会自己重建变化的服务）
@@ -163,8 +164,22 @@ EMAIL_SMTP_PASS=SMTP 授权码   # 不是邮箱登录密码
 | 三容器 | gvb-web / gvb-server / gvb-redis | SQLite | `./bootstrap.sh lite` |
 | 拉镜像 | 同上，镜像来自 GHCR | MySQL 或 SQLite | 追加 `pull` |
 | 本机打包 | 同默认，前端用本机 pnpm | MySQL | `./bootstrap.sh dev` |
+| 自动 HTTPS | 在上面基础上加 Caddy | 任意 | 追加 `caddy` |
 
 compose 里同时写了 `image:` 和 `build:`：`pull` 模式直接拉 `ghcr.io/szluyu99/gvb-web` 与 `gvb-server`，源码模式用 `--build` 本地构建并打成同名镜像。`GVB_IMAGE_TAG` 默认 `latest`，也可以固定到 `v1.0.1` 或 `main-<sha>` 回滚。镜像同时提供 `linux/amd64` 和 `linux/arm64`，ARM 服务器 / 树莓派不用本地编译。
+
+### Caddy 自动 HTTPS（可选）
+
+不想手动放证书，可以叠加 Caddy：
+
+```bash
+./bootstrap.sh caddy        # MySQL + Caddy
+./bootstrap.sh lite caddy   # SQLite + Caddy
+```
+
+前提是 `SERVER_NAME` 已经解析到这台机器、80/443 可公网访问，Caddy 会自动申请并续期证书。它占 80/443，nginx 退到 `127.0.0.1:8080/8443` 只做静态文件和 `/api` 反代。
+
+本地/内网测试把 `start/.env` 里的 `CADDYFILE` 改成 `Caddyfile.internal`，Caddy 会用自签的内部 CA，浏览器会提示证书不受信任，属正常。当前 Caddy 叠加模式只代理主域名，后台请继续走 `主域名/admin`，不要同时配置 `ADMIN_SERVER_NAME`。
 
 > GHCR 上的 package 默认是 private，第一次 pull 前要先 `docker login ghcr.io`（用户名填 GitHub 用户名，密码用 Personal Access Token）；在 GitHub 网页把两个 package 设为 public 后就不需要登录了。
 

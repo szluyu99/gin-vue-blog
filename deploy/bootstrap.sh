@@ -6,24 +6,27 @@
 #   ./bootstrap.sh pull       # MySQL 四容器 + 直接拉 GHCR 预构建镜像
 #   ./bootstrap.sh lite pull  # SQLite 三容器 + 拉 GHCR 镜像
 #   ./bootstrap.sh dev        # MySQL 四容器 + 本机 pnpm 打包前端
+#   ./bootstrap.sh caddy      # 叠加 Caddy 自动 HTTPS (可与 lite / pull 组合)
 #
 # 第一次运行会生成 start/.env (数据库密码) 和 start/.env.secrets (签名密钥/初始管理员密码)。
 
 DEPLOY_MODE=mysql   # mysql | lite
 BUILD_MODE=build    # build | pull
 LOCAL_BUILD=0
+USE_CADDY=0
 
 for arg in "$@"; do
   case "$arg" in
     lite) DEPLOY_MODE=lite ;;
     pull) BUILD_MODE=pull ;;
     dev) LOCAL_BUILD=1 ;;
+    caddy) USE_CADDY=1 ;;
     -h|--help)
-      sed -n '3,11p' "$0"
+      sed -n '3,9p' "$0"
       exit 0
       ;;
     *)
-      echo "未知参数: $arg (可用: lite / pull / dev)" >&2
+      echo "未知参数: $arg (可用: lite / pull / dev / caddy)" >&2
       exit 1
       ;;
   esac
@@ -108,6 +111,15 @@ fi
 COMPOSE_FILES="-f docker-compose.yml"
 if [ "$DEPLOY_MODE" = "mysql" ]; then
   COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.mysql.yml"
+fi
+if [ "$USE_CADDY" = "1" ]; then
+  # Caddy 负责 TLS, nginx 只做回环端口的静态文件和反向代理。
+  # 用 export 覆盖 .env 里的 USE_HTTPS, 避免 nginx 自己在容器里再开一套 https;
+  # WEB_BIND / WEB_TLS_BIND 是 compose 插值, 必须在 shell 环境里导出。
+  export USE_HTTPS=false
+  export WEB_BIND=127.0.0.1:8080
+  export WEB_TLS_BIND=127.0.0.1:8443
+  COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.caddy.yml"
 fi
 
 # 不再先 stop/rm 所有容器: compose up 会只重建配置或镜像有变化的服务,

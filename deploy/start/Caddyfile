@@ -1,0 +1,6 @@
+# Caddy 自动 HTTPS。域名取 .env 的 SERVER_NAME (CADDY_DOMAIN),
+# 需要 DNS 已解析到这台机器, 且 80/443 可从公网访问。
+{$CADDY_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy gvb-web:80
+}
