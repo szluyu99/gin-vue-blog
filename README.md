@@ -134,7 +134,7 @@ cd gin-vue-blog/deploy
 
 ```bash
 cd gin-blog-server && go test ./...   # 后端: model / handle / middleware / global / utils / 路由注册, 8 个包
-cd gin-blog-front  && pnpm test       # 前台: vitest, 46 个文件 284 条
+cd gin-blog-front  && pnpm test       # 前台: vitest, 48 个文件 284 条
 cd gin-blog-admin  && pnpm test       # 后台: vitest, 28 个文件 178 条
 ```
 
