@@ -153,9 +153,28 @@ func (*SEO) RSS(c *gin.Context) {
 	}
 	siteIntro := model.GetConfig(db, "website_intro")
 
+	// 分类名一次查回来: 20 篇文章挨个查会多出 20 条 SQL
+	categoryIDs := make([]int, 0, len(articles))
+	seen := make(map[int]bool, len(articles))
+	for _, article := range articles {
+		if article.CategoryId != 0 && !seen[article.CategoryId] {
+			seen[article.CategoryId] = true
+			categoryIDs = append(categoryIDs, article.CategoryId)
+		}
+	}
+	categoryNames, err := model.GetCategoryNamesByIDs(db, categoryIDs)
+	if err != nil {
+		ReturnError(c, g.ErrDbOp, err)
+		return
+	}
+
 	var b strings.Builder
 	b.WriteString("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
-	b.WriteString("<rss version=\"2.0\" xmlns:content=\"http://purl.org/rss/1.0/modules/content/\">\n<channel>\n")
+	b.WriteString("<rss version=\"2.0\" xmlns:content=\"http://purl.org/rss/1.0/modules/content/\" xmlns:atom=\"http://www.w3.org/2005/Atom\">\n<channel>\n")
+	// atom:link rel=self 告诉阅读器订阅源自己的地址, 换域名/镜像时能跟着更新
+	b.WriteString("<atom:link href=\"")
+	b.WriteString(html.EscapeString(base + "/rss.xml"))
+	b.WriteString("\" rel=\"self\" type=\"application/rss+xml\" />\n")
 	writeXMLTag(&b, "title", siteName)
 	writeXMLTag(&b, "link", base)
 	writeXMLTag(&b, "description", siteIntro)
@@ -175,6 +194,9 @@ func (*SEO) RSS(c *gin.Context) {
 		b.WriteString(html.EscapeString(link))
 		b.WriteString("</guid>\n")
 		writeXMLTag(&b, "description", desc)
+		if name := categoryNames[article.CategoryId]; name != "" {
+			writeXMLTag(&b, "category", name)
+		}
 		if content := rssContentCDATA(article.Content, base); content != "" {
 			b.WriteString("<content:encoded><![CDATA[")
 			b.WriteString(content)

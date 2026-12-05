@@ -8,12 +8,13 @@ import (
 
 // SitemapArticle 站点地图 / RSS 需要的最小字段集, Content 只在 RSS 全文时填充
 type SitemapArticle struct {
-	ID        int
-	Title     string
-	Desc      string
-	Content   string
-	UpdatedAt time.Time
-	CreatedAt time.Time
+	ID         int
+	Title      string
+	Desc       string
+	Content    string
+	CategoryId int
+	UpdatedAt  time.Time
+	CreatedAt  time.Time
 }
 
 // GetPublicArticlesForFeed 按发布时间倒序取公开文章, limit <= 0 表示不限制(站点地图用)
@@ -21,9 +22,9 @@ func GetPublicArticlesForFeed(db *gorm.DB, limit int) ([]SitemapArticle, error) 
 	return getPublicArticles(db, limit, "id, title, `desc`, updated_at, created_at")
 }
 
-// GetPublicArticlesForRSS 同 GetPublicArticlesForFeed, 但带上正文, 供 RSS 输出全文
+// GetPublicArticlesForRSS 同 GetPublicArticlesForFeed, 但带上正文和分类, 供 RSS 输出全文与分类
 func GetPublicArticlesForRSS(db *gorm.DB, limit int) ([]SitemapArticle, error) {
-	return getPublicArticles(db, limit, "id, title, `desc`, content, updated_at, created_at")
+	return getPublicArticles(db, limit, "id, title, `desc`, content, category_id, updated_at, created_at")
 }
 
 func getPublicArticles(db *gorm.DB, limit int, columns string) ([]SitemapArticle, error) {
@@ -87,4 +88,21 @@ func GetPublicTagsForSitemap(db *gorm.DB) ([]SitemapTerm, error) {
 		Order("t.id").
 		Scan(&list).Error
 	return list, err
+}
+
+// GetCategoryNamesByIDs 批量取分类名, 避免 RSS 每篇文章都查一次
+func GetCategoryNamesByIDs(db *gorm.DB, ids []int) (map[int]string, error) {
+	names := make(map[int]string, len(ids))
+	if len(ids) == 0 {
+		return names, nil
+	}
+	var rows []struct {
+		ID   int
+		Name string
+	}
+	err := db.Model(&Category{}).Select("id", "name").Where("id IN ?", ids).Scan(&rows).Error
+	for _, row := range rows {
+		names[row.ID] = row.Name
+	}
+	return names, err
 }
