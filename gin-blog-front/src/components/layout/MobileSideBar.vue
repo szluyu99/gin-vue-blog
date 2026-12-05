@@ -78,34 +78,34 @@ async function logout() {
       <!-- 登录 -->
       <div>
         <template v-if="!userStore.userId">
-          <div class="m-2 flex items-center p-1" @click="appStore.setLoginFlag(true)">
-            <span class="i-mdi:account text-lg" />
-            <span class="ml-5"> 登录 </span>
+          <div class="m-2">
+            <button type="button" class="w-full flex items-center p-1 text-left" @click="appStore.setLoginFlag(true)">
+              <span class="i-mdi:account text-lg" />
+              <span class="ml-5"> 登录 </span>
+            </button>
           </div>
         </template>
         <template v-else>
           <!-- 窄屏没有头部铃铛, 通知入口放在侧边栏里 -->
-          <RouterLink to="/notifications">
-            <div class="m-2 flex items-center p-1" @click="appStore.setCollapsed(false)">
-              <span class="i-mdi:bell-outline text-lg" />
-              <span class="ml-5"> 站内通知 </span>
-              <span
-                v-if="notificationStore.unreadCount"
-                class="ml-2 h-4 min-w-4 flex items-center justify-center rounded-full bg-accent px-1 text-[10px] text-white"
-              >
-                {{ notificationStore.unreadCount > 99 ? '99+' : notificationStore.unreadCount }}
-              </span>
-            </div>
+          <RouterLink to="/notifications" class="m-2 flex items-center p-1" @click="appStore.setCollapsed(false)">
+            <span class="i-mdi:bell-outline text-lg" />
+            <span class="ml-5"> 站内通知 </span>
+            <span
+              v-if="notificationStore.unreadCount"
+              class="ml-2 h-4 min-w-4 flex items-center justify-center rounded-full bg-accent px-1 text-[10px] text-white"
+            >
+              {{ notificationStore.unreadCount > 99 ? '99+' : notificationStore.unreadCount }}
+            </span>
           </RouterLink>
-          <RouterLink to="/user">
-            <div class="m-2 flex items-center p-1" @click="appStore.setCollapsed(false)">
-              <span class="i-mdi:account-circle text-lg" />
-              <span class="ml-5"> 个人中心 </span>
-            </div>
+          <RouterLink to="/user" class="m-2 flex items-center p-1" @click="appStore.setCollapsed(false)">
+            <span class="i-mdi:account-circle text-lg" />
+            <span class="ml-5"> 个人中心 </span>
           </RouterLink>
-          <div class="m-2 flex items-center p-1" @click="logout">
-            <span class="i-mdi:logout text-lg" />
-            <span class="ml-5"> 退出登录 </span>
+          <div class="m-2">
+            <button type="button" class="w-full flex items-center p-1 text-left" @click="logout">
+              <span class="i-mdi:logout text-lg" />
+              <span class="ml-5"> 退出登录 </span>
+            </button>
           </div>
         </template>
       </div>

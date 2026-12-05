@@ -40,10 +40,8 @@ async function openNotification(item) {
   if (!item.is_read) {
     await notificationStore.read([item.id])
   }
-  const target = notificationTarget(item)
-  if (target) {
-    router.push(target)
-  }
+  // 评论/文章被删掉时 target 为空, 至少回到通知列表, 不能点了没反应
+  router.push(notificationTarget(item) || '/notifications')
 }
 
 const menuOptions = [
@@ -137,10 +135,10 @@ async function logout() {
         <div class="flex items-center space-x-4">
           <!-- 搜索 -->
           <div class="menus-item">
-            <a class="menu-btn flex items-center" @click="appStore.setSearchFlag(true)">
+            <button type="button" class="menu-btn flex items-center" aria-label="搜索" @click="appStore.setSearchFlag(true)">
               <span class="i-mdi:magnify text-xl" />
               <span class="ml-1"> 搜索 </span>
-            </a>
+            </button>
           </div>
           <div v-for="item of menuOptions" :key="item.text" class="menus-item">
             <!-- 不包含子菜单 -->
@@ -148,13 +146,13 @@ async function logout() {
               <span :class="item.icon" class="text-xl" />
               <span class="ml-1"> {{ item.text }} </span>
             </RouterLink>
-            <!-- 包含子菜单 -->
-            <div v-else class="menu-btn">
-              <div class="flex items-center">
+            <!-- 包含子菜单: 触发按钮要可聚焦, 否则键盘用户打不开下拉 -->
+            <template v-else>
+              <button type="button" class="menu-btn flex items-center">
                 <span :class="item.icon" class="text-xl" />
                 <span class="mx-1"> {{ item.text }} </span>
                 <span class="i-ep:arrow-down-bold text-xl" />
-              </div>
+              </button>
               <ul class="menus-submenu">
                 <RouterLink v-for="sub of item.subMenu" :key="sub.text" :to="sub.path">
                   <div class="flex items-center">
@@ -163,17 +161,31 @@ async function logout() {
                   </div>
                 </RouterLink>
               </ul>
-            </div>
+            </template>
           </div>
           <!-- 主题切换 -->
           <div class="menus-item">
-            <a class="menu-btn flex items-center" :title="appStore.isDark ? '切换浅色模式' : '切换深色模式'" @click="appStore.toggleTheme()">
+            <button
+              type="button"
+              class="menu-btn flex items-center"
+              :title="appStore.isDark ? '切换浅色模式' : '切换深色模式'"
+              :aria-label="appStore.isDark ? '切换浅色模式' : '切换深色模式'"
+              @click="appStore.toggleTheme()"
+            >
               <span :class="appStore.isDark ? 'i-mdi:weather-sunny' : 'i-mdi:weather-night'" class="text-xl" />
-            </a>
+            </button>
           </div>
           <!-- 站内通知: 未登录没有通知可看, 整块不渲染 -->
           <div v-if="userStore.userId" class="menus-item" @mouseenter="onBellEnter">
-            <a class="menu-btn relative flex items-center" title="站内通知">
+            <button
+              type="button"
+              class="menu-btn relative flex items-center"
+              title="站内通知"
+              aria-label="站内通知"
+              aria-haspopup="true"
+              @focus="onBellEnter"
+              @click="router.push('/notifications')"
+            >
               <span class="i-mdi:bell-outline text-xl" />
               <!-- 未读红点: 数字超过 99 就显示 99+, 否则会把导航栏撑开 -->
               <span
@@ -182,16 +194,18 @@ async function logout() {
               >
                 {{ notificationStore.unreadCount > 99 ? '99+' : notificationStore.unreadCount }}
               </span>
-            </a>
+            </button>
             <ul class="menus-submenu w-[320px] text-left">
               <li class="flex items-center justify-between border-b border-color-divider px-3 py-2">
                 <span class="text-sm font-bold">站内通知</span>
-                <span
+                <button
                   v-if="notificationStore.unreadCount"
-                  class="cursor-pointer text-xs text-primary" @click="notificationStore.read()"
+                  type="button"
+                  class="cursor-pointer text-xs text-primary"
+                  @click="notificationStore.read()"
                 >
                   全部已读
-                </span>
+                </button>
               </li>
               <li v-if="notificationStore.loading" class="px-3 py-4 text-center text-sm color-muted">
                 加载中...
@@ -202,27 +216,33 @@ async function logout() {
               <template v-else>
                 <li
                   v-for="item of notificationStore.list" :key="item.id"
-                  class="flex cursor-pointer gap-2 px-3 py-2 transition-300 hover:bg-surface-soft"
                   :class="item.is_read ? 'op-60' : ''"
-                  @click="openNotification(item)"
                 >
-                  <img
-                    :src="convertImgUrl(item.from_avatar)" :alt="item.from_nickname"
-                    class="h-8 w-8 shrink-0 rounded-full bg-surface-soft object-cover"
+                  <RouterLink
+                    :to="notificationTarget(item) || '/notifications'"
+                    class="cursor-pointer"
+                    @click.prevent="openNotification(item)"
                   >
-                  <div class="min-w-0 flex-1">
-                    <p class="truncate text-sm">
-                      <span class="font-bold">{{ item.from_nickname || '有人' }}</span>
-                      {{ item.type === 1 ? '回复了你' : '评论了你的文章' }}
-                    </p>
-                    <p class="truncate text-xs color-muted">
-                      {{ item.content }}
-                    </p>
-                    <p class="mt-0.5 text-xs color-muted">
-                      {{ item.article_title }}
-                    </p>
-                  </div>
-                  <span v-if="!item.is_read" class="mt-1 h-2 w-2 shrink-0 rounded-full bg-accent" />
+                    <div class="flex gap-2">
+                      <img
+                        :src="convertImgUrl(item.from_avatar)" :alt="item.from_nickname"
+                        class="h-8 w-8 shrink-0 rounded-full bg-surface-soft object-cover"
+                      >
+                      <div class="min-w-0 flex-1">
+                        <p class="truncate text-sm">
+                          <span class="font-bold">{{ item.from_nickname || '有人' }}</span>
+                          {{ item.type === 1 ? '回复了你' : '评论了你的文章' }}
+                        </p>
+                        <p class="truncate text-xs color-muted">
+                          {{ item.content }}
+                        </p>
+                        <p class="mt-0.5 text-xs color-muted">
+                          {{ item.article_title }}
+                        </p>
+                      </div>
+                      <span v-if="!item.is_read" class="mt-1 h-2 w-2 shrink-0 rounded-full bg-accent" />
+                    </div>
+                  </RouterLink>
                 </li>
               </template>
               <!-- 下拉只放最近 10 条, 更多的去通知页翻 -->
@@ -235,12 +255,12 @@ async function logout() {
           </div>
           <!-- 登录 -->
           <div class="menus-item">
-            <a v-if="!userStore.userId" class="menu-btn" @click="appStore.setLoginFlag(true)">
+            <button v-if="!userStore.userId" type="button" class="menu-btn" @click="appStore.setLoginFlag(true)">
               <div class="flex items-center">
                 <span class="i-mdi:account text-xl" />
                 <span class="ml-1"> 登录 </span>
               </div>
-            </a>
+            </button>
             <template v-else>
               <img :src="convertImgUrl(userStore.avatar)" alt="当前用户头像" class="w-8 cursor-pointer rounded-full">
               <ul class="menus-submenu">
@@ -249,11 +269,11 @@ async function logout() {
                     <span class="i-mdi:account-circle mr-1 text-xl" /> 个人中心
                   </div>
                 </RouterLink>
-                <a @click="logout">
+                <button type="button" class="submenu-btn" @click="logout">
                   <div class="flex items-center">
                     <span class="i-mdi:logout mr-1 text-xl" /> 退出登录
                   </div>
-                </a>
+                </button>
               </ul>
             </template>
           </div>
@@ -291,10 +311,10 @@ html.dark .nav-fixed {
   position: relative;
   display: inline-block;
   // margin: 0 0 0 1rem;
-  a {
+  a, button {
     transition: all 0.2s;
   }
-  a::after {
+  .menu-btn::after {
     position: absolute;
     bottom: -5px;
     left: 0;
@@ -313,7 +333,9 @@ html.dark .nav-fixed {
   }
 }
 
-.menus-item:hover .menus-submenu {
+// 键盘聚焦到铃铛/登录时也要能展开下拉, 不能只认 hover
+.menus-item:hover .menus-submenu,
+.menus-item:focus-within .menus-submenu {
   display: block;
 }
 
@@ -340,16 +362,20 @@ html.dark .nav-fixed {
     height: 20px;
     content: "";
   }
-  a {
+  a, .submenu-btn {
     line-height: 2;
     color: var(--c-text) !important;
     text-shadow: none;
     display: block;
     padding: 6px 14px;
   }
-  a:hover {
+  a:hover, .submenu-btn:hover {
     background: #4ab1f4;
     color: #fff !important;
+  }
+  .submenu-btn {
+    width: 100%;
+    text-align: left;
   }
 }
 

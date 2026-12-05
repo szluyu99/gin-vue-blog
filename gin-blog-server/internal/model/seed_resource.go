@@ -144,6 +144,7 @@ var AdminResources = []ResourceModule{
 			{Name: "修改当前用户密码", Url: "/user/current/password", Method: "PUT"},
 			{Name: "修改当前用户信息", Url: "/user/current", Method: "PUT"},
 			{Name: "修改用户禁用", Url: "/user/disable", Method: "PUT"},
+			{Name: "重置用户密码", Url: "/user/password", Method: "PUT"},
 		},
 	},
 	{

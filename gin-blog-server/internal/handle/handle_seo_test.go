@@ -1,6 +1,7 @@
 package handle
 
 import (
+	"fmt"
 	"gin-blog/internal/model"
 	"net/http"
 	"net/http/httptest"
@@ -32,12 +33,17 @@ func seedSEOArticles(t *testing.T, env *testEnv) (pub, draft *model.Article) {
 	return pub, draft
 }
 
-// 站点地图只包含公开文章, 标题里的 HTML 要被转义
+// 站点地图只包含公开文章和公开说说, 标题里的 HTML 要被转义
 func TestSEOSitemap(t *testing.T) {
 	t.Setenv("SITE_URL", "https://blog.example.com/")
 	env := newTestEnv(t)
 	env.engine.GET("/sitemap.xml", (&SEO{}).Sitemap)
 	pub, _ := seedSEOArticles(t, env)
+	// 说说也进站点地图, 但私密的不行
+	talk := &model.Talk{Content: "公开说说", Status: model.STATUS_PUBLIC}
+	assert.Nil(t, env.db.Create(talk).Error)
+	private := &model.Talk{Content: "私密说说", Status: 2}
+	assert.Nil(t, env.db.Create(private).Error)
 
 	w := seoRequest(t, env, "/sitemap.xml")
 	assert.Equal(t, http.StatusOK, w.Code)
@@ -45,8 +51,11 @@ func TestSEOSitemap(t *testing.T) {
 
 	body := w.Body.String()
 	assert.Contains(t, body, "<loc>https://blog.example.com/article/")
+	assert.Contains(t, body, fmt.Sprintf("https://blog.example.com/talk/%d", talk.ID))
 	assert.Contains(t, body, "https://blog.example.com/archives")
 	assert.NotContains(t, body, "草稿")
+	// 私密说说的 URL 不能出现在站点地图里(标题本来就不输出, 不能只查标题)
+	assert.NotContains(t, body, fmt.Sprintf("/talk/%d", private.ID))
 	// 站点地图只有 loc/lastmod, 不输出标题
 	assert.NotContains(t, body, "<script>")
 	assert.Contains(t, body, pub.UpdatedAt.Format("2006-01-02"))

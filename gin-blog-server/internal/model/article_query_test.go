@@ -58,6 +58,34 @@ func TestGetArticleListFilters(t *testing.T) {
 	assert.Equal(t, public.ID, list[0].ID)
 }
 
+// 一篇文章挂多个标签时, join 会出多行; 总数要按文章去重
+func TestGetArticleListTotalWithMultiTags(t *testing.T) {
+	db := newModelDB(t)
+	tag1, _ := SaveOrUpdateTag(db, 0, "Go")
+	tag2, _ := SaveOrUpdateTag(db, 0, "SQL")
+
+	seedArticle(t, db, Article{Title: "单标签", Status: STATUS_PUBLIC, Tags: []*Tag{tag1}})
+	seedArticle(t, db, Article{Title: "双标签", Status: STATUS_PUBLIC, Tags: []*Tag{tag1, tag2}})
+	seedArticle(t, db, Article{Title: "三标签", Status: STATUS_PUBLIC, Tags: []*Tag{tag1, tag2, mustTag(t, db, "Redis")}})
+
+	list, total, err := GetArticleList(db, 1, 10, "", nil, 0, 0, 0, 0)
+	assert.Nil(t, err)
+	assert.Equal(t, int64(3), total, "总数按文章去重, 不能被标签行数放大")
+	assert.Len(t, list, 3)
+
+	// 按标签过滤时总数同样只算文章
+	_, total, err = GetArticleList(db, 1, 10, "", nil, 0, 0, 0, tag2.ID)
+	assert.Nil(t, err)
+	assert.Equal(t, int64(2), total)
+}
+
+func mustTag(t *testing.T, db *gorm.DB, name string) *Tag {
+	t.Helper()
+	tag, err := SaveOrUpdateTag(db, 0, name)
+	assert.Nil(t, err)
+	return tag
+}
+
 // 前台列表只出公开且未删除的文章, 置顶优先
 func TestGetBlogArticleList(t *testing.T) {
 	db := newModelDB(t)

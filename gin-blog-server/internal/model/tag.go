@@ -47,13 +47,16 @@ func GetTagList(db *gorm.DB, page, size int, keyword, orderBy, order string) (li
 	if keyword != "" {
 		countDB = countDB.Where("t.name LIKE ?", "%"+keyword+"%")
 	}
-	if err = countDB.Count(&total).Error; err != nil {
+	// 一个标签下多篇文章会让 join 出多行, 必须按标签去重, 否则总数被放大
+	if err = countDB.Distinct("t.id").Count(&total).Error; err != nil {
 		return nil, 0, err
 	}
 
+	// 文章数只统计已发布且未删除的文章, 和分类列表保持一致
 	findDB := db.Table("tag t").
 		Joins("LEFT JOIN article_tag at ON t.id = at.tag_id").
-		Select("t.id", "t.name", "COUNT(at.article_id) AS article_count", "t.created_at", "t.updated_at")
+		Joins("LEFT JOIN article a ON a.id = at.article_id AND a.is_delete = 0 AND a.status = ?", STATUS_PUBLIC).
+		Select("t.id", "t.name", "COUNT(a.id) AS article_count", "t.created_at", "t.updated_at")
 	if keyword != "" {
 		findDB = findDB.Where("t.name LIKE ?", "%"+keyword+"%")
 	}

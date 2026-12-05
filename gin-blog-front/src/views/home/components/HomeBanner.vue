@@ -72,8 +72,13 @@ const coverStyle = computed(() => {
       </div>
     </div>
     <!-- 向下滚动 -->
-    <div class="absolute bottom-0 w-full cursor-pointer" @click="scrollDown">
+    <button
+      type="button"
+      aria-label="向下滚动"
+      class="absolute bottom-0 w-full cursor-pointer border-none bg-transparent p-0"
+      @click="scrollDown"
+    >
       <span class="i-ep:arrow-down-bold inline-block animate-bounce text-2xl text-white" />
-    </div>
+    </button>
   </div>
 </template>

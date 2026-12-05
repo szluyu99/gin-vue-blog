@@ -11,6 +11,7 @@ vi.mock('@/api', () => ({
     getRoleOption: vi.fn().mockResolvedValue({ code: 0, data: [] }),
     updateUser: vi.fn().mockResolvedValue({ code: 0 }),
     updateUserDisable: vi.fn().mockResolvedValue({ code: 0 }),
+    updateUserPassword: vi.fn().mockResolvedValue({ code: 0 }),
   },
 }))
 
@@ -34,6 +35,7 @@ describe('用户列表', () => {
     api.getUsers.mockReset().mockResolvedValue({ code: 0, data: { page_data: [], total: 0 } })
     api.getRoleOption.mockReset().mockResolvedValue({ code: 0, data: [] })
     api.updateUserDisable.mockReset().mockResolvedValue({ code: 0 })
+    api.updateUserPassword.mockReset().mockResolvedValue({ code: 0 })
     window.$message = { success: vi.fn(), error: vi.fn(), info: vi.fn() }
   })
 
@@ -86,5 +88,37 @@ describe('用户列表', () => {
     api.updateUserDisable.mockRejectedValue(new Error('boom'))
     await wrapper.vm.handleUpdateDisable(row)
     expect(row.is_disable).toBe(true)
+  })
+
+  it('重置密码: 打开弹窗带上用户名, 保存调用接口并关闭', async () => {
+    const wrapper = mountPage()
+    const actions = wrapper.vm.columns.find(e => e.key === 'actions')
+
+    actions.render({ ...user })[1].props.onClick()
+    await wrapper.vm.$nextTick()
+    expect(wrapper.vm.passwordModalVisible).toBe(true)
+    expect(wrapper.vm.passwordForm).toMatchObject({ id: 3, username: 'guest' })
+
+    wrapper.vm.passwordForm.password = '654321'
+    await wrapper.vm.$nextTick()
+    await wrapper.vm.handleSavePassword()
+
+    expect(api.updateUserPassword).toHaveBeenCalledWith(3, '654321')
+    expect(wrapper.vm.passwordModalVisible).toBe(false)
+    expect(window.$message.success).toHaveBeenCalled()
+  })
+
+  it('新密码不合法时不发请求', async () => {
+    const wrapper = mountPage()
+    const actions = wrapper.vm.columns.find(e => e.key === 'actions')
+    actions.render({ ...user })[1].props.onClick()
+    await wrapper.vm.$nextTick()
+
+    wrapper.vm.passwordForm.password = '1'
+    await wrapper.vm.$nextTick()
+    await wrapper.vm.handleSavePassword()
+
+    expect(api.updateUserPassword).not.toHaveBeenCalled()
+    expect(wrapper.vm.passwordModalVisible).toBe(true)
   })
 })

@@ -1,0 +1,191 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createMemoryHistory, createRouter } from 'vue-router'
+
+import api from '@/api'
+import { useAppStore } from '@/store'
+import SearchModal from './SearchModal.vue'
+
+vi.mock('@/api', () => ({
+  default: {
+    searchArticles: vi.fn(),
+  },
+}))
+
+const results = [
+  { id: 1, title: 'Go 并发模型', content: '<p>goroutine</p>' },
+  { id: 2, title: 'Go 内存模型', content: '<p>happens-before</p>' },
+]
+
+async function mountModal() {
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/', component: { template: '<div />' } },
+      { path: '/article/:id', component: { template: '<div />' } },
+    ],
+  })
+  const wrapper = mount(SearchModal, {
+    global: {
+      plugins: [router],
+      stubs: {
+        UModal: {
+          props: ['modelValue'],
+          template: '<div v-if="modelValue"><slot /></div>',
+        },
+        RouterLink: {
+          props: ['to'],
+          template: '<a :href="to" @click.prevent><slot /></a>',
+        },
+      },
+    },
+  })
+  const appStore = useAppStore()
+  appStore.setSearchFlag(true)
+  await wrapper.vm.$nextTick()
+  return { wrapper, router }
+}
+
+async function search(wrapper) {
+  // 每次返回新数组, 和真实接口一样
+  api.searchArticles.mockResolvedValue({ code: 0, data: results.map(e => ({ ...e })) })
+  wrapper.vm.keyword = 'Go'
+  await wrapper.vm.handleSearch()
+  await flushPromises()
+}
+
+describe('搜索弹窗', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    api.searchArticles.mockReset()
+  })
+
+  it('搜索结果高亮关键字, 并渲染正文摘要', async () => {
+    const { wrapper } = await mountModal()
+    await search(wrapper)
+
+    const mark = wrapper.find('mark')
+    expect(mark.exists()).toBe(true)
+    expect(mark.text()).toBe('Go')
+    expect(wrapper.text()).toContain('goroutine')
+  })
+
+  it('点摘要也能进文章, 进之前关掉弹窗', async () => {
+    const { wrapper } = await mountModal()
+    await search(wrapper)
+
+    const link = wrapper.findAll('li a')[0]
+    expect(link.attributes('href')).toBe('/article/1')
+    // 标题和摘要都在同一个链接里, 不用精确点标题
+    expect(link.text()).toContain('goroutine')
+
+    await link.trigger('click')
+    expect(wrapper.vm.searchFlag).toBe(false)
+  })
+
+  it('输入法组词时方向键和回车不抢事件', async () => {
+    const { wrapper, router } = await mountModal()
+    await search(wrapper)
+    const input = wrapper.find('input')
+
+    // 组词中的方向键是选候选词, 不能变成移动搜索结果
+    await input.trigger('keydown', { key: 'ArrowDown', isComposing: true })
+    // 部分浏览器组词时 keyCode 固定为 229
+    await input.trigger('keydown', { key: 'ArrowDown', keyCode: 229 })
+    expect(wrapper.vm.activeIndex).toBe(-1)
+
+    // 组词回车的语义是上屏, 不能打开文章
+    await input.trigger('keydown', { key: 'Enter', isComposing: true })
+    expect(router.currentRoute.value.path).toBe('/')
+  })
+
+  it('方向键循环选中结果, 并高亮当前行', async () => {
+    const { wrapper } = await mountModal()
+    await search(wrapper)
+    const input = wrapper.find('input')
+
+    await input.trigger('keydown', { key: 'ArrowDown' })
+    expect(wrapper.vm.activeIndex).toBe(0)
+    expect(input.attributes('aria-activedescendant')).toBe('article-search-option-0')
+    expect(wrapper.findAll('li')[0].classes()).toContain('bg-surface-soft')
+    expect(wrapper.findAll('li')[0].attributes('aria-selected')).toBe('true')
+    expect(wrapper.findAll('li')[1].attributes('aria-selected')).toBe('false')
+
+    await input.trigger('keydown', { key: 'ArrowDown' })
+    expect(wrapper.vm.activeIndex).toBe(1)
+
+    // 到底再按 ↓ 回到第一条
+    await input.trigger('keydown', { key: 'ArrowDown' })
+    expect(wrapper.vm.activeIndex).toBe(0)
+
+    // 选中第一条时按 ↑ 绕到最后一条
+    await input.trigger('keydown', { key: 'ArrowUp' })
+    expect(wrapper.vm.activeIndex).toBe(1)
+  })
+
+  it('回车打开选中的文章并关闭弹窗', async () => {
+    const { wrapper, router } = await mountModal()
+    await search(wrapper)
+    const input = wrapper.find('input')
+
+    // 还没选中时回车不跳转
+    await input.trigger('keydown', { key: 'Enter' })
+    expect(router.currentRoute.value.path).toBe('/')
+
+    await input.trigger('keydown', { key: 'ArrowDown' })
+    await input.trigger('keydown', { key: 'ArrowDown' })
+    await input.trigger('keydown', { key: 'Enter' })
+    await flushPromises()
+
+    expect(router.currentRoute.value.path).toBe('/article/2')
+    expect(wrapper.vm.searchFlag).toBe(false)
+  })
+
+  it('没有结果时方向键和回车都不报错', async () => {
+    const { wrapper } = await mountModal()
+    api.searchArticles.mockResolvedValue({ code: 0, data: [] })
+    wrapper.vm.keyword = 'nothing'
+    await wrapper.vm.handleSearch()
+    const input = wrapper.find('input')
+
+    await input.trigger('keydown', { key: 'ArrowDown' })
+    await input.trigger('keydown', { key: 'ArrowUp' })
+    await input.trigger('keydown', { key: 'Enter' })
+
+    expect(wrapper.vm.activeIndex).toBe(-1)
+    expect(wrapper.text()).toContain('找不到您查询的内容')
+  })
+
+  it('请求还没回来时显示搜索中, 不提前说找不到', async () => {
+    const { wrapper } = await mountModal()
+    let resolveSearch
+    api.searchArticles.mockReturnValue(new Promise((resolve) => {
+      resolveSearch = resolve
+    }))
+    wrapper.vm.keyword = 'Go'
+
+    const pending = wrapper.vm.handleSearch()
+    await wrapper.vm.$nextTick()
+    expect(wrapper.text()).toContain('搜索中')
+    expect(wrapper.text()).not.toContain('找不到')
+
+    resolveSearch({ code: 0, data: results.map(e => ({ ...e })) })
+    await pending
+    await flushPromises()
+
+    expect(wrapper.text()).not.toContain('搜索中')
+    expect(wrapper.text()).toContain('Go 并发模型')
+  })
+
+  it('结果更新后清掉旧的键盘选中', async () => {
+    const { wrapper } = await mountModal()
+    await search(wrapper)
+    await wrapper.find('input').trigger('keydown', { key: 'ArrowDown' })
+    expect(wrapper.vm.activeIndex).toBe(0)
+
+    wrapper.vm.keyword = 'Go 内存'
+    await search(wrapper)
+    expect(wrapper.vm.activeIndex).toBe(-1)
+  })
+})

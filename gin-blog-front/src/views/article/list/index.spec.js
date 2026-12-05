@@ -5,20 +5,28 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '@/api'
 import ArticleListPage from './index.vue'
 
+const routeState = vi.hoisted(() => ({
+  params: { categoryId: '1' },
+  query: { name: '项目' },
+  meta: { title: '文章列表' },
+}))
+
 vi.mock('@/api', () => ({
   default: {
     getArticles: vi.fn(),
+    getCategorys: vi.fn(),
+    getTags: vi.fn(),
   },
 }))
 
 vi.mock('vue-router', async importOriginal => ({
   ...await importOriginal(),
-  useRoute: () => ({ params: { categoryId: '1' }, query: { name: '项目' }, meta: { title: '文章列表' } }),
+  useRoute: () => routeState,
 }))
 
 const articles = [
-  { id: 1, title: '第一篇', img: 'public/uploaded/a.png', category_id: 1, category: { name: '项目' }, tags: [], created_at: '2026-09-01T00:00:00Z' },
-  { id: 2, title: '没有分类的文章', img: '', category_id: 0, category: null, tags: null, created_at: '2026-09-02T00:00:00Z' },
+  { id: 1, title: '第一篇', content: '## 小标题\n正文**加粗**', img: 'public/uploaded/a.png', category_id: 1, category: { name: '项目' }, tags: [], created_at: '2026-09-01T00:00:00Z' },
+  { id: 2, title: '没有分类的文章', content: null, img: '', category_id: 0, category: null, tags: null, created_at: '2026-09-02T00:00:00Z' },
 ]
 
 function mountPage() {
@@ -30,7 +38,12 @@ function mountPage() {
 describe('前台文章列表', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
+    routeState.params = { categoryId: '1' }
+    routeState.query = { name: '项目' }
+    routeState.meta = { title: '文章列表' }
     api.getArticles.mockReset().mockResolvedValue({ code: 0, data: { page_data: articles, total: 2 } })
+    api.getCategorys.mockReset()
+    api.getTags.mockReset()
   })
 
   it('渲染文章卡片, 图片走 convertImgUrl', async () => {
@@ -38,6 +51,9 @@ describe('前台文章列表', () => {
     await vi.waitFor(() => expect(wrapper.vm.articleList).toHaveLength(2))
 
     expect(wrapper.text()).toContain('第一篇')
+    // 摘要去掉 Markdown 记号后显示
+    expect(wrapper.text()).toContain('小标题')
+    expect(wrapper.text()).toContain('正文加粗')
     const imgs = wrapper.findAll('img')
     expect(imgs[0].attributes('src')).toBe('/public/uploaded/a.png')
   })
@@ -138,5 +154,29 @@ describe('前台文章列表', () => {
     await wrapper.vm.$nextTick()
 
     expect(wrapper.text()).toContain('这里还没有文章')
+  })
+
+  // 分享出去的 /categories/1 不带 ?name=, 以前标题会变成「分类 - undefined」
+  it('分类地址没带 name 时按 id 补齐名称和页面标题', async () => {
+    routeState.query = {}
+    api.getCategorys.mockResolvedValue({ code: 0, data: [{ id: 1, name: '项目' }, { id: 2, name: '生活' }] })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.name).toBe('项目'))
+
+    expect(api.getCategorys).toHaveBeenCalled()
+    expect(document.title).toContain('项目')
+    expect(document.title).not.toContain('undefined')
+  })
+
+  it('标签地址没带 name 时走标签接口补齐', async () => {
+    routeState.params = { tagId: '2' }
+    routeState.query = {}
+    api.getTags.mockResolvedValue({ code: 0, data: [{ id: 2, name: 'Go' }] })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.name).toBe('Go'))
+
+    expect(api.getTags).toHaveBeenCalled()
+    expect(api.getCategorys).not.toHaveBeenCalled()
+    expect(document.title).toContain('Go')
   })
 })

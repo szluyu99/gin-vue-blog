@@ -14,6 +14,7 @@ import Comment from '@/components/comment/Comment.vue'
 import AppFooter from '@/components/layout/AppFooter.vue'
 import UDrawer from '@/components/ui/UDrawer.vue'
 import { convertImgUrl } from '@/utils'
+import { lazyLoadImages } from '@/utils/article-content'
 import { addCopyButtons } from '@/utils/code-block'
 import { typesetMath } from '@/utils/mathjax'
 import { setPageMeta } from '@/utils/meta'
@@ -98,6 +99,8 @@ onMounted(async () => {
     document.querySelectorAll('pre code').forEach(el => hljs.highlightElement(el))
     // 代码块加「复制」按钮
     addCopyButtons(previewRef.value)
+    // 长文里的图片延迟加载, 别让首屏为看不见的图等带宽
+    lazyLoadImages(previewRef.value)
     // 正文里有公式才加载 MathJax
     await typesetMath(data.value.content)
   }

@@ -124,7 +124,7 @@ func (*Front) GetTagList(c *gin.Context) {
 // @Success 0 {object} Response[[]model.CategoryVO]
 // @Router /front/category/list [get]
 func (*Front) GetCategoryList(c *gin.Context) {
-	list, _, err := model.GetCategoryList(GetDB(c), 1, model.PageSizeAll, "")
+	list, _, err := model.GetCategoryList(GetDB(c), 1, model.PageSizeAll, "", "", "")
 	if err != nil {
 		ReturnError(c, g.ErrDbOp, err)
 		return

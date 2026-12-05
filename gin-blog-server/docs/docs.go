@@ -455,6 +455,18 @@ const docTemplate = `{
                         "description": "每页数量",
                         "name": "page_size",
                         "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "排序字段(name/article_count/created_at/updated_at)",
+                        "name": "order_by",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "排序方向(asc/desc)",
+                        "name": "order",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -3041,7 +3053,7 @@ const docTemplate = `{
         },
         "/sitemap.xml": {
             "get": {
-                "description": "生成 sitemap.xml, 供搜索引擎抓取公开文章与固定页面",
+                "description": "生成 sitemap.xml, 供搜索引擎抓取公开文章、公开说说与固定页面",
                 "produces": [
                     "application/xml"
                 ],
@@ -3715,6 +3727,45 @@ const docTemplate = `{
                         "description": "",
                         "schema": {
                             "$ref": "#/definitions/handle.Response-array_model_UserAuth"
+                        }
+                    }
+                }
+            }
+        },
+        "/user/password": {
+            "put": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "把指定用户的密码重置为新密码, 并让该用户已签发的 token 失效; 非超管不能重置超管",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "User"
+                ],
+                "summary": "管理员重置用户密码",
+                "parameters": [
+                    {
+                        "description": "用户 ID 与新密码",
+                        "name": "form",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/handle.ResetUserPasswordReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "0": {
+                        "description": "",
+                        "schema": {
+                            "$ref": "#/definitions/handle.Response-any"
                         }
                     }
                 }
@@ -4715,6 +4766,23 @@ const docTemplate = `{
             "properties": {
                 "code": {
                     "type": "string"
+                },
+                "password": {
+                    "type": "string",
+                    "maxLength": 20,
+                    "minLength": 4
+                }
+            }
+        },
+        "handle.ResetUserPasswordReq": {
+            "type": "object",
+            "required": [
+                "id",
+                "password"
+            ],
+            "properties": {
+                "id": {
+                    "type": "integer"
                 },
                 "password": {
                     "type": "string",

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
 type User struct{}
@@ -250,34 +251,66 @@ func (*User) UpdateCurrentPassword(c *gin.Context) {
 	ReturnSuccess(c, nil)
 }
 
-// TODO: 修改普通用户密码（管理员可以直接修改）
-// func (*User) UpdatePassword(c *gin.Context) {
-// 	type UpdatePasswordForm struct {
-// 		Username string `json:"username" binding:"required"`
-// 		Password string `json:"password" binding:"required"`
-// 	}
+type ResetUserPasswordReq struct {
+	UserAuthId  int    `json:"id" binding:"required"`
+	NewPassword string `json:"password" binding:"required,min=4,max=20"`
+}
 
-// 	var form UpdatePasswordForm
-// 	if err := c.ShouldBindJSON(&form); err != nil {
-// 		ReturnError(c, g.ErrRequestParam, err)
-// 		return
-// 	}
+// @Summary 管理员重置用户密码
+// @Description 把指定用户的密码重置为新密码, 并让该用户已签发的 token 失效; 非超管不能重置超管
+// @Tags User
+// @Accept json
+// @Produce json
+// @Param form body ResetUserPasswordReq true "用户 ID 与新密码"
+// @Success 0 {object} Response[any]
+// @Security ApiKeyAuth
+// @Router /user/password [put]
+func (*User) UpdatePassword(c *gin.Context) {
+	var req ResetUserPasswordReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		ReturnError(c, g.ErrRequest, err)
+		return
+	}
 
-// 	hashPassword, err := utils.BcryptHash(form.Password)
-// 	if err != nil {
-// 		ReturnError(c, g.FAIL, err)
-// 		return
-// 	}
-// 	err = model.UpdateUserPassword(GetDB(c), form.Username, hashPassword)
-// 	if err != nil {
-// 		ReturnError(c, g.ErrDbOperatioin, err)
-// 		return
-// 	}
+	current, ok := MustCurrentUserAuth(c)
+	if !ok {
+		return
+	}
 
-// 	// TODO: 修改完密码后，强制用户下线
+	target, err := model.GetUserAuthInfoById(GetDB(c), req.UserAuthId)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			ReturnError(c, g.ErrUserNotExist, err)
+		} else {
+			ReturnError(c, g.ErrDbOp, err)
+		}
+		return
+	}
 
-// 	ReturnSuccess(c, nil)
-// }
+	// 超管密码只能由超管重置, 否则拿到这个权限的管理员可以接管超管账号
+	if target.IsSuper && !current.IsSuper {
+		ReturnError(c, g.ErrPermission, nil)
+		return
+	}
+
+	hashPassword, err := utils.BcryptHash(req.NewPassword)
+	if err != nil {
+		ReturnError(c, g.FailResult, err)
+		return
+	}
+
+	if err := model.UpdateUserPassword(GetDB(c), target.ID, hashPassword); err != nil {
+		ReturnError(c, g.ErrDbOp, err)
+		return
+	}
+
+	// 重置密码后旧密码签发的 token 必须失效, 不然被改密码的人还能继续用
+	if err := model.RevokeTokens(GetDB(c), target.ID); err != nil {
+		slog.Error("重置密码后撤销 token 失败", "user_id", target.ID, "err", err)
+	}
+
+	ReturnSuccess(c, nil)
+}
 
 // @Summary 获取在线用户列表
 // @Description 从 Redis 中读取在线用户, 按上次登录时间倒序

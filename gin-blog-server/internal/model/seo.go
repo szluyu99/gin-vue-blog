@@ -38,3 +38,23 @@ func getPublicArticles(db *gorm.DB, limit int, columns string) ([]SitemapArticle
 	err := query.Scan(&list).Error
 	return list, err
 }
+
+// SitemapTalk 说说只需 id 和更新时间, 正文不进站点地图
+type SitemapTalk struct {
+	ID        int
+	UpdatedAt time.Time
+}
+
+// GetPublicTalksForSitemap 取公开说说, 私密的不能被抓到
+func GetPublicTalksForSitemap(db *gorm.DB, limit int) ([]SitemapTalk, error) {
+	list := make([]SitemapTalk, 0, 32)
+	query := db.Model(&Talk{}).
+		Select("id", "updated_at").
+		Where("status = ?", STATUS_PUBLIC).
+		Order("id DESC")
+	if limit > 0 {
+		query = query.Limit(limit)
+	}
+	err := query.Scan(&list).Error
+	return list, err
+}

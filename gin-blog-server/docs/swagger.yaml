@@ -692,6 +692,18 @@ definitions:
     - code
     - password
     type: object
+  handle.ResetUserPasswordReq:
+    properties:
+      id:
+        type: integer
+      password:
+        maxLength: 20
+        minLength: 4
+        type: string
+    required:
+    - id
+    - password
+    type: object
   handle.ResourceTreeVO:
     properties:
       children:
@@ -2429,6 +2441,14 @@ paths:
         in: query
         name: page_size
         type: integer
+      - description: 排序字段(name/article_count/created_at/updated_at)
+        in: query
+        name: order_by
+        type: string
+      - description: 排序方向(asc/desc)
+        in: query
+        name: order
+        type: string
       produces:
       - application/json
       responses:
@@ -4057,7 +4077,7 @@ paths:
       - BlogInfo
   /sitemap.xml:
     get:
-      description: 生成 sitemap.xml, 供搜索引擎抓取公开文章与固定页面
+      description: 生成 sitemap.xml, 供搜索引擎抓取公开文章、公开说说与固定页面
       produces:
       - application/xml
       responses:
@@ -4475,6 +4495,30 @@ paths:
       security:
       - ApiKeyAuth: []
       summary: 获取在线用户列表
+      tags:
+      - User
+  /user/password:
+    put:
+      consumes:
+      - application/json
+      description: 把指定用户的密码重置为新密码, 并让该用户已签发的 token 失效; 非超管不能重置超管
+      parameters:
+      - description: 用户 ID 与新密码
+        in: body
+        name: form
+        required: true
+        schema:
+          $ref: '#/definitions/handle.ResetUserPasswordReq'
+      produces:
+      - application/json
+      responses:
+        "0":
+          description: ""
+          schema:
+            $ref: '#/definitions/handle.Response-any'
+      security:
+      - ApiKeyAuth: []
+      summary: 管理员重置用户密码
       tags:
       - User
 securityDefinitions:
