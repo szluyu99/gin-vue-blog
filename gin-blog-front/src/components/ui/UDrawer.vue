@@ -1,6 +1,8 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
+import { focusFirstWithin, trapTabKey } from '@/utils/focus-trap'
+
 const props = defineProps({
   modelValue: {
     type: Boolean,
@@ -50,10 +52,7 @@ watch(
       // 打开后把焦点移进抽屉: 否则焦点还留在背后的菜单按钮上,
       // 键盘用户 Tab 一下就直接走到抽屉后面的页面去了
       if (!panelRef.value.contains(document.activeElement)) {
-        const target = panelRef.value.querySelector(
-          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])',
-        )
-        ;(target || panelRef.value).focus()
+        focusFirstWithin(panelRef.value)
       }
     }
     else {
@@ -77,8 +76,14 @@ function close() {
 // 抽屉关闭时只是移出屏幕, 仍然在 DOM 里: 不加处理的话 Tab 键和读屏还能走到它。
 // 用 inert + aria-hidden 隐藏, 打开时再放开。
 function onKeydown(e) {
-  if (e.key === 'Escape' && props.modelValue) {
+  if (!props.modelValue) {
+    return
+  }
+  if (e.key === 'Escape') {
     close()
+  }
+  else if (e.key === 'Tab') {
+    trapTabKey(e, panelRef.value)
   }
 }
 

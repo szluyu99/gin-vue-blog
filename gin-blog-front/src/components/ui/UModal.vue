@@ -1,6 +1,8 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
+import { focusFirstWithin, trapTabKey } from '@/utils/focus-trap'
+
 const props = defineProps({
   modelValue: {
     type: Boolean,
@@ -65,11 +67,16 @@ watch(
       // 打开后把焦点放进弹窗: 输入框优先(登录/搜索直接能打字),
       // 没有输入框就落到第一个可聚焦元素, 别让焦点留在背后的页面上
       if (document.activeElement === focusBeforeOpen || !dialogRef.value?.contains(document.activeElement)) {
-        // 输入框优先, 没有输入框再退到按钮
-        const target = dialogRef.value?.querySelector(
+        // 输入框优先(登录/搜索直接能打字), 没有输入框再走通用逻辑
+        const input = dialogRef.value?.querySelector(
           'input:not([disabled]), textarea:not([disabled]), select:not([disabled])',
-        ) || dialogRef.value?.querySelector('button:not([disabled])')
-        target?.focus()
+        )
+        if (input) {
+          input.focus()
+        }
+        else {
+          focusFirstWithin(dialogRef.value)
+        }
       }
     }
     else {
@@ -86,10 +93,16 @@ function close() {
   emit('close')
 }
 
-// Esc 关闭可关闭的弹窗
+// Esc 关闭可关闭的弹窗; Tab 在弹窗内循环
 function onKeydown(e) {
-  if (e.key === 'Escape' && props.modelValue && props.dismissible) {
+  if (!props.modelValue) {
+    return
+  }
+  if (e.key === 'Escape' && props.dismissible) {
     close()
+  }
+  else if (e.key === 'Tab') {
+    trapTabKey(e, dialogRef.value)
   }
 }
 
