@@ -35,7 +35,7 @@ async function logout() {
 </script>
 
 <template>
-  <UDrawer id="mobile-menu" v-model="collapsed" placement="right" :width="250">
+  <UDrawer id="mobile-menu" v-model="collapsed" aria-label="站点菜单" placement="right" :width="250">
     <div class="mx-5">
       <div class="pt-4 text-center space-y-3">
         <div class="flex justify-center">

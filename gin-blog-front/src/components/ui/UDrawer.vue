@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 const props = defineProps({
   modelValue: {
@@ -27,21 +27,42 @@ const props = defineProps({
 
 const emit = defineEmits(['update:modelValue', 'close'])
 
-// 打开前的 overflow, 关闭时还原。直接写 auto 会把页面其它地方设的值冲掉。
+const panelRef = ref(null)
+
+// 打开前的 overflow 与焦点, 关闭时还原。直接写 auto 会把页面其它地方设的值冲掉。
 let bodyOverflowBeforeOpen = null
+let focusBeforeOpen = null
 
 watch(
   () => props.modelValue,
-  (val) => {
+  async (val) => {
     if (val) {
       if (bodyOverflowBeforeOpen === null) {
         bodyOverflowBeforeOpen = document.body.style.overflow
       }
       document.body.style.overflow = 'hidden'
+
+      focusBeforeOpen = document.activeElement
+      await nextTick()
+      if (!panelRef.value) {
+        return
+      }
+      // 打开后把焦点移进抽屉: 否则焦点还留在背后的菜单按钮上,
+      // 键盘用户 Tab 一下就直接走到抽屉后面的页面去了
+      if (!panelRef.value.contains(document.activeElement)) {
+        const target = panelRef.value.querySelector(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])',
+        )
+        ;(target || panelRef.value).focus()
+      }
     }
-    else if (bodyOverflowBeforeOpen !== null) {
-      document.body.style.overflow = bodyOverflowBeforeOpen
-      bodyOverflowBeforeOpen = null
+    else {
+      if (bodyOverflowBeforeOpen !== null) {
+        document.body.style.overflow = bodyOverflowBeforeOpen
+        bodyOverflowBeforeOpen = null
+      }
+      focusBeforeOpen?.focus?.()
+      focusBeforeOpen = null
     }
   },
   // 初始就是打开状态时也要锁滚动
@@ -69,6 +90,10 @@ onBeforeUnmount(() => {
     document.body.style.overflow = bodyOverflowBeforeOpen
     bodyOverflowBeforeOpen = null
   }
+  if (props.modelValue) {
+    focusBeforeOpen?.focus?.()
+  }
+  focusBeforeOpen = null
 })
 
 const styleObject = computed(() => {
@@ -90,8 +115,10 @@ const styleObject = computed(() => {
       <div class="absolute inset-0 bg-gray-500 opacity-75" />
     </div>
     <div
+      ref="panelRef"
       v-bind="$attrs"
       role="dialog"
+      tabindex="-1"
       :aria-modal="modelValue ? 'true' : undefined"
       :aria-hidden="modelValue ? undefined : 'true'"
       :inert="modelValue ? undefined : ''"

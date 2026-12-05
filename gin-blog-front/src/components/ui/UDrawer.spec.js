@@ -70,4 +70,22 @@ describe('前台抽屉', () => {
     wrapper.unmount()
     expect(document.body.style.overflow).toBe('scroll')
   })
+
+  it('打开时把焦点移进抽屉, 关闭后回到触发按钮', async () => {
+    const trigger = document.createElement('button')
+    trigger.textContent = '菜单'
+    document.body.appendChild(trigger)
+    trigger.focus()
+
+    const wrapper = mountDrawer()
+    await wrapper.setProps({ modelValue: true })
+    await wrapper.vm.$nextTick()
+    await wrapper.vm.$nextTick()
+
+    expect(panel().contains(document.activeElement)).toBe(true)
+
+    await wrapper.setProps({ modelValue: false })
+    expect(document.activeElement).toBe(trigger)
+    wrapper.unmount()
+  })
 })
