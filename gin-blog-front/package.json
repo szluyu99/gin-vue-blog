@@ -41,8 +41,13 @@
     "sass": "^1.69.5",
     "taze": "^21.1.0",
     "unocss": "^66.8.1",
-    "vite": "^8.2.2",
+    "vite": "^8.4.1",
     "vite-plugin-compression": "^0.5.1",
     "vitest": "^5.1.2"
+  },
+  "pnpm": {
+    "overrides": {
+      "source-map-js": "^1.3.0"
+    }
   }
 }

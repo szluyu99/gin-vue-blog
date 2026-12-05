@@ -45,6 +45,7 @@
 - 同时开启 Caddy 和后台独立域名时，Caddy 原来只监听主域名，后台域名拿不到证书；`bootstrap.sh` 现在会生成 `start/Caddyfile.generated`，为两个域名分别签证书（CI 用内部 CA 验证）
 - 恢复备份前会先把当前数据自动备份到 `backups/pre-restore/`（全新空库时只告警、不阻止恢复）；`deploy/backups/` 加入 `.gitignore`，避免真实数据被误提交
 - 搜索框在中文输入法组词时不抢方向键和回车
+- 前台构建工具 Vite 升到 8.4.1，并用 `pnpm.overrides` 固定 `source-map-js` ≥1.2.2；`pnpm audit` 对前台不再报漏洞（admin 的 exceljs `uuid` / `glob` 两条 moderate 未在调用路径上，暂用 override 强升会破坏 archiver，保持现状）
 
 ## [1.0.0] - 2026-12-05
 
