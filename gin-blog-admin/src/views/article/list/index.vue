@@ -309,10 +309,10 @@ function handleChangeTab(value) {
 
 // 文件上传前检查类型
 function beforeUpload(data) {
-  // 后端 F9 之后同时接受 .md 与 .markdown, 两边保持一致
+  // 后端同时接受 .md / .markdown / WordPress 导出的 .xml
   const name = data.file.name.toLowerCase()
-  if (!name.endsWith('.md') && !name.endsWith('.markdown')) {
-    $message.error('只能上传 .md / .markdown 格式的文件，请重新上传')
+  if (!name.endsWith('.md') && !name.endsWith('.markdown') && !name.endsWith('.xml')) {
+    $message.error('只能上传 .md / .markdown / WordPress 导出的 .xml 文件')
     return false
   }
   return true
@@ -324,7 +324,14 @@ function afterUpload({ event }) {
   const res = parseJson(event?.target?.response)
   if (res?.code === 0) {
     $table.value?.handleSearch()
-    $message.success('文章导入成功！')
+    // WordPress 导出会返回 { imported, skipped, failed }, 单篇 Markdown 返回文章对象
+    const data = res.data ?? {}
+    if (typeof data.imported === 'number') {
+      $message.success(`导入 ${data.imported} 篇，跳过 ${data.skipped} 篇${data.failed ? `，失败 ${data.failed} 篇` : ''}`)
+    }
+    else {
+      $message.success('文章导入成功！')
+    }
   }
   else {
     $message.error(res?.message || '文章导入失败！')
@@ -367,6 +374,7 @@ function afterUpload({ event }) {
       <div class="inline-block">
         <NUpload
           action="/api/article/import"
+          accept=".md,.markdown,.xml"
           :show-file-list="false"
           multiple
           @before-upload="beforeUpload"

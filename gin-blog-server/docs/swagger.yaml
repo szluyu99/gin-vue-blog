@@ -2260,10 +2260,10 @@ paths:
     post:
       consumes:
       - multipart/form-data
-      description: 上传 Markdown 文件导入文章, 文件名(去掉扩展名)作为标题。只支持 .md/.markdown, 不超过 5MB。导入后为草稿,
-        不带分类和标签, 需要到后台编辑时补充
+      description: 上传 Markdown 文件导入单篇文章 (文件名去掉扩展名作为标题, 不超过 5MB); 或上传 WordPress 导出文件
+        (.xml, WXR 1.1/1.2, 不超过 20MB) 批量导入文章。两种方式导入后都是草稿, 需要到后台检查后发布
       parameters:
-      - description: Markdown 文件
+      - description: Markdown 文件或 WordPress 导出的 XML
         in: formData
         name: file
         required: true
@@ -2274,7 +2274,7 @@ paths:
         "0":
           description: ""
           schema:
-            $ref: '#/definitions/handle.Response-model_Article'
+            $ref: '#/definitions/handle.Response-any'
       security:
       - ApiKeyAuth: []
       summary: 导入文章

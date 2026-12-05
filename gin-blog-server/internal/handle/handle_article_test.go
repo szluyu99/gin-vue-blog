@@ -328,6 +328,55 @@ func TestArticleImport(t *testing.T) {
 	assert.Zero(t, count, "导入不应该创建标签")
 }
 
+// WordPress 导出文件走同一个导入接口: 多篇文章、分类标签都建出来, 但都是草稿
+func TestArticleImportWordPress(t *testing.T) {
+	env := newArticleEnv(t)
+	env.user.Model.ID = 9
+
+	const wxr = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"
+  xmlns:content="http://purl.org/rss/1.0/modules/content/"
+  xmlns:wp="http://wordpress.org/export/1.2/">
+  <channel>
+    <item>
+      <title>WordPress 文章</title>
+      <link>https://old.blog/p/1</link>
+      <content:encoded><![CDATA[<p>正文</p>]]></content:encoded>
+      <wp:post_date>2020-02-03 04:05:06</wp:post_date>
+      <wp:post_type>post</wp:post_type>
+      <category domain="category">旧分类</category>
+      <category domain="post_tag">旧标签</category>
+    </item>
+    <item><title>菜单</title><wp:post_type>nav_menu_item</wp:post_type></item>
+  </channel>
+</rss>`
+
+	resp := env.upload(t, "/article/import", "wordpress.xml", wxr)
+	assert.Equal(t, g.SUCCESS, resp.Code)
+
+	var article model.Article
+	assert.Nil(t, env.db.First(&article).Error)
+	assert.Equal(t, "WordPress 文章", article.Title)
+	assert.Equal(t, model.STATUS_DRAFT, article.Status)
+	assert.Equal(t, 9, article.UserId)
+	assert.Contains(t, article.Content, "<p>正文</p>")
+	assert.NotZero(t, article.CategoryId)
+
+	var count int64
+	env.db.Model(&model.Tag{}).Count(&count)
+	assert.Equal(t, int64(1), count)
+}
+
+func TestArticleImportRejectsBrokenWordPressXML(t *testing.T) {
+	env := newArticleEnv(t)
+	resp := env.upload(t, "/article/import", "broken.xml", "<rss><channel>")
+	assert.Equal(t, g.ErrWXRParse.Code(), resp.Code)
+
+	var count int64
+	env.db.Model(&model.Article{}).Count(&count)
+	assert.Zero(t, count)
+}
+
 // 文件名的处理: 短文件名不能 panic, 多字符扩展名要完整去掉
 func TestArticleImportFileName(t *testing.T) {
 	cases := []struct {
