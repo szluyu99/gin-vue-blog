@@ -131,15 +131,31 @@ test('点赞只接受 POST, GET 不再能改状态', async ({ request }) => {
   expect(viaGet.status()).toBe(404)
 })
 
-test('首页响应带严格 CSP', async ({ request }) => {
+test('首页响应头: 安全头与入口不缓存', async ({ request }) => {
   // dev server 没有 nginx, 这条只在 compose 起来的环境里跑
   test.skip(!process.env.CI, '只在 nginx 环境校验')
 
   const resp = await request.get('/')
-  const csp = resp.headers()['content-security-policy'] || ''
+  const headers = resp.headers()
+  const csp = headers['content-security-policy'] || ''
   expect(csp).toContain("script-src 'self'")
   expect(csp).toContain("object-src 'none'")
   expect(csp).not.toContain("'unsafe-eval'")
+
+  expect(headers['x-content-type-options']).toBe('nosniff')
+  expect(headers['x-frame-options']).toBe('SAMEORIGIN')
+  expect(headers['referrer-policy']).toBe('strict-origin-when-cross-origin')
+  expect(headers['permissions-policy']).toContain('camera=()')
+
+  // 入口 HTML 不能缓存: 发版后它引用的资源名会变, 缓存旧页面等于白屏
+  expect(headers['cache-control'] || '').toContain('no-cache')
+
+  // 带内容哈希的 js/css 仍然是长缓存
+  const html = await resp.text()
+  const asset = html.match(/src="(\/assets\/[^"]+\.js)"/)?.[1]
+  expect(asset, '首页应引用 /assets 下的脚本').toBeTruthy()
+  const assetResp = await request.get(asset)
+  expect(assetResp.headers()['cache-control'] || '').toContain('max-age=604800')
 })
 
 test('sitemap / RSS / robots.txt 可访问', async ({ request }) => {
