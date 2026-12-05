@@ -612,6 +612,8 @@ jobs:
         working-directory: deploy
         env:
           CADDYFILE: Caddyfile.internal
+          # 后台独立域名: bootstrap 应该给 Caddy 补一个站点并为它签内部证书
+          ADMIN_SERVER_NAME: admin.localhost
         run: sh bootstrap.sh lite caddy
 
       - name: Wait for backend
@@ -631,6 +633,12 @@ jobs:
           curl -kfsS --resolve localhost:443:127.0.0.1 https://localhost/ > /dev/null
           curl -kfsS --resolve localhost:443:127.0.0.1 https://localhost/admin/ > /dev/null
           curl -kfsS --resolve localhost:443:127.0.0.1 https://localhost/api/config | grep -q '"code":0'
+          # 后台独立域名: Caddy 也要监听并签发证书, 且该域名只提供后台和 /api
+          curl -kfsS --resolve admin.localhost:443:127.0.0.1 https://admin.localhost/admin/ > /dev/null
+          curl -kfsS --resolve admin.localhost:443:127.0.0.1 https://admin.localhost/api/config | grep -q '"code":0'
+          code=$(curl -ks -o /dev/null -w '%{http_code}' --resolve admin.localhost:443:127.0.0.1 https://admin.localhost/about)
+          echo "admin /about -> $code"
+          [ "$code" = "404" ]
           # 80 端口由 Caddy 接管, 应该跳转到 https
           code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1/)
           echo "http -> $code"

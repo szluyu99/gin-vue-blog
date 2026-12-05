@@ -140,7 +140,7 @@ ADMIN_SERVER_NAME=admin.example.com
 
 这个域名只会提供后台页面和 `/api`，其余路径返回 404，后台的 CSP 也比前台更严（不放开 MathJax、hitokoto）。不配置或不把 DNS 指过来时，后台照旧用主域名的 `/admin`，不需要额外操作。
 
-注意：用 https 时证书要同时包含主域名和后台域名；前后台现在共用同一个 `gvb_token` cookie，两个域名互不相干，各自登录。
+注意：手动放证书时，证书要同时包含主域名和后台域名；用下面的 Caddy 模式则两个域名的证书都会自动申请。前后台共用同一个 `gvb_token` cookie 名，两个域名互不相干，各自登录。
 
 ### 找回密码 / 邮件服务（可选）
 
@@ -179,7 +179,9 @@ compose 里同时写了 `image:` 和 `build:`：`pull` 模式直接拉 `ghcr.io/
 
 前提是 `SERVER_NAME` 已经解析到这台机器、80/443 可公网访问，Caddy 会自动申请并续期证书。它占 80/443，nginx 退到 `127.0.0.1:8080/8443` 只做静态文件和 `/api` 反代。
 
-本地/内网测试把 `start/.env` 里的 `CADDYFILE` 改成 `Caddyfile.internal`，Caddy 会用自签的内部 CA，浏览器会提示证书不受信任，属正常。当前 Caddy 叠加模式只代理主域名，后台请继续走 `主域名/admin`，不要同时配置 `ADMIN_SERVER_NAME`。
+本地/内网测试把 `start/.env` 里的 `CADDYFILE` 改成 `Caddyfile.internal`，Caddy 会用自签的内部 CA，浏览器会提示证书不受信任，属正常。
+
+配置了 `ADMIN_SERVER_NAME` 时，`bootstrap.sh` 会把它拼进一份 `start/Caddyfile.generated` 并挂给 Caddy，后台域名同样自动签证书；不配则挂原来的 `Caddyfile`。两个域名都要提前把 DNS 指到这台机器。
 
 > GHCR 上的 package 默认是 private，第一次 pull 前要先 `docker login ghcr.io`（用户名填 GitHub 用户名，密码用 Personal Access Token）；在 GitHub 网页把两个 package 设为 public 后就不需要登录了。
 

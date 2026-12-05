@@ -11,6 +11,9 @@ build/web/dist_blog
 # bootstrap.sh 生成的本机数据库密码
 start/.env
 
+# 配了后台独立域名时, bootstrap.sh 会把 Caddyfile 拼上一段后台站点再挂载
+start/Caddyfile.generated
+
 # 证书挂载点: bootstrap.sh 会放空占位文件, 真实证书也不该进仓库
 start/server.crt
 start/server.key

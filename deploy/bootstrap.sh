@@ -76,8 +76,22 @@ if ! grep -q '^INITIAL_ADMIN_PASSWORD=' "$SECRET_FILE"; then
   echo "已给 $SECRET_FILE 补充 INITIAL_ADMIN_PASSWORD"
 fi
 
+# 读取 start/.env 里的值: shell 环境优先, 和 docker compose 的插值顺序一致。
+# 模板里有 "SERVER_NAME=localhost # 域名" 这种行尾注释, 一并去掉。
+env_value() {
+  local value
+  # 变量名都是脚本里写死的, 这里用 eval 取当前环境里的值 (dash 不支持 ${!name})
+  eval "value=\${$1-}"
+  if [ -n "$value" ]; then
+    printf '%s' "$value"
+    return
+  fi
+  grep "^$1=" "$ENV_FILE" | tail -1 | cut -d= -f2- \
+    | sed -e 's/[[:space:]]#.*$//' -e 's/[[:space:]]*$//'
+}
+
 # 数据库密码不再写死在仓库里: 从模板生成 .env 并填入随机密码
-ENV_FILE=start/.env
+ENV_FILE="$(pwd)/start/.env"
 if [ ! -f "$ENV_FILE" ]; then
   redis_pwd=$(gen_secret | cut -c1-24)
   mysql_pwd=$(gen_secret | cut -c1-24)
@@ -119,6 +133,34 @@ if [ "$USE_CADDY" = "1" ]; then
   export USE_HTTPS=false
   export WEB_BIND=127.0.0.1:8080
   export WEB_TLS_BIND=127.0.0.1:8443
+
+  # 后台独立域名: Caddy 只为 Caddyfile 里列出的站点申请证书, 不补这一段
+  # 第二个域名根本不会被监听。站点地址不能为空, 所以按需拼一份生成文件,
+  # 没配后台域名时仍然挂原模板。
+  caddy_src=${CADDYFILE:-$(env_value CADDYFILE)}
+  caddy_src=${caddy_src:-Caddyfile}
+  admin_name=$(env_value ADMIN_SERVER_NAME)
+  server_name=$(env_value SERVER_NAME)
+  if [ -n "$admin_name" ] && [ "$admin_name" != "$server_name" ]; then
+    caddy_gen=Caddyfile.generated
+    if ! cp "$caddy_src" "$caddy_gen"; then
+      echo "找不到 Caddyfile 模板 $caddy_src" >&2
+      exit 1
+    fi
+    case "$caddy_src" in
+      *internal*) tls_line="tls internal" ;;
+      *) tls_line="" ;;
+    esac
+    {
+      printf '\n# 后台独立域名: 由 bootstrap.sh 按 ADMIN_SERVER_NAME 生成\n%s {\n' "$admin_name"
+      [ -n "$tls_line" ] && printf '\t%s\n' "$tls_line"
+      # 保留原始 Host, nginx 靠 server_name 才能把请求分到后台那个 server 块
+      printf '\tencode zstd gzip\n\treverse_proxy gvb-web:80 {\n\t\theader_up Host {host}\n\t}\n}\n'
+    } >> "$caddy_gen"
+    export CADDYFILE=$caddy_gen
+    echo "Caddy 同时为后台域名 $admin_name 申请证书"
+  fi
+
   COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.caddy.yml"
 fi
 
