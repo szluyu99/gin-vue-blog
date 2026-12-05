@@ -37,6 +37,27 @@ test('首页加载文章列表, 点进详情能看到正文', async ({ page }) =
   expect(csp, csp.join('\n')).toEqual([])
 })
 
+test('文章详情输出 JSON-LD, 且不被 CSP 挡掉', async ({ page }) => {
+  const csp = watchCsp(page)
+  await page.goto('/article/1')
+
+  // 结构化数据是 JS 动态插进 head 的; 严格 CSP 下也要能留下来
+  const script = page.locator('script#gvb-structured-data')
+  await expect(script).toHaveCount(1)
+  const data = JSON.parse(await script.textContent())
+  const items = Array.isArray(data) ? data : [data]
+
+  const posting = items.find(item => item['@type'] === 'BlogPosting')
+  expect(posting, '应输出 BlogPosting').toBeTruthy()
+  expect(posting.headline.length).toBeGreaterThan(0)
+  expect(posting.url).toContain('/article/1')
+
+  const breadcrumb = items.find(item => item['@type'] === 'BreadcrumbList')
+  expect(breadcrumb, '应输出 BreadcrumbList').toBeTruthy()
+  expect(breadcrumb.itemListElement.length).toBeGreaterThan(0)
+  expect(csp, csp.join('\n')).toEqual([])
+})
+
 test('前台登录后 token 不进 localStorage, cookie 是 HttpOnly', async ({ page, context }) => {
   await page.goto('/')
 
