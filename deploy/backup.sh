@@ -86,4 +86,25 @@ tar -czf "$ARCHIVE" -C "$WORK_DIR" . || exit 1
 chmod 600 "$ARCHIVE"
 
 echo "备份完成: $ARCHIVE"
+
+# 定时备份会一直堆文件, 默认只留最近 10 份; KEEP_BACKUPS=0 表示不清理。
+# pre-restore 目录是 restore.sh 的恢复前快照, 不和这里混在一起。
+KEEP_BACKUPS=${KEEP_BACKUPS:-10}
+case "$KEEP_BACKUPS" in
+  ''|*[!0-9]*)
+    echo "[警告] KEEP_BACKUPS=$KEEP_BACKUPS 不是数字, 跳过旧备份清理" >&2
+    ;;
+  *)
+    if [ "$KEEP_BACKUPS" -gt 0 ]; then
+      # 文件名带时间戳, 按修改时间倒序, 第 N+1 个开始就是旧的
+      ls -1t "$OUT_DIR"/gvb-backup-*.tar.gz 2>/dev/null \
+        | tail -n +$((KEEP_BACKUPS + 1)) \
+        | while IFS= read -r old; do
+            echo "清理旧备份: $old"
+            rm -f "$old"
+          done
+    fi
+    ;;
+esac
+
 echo "恢复: ./restore.sh $ARCHIVE"

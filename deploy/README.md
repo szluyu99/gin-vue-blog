@@ -207,6 +207,8 @@ cd deploy
 
 恢复前会先用 `backup.sh` 把当前数据再备份到 `deploy/backups/pre-restore/`，拿错备份文件时还能退回来；全新空库恢复时这步会失败，只告警，不影响恢复。`deploy/backups/` 已在 `.gitignore` 里，不要提交。
 
+`backup.sh` 默认只保留最近 10 份（`KEEP_BACKUPS=10`），适合直接放 cron；`KEEP_BACKUPS=0` 关闭清理。`pre-restore/` 下的恢复前快照不受这个限制。
+
 > 恢复是覆盖操作，先确认备份文件对应的是 MySQL 还是 SQLite 模式（`backup.info` 里有 `mode`），不要拿 MySQL 备份往三容器 SQLite 栈上恢复。
 
 ## 修改源码后，进行运行
