@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import api from '@/api'
+import { useAppStore } from '@/store'
 import HomePage from './index.vue'
 
 vi.mock('@/api', () => ({
@@ -51,6 +52,17 @@ describe('前台首页', () => {
     expect(wrapper.vm.articleList[0].content).not.toContain('#')
     expect(wrapper.vm.articleList[0].content).not.toContain('**')
     expect(wrapper.vm.params.page_num).toBe(2)
+  })
+
+  it('站点配置加载后写成首页的标题与分享摘要', async () => {
+    const appStore = useAppStore()
+    appStore.blog_config.website_name = '阵雨的博客'
+    appStore.blog_config.website_intro = '往事随风而去'
+    mountPage()
+
+    await vi.waitFor(() => expect(document.title).toBe('阵雨的博客'))
+    expect(document.head.querySelector('meta[name="description"]')?.getAttribute('content'))
+      .toBe('往事随风而去')
   })
 
   // 回归: 无限加载靠 !loading 才会继续请求, 首屏失败后 loading 停在 true

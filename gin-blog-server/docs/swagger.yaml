@@ -4133,6 +4133,14 @@ paths:
         in: query
         name: page_size
         type: integer
+      - description: 排序字段(name/article_count/created_at/updated_at)
+        in: query
+        name: order_by
+        type: string
+      - description: 排序方向(asc/desc)
+        in: query
+        name: order
+        type: string
       produces:
       - application/json
       responses:

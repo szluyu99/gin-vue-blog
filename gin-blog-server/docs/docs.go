@@ -3171,6 +3171,18 @@ const docTemplate = `{
                         "description": "每页数量",
                         "name": "page_size",
                         "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "排序字段(name/article_count/created_at/updated_at)",
+                        "name": "order_by",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "排序方向(asc/desc)",
+                        "name": "order",
+                        "in": "query"
                     }
                 ],
                 "responses": {

@@ -85,4 +85,22 @@ describe('标签管理', () => {
     expect(window.$message.success).not.toHaveBeenCalled()
     expect(wrapper.vm.modalLoading).toBe(false)
   })
+
+  it('点击表头排序时把白名单字段和方向带给后端', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getTags).toHaveBeenCalled())
+
+    api.getTags.mockClear()
+    await wrapper.vm.handleSorterChange({ columnKey: 'article_count', order: 'ascend' })
+    await vi.waitFor(() => expect(api.getTags).toHaveBeenCalledWith(expect.objectContaining({
+      order: 'asc',
+      order_by: 'article_count',
+    })))
+
+    // 取消排序回到默认顺序, 不再带排序参数
+    await wrapper.vm.handleSorterChange({ columnKey: 'article_count', order: false })
+    await vi.waitFor(() => expect(api.getTags).toHaveBeenCalledWith(expect.not.objectContaining({
+      order_by: 'article_count',
+    })))
+  })
 })

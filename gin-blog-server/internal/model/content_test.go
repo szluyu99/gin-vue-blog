@@ -99,7 +99,7 @@ func TestGetTagListArticleCount(t *testing.T) {
 	article := Article{Title: "文章", Status: 1, Tags: []*Tag{tag}}
 	assert.Nil(t, db.Create(&article).Error)
 
-	list, total, err := GetTagList(db, 1, 10, "")
+	list, total, err := GetTagList(db, 1, 10, "", "", "")
 	assert.Nil(t, err)
 	assert.Equal(t, int64(1), total)
 	assert.Equal(t, 1, list[0].ArticleCount)
@@ -108,9 +108,37 @@ func TestGetTagListArticleCount(t *testing.T) {
 	assert.Nil(t, err)
 	assert.Equal(t, []string{"Go"}, names)
 
-	_, total, err = GetTagList(db, 1, 10, "Rust")
+	_, total, err = GetTagList(db, 1, 10, "Rust", "", "")
 	assert.Nil(t, err)
 	assert.Zero(t, total)
+}
+
+// 后台表格排序: 只接受白名单列, 非法的 order_by 回落到默认排序而不是拼进 SQL
+func TestGetTagListSorting(t *testing.T) {
+	db := newModelDB(t)
+
+	alpha, _ := SaveOrUpdateTag(db, 0, "Alpha")
+	beta, _ := SaveOrUpdateTag(db, 0, "Beta")
+	assert.Nil(t, db.Create(&Article{Title: "a1", Tags: []*Tag{alpha}}).Error)
+	assert.Nil(t, db.Create(&Article{Title: "a2", Tags: []*Tag{alpha}}).Error)
+	assert.Nil(t, db.Create(&Article{Title: "b1", Tags: []*Tag{beta}}).Error)
+
+	list, _, err := GetTagList(db, 1, 10, "", "article_count", "asc")
+	assert.Nil(t, err)
+	if !assert.Len(t, list, 2) {
+		t.Logf("list=%+v", list)
+		return
+	}
+	assert.Equal(t, []string{"Beta", "Alpha"}, []string{list[0].Name, list[1].Name})
+
+	list, _, err = GetTagList(db, 1, 10, "", "name", "asc")
+	assert.Nil(t, err)
+	assert.Equal(t, []string{"Alpha", "Beta"}, []string{list[0].Name, list[1].Name})
+
+	// 非法字段名不能进 ORDER BY, 回落默认排序即可
+	list, _, err = GetTagList(db, 1, 10, "", "name; DROP TABLE tag;--", "asc")
+	assert.Nil(t, err)
+	assert.Len(t, list, 2)
 }
 
 func TestMessageCRUD(t *testing.T) {

@@ -109,7 +109,7 @@ func (*Front) GetHomeInfo(c *gin.Context) {
 // @Success 0 {object} Response[[]model.TagVO]
 // @Router /front/tag/list [get]
 func (*Front) GetTagList(c *gin.Context) {
-	list, _, err := model.GetTagList(GetDB(c), 1, model.PageSizeAll, "")
+	list, _, err := model.GetTagList(GetDB(c), 1, model.PageSizeAll, "", "", "")
 	if err != nil {
 		ReturnError(c, g.ErrDbOp, err)
 		return
