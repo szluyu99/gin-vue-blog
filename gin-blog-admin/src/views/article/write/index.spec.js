@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import api from '@/api'
 import ArticleWrite from './index.vue'
@@ -42,6 +42,10 @@ describe('写文章', () => {
     routeParams = {}
     window.$message = { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() }
     window.$loadingBar = { start: vi.fn(), finish: vi.fn(), error: vi.fn() }
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
   })
 
   it('新建时 tag_names 是数组, watcher 不会抛 TypeError', async () => {
@@ -112,5 +116,36 @@ describe('写文章', () => {
 
     expect(api.saveOrUpdateArticle).toHaveBeenCalledWith(expect.objectContaining({ id: 4, status: 3 }))
     expect(routerMock.replace).not.toHaveBeenCalled()
+  })
+
+  // 编辑器里的图片走本站上传, 以前没有 onUploadImg, 选图后没反应
+  it('编辑器上传图片走 /api/upload, 回调相对地址', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      json: async () => ({ code: 0, data: 'public/uploaded/a.png' }),
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const wrapper = mountPage()
+    const callback = vi.fn()
+
+    await wrapper.vm.handleUploadImg([new File(['x'], 'a.png', { type: 'image/png' })], callback)
+
+    expect(fetchMock).toHaveBeenCalledWith('/api/upload', expect.objectContaining({
+      method: 'POST',
+      credentials: 'include',
+    }))
+    expect(callback).toHaveBeenCalledWith(['/public/uploaded/a.png'])
+  })
+
+  it('上传失败时提示并回调空数组', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      json: async () => ({ code: 9004, message: '数据库操作异常' }),
+    }))
+    const wrapper = mountPage()
+    const callback = vi.fn()
+
+    await wrapper.vm.handleUploadImg([new File(['x'], 'a.png')], callback)
+
+    expect(callback).toHaveBeenCalledWith([])
+    expect(window.$message.error).toHaveBeenCalledWith('数据库操作异常')
   })
 })
