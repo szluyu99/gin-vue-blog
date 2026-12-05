@@ -11,6 +11,7 @@ vi.mock('@/api', () => ({
     getNotifications: vi.fn(),
     getUnreadNotificationCount: vi.fn().mockResolvedValue({ code: 0, data: 0 }),
     readNotifications: vi.fn().mockResolvedValue({ code: 0, data: 1 }),
+    deleteNotifications: vi.fn().mockResolvedValue({ code: 0, data: 1 }),
   },
 }))
 
@@ -143,5 +144,20 @@ describe('站内通知页', () => {
     await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
 
     expect(wrapper.vm.list).toEqual([])
+  })
+
+  it('删除一条未读通知: 调接口、更新列表和未读数', async () => {
+    login()
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(2))
+    api.getUnreadNotificationCount.mockClear()
+
+    await wrapper.vm.remove(wrapper.vm.list[0])
+
+    expect(api.deleteNotifications).toHaveBeenCalledWith([1])
+    expect(wrapper.vm.list.map(e => e.id)).toEqual([2])
+    expect(wrapper.vm.total).toBe(1)
+    // 删的是未读, 铃铛上的数字要重新拉
+    expect(api.getUnreadNotificationCount).toHaveBeenCalled()
   })
 })

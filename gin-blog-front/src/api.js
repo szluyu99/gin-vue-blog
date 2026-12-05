@@ -65,4 +65,6 @@ export default {
   getUnreadNotificationCount: () => request.get('/notification/unread', { needToken: true }),
   /** 标记通知已读, ids 为空表示全部已读 */
   readNotifications: (ids = []) => request.put('/notification/read', { ids }, { needToken: true }),
+  /** 删除通知 */
+  deleteNotifications: ids => request.delete('/notification', { data: { ids }, needToken: true }),
 }

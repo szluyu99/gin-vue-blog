@@ -66,6 +66,26 @@ async function readAll() {
   }
 }
 
+// 删除一条: 列表、总数、头部铃铛里的那份列表一起更新
+async function remove(item) {
+  try {
+    await api.deleteNotifications([item.id])
+    list.value = list.value.filter(e => e.id !== item.id)
+    total.value = Math.max(0, total.value - 1)
+    notificationStore.list = notificationStore.list.filter(e => e.id !== item.id)
+    if (!item.is_read) {
+      await notificationStore.fetchUnreadCount()
+    }
+    // 删掉当前页最后一条时回到上一页, 别停在空页
+    if (!list.value.length && current.value > 1) {
+      current.value -= 1
+    }
+  }
+  catch (err) {
+    console.error(err)
+  }
+}
+
 onMounted(getNotifications)
 
 // 未登录时进这个页面: 直接弹登录框, 登录成功后再拉数据
@@ -125,7 +145,12 @@ watch(() => userStore.userId, (id) => {
               来自《{{ item.article_title }}》
             </p>
           </div>
-          <span v-if="!item.is_read" class="mt-2 h-2 w-2 shrink-0 rounded-full bg-accent" />
+          <div class="mt-1 flex shrink-0 items-center gap-2">
+            <span v-if="!item.is_read" class="h-2 w-2 rounded-full bg-accent" />
+            <button class="text-xs color-muted hover:color-red" @click.stop="remove(item)">
+              删除
+            </button>
+          </div>
         </div>
       </div>
       <div v-else-if="!loading" class="py-10 text-center color-muted">
