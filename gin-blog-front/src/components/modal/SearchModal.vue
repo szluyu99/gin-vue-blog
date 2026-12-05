@@ -55,7 +55,7 @@ async function handleSearch() {
 </script>
 
 <template>
-  <UModal v-model="searchFlag" :width="600">
+  <UModal v-model="searchFlag" aria-label="搜索" :width="600">
     <div class="m-0">
       <div class="mb-4 text-xl font-bold">
         本地搜索

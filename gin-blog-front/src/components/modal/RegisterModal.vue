@@ -55,7 +55,7 @@ function openLogin() {
 </script>
 
 <template>
-  <UModal v-model="registerFlag" :width="480">
+  <UModal v-model="registerFlag" aria-label="注册" :width="480">
     <div class="mx-2 my-1">
       <div class="mb-4 text-xl font-bold">
         注册

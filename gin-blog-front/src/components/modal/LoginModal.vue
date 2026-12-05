@@ -81,7 +81,7 @@ function openForget() {
 </script>
 
 <template>
-  <UModal v-model="loginFlag" :width="480">
+  <UModal v-model="loginFlag" aria-label="登录" :width="480">
     <div class="mx-2 my-1">
       <div class="mb-4 text-xl font-bold">
         登录
