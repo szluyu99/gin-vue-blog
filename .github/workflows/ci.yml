@@ -455,3 +455,74 @@ jobs:
         if: always()
         working-directory: deploy/start
         run: docker compose down -v
+
+  # 发布出去的镜像要能真的拉下来跑起来, 否则 pull 模式只是纸面功能。
+  # 依赖 docker job 先把镜像推到 GHCR; 只在 main / v* tag 上跑, PR 不跑 (没有写权限)。
+  pull-smoke:
+    name: Pull (GHCR)
+    needs: docker
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    permissions:
+      contents: read
+      packages: read
+    runs-on: ubuntu-latest
+    steps:
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Pull images
+        run: |
+          owner=$(echo "${{ github.repository_owner }}" | tr 'A-Z' 'a-z')
+          for name in web server; do
+            docker pull "ghcr.io/$owner/gvb-$name:latest"
+            # tag 构建额外确认版本 tag 也推上去了
+            if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+              docker pull "ghcr.io/$owner/gvb-$name:${GITHUB_REF_NAME#v}"
+            fi
+          done
+
+      - name: Run pulled server image
+        run: |
+          owner=$(echo "${{ github.repository_owner }}" | tr 'A-Z' 'a-z')
+          docker network create gvb-pull-ci
+          docker run -d --name gvb-pull-redis --network gvb-pull-ci redis:7.0-alpine
+          docker run -d --name gvb-pull-server --network gvb-pull-ci -p 8765:8765 \
+            -e SERVER_DBTYPE=sqlite -e SQLITE_DSN=/tmp/gvb-pull-ci.db \
+            -e JWT_SECRET=ci-only-jwt-secret -e SESSION_SALT=ci-only-session-salt \
+            -e REDIS_ADDR=gvb-pull-redis:6379 \
+            "ghcr.io/$owner/gvb-server:latest"
+          for i in $(seq 30); do
+            curl -sf http://127.0.0.1:8765/api/config > /dev/null && break
+            sleep 2
+          done
+          docker logs gvb-pull-server
+          curl -sf http://127.0.0.1:8765/api/config > /dev/null
+
+      - name: Run pulled web image
+        run: |
+          owner=$(echo "${{ github.repository_owner }}" | tr 'A-Z' 'a-z')
+          docker run -d --name gvb-pull-web -p 8080:80 \
+            -e USE_HTTPS=false -e SERVER_NAME=localhost \
+            -e BACKEND_HOST=127.0.0.1 -e SERVER_PORT=8765 \
+            "ghcr.io/$owner/gvb-web:latest"
+          for i in $(seq 15); do
+            curl -sf http://127.0.0.1:8080/ > /dev/null && break
+            sleep 1
+          done
+          curl -sf http://127.0.0.1:8080/ > /dev/null
+          curl -sf http://127.0.0.1:8080/admin/ > /dev/null
+
+      - name: Dump logs
+        if: failure()
+        run: |
+          docker logs gvb-pull-server 2>&1 | tail -100
+          docker logs gvb-pull-web 2>&1 | tail -100
+
+      - name: Tear down
+        if: always()
+        run: |
+          docker rm -f gvb-pull-server gvb-pull-web gvb-pull-redis 2>/dev/null || true
+          docker network rm gvb-pull-ci 2>/dev/null || true
