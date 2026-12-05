@@ -1,10 +1,11 @@
-networks:
-  gvb-network:
-    driver: bridge
-    ipam:
-      config:
-        - subnet: ${SUBNET}
-
+# 默认部署: nginx + Go 后端 + Redis 三个容器, 数据库用 SQLite。
+#
+# 需要 MySQL 时叠加 docker-compose.mysql.yml:
+#   docker compose -f docker-compose.yml -f docker-compose.mysql.yml up -d
+# 一般都通过 deploy/bootstrap.sh 启动, 它会自动选文件并生成密钥/密码。
+#
+# 服务之间直接用 compose 服务名互连 (gvb-server / gvb-redis), 不再固定网段和 IP,
+# 避免和宿主机/其它 compose 项目的 172.x 网段冲突。
 services:
   gvb-redis:
     image: redis:7.0-alpine
@@ -21,46 +22,26 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
-    networks:
-      gvb-network:
-        ipv4_address: ${REDIS_HOST}
-
-  gvb-mysql:
-    build: ../build/mysql
-    container_name: gvb-mysql
-    restart: always
-    volumes:
-      - ${DATA_DIRECTORY}/data/mysql:/var/lib/mysql
-    environment:
-      - MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD}
-      - TZ=Asia/Shanghai
-    ports:
-      # 只绑本机: 数据库不该暴露到公网。本机客户端连 127.0.0.1:${MYSQL_PORT}
-      - "127.0.0.1:${MYSQL_PORT}:3306"
-    # 首次启动要导入 gvb.sql, 期间只有 socket 可用, 用 TCP ping 才能反映"真正可连接"
-    healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p${MYSQL_ROOT_PASSWORD}", "--silent"]
-      interval: 5s
-      timeout: 5s
-      retries: 30
-      start_period: 30s
-    networks:
-      gvb-network:
-        ipv4_address: ${MYSQL_HOST}
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   gvb-server:
+    # image + build 同时存在: 部署时可以直接 pull 这个镜像, 改源码时用 --build。
+    # GVB_IMAGE_TAG 在 .env 里配置, 可以固定到 main-<sha> 或 v1.0.1。
+    image: ghcr.io/szluyu99/gvb-server:${GVB_IMAGE_TAG:-latest}
     build: ../../gin-blog-server
     container_name: gvb-server
     restart: always
-    # 后端服务依赖 MySQL 和 Redis
-    # 用 service_healthy: MySQL 首次导入 gvb.sql 需要时间, 只等"已启动"会让后端反复崩溃重启
     depends_on:
       gvb-redis:
         condition: service_healthy
-      gvb-mysql:
-        condition: service_healthy
     volumes:
       - ${DATA_DIRECTORY}/file/uploaded:/gvb/public/uploaded
+      # SQLite 数据库文件, 三容器模式默认使用
+      - ${DATA_DIRECTORY}/data/sqlite:/gvb/data
     # JWT_SECRET / SESSION_SALT: 由 deploy/bootstrap.sh 生成, 不进仓库
     # config.docker.yml 是 release 模式, 后端启动时会拒绝空值和仓库里的示例密钥
     # 缺这个文件 compose 会直接报错, 先在 deploy 目录跑一次 bootstrap.sh
@@ -68,52 +49,57 @@ services:
       - .env.secrets
     environment:
       # 以下环境变量会覆盖后端源码中 config.docker.yml 中的配置
-      - TZ=Asia/Shanghai
-      # SERVER
-      - SERVER_PORT=:${SERVER_PORT} # 服务端口
+      TZ: Asia/Shanghai
+      # 容器内固定 8765; 宿主机端口由 .env 的 SERVER_PORT 决定, 见下面 ports
+      SERVER_PORT: ":8765"
       # SEO: 留空时按请求 Host 推断, 显式配置能让 sitemap/RSS 里的域名固定下来
-      - SITE_URL=${SITE_URL:-}
+      SITE_URL: ${SITE_URL:-}
       # 邮件服务 (找回密码 / 注册邮箱验证需要); 留空则沿用 config.docker.yml, 即不启用
-      - EMAIL_HOST=${EMAIL_HOST:-}
-      - EMAIL_PORT=${EMAIL_PORT:-}
-      - EMAIL_FROM=${EMAIL_FROM:-}
-      - EMAIL_SMTP_USER=${EMAIL_SMTP_USER:-}
-      - EMAIL_SMTP_PASS=${EMAIL_SMTP_PASS:-}
-      # MySQL
-      - MYSQL_HOST=${MYSQL_HOST}
-      - MYSQL_PORT=3306
-      - MYSQL_DBNAME=gvb # 默认 gvb, 改动需要修改 gvb-mysql 镜像
-      - MYSQL_USERNAME=root
-      - MYSQL_PASSWORD=${MYSQL_ROOT_PASSWORD}
-      # Redis
-      - REDIS_ADDR=${REDIS_HOST}:6379
-      - REDIS_PASSWORD=${REDIS_PASSWORD}
+      EMAIL_HOST: ${EMAIL_HOST:-}
+      EMAIL_PORT: ${EMAIL_PORT:-}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+      EMAIL_SMTP_USER: ${EMAIL_SMTP_USER:-}
+      EMAIL_SMTP_PASS: ${EMAIL_SMTP_PASS:-}
+      # 三容器模式默认 SQLite; MySQL 由 docker-compose.mysql.yml 覆盖成 mysql
+      SERVER_DBTYPE: sqlite
+      SQLITE_DSN: /gvb/data/gvb.db
+      REDIS_ADDR: gvb-redis:6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
     ports:
       # 只绑本机: 公网请求一律走 nginx(/api), 后端不需要直接对外。
       # 想在本机看 Swagger, 访问 http://127.0.0.1:${SERVER_PORT}/swagger/index.html 即可
-      - 127.0.0.1:${SERVER_PORT}:${SERVER_PORT}
-    networks:
-      gvb-network:
-        ipv4_address: ${BACKEND_HOST}
+      - "127.0.0.1:${SERVER_PORT}:8765"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   gvb-web:
-    # 根据不同环境变量找不同 Dockerfile, 执行操作不同
+    image: ghcr.io/szluyu99/gvb-web:${GVB_IMAGE_TAG:-latest}
+    # 根据不同环境变量找不同 Dockerfile, 执行操作不同 (源码构建时用)
     build: ${WEB_BUILD_CONTEXT}
     container_name: gvb-web
     restart: always
+    depends_on:
+      gvb-server:
+        condition: service_healthy
     # 需要开启 https, 请提供证书, 并设置 USE_HTTPS=true
     volumes:
       - ./server.crt:/etc/nginx/crt/server.crt
       - ./server.key:/etc/nginx/crt/server.key
     environment:
-      - USE_HTTPS=${USE_HTTPS} # 使用 https 设置为 true
-      - SERVER_NAME=${SERVER_NAME} # 域名 或 localhost
-      - ADMIN_SERVER_NAME=${ADMIN_SERVER_NAME:-} # 可选: 后台独立域名, 留空则后台走主域名 /admin
-      - BACKEND_HOST=${BACKEND_HOST} # 后端服务地址
-      - SERVER_PORT=${SERVER_PORT} # 服务端口
+      USE_HTTPS: ${USE_HTTPS} # 使用 https 设置为 true
+      SERVER_NAME: ${SERVER_NAME} # 域名 或 localhost
+      ADMIN_SERVER_NAME: ${ADMIN_SERVER_NAME:-} # 可选: 后台独立域名, 留空则后台走主域名 /admin
+      # 容器内直接按服务名访问后端, 不再依赖固定 IP
+      BACKEND_HOST: gvb-server
+      SERVER_PORT: "8765"
     ports:
       - "80:80"
       - "443:443"
-    networks:
-      gvb-network:
-        ipv4_address: ${FRONTEND_HOST}
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

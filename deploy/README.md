@@ -1,10 +1,15 @@
 最新版：有以下几个脚本
-- `bootstrap.sh`：一键部署，用 docker 里的 node 打包前端静态资源
+- `bootstrap.sh`：一键部署，MySQL 四容器，用 docker 里的 node 打包前端静态资源
+- `bootstrap.sh lite`：一键部署，SQLite 三容器，不需要 MySQL
+- `bootstrap.sh pull`：不本地构建，直接拉 GHCR 上 CI 构建好的镜像（可以叠加 `lite`）
 - `bootstrap.sh dev`：一键部署，改用本机的 pnpm 打包前端静态资源（内部会调 `build_web.sh`）
 - `build_web.sh`：用本机的 pnpm 打包两个前端项目，产物分别放到 `build/web/dist_blog` 和 `build/web/dist_admin`
-- `clean_docker.sh`：清理本项目相关的旧 Docker 容器
+- `clean_docker.sh`：手动清理本项目相关的旧 Docker 容器（`bootstrap.sh` 不再自动调用，`docker compose up` 会自己重建变化的服务）
 
-一般来说，直接运行 `bootstrap.sh` 即可，每次自动清理旧容器，打包最新代码，并构建新容器。第一次会比较耗时，但是后面会有缓存就会快很多
+一般来说，直接运行 `bootstrap.sh` 即可，打包最新代码并构建/启动容器。第一次会比较耗时，但后面有缓存会快很多：
+- 只是想快速看效果、不想跑 MySQL：`./bootstrap.sh lite`
+- 只想部署、不想在服务器上编译：`./bootstrap.sh pull` 或 `./bootstrap.sh lite pull`
+- 想固定版本/回滚：在 `start/.env` 里把 `GVB_IMAGE_TAG` 改成 `v1.0.1` 或 `main-<sha>`
 
 > `bootstrap.sh` 会自动判断本机是 `docker compose`（插件，新版）还是 `docker-compose`（独立命令，旧版），不用手动区分。
 
@@ -107,7 +112,18 @@ cd deploy
 ./bootstrap.sh
 ```
 
-如果只是查看运行效果，可以直接按照以上操作进行，采用默认环境变量即可。
+如果只是查看运行效果，可以直接按照以上操作进行，采用默认环境变量即可。只是本地试用、不想多跑一个 MySQL 的话，可以用三容器模式：
+
+```bash
+./bootstrap.sh lite
+```
+
+服务器上不想编译前后端，可以拉 CI 构建好的镜像：
+
+```bash
+./bootstrap.sh pull        # MySQL 四容器
+./bootstrap.sh lite pull   # SQLite 三容器
+```
 
 如果是线上部署，建议修改 start 中 .env 配置文件中的重要参数（数据库密码等）
 
@@ -139,6 +155,26 @@ EMAIL_SMTP_PASS=SMTP 授权码   # 不是邮箱登录密码
 
 填完重启 `gvb-server` 生效。重置链接里的域名取 `SITE_URL`（没配时按请求的 Host），所以线上建议同时设置 `SITE_URL`。没配邮件服务时，这个接口会明确提示「站点未配置邮件服务」，不会假装发送成功。
 
+## 部署模式
+
+| 模式 | 容器 | 数据库 | 命令 |
+| --- | --- | --- | --- |
+| 默认 | gvb-web / gvb-server / gvb-redis / gvb-mysql | MySQL | `./bootstrap.sh` |
+| 三容器 | gvb-web / gvb-server / gvb-redis | SQLite | `./bootstrap.sh lite` |
+| 拉镜像 | 同上，镜像来自 GHCR | MySQL 或 SQLite | 追加 `pull` |
+| 本机打包 | 同默认，前端用本机 pnpm | MySQL | `./bootstrap.sh dev` |
+
+compose 里同时写了 `image:` 和 `build:`：`pull` 模式直接拉 `ghcr.io/szluyu99/gvb-web` 与 `gvb-server`，源码模式用 `--build` 本地构建并打成同名镜像。`GVB_IMAGE_TAG` 默认 `latest`，也可以固定到 `v1.0.1` 或 `main-<sha>` 回滚。
+
+> GHCR 上的 package 默认是 private，第一次 pull 前要先 `docker login ghcr.io`（用户名填 GitHub 用户名，密码用 Personal Access Token）；在 GitHub 网页把两个 package 设为 public 后就不需要登录了。
+
+服务之间按服务名互连（`gvb-server`、`gvb-redis`、`gvb-mysql`），不再固定 `172.12.0.0/24` 网段和每个容器的 IP。数据分别在：
+
+- SQLite：`start/gvb/data/sqlite/gvb.db`
+- MySQL：`start/gvb/data/mysql`
+- Redis：`start/gvb/data/redis`
+- 上传文件：`start/gvb/file/uploaded`
+
 ## 修改源码后，进行运行
 
 修改 gin-blog-server 后端源码，不需要额外做什么，因为后端构建镜像时直接依赖 gin-blog-server 中的 Dockerfile
@@ -148,10 +184,14 @@ EMAIL_SMTP_PASS=SMTP 授权码   # 不是邮箱登录密码
 如果想用本机的 pnpm 打包（更快，但需要本机有 node），执行 `bootstrap.sh dev`，它会调 `build_web.sh`
 把 gin-blog-front 的产物放到 `build/web/dist_blog`、gin-blog-admin 的产物放到 `build/web/dist_admin`。
 
-只想重启容器不重新打包，可以进 start 目录：
+只想重启容器不重新打包，可以直接再跑一次 `bootstrap.sh`（会走缓存），或者进 start 目录：
 
 ```bash
-docker compose up -d --build
+# 默认是 SQLite 三容器
+docker compose up -d
+
+# MySQL 四容器
+docker compose -f docker-compose.yml -f docker-compose.mysql.yml up -d
 ```
 
 > 前提是 `start/.env.secrets` 已经存在（第一次跑 `bootstrap.sh` 时生成），否则 compose 会报错。
@@ -202,6 +242,7 @@ docker compose up -d --build
 gvb-mysql 服务 和 gvb-server 服务运行不起来，很有可能是因为你本机已经有了一个 MySQL 服务占用了 3306 端口，所以 gvb-mysql 运行失败，然后由于 gvb-server 依赖 gvb-mysql，所以它也运行失败。
 - 解决方案一：关闭本机的 MySQL 服务，自行百度
 - 解决方案二：修改 .env 文件中的 `MYSQL_PORT` 为其他端口
+- 解决方案三：不用 MySQL，改用三容器模式：`./bootstrap.sh lite`（数据库走 SQLite）
 
 > 解决方案二中修改了 MySQL 的端口是 Docker 容器对外暴露的端口，即我如果修改为 33069，则我本机通过 Navicat 连接的应该是 127.0.0.1:33069 的 mysql 服务。但是 MySQL 容器内是固定运行在 3306 端口的。但是容器和主机，以及容器之前是互相隔离的，所以不会有影响。
 
@@ -225,4 +266,4 @@ git config --global core.autocrlf false
 
 ## 如果已经运行过，又修改了 .env 中的数据库密码重新运行
 
-需要把原来的数据文件删除，即 `start/gvb` 目录
+需要把原来的数据文件删除：MySQL 是 `start/gvb/data/mysql`，SQLite 是 `start/gvb/data/sqlite`（注意先备份）。

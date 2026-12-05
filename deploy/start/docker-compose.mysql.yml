@@ -1,0 +1,48 @@
+# MySQL 叠加文件: 在默认三容器之外再加一个 gvb-mysql, 并把后端切到 MySQL。
+#
+#   docker compose -f docker-compose.yml -f docker-compose.mysql.yml up -d
+#
+# 用官方的 mysql:8.0 镜像, gvb.sql / mysql.cnf 直接挂进容器,
+# 不再单独维护一个 mysql 镜像。首次启动数据目录为空时会自动执行 gvb.sql。
+services:
+  gvb-mysql:
+    image: mysql:8.0
+    container_name: gvb-mysql
+    restart: always
+    volumes:
+      - ${DATA_DIRECTORY}/data/mysql:/var/lib/mysql
+      # 官方镜像的初始化目录: 只会在数据目录为空时执行
+      - ../build/mysql/gvb.sql:/docker-entrypoint-initdb.d/01-gvb.sql:ro
+      - ../build/mysql/mysql.cnf:/etc/mysql/conf.d/gvb.cnf:ro
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: gvb
+      TZ: Asia/Shanghai
+    ports:
+      # 只绑本机: 数据库不该暴露到公网。本机客户端连 127.0.0.1:${MYSQL_PORT}
+      - "127.0.0.1:${MYSQL_PORT}:3306"
+    # 首次启动要导入 gvb.sql, 期间只有 socket 可用, 用 TCP ping 才能反映"真正可连接"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p${MYSQL_ROOT_PASSWORD}", "--silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  gvb-server:
+    environment:
+      # 覆盖默认的 sqlite, 改走 MySQL
+      SERVER_DBTYPE: mysql
+      MYSQL_HOST: gvb-mysql
+      MYSQL_PORT: "3306"
+      MYSQL_DBNAME: gvb
+      MYSQL_USERNAME: root
+      MYSQL_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+    depends_on:
+      gvb-mysql:
+        condition: service_healthy

@@ -207,11 +207,11 @@ ReturnSuccess(c, list)
 - 镜像名过一遍 `tr 'A-Z' 'a-z'`：owner 带大写字母时 `docker push` 直接拒绝
 - 凭证用默认的 `GITHUB_TOKEN` + job 级 `permissions: packages: write`，不额外配 secret
 
-**没有一起改 compose**：`deploy/start/docker-compose.yml` 里 server 和 web 仍是 `build:`，web 的 context 还是 `build_web.sh` 现场拼出来的 `${WEB_BUILD_CONTEXT}`，换成 `image: ghcr.io/...` 等于把本地构建链路一起换掉。等确实会去 pull 了再动。另外首次推完要在 GitHub 上把两个 package 设为 public，否则 pull 需要先 login——这一步只能在网页上点。
+**compose 支持拉镜像（2026-12-05）**：`deploy/start/docker-compose.yml` 里 server 和 web 同时写了 `image:` 和 `build:`，`./bootstrap.sh pull` 直接拉 GHCR 镜像，源码模式仍然 `--build` 本地构建并打成同名镜像。另外打 `v*` tag 会发布 `v1.0.1` / `1.0.1` / `latest`。首次推完要在 GitHub 上把两个 package 设为 public，否则 pull 前需要 `docker login ghcr.io`。
 
 ### 可以考虑
 
-- **部署侧改成拉 GHCR 镜像**：见上，收益取决于是否真的在别的机器上部署（2026-09-07 评估：暂不做）
+- **部署侧进一步优化**：三容器 SQLite（`bootstrap.sh lite`）已经在 CI 里验证；后面可以考虑 Caddy 自动 HTTPS、备份/恢复脚本、多架构镜像
 
 ### 不做
 
