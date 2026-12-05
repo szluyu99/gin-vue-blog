@@ -58,16 +58,17 @@ const data = ref({
   recommend_articles: [],
 })
 
-// JSON-LD: 让搜索引擎把详情页识别成文章, 带上作者、发布时间、封面
+// JSON-LD: 让搜索引擎把详情页识别成文章, 并给出「首页 > 分类 > 文章」的面包屑
 function articleStructuredData(article) {
   const site = appStore.blogConfig ?? {}
   const siteName = site.website_name || import.meta.env.VITE_APP_TITLE
   const avatar = absoluteUrl(convertImgUrl(site.website_avatar || ''))
   const tags = (article.tags ?? []).map(tag => tag.name).filter(Boolean)
-  const url = window.location.origin + window.location.pathname
+  const siteUrl = window.location.origin
+  const url = siteUrl + window.location.pathname
   const cover = absoluteUrl(article.img)
 
-  return {
+  const posting = {
     '@context': 'https://schema.org',
     '@type': 'BlogPosting',
     'headline': article.title,
@@ -87,6 +88,30 @@ function articleStructuredData(article) {
     'articleSection': article.category?.name,
     'inLanguage': 'zh-CN',
   }
+
+  // 面包屑: 搜索结果里能显示出文章在站点里的层级; 分类页本身就是可访问的列表页
+  const crumbs = [
+    { '@type': 'ListItem', 'position': 1, 'name': '首页', 'item': `${siteUrl}/` },
+  ]
+  if (article.category?.id) {
+    crumbs.push({
+      '@type': 'ListItem',
+      'position': 2,
+      'name': article.category.name,
+      'item': `${siteUrl}/categories/${article.category.id}`,
+    })
+  }
+  crumbs.push({
+    '@type': 'ListItem',
+    'position': crumbs.length + 1,
+    'name': article.title,
+    'item': url,
+  })
+
+  return [
+    posting,
+    { '@context': 'https://schema.org', '@type': 'BreadcrumbList', 'itemListElement': crumbs },
+  ]
 }
 
 // 分享元信息和结构化数据一起更新, 站点配置晚到时就靠 watch 再补一次

@@ -71,7 +71,7 @@ function setStructuredData(data) {
 
 /**
  * @param {{title?: string, description?: string, image?: string, type?: string, keywords?: string,
- *   publishedTime?: string, modifiedTime?: string, structuredData?: object}} meta
+ *   publishedTime?: string, modifiedTime?: string, structuredData?: object | object[]}} meta
  */
 export function setPageMeta({ title, description, image, type = 'website', keywords = '', publishedTime = '', modifiedTime = '', structuredData = null } = {}) {
   if (title) {

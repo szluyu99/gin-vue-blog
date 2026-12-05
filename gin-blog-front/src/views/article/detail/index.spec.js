@@ -221,16 +221,22 @@ describe('文章详情', () => {
   })
 
   // 结构化数据让搜索引擎把详情页识别成文章, 而不是普通网页
-  it('写入 BlogPosting 结构化数据', async () => {
+  it('写入 BlogPosting 与面包屑结构化数据', async () => {
     mountPage()
 
     await vi.waitFor(() => expect(document.getElementById('gvb-structured-data')).toBeTruthy())
-    const schema = JSON.parse(document.getElementById('gvb-structured-data').textContent)
-    expect(schema['@type']).toBe('BlogPosting')
-    expect(schema.headline).toBe('第一篇')
-    expect(schema.datePublished).toBe('2026-09-01T00:00:00Z')
-    expect(schema.author.name).toBe('阵、雨')
-    expect(schema.articleSection).toBe('项目')
-    expect(schema.keywords).toEqual(['Go'])
+    const schemas = JSON.parse(document.getElementById('gvb-structured-data').textContent)
+    const posting = schemas.find(s => s['@type'] === 'BlogPosting')
+    expect(posting.headline).toBe('第一篇')
+    expect(posting.datePublished).toBe('2026-09-01T00:00:00Z')
+    expect(posting.author.name).toBe('阵、雨')
+    expect(posting.articleSection).toBe('项目')
+    expect(posting.keywords).toEqual(['Go'])
+
+    // 面包屑: 首页 > 分类 > 文章, 分类链接要带上分类 id
+    const crumb = schemas.find(s => s['@type'] === 'BreadcrumbList')
+    expect(crumb.itemListElement.map(e => e.name)).toEqual(['首页', '项目', '第一篇'])
+    expect(crumb.itemListElement[1].item).toBe(`${window.location.origin}/categories/1`)
+    expect(crumb.itemListElement[2].position).toBe(3)
   })
 })
