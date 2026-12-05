@@ -1,4 +1,12 @@
 # 后台独立域名的 https 版本, 说明见 admin.conf.template
+# 和主域名一样, http 先 301 到 https; 否则这个 Host 落不到任何 server 块,
+# 会被默认 server(主域名) 接走, 后台域名下反而出现博客前台
+server {
+    listen 80;
+    server_name ${ADMIN_SERVER_NAME};
+    return 301 https://$host$request_uri;
+}
+
 server {
     listen 443 ssl;
     server_name ${ADMIN_SERVER_NAME};
