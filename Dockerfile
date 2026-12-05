@@ -1,6 +1,7 @@
 # 阶段一: 打包前后台静态资源
 # Vite 8 要求 Node >= 20.19, 与 CI 中使用的版本保持一致
-FROM node:22-alpine AS BUILD
+# 静态资源与目标架构无关, 多架构构建时只在构建机架构上跑一次 node/pnpm
+FROM --platform=$BUILDPLATFORM node:22-alpine AS BUILD
 RUN npm config set registry https://registry.npmmirror.com \
     && npm install -g pnpm@11
 

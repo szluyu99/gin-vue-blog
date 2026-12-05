@@ -133,6 +133,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # 多架构构建需要能跑 arm64 的基础镜像; 编译阶段已固定在构建机架构,
+      # 只有拉/解包 arm64 层和 nginx 阶段会走 QEMU
+      - uses: docker/setup-qemu-action@v3
+
       - uses: docker/setup-buildx-action@v3
 
       - name: Fetch frontend dist
@@ -230,7 +234,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Push images to GHCR
+      - name: Push multiarch images to GHCR
         if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
         run: |
           # 镜像名必须全小写, 仓库 owner 带大写字母时 docker push 会直接拒绝
@@ -242,14 +246,35 @@ jobs:
             # 两个 tag: latest 给部署用, main-<sha> 用于回滚到具体某次提交
             tags="latest main-$(echo "$GITHUB_SHA" | cut -c1-7)"
           fi
-          for name in web server; do
-            src="gvb-$name:ci"
-            dst="ghcr.io/$owner/gvb-$name"
-            for tag in $tags; do
-              docker tag "$src" "$dst:$tag"
-              docker push "$dst:$tag"
-            done
+          web_tags=""
+          server_tags=""
+          for tag in $tags; do
+            web_tags="$web_tags -t ghcr.io/$owner/gvb-web:$tag"
+            server_tags="$server_tags -t ghcr.io/$owner/gvb-server:$tag"
           done
+
+          docker buildx build --platform linux/amd64,linux/arm64 \
+            $web_tags --push \
+            --cache-from type=gha,scope=web --cache-to type=gha,mode=max,scope=web \
+            deploy/build/web
+          docker buildx build --platform linux/amd64,linux/arm64 \
+            $server_tags --push \
+            --cache-from type=gha,scope=server --cache-to type=gha,mode=max,scope=server \
+            gin-blog-server
+
+      # PR 不推镜像, 但要把多架构构建跑一遍, 否则 Dockerfile 里的跨架构编译
+      # 只有等合并后才发现问题
+      - name: Build multiarch without pushing (PR)
+        if: github.event_name == 'pull_request'
+        run: |
+          docker buildx build --platform linux/amd64,linux/arm64 \
+            --output=type=cacheonly \
+            --cache-from type=gha,scope=web --cache-to type=gha,mode=max,scope=web \
+            deploy/build/web
+          docker buildx build --platform linux/amd64,linux/arm64 \
+            --output=type=cacheonly \
+            --cache-from type=gha,scope=server --cache-to type=gha,mode=max,scope=server \
+            gin-blog-server
 
   # 一键部署的端到端验证: 起完整的 compose 栈, 校验权限种子数据的不变式
   # tag 只是给已经测过的 main 提交打版本号, 不再重复跑部署测试
@@ -522,6 +547,14 @@ jobs:
             if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
               docker pull "ghcr.io/$owner/gvb-$name:${GITHUB_REF_NAME#v}"
             fi
+          done
+
+      - name: Manifest includes arm64
+        run: |
+          owner=$(echo "${{ github.repository_owner }}" | tr 'A-Z' 'a-z')
+          for name in web server; do
+            docker buildx imagetools inspect "ghcr.io/$owner/gvb-$name:latest" \
+              | grep -q 'linux/arm64'
           done
 
       - name: Run pulled server image

@@ -164,7 +164,7 @@ EMAIL_SMTP_PASS=SMTP 授权码   # 不是邮箱登录密码
 | 拉镜像 | 同上，镜像来自 GHCR | MySQL 或 SQLite | 追加 `pull` |
 | 本机打包 | 同默认，前端用本机 pnpm | MySQL | `./bootstrap.sh dev` |
 
-compose 里同时写了 `image:` 和 `build:`：`pull` 模式直接拉 `ghcr.io/szluyu99/gvb-web` 与 `gvb-server`，源码模式用 `--build` 本地构建并打成同名镜像。`GVB_IMAGE_TAG` 默认 `latest`，也可以固定到 `v1.0.1` 或 `main-<sha>` 回滚。
+compose 里同时写了 `image:` 和 `build:`：`pull` 模式直接拉 `ghcr.io/szluyu99/gvb-web` 与 `gvb-server`，源码模式用 `--build` 本地构建并打成同名镜像。`GVB_IMAGE_TAG` 默认 `latest`，也可以固定到 `v1.0.1` 或 `main-<sha>` 回滚。镜像同时提供 `linux/amd64` 和 `linux/arm64`，ARM 服务器 / 树莓派不用本地编译。
 
 > GHCR 上的 package 默认是 private，第一次 pull 前要先 `docker login ghcr.io`（用户名填 GitHub 用户名，密码用 Personal Access Token）；在 GitHub 网页把两个 package 设为 public 后就不需要登录了。
 
