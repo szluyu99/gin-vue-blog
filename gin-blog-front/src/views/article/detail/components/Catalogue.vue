@@ -4,7 +4,12 @@ import { onMounted, ref } from 'vue'
 
 const { previewRef } = defineProps({
   previewRef: { type: Object, required: true },
+  // 放在手机端抽屉里时, 标题由抽屉自己给, 目录不再重复一个
+  hideHeader: { type: Boolean, default: false },
 })
+
+// 点了某一节: 手机端抽屉需要据此关闭自己
+const emit = defineEmits(['navigate'])
 
 onMounted(() => {
   buildAnchors()
@@ -46,6 +51,7 @@ function handleClickAnchor(id) {
     top: anchorElement.offsetTop - 40,
   })
   setTimeout(() => selectAnchor.value = id, 600)
+  emit('navigate', id)
 }
 
 // 实现目录高亮当前的位置的标题
@@ -64,7 +70,7 @@ watchThrottled(y, () => {
 <template>
   <Transition name="slide-fade" appear>
     <div class="card-view space-y-2">
-      <div class="flex items-center">
+      <div v-if="!hideHeader" class="flex items-center">
         <span class="i-fa-solid:list-ul" />
         <span class="ml-2">目录</span>
       </div>

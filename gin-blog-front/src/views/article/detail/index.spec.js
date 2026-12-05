@@ -75,6 +75,19 @@ describe('文章详情', () => {
     expect(wrapper.vm.data.content).toContain('<code')
   })
 
+  // 侧边栏在窄屏隐藏, 需要一个能打开目录的入口
+  it('窄屏目录按钮打开抽屉', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
+
+    const button = wrapper.find('button[aria-controls="article-toc"]')
+    expect(button.exists()).toBe(true)
+    expect(wrapper.vm.tocOpen).toBe(false)
+
+    await button.trigger('click')
+    expect(wrapper.vm.tocOpen).toBe(true)
+  })
+
   it('封面走 convertImgUrl, 没有封面时用灰底', async () => {
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))

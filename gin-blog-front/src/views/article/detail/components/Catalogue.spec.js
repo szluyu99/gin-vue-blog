@@ -56,6 +56,17 @@ describe('文章目录', () => {
     expect(wrapper.vm.anchors[0].name).toBe('正常标题')
   })
 
+  // 手机上目录放在抽屉里, 标题由抽屉给, 目录本身不再重复一个
+  it('hideHeader 时不渲染自带的标题', async () => {
+    const preview = makePreview('<h2>安装</h2>')
+    const wrapper = mount(Catalogue, { props: { previewRef: preview, hideHeader: true } })
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.text()).not.toContain('目录')
+    expect(wrapper.vm.anchors).toHaveLength(1)
+    expect(wrapper.vm.anchors[0].name).toBe('安装')
+  })
+
   it('正文里没有标题时目录为空', () => {
     const preview = makePreview('<p>只有正文</p>')
     const wrapper = mountCatalogue(preview)
@@ -77,6 +88,8 @@ describe('文章目录', () => {
 
     wrapper.vm.handleClickAnchor(wrapper.vm.anchors[0].id)
     expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ behavior: 'smooth' }))
+    // 手机端的抽屉靠这个事件关闭自己
+    expect(wrapper.emitted('navigate')[0]).toEqual([wrapper.vm.anchors[0].id])
 
     // 找不到元素时直接返回, 不抛异常
     scrollTo.mockClear()

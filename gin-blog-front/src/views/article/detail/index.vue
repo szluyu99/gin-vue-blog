@@ -12,6 +12,7 @@ import api from '@/api'
 
 import Comment from '@/components/comment/Comment.vue'
 import AppFooter from '@/components/layout/AppFooter.vue'
+import UDrawer from '@/components/ui/UDrawer.vue'
 import { convertImgUrl } from '@/utils'
 import { addCopyButtons } from '@/utils/code-block'
 import { typesetMath } from '@/utils/mathjax'
@@ -57,6 +58,8 @@ const data = ref({
 // 文章内容
 const previewRef = ref(null)
 const loading = ref(true)
+// 窄屏没有侧边栏, 目录放进抽屉里
+const tocOpen = ref(false)
 
 onMounted(async () => {
   try {
@@ -205,4 +208,26 @@ const styleVal = computed(() =>
   <footer>
     <AppFooter />
   </footer>
+
+  <!-- 窄屏目录: 侧边栏在手机上不显示, 长文章只能靠抽屉里的目录跳转 -->
+  <button
+    v-if="!loading"
+    class="fixed bottom-24 left-4 z-10 flex items-center gap-1 rounded-full bg-#49b1f5 px-4 py-2 text-sm text-white shadow lg:hidden"
+    aria-haspopup="dialog"
+    aria-controls="article-toc"
+    @click="tocOpen = true"
+  >
+    <span class="i-fa-solid:list-ul" />目录
+  </button>
+  <UDrawer id="article-toc" v-model="tocOpen" aria-label="文章目录" placement="left" :width="280">
+    <div class="p-4">
+      <div class="mb-3 flex items-center justify-between">
+        <span class="font-bold">文章目录</span>
+        <button class="h-8 w-8 flex items-center justify-center rounded hover-bg-primary/10" aria-label="关闭目录" @click="tocOpen = false">
+          <span class="i-mdi:close text-lg" />
+        </button>
+      </div>
+      <Catalogue v-if="!loading" :preview-ref="previewRef" hide-header @navigate="tocOpen = false" />
+    </div>
+  </UDrawer>
 </template>
