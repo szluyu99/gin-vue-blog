@@ -124,17 +124,25 @@ function handleKeydown(e) {
             class="block w-full border-0 rounded-full py-2 pl-8 pr-5 text-main outline-none ring-1 ring-line ring-inset placeholder:text-muted focus:ring-2 focus:ring-green-300"
             placeholder="输入文章标题或内容..."
             aria-label="搜索文章标题或内容"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-controls="article-search-results"
+            :aria-expanded="articleList.length > 0"
+            :aria-activedescendant="activeIndex >= 0 ? `article-search-option-${activeIndex}` : undefined"
             @keydown="handleKeydown"
           >
         </div>
         <hr class="my-4 border-1.5 border-color-divider border-dashed">
         <div class="h-[420px] overflow-y-auto">
-          <ul v-if="articleList.length" ref="resultList">
+          <ul v-if="articleList.length" id="article-search-results" ref="resultList" role="listbox" aria-label="搜索结果">
             <li
               v-for="(item, index) of articleList"
+              :id="`article-search-option-${index}`"
               :key="item.id"
               class="rounded px-2 py-1 text-sm transition-colors"
               :class="{ 'bg-surface-soft': index === activeIndex }"
+              role="option"
+              :aria-selected="index === activeIndex"
             >
               <RouterLink :to="`/article/${item.id}`" @click="searchFlag = false">
                 <span class="border-b-1 border-#999 border-solid text-lg" v-html="highlightText(item.title, keyword)" />
@@ -145,7 +153,7 @@ function handleKeydown(e) {
               <hr class="my-3 border-1 border-divider border-dashed">
             </li>
           </ul>
-          <div v-else-if="keyword">
+          <div v-else-if="keyword" role="status">
             找不到您查询的内容：{{ keyword }}
           </div>
         </div>

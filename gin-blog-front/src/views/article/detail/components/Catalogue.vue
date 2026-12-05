@@ -76,13 +76,16 @@ watchThrottled(y, () => {
       </div>
       <ul>
         <li v-for="anchor of anchors" :key="anchor.id">
-          <div
-            class="cursor-pointer border-l-4 border-transparent rounded py-1 text-sm color-muted hover:bg-primary hover:bg-opacity-30"
+          <button
+            type="button"
+            class="w-full cursor-pointer border-l-4 border-transparent rounded py-1 text-left text-sm color-muted hover:bg-primary hover:bg-opacity-30"
             :class="anchor.id === selectAnchor && 'bg-primary text-white border-l-accent'"
-            :style="{ paddingLeft: `${5 + anchor.indent * 15}px` }" @click="handleClickAnchor(anchor.id)"
+            :style="{ paddingLeft: `${5 + anchor.indent * 15}px` }"
+            :aria-current="anchor.id === selectAnchor ? 'location' : undefined"
+            @click="handleClickAnchor(anchor.id)"
           >
             {{ anchor.name }}
-          </div>
+          </button>
         </li>
       </ul>
     </div>

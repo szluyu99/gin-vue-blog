@@ -80,6 +80,23 @@ describe('文章目录', () => {
     expect(() => mountCatalogue(null)).not.toThrow()
   })
 
+  // 目录项以前是 div, 键盘用户按不到; 换成按钮后才能 Tab 过去回车触发
+  it('目录项是可聚焦的按钮, 点按钮能定位', async () => {
+    const preview = makePreview('<h2>安装</h2>')
+    const wrapper = mountCatalogue(preview)
+    const scrollTo = vi.fn()
+    window.scrollTo = scrollTo
+    await wrapper.vm.$nextTick()
+
+    const btn = wrapper.find('button')
+    expect(btn.exists()).toBe(true)
+    expect(btn.attributes('type')).toBe('button')
+    await btn.trigger('click')
+
+    expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ behavior: 'smooth' }))
+    expect(wrapper.emitted('navigate')[0]).toEqual([wrapper.vm.anchors[0].id])
+  })
+
   it('点击目录项滚动到对应标题', () => {
     const preview = makePreview('<h2>安装</h2>')
     const wrapper = mountCatalogue(preview)

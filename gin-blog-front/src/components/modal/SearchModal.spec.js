@@ -91,7 +91,10 @@ describe('搜索弹窗', () => {
 
     await input.trigger('keydown', { key: 'ArrowDown' })
     expect(wrapper.vm.activeIndex).toBe(0)
+    expect(input.attributes('aria-activedescendant')).toBe('article-search-option-0')
     expect(wrapper.findAll('li')[0].classes()).toContain('bg-surface-soft')
+    expect(wrapper.findAll('li')[0].attributes('aria-selected')).toBe('true')
+    expect(wrapper.findAll('li')[1].attributes('aria-selected')).toBe('false')
 
     await input.trigger('keydown', { key: 'ArrowDown' })
     expect(wrapper.vm.activeIndex).toBe(1)
