@@ -44,7 +44,8 @@ test('前台登录后 token 不进 localStorage, cookie 是 HttpOnly', async ({ 
   await page.locator('button.menu-btn', { hasText: '登录' }).first().click()
   await page.getByPlaceholder('用户名', { exact: true }).fill(adminUser)
   await page.getByPlaceholder('密码', { exact: true }).fill(adminPassword)
-  await page.getByRole('button', { name: '登录', exact: true }).click()
+  // 顶栏和弹框里都有「登录」按钮, 限定在弹框里点, 否则 Playwright 严格模式会报两个
+  await page.getByRole('dialog', { name: '登录' }).getByRole('button', { name: '登录', exact: true }).click()
 
   // 登录成功后弹框关掉, 说明接口返回成功
   await expect(page.getByPlaceholder('密码', { exact: true })).toBeHidden()

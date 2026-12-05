@@ -1,0 +1,59 @@
+import { mount } from '@vue/test-utils'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import Forward from './Forward.vue'
+
+function mountForward(tagList = []) {
+  return mount(Forward, {
+    props: { tagList },
+    global: { stubs: { RouterLink: { props: ['to'], template: '<a :href="to"><slot /></a>' } } },
+  })
+}
+
+describe('文章分享', () => {
+  beforeEach(() => {
+    window.$message = { success: vi.fn(), info: vi.fn() }
+    window.open = vi.fn()
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: vi.fn().mockResolvedValue() },
+    })
+  })
+
+  it('标签链接和四个分享按钮都渲染出来', () => {
+    const wrapper = mountForward([{ id: 1, name: 'Go' }])
+
+    expect(wrapper.find('a').attributes('href')).toBe('/tags/1?name=Go')
+    expect(wrapper.findAll('button[aria-label^="分享到"]')).toHaveLength(4)
+  })
+
+  it('微博分享带上编码后的地址和标题', async () => {
+    const wrapper = mountForward()
+
+    await wrapper.find('button[aria-label="分享到微博"]').trigger('click')
+
+    const link = window.open.mock.calls[0][0]
+    expect(link).toContain('https://service.weibo.com/share/share.php')
+    expect(link).toContain(encodeURIComponent(window.location.href))
+    expect(link).toContain(encodeURIComponent(document.title))
+    expect(window.open).toHaveBeenCalledWith(link, '_blank', 'noopener,noreferrer')
+  })
+
+  it('微信没有网页入口, 复制链接并提示', async () => {
+    const wrapper = mountForward()
+
+    await wrapper.find('button[aria-label="分享到微信"]').trigger('click')
+    await vi.waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledWith(window.location.href))
+
+    expect(window.open).not.toHaveBeenCalled()
+    expect(window.$message.success).toHaveBeenCalled()
+  })
+
+  it('复制失败时退回提示, 不抛未捕获异常', async () => {
+    navigator.clipboard.writeText.mockRejectedValue(new Error('denied'))
+    const wrapper = mountForward()
+
+    await wrapper.find('button[aria-label="分享到微信"]').trigger('click')
+    await vi.waitFor(() => expect(window.$message.info).toHaveBeenCalled())
+  })
+})

@@ -6,8 +6,35 @@ const { tagList } = defineProps({
   },
 })
 
-function share() {
-  window.$message?.info('暂时不支持分享功能')
+const shareLinks = {
+  // 微博 / QQ / Telegram 都有网页分享地址, 带上当前页面地址和标题
+  weibo: (url, title) => `https://service.weibo.com/share/share.php?url=${url}&title=${title}`,
+  qq: (url, title) => `https://connect.qq.com/widget/shareqq/index.html?url=${url}&title=${title}`,
+  telegram: (url, title) => `https://t.me/share/url?url=${url}&text=${title}`,
+}
+
+async function shareTo(platform) {
+  const url = window.location.href
+  const encodedUrl = encodeURIComponent(url)
+  const encodedTitle = encodeURIComponent(document.title)
+
+  // 微信没有网页分享入口, 复制链接让用户自己粘贴; 非 https 时 clipboard 可能不存在
+  if (platform === 'wechat') {
+    try {
+      await navigator.clipboard.writeText(url)
+      window.$message?.success('链接已复制，去微信里粘贴给好友吧')
+    }
+    catch (err) {
+      console.error(err)
+      window.$message?.info('请复制浏览器地址栏的链接分享到微信')
+    }
+    return
+  }
+
+  const link = shareLinks[platform]?.(encodedUrl, encodedTitle)
+  if (link) {
+    window.open(link, '_blank', 'noopener,noreferrer')
+  }
 }
 </script>
 
@@ -21,11 +48,19 @@ function share() {
       </RouterLink>
     </div>
 
-    <div class="flex justify-between text-xl space-x-2" @click="share">
-      <span class="i-mdi:wechat cursor-pointer text-green" />
-      <span class="i-mdi:sina-weibo cursor-pointer text-orange" />
-      <span class="i-mdi:qqchat cursor-pointer text-red" />
-      <span class="i-mdi:telegram cursor-pointer text-blue" />
+    <div class="flex justify-between text-xl space-x-2" role="group" aria-label="分享文章">
+      <button type="button" class="p-0" aria-label="分享到微信" title="分享到微信" @click="shareTo('wechat')">
+        <span class="i-mdi:wechat cursor-pointer text-green" />
+      </button>
+      <button type="button" class="p-0" aria-label="分享到微博" title="分享到微博" @click="shareTo('weibo')">
+        <span class="i-mdi:sina-weibo cursor-pointer text-orange" />
+      </button>
+      <button type="button" class="p-0" aria-label="分享到 QQ" title="分享到 QQ" @click="shareTo('qq')">
+        <span class="i-mdi:qqchat cursor-pointer text-red" />
+      </button>
+      <button type="button" class="p-0" aria-label="分享到 Telegram" title="分享到 Telegram" @click="shareTo('telegram')">
+        <span class="i-mdi:telegram cursor-pointer text-blue" />
+      </button>
     </div>
   </div>
 </template>
