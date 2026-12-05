@@ -28,6 +28,7 @@ const articleHref = window.location.href
         本博客所有文章除特别声明外，均采用
         <a
           href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank"
+          rel="noopener noreferrer"
           class="color-muted !underline"
         >
           CC BY-NC-SA 4.0
