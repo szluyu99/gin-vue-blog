@@ -82,6 +82,16 @@ func GetArticle(db *gorm.DB, id int) (data *Article, err error) {
 	return data, result.Error
 }
 
+// GetArticlesForExport 按 id 取文章正文, 供后台批量导出; 回收站里的也允许导出
+func GetArticlesForExport(db *gorm.DB, ids []int) (list []Article, err error) {
+	list = make([]Article, 0, len(ids))
+	if len(ids) == 0 {
+		return list, nil
+	}
+	result := db.Select("id", "title", "content").Where("id IN ?", ids).Find(&list)
+	return list, result.Error
+}
+
 // 获取第一个可获得的文章 （不在回收站并且状态为公开）
 func GetBlogArticle(db *gorm.DB, id int) (data *Article, err error) {
 	result := db.Preload("Category").Preload("Tags").

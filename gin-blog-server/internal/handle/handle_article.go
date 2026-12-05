@@ -1,6 +1,9 @@
 package handle
 
 import (
+	"archive/zip"
+	"errors"
+	"fmt"
 	g "gin-blog/internal/global"
 	"gin-blog/internal/model"
 	"io"
@@ -9,6 +12,7 @@ import (
 	"path"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/redis/go-redis/v9"
@@ -22,6 +26,9 @@ const (
 	maxImportSize    = 5 << 20
 	maxWordPressSize = 20 << 20
 )
+
+// 批量导出的上限: 选中的文章正文会整个读进内存, 一次导太多会占满后端
+const maxExportCount = 500
 
 var allowedImportExt = map[string]bool{
 	".md":       true,
@@ -354,16 +361,81 @@ func (*Article) UpdateTop(c *gin.Context) {
 	ReturnSuccess(c, nil)
 }
 
-// TODO: 目前是前端导出
-// @Summary 导出文章
-// @Description 目前由前端导出, 后端只返回空数据
+// @Summary 批量导出文章
+// @Description 按 id 导出选中文章为 zip, 每个文件是 Markdown 正文; 一次最多 500 篇
 // @Tags Article
-// @Produce json
-// @Success 0 {object} Response[any]
+// @Accept json
+// @Produce application/zip
+// @Param data body []int true "文章 id 列表"
+// @Success 200 {file} file "articles.zip"
 // @Security ApiKeyAuth
 // @Router /article/export [post]
 func (*Article) Export(c *gin.Context) {
-	ReturnSuccess(c, nil)
+	var ids []int
+	if err := c.ShouldBindJSON(&ids); err != nil {
+		ReturnError(c, g.ErrRequest, err)
+		return
+	}
+	if len(ids) == 0 {
+		ReturnError(c, g.ErrRequest, errors.New("没有选择文章"))
+		return
+	}
+	if len(ids) > maxExportCount {
+		ReturnError(c, g.ErrRequest, fmt.Errorf("一次最多导出 %d 篇文章", maxExportCount))
+		return
+	}
+
+	articles, err := model.GetArticlesForExport(GetDB(c), ids)
+	if err != nil {
+		ReturnError(c, g.ErrDbOp, err)
+		return
+	}
+	if len(articles) == 0 {
+		ReturnError(c, g.ErrRequest, errors.New("没有找到可导出的文章"))
+		return
+	}
+
+	// 直接流式写 zip: 正文已经在内存里, 不再多拼一份完整压缩包
+	c.Header("Content-Type", "application/zip")
+	c.Header("Content-Disposition",
+		fmt.Sprintf(`attachment; filename="articles-%s.zip"`, time.Now().Format("20060102-150405")))
+	zw := zip.NewWriter(c.Writer)
+	for _, article := range articles {
+		file, err := zw.Create(exportFileName(article.Title, article.ID))
+		if err != nil {
+			slog.Error("导出文章创建 zip 条目失败", "article_id", article.ID, "err", err)
+			break
+		}
+		if _, err := io.WriteString(file, article.Content); err != nil {
+			slog.Error("导出文章写入 zip 失败", "article_id", article.ID, "err", err)
+			break
+		}
+	}
+	// 已经写出去的响应改不成 JSON 错误了, 失败只能记日志
+	if err := zw.Close(); err != nil {
+		slog.Error("导出文章关闭 zip 失败", "err", err)
+	}
+}
+
+// exportFileName 用标题做文件名: 路径分隔符和 Windows 不允许的字符替换掉,
+// 再拼上 id 保证同名文章不会互相覆盖。
+func exportFileName(title string, id int) string {
+	name := strings.TrimSpace(title)
+	name = strings.Map(func(r rune) rune {
+		switch r {
+		case '/', '\\', ':', '*', '?', '"', '<', '>', '|', '\n', '\r', '\t':
+			return '-'
+		default:
+			return r
+		}
+	}, name)
+	if name == "" {
+		name = "article"
+	}
+	if runes := []rune(name); len(runes) > 60 {
+		name = string(runes[:60])
+	}
+	return fmt.Sprintf("%s-%d.md", name, id)
 }
 
 // @Summary 导入文章
