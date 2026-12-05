@@ -6,6 +6,7 @@ import (
 	"html"
 	"net/http"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -104,7 +105,7 @@ func (*SEO) Sitemap(c *gin.Context) {
 func (*SEO) RSS(c *gin.Context) {
 	base := siteBaseURL(c)
 	db := GetDB(c)
-	articles, err := model.GetPublicArticlesForFeed(db, 20)
+	articles, err := model.GetPublicArticlesForRSS(db, 20)
 	if err != nil {
 		ReturnError(c, g.ErrDbOp, err)
 		return
@@ -118,7 +119,7 @@ func (*SEO) RSS(c *gin.Context) {
 
 	var b strings.Builder
 	b.WriteString("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
-	b.WriteString("<rss version=\"2.0\">\n<channel>\n")
+	b.WriteString("<rss version=\"2.0\" xmlns:content=\"http://purl.org/rss/1.0/modules/content/\">\n<channel>\n")
 	writeXMLTag(&b, "title", siteName)
 	writeXMLTag(&b, "link", base)
 	writeXMLTag(&b, "description", siteIntro)
@@ -138,6 +139,11 @@ func (*SEO) RSS(c *gin.Context) {
 		b.WriteString(html.EscapeString(link))
 		b.WriteString("</guid>\n")
 		writeXMLTag(&b, "description", desc)
+		if content := rssContentCDATA(article.Content, base); content != "" {
+			b.WriteString("<content:encoded><![CDATA[")
+			b.WriteString(content)
+			b.WriteString("]]></content:encoded>\n")
+		}
 		writeXMLTag(&b, "pubDate", article.CreatedAt.Format(time.RFC1123Z))
 		b.WriteString("</item>\n")
 	}
@@ -172,4 +178,18 @@ func writeXMLTag(b *strings.Builder, tag, value string) {
 	b.WriteString("</")
 	b.WriteString(tag)
 	b.WriteString(">\n")
+}
+
+// 正文里的站内绝对路径(上传的图片、站内链接)在阅读器里会指向阅读器自己的域名,
+// 需要补全成站点地址; 以 // 开头的协议相对地址和 http(s) 地址保持原样。
+var rssRootRelativeURL = regexp.MustCompile(`(src|href)="/([^/])`)
+
+func rssContentCDATA(content, base string) string {
+	if strings.TrimSpace(content) == "" {
+		return ""
+	}
+	replacement := `${1}="` + strings.ReplaceAll(base, "$", "$$") + `/$2`
+	content = rssRootRelativeURL.ReplaceAllString(content, replacement)
+	// CDATA 里不能出现 ]]> , 拆成两段 CDATA 输出
+	return strings.ReplaceAll(content, "]]>", "]]]]><![CDATA[>")
 }

@@ -300,6 +300,7 @@ ReturnSuccess(c, list)
    由 deploy job 执行。移动端 0×0 按钮那种问题单测抓不到
 4. ~~sitemap / RSS~~ —— 2026-12-05 已完成：后端直接按数据库生成 `/sitemap.xml`、`/rss.xml`、`/robots.txt`，
    nginx 转发这三个路径；`SITE_URL` 可指定站点地址，不配时按请求 Host 拼。
+   RSS 用 `content:encoded` 输出全文（带 CDATA 转义与站内相对地址补全），
    纯前端 SPA 对爬虫仍然只给出空壳，真正的正文抓取还是要靠 prerender/SSR，这次先解决"能发现文章"
 
 **仍然不做**：相册（存储与缩略图成本高于收益）、ElasticSearch、SSR/SSG、

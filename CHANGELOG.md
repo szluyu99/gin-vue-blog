@@ -24,7 +24,8 @@
 
 ### 新增
 
-- 站点级输出：`/sitemap.xml`、`/rss.xml`、`/robots.txt`，`SITE_URL` 可指定域名
+- 站点级输出：`/sitemap.xml`、`/rss.xml`、`/robots.txt`，`SITE_URL` 可指定域名；
+  RSS 在 `content:encoded` 里输出文章全文，正文中的站内图片/链接自动补全成站点绝对地址
 - 部署可选「后台独立域名」：设置 `ADMIN_SERVER_NAME` 后该域名只提供后台页面与 `/api`，
   其余路径 404，后台 CSP 更严；不配置时后台仍走主域名 `/admin`
 - 找回密码：前台登录框「忘记密码」发一次性邮件链接（15 分钟内有效、只能用一次），

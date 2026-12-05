@@ -65,13 +65,34 @@ func TestSEORSS(t *testing.T) {
 	assert.Equal(t, http.StatusOK, w.Code)
 	body := w.Body.String()
 
-	assert.Contains(t, body, "<rss version=\"2.0\">")
+	assert.Contains(t, body, "<rss version=\"2.0\" xmlns:content=\"http://purl.org/rss/1.0/modules/content/\">")
 	assert.Contains(t, body, "<title>我的博客</title>")
 	assert.Contains(t, body, "记录 &lt;思考&gt;")
 	assert.Contains(t, body, "<link>https://blog.example.com/article/")
 	assert.Contains(t, body, "<description>没有摘要的文章</description>")
 	assert.NotContains(t, body, "草稿")
 	assert.NotContains(t, body, "<script>")
+}
+
+// RSS 输出正文: 站内相对地址要补全成站点地址, ]]> 要拆开 CDATA
+func TestSEORSSContent(t *testing.T) {
+	t.Setenv("SITE_URL", "https://blog.example.com")
+	env := newTestEnv(t)
+	env.engine.GET("/rss.xml", (&SEO{}).RSS)
+	assert.Nil(t, env.db.Create(&model.Article{
+		Title:   "全文文章",
+		Content: `<p>正文</p><img src="/image/a.png"><a href="/article/2">站内</a><a href="//cdn.example.com/x">CDN</a><p>结束]]> 后面</p>`,
+		Status:  model.STATUS_PUBLIC,
+	}).Error)
+
+	body := seoRequest(t, env, "/rss.xml").Body.String()
+	assert.Contains(t, body, "<content:encoded><![CDATA[<p>正文</p>")
+	assert.Contains(t, body, `src="https://blog.example.com/image/a.png"`)
+	assert.Contains(t, body, `href="https://blog.example.com/article/2"`)
+	assert.Contains(t, body, `href="//cdn.example.com/x"`)
+	// 原文里的 ]]> 不能直接出现在 CDATA 里, 要拆成两段
+	assert.Contains(t, body, "]]]]><![CDATA[>")
+	assert.NotContains(t, body, "<p>结束]]></content:encoded>")
 }
 
 // robots.txt: 禁止后台与接口, 声明 sitemap
