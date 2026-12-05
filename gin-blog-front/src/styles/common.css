@@ -17,3 +17,16 @@ html[data-font-size='s'] .article-content {
 html[data-font-size='l'] .article-content {
   font-size: 1.15rem;
 }
+
+/* 系统开启「减少动态效果」时, 入场动画、悬停位移和长过渡都压到几乎立即完成。
+   保留极短时长而不是 none: 依赖 transitionend 的逻辑仍然能收到事件 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

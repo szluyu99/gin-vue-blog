@@ -46,8 +46,10 @@ function handleClickAnchor(id) {
   if (!anchorElement) {
     return
   }
+  // 系统开了「减少动态效果」就不要长距离平滑滚动, 直接跳过去
+  const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
   window.scrollTo({
-    behavior: 'smooth',
+    behavior: reduceMotion ? 'auto' : 'smooth',
     top: anchorElement.offsetTop - 40,
   })
   setTimeout(() => selectAnchor.value = id, 600)
