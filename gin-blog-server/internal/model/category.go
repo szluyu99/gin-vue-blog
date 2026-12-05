@@ -1,6 +1,8 @@
 package model
 
 import (
+	"strings"
+
 	"gorm.io/gorm"
 )
 
@@ -16,21 +18,46 @@ type CategoryVO struct {
 	ArticleCount int `json:"article_count"`
 }
 
-func GetCategoryList(db *gorm.DB, num, size int, keyword string) ([]CategoryVO, int64, error) {
+// 后台表格允许排序的列, 同样只接受白名单
+var categorySortColumns = map[string]string{
+	"name":          "c.name",
+	"article_count": "article_count",
+	"created_at":    "c.created_at",
+	"updated_at":    "c.updated_at",
+}
+
+func GetCategoryList(db *gorm.DB, num, size int, keyword, orderBy, order string) ([]CategoryVO, int64, error) {
 	var list = make([]CategoryVO, 0)
 	var total int64
 
-	db = db.Table("category c").
-		Select("c.id", "c.name", "COUNT(a.id) AS article_count", "c.created_at", "c.updated_at").
-		Joins("LEFT JOIN article a ON c.id = a.category_id AND a.is_delete = 0 AND a.status = 1")
-
-	if keyword != "" {
-		db = db.Where("name LIKE ?", "%"+keyword+"%")
+	column, ok := categorySortColumns[orderBy]
+	if !ok {
+		column = "c.updated_at"
+	}
+	direction := "DESC"
+	if strings.EqualFold(order, "asc") {
+		direction = "ASC"
 	}
 
-	result := db.Group("c.id").
-		Order("c.updated_at DESC").
-		Count(&total).
+	// 总数按分类去重: 一个分类下多篇文章会让 join 出多行
+	countDB := db.Table("category c").
+		Joins("LEFT JOIN article a ON c.id = a.category_id AND a.is_delete = 0 AND a.status = ?", STATUS_PUBLIC)
+	if keyword != "" {
+		countDB = countDB.Where("c.name LIKE ?", "%"+keyword+"%")
+	}
+	if err := countDB.Distinct("c.id").Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+
+	findDB := db.Table("category c").
+		Select("c.id", "c.name", "COUNT(a.id) AS article_count", "c.created_at", "c.updated_at").
+		Joins("LEFT JOIN article a ON c.id = a.category_id AND a.is_delete = 0 AND a.status = ?", STATUS_PUBLIC)
+	if keyword != "" {
+		findDB = findDB.Where("c.name LIKE ?", "%"+keyword+"%")
+	}
+
+	result := findDB.Group("c.id").
+		Order(column + " " + direction).
 		Scopes(Paginate(num, size)).
 		Find(&list)
 

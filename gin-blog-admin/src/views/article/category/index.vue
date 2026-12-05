@@ -1,6 +1,6 @@
 <script setup>
 import { NButton, NForm, NFormItem, NInput, NPopconfirm } from 'naive-ui'
-import { h, onMounted, ref } from 'vue'
+import { h, nextTick, onMounted, ref } from 'vue'
 
 import api from '@/api'
 import CommonPage from '@/components/common/CommonPage.vue'
@@ -41,15 +41,18 @@ const {
   refresh: () => $table.value?.handleSearch(),
 })
 
+const sortParams = ref({})
+
 const columns = [
   { type: 'selection', width: 15, fixed: 'left' },
-  { title: '分类名', key: 'name', width: 100, align: 'center', ellipsis: { tooltip: true } },
-  { title: '文章量', key: 'article_count', width: 30, align: 'center' },
+  { title: '分类名', key: 'name', width: 100, align: 'center', sorter: true, ellipsis: { tooltip: true } },
+  { title: '文章量', key: 'article_count', width: 30, align: 'center', sorter: true },
   {
     title: '创建日期',
     key: 'created_at',
     width: 80,
     align: 'center',
+    sorter: true,
     render(row) {
       return h(
         NButton,
@@ -66,6 +69,7 @@ const columns = [
     key: 'updated_at',
     width: 80,
     align: 'center',
+    sorter: true,
     render(row) {
       return h(
         NButton,
@@ -106,6 +110,21 @@ const columns = [
     },
   },
 ]
+
+async function handleSorterChange(sorter) {
+  if (!sorter || !sorter.order) {
+    sortParams.value = {}
+  }
+  else {
+    sortParams.value = {
+      order_by: sorter.columnKey,
+      order: sorter.order === 'ascend' ? 'asc' : 'desc',
+    }
+  }
+  // 等 extraParams prop 传给表格后再请求, 否则这次会带着旧的排序参数
+  await nextTick()
+  $table.value?.handleSearch()
+}
 </script>
 
 <template>
@@ -138,7 +157,9 @@ const columns = [
       ref="$table"
       v-model:query-items="queryItems"
       :columns="columns"
+      :extra-params="sortParams"
       :get-data="api.getCategorys"
+      @sorter-change="handleSorterChange"
     >
       <template #queryBar>
         <QueryItem label="分类名" :label-width="50">
