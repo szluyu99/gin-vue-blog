@@ -1,5 +1,5 @@
 <script setup>
-import { computed, reactive, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 
 import api from '@/api'
 import { useAppStore, useUserStore } from '@/store'
@@ -33,6 +33,58 @@ const data = reactive({
 
 // 判断是回复还是评论: 存在 nickname 则是回复
 const isReply = computed(() => !!data.nickname)
+
+// 常用表情; 第一个版本不引第三方表情库, 够聊天用了
+const EMOJIS = [
+  '😀',
+  '😄',
+  '😁',
+  '😆',
+  '😂',
+  '🤣',
+  '😊',
+  '😇',
+  '🙂',
+  '🙃',
+  '😉',
+  '😍',
+  '🥰',
+  '😘',
+  '😋',
+  '😜',
+  '🤪',
+  '🤔',
+  '🤨',
+  '😐',
+  '😏',
+  '😒',
+  '😞',
+  '😔',
+  '😢',
+  '😭',
+  '😤',
+  '😡',
+  '🥺',
+  '😱',
+  '😴',
+  '🤯',
+  '👍',
+  '👎',
+  '👏',
+  '🙏',
+  '💪',
+  '🤝',
+  '👌',
+  '✌️',
+  '❤️',
+  '💔',
+  '🔥',
+  '🎉',
+  '✨',
+  '🌹',
+  '🍀',
+  '☕',
+]
 
 // 同一条评论下切换回复对象时组件不会重建, 这里把新的回复对象同步进 data
 // (只同步回复对象, 不清空已经写的内容)
@@ -72,9 +124,37 @@ async function submitComment() {
   }
 }
 
-// TODO: 表情框
-function chooseEmoji() {
-  window.$message?.info('表情选择正在开发中...')
+// 表情框
+const emojiOpen = ref(false)
+const textareaRef = ref(null)
+const emojiBoxRef = ref(null)
+
+// 点表情框和按钮以外的地方关掉, 免得挡住下面的评论
+function onDocumentClick(e) {
+  if (!emojiOpen.value) {
+    return
+  }
+  const box = emojiBoxRef.value
+  if (box && !box.contains(e.target)) {
+    emojiOpen.value = false
+  }
+}
+
+onMounted(() => document.addEventListener('click', onDocumentClick))
+onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick))
+
+// 插到光标位置而不是简单追加: 用户可能想在一句话中间加表情
+async function insertEmoji(emoji) {
+  const el = textareaRef.value
+  const start = el?.selectionStart ?? data.content.length
+  const end = el?.selectionEnd ?? data.content.length
+  data.content = data.content.slice(0, start) + emoji + data.content.slice(end)
+  await nextTick()
+  if (el) {
+    const pos = start + emoji.length
+    el.focus()
+    el.setSelectionRange(pos, pos)
+  }
 }
 
 // 输入框提示语
@@ -88,14 +168,37 @@ const placeholderText = computed(() =>
     <img class="h-9 w-9" :src="convertImgUrl(userStore.avatar)" alt="我的头像">
     <div class="my-1 ml-3 w-full">
       <textarea
+        ref="textareaRef"
         v-model="data.content"
         :placeholder="placeholderText"
         rows="5"
         class="w-full rounded bg-light-400 p-2 outline-none"
       />
       <div class="flex justify-between">
-        <!-- TODO: 表情框 -->
-        <span class="i-mdi:emoticon-happy-outline cursor-pointer text-xl text-orange" @click="chooseEmoji" />
+        <!-- 表情框: 按钮和弹层放在同一个容器里, 点它们不会被"点外部关闭"误伤 -->
+        <div ref="emojiBoxRef" class="relative">
+          <button
+            type="button"
+            class="block"
+            aria-label="插入表情"
+            :aria-expanded="emojiOpen"
+            @click="emojiOpen = !emojiOpen"
+          >
+            <span class="i-mdi:emoticon-happy-outline text-xl text-orange" aria-hidden="true" />
+          </button>
+          <div
+            v-if="emojiOpen" role="dialog" aria-label="表情"
+            class="absolute bottom-full left-0 z-10 grid grid-cols-8 mb-1 w-64 gap-1 rounded-lg bg-surface p-2 shadow-lg"
+          >
+            <button
+              v-for="emoji in EMOJIS" :key="emoji" type="button"
+              class="h-7 w-7 rounded text-lg hover:bg-surface-soft"
+              @click="insertEmoji(emoji)"
+            >
+              {{ emoji }}
+            </button>
+          </div>
+        </div>
         <div>
           <span
             v-if="data.nickname"
