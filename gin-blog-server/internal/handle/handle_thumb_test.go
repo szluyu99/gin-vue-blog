@@ -2,6 +2,7 @@ package handle
 
 import (
 	"bytes"
+	"fmt"
 	"image"
 	"image/color"
 	"image/png"
@@ -39,6 +40,7 @@ func TestThumbnail(t *testing.T) {
 	assert.Nil(t, png.Encode(&buf, src))
 	assert.Nil(t, os.WriteFile(filepath.Join(dir, "cover.png"), buf.Bytes(), 0o600))
 
+	// 宽度向上取整到 160 档
 	w := serveThumb(t, env, "/thumb?name=cover.png&w=100")
 	assert.Equal(t, http.StatusOK, w.Code)
 	assert.Contains(t, w.Header().Get("Content-Type"), "image/png")
@@ -46,8 +48,8 @@ func TestThumbnail(t *testing.T) {
 
 	cfg, err := png.DecodeConfig(bytes.NewReader(w.Body.Bytes()))
 	assert.Nil(t, err)
-	assert.Equal(t, 100, cfg.Width)
-	assert.Equal(t, 50, cfg.Height)
+	assert.Equal(t, 160, cfg.Width)
+	assert.Equal(t, 80, cfg.Height)
 
 	// 缓存文件已落盘, 第二次请求不再解码
 	cached, err := os.ReadDir(filepath.Join(dir, ".thumbs"))
@@ -60,6 +62,28 @@ func TestThumbnail(t *testing.T) {
 	cfg, err = png.DecodeConfig(bytes.NewReader(w.Body.Bytes()))
 	assert.Nil(t, err)
 	assert.Equal(t, 200, cfg.Width)
+}
+
+// 任意宽度都落到固定几档, 刷不出成百上千个缓存文件
+func TestThumbBucket(t *testing.T) {
+	cases := map[int]int{1: 160, 160: 160, 161: 320, 500: 640, 641: 960, 1280: 1280, 99999: 1280, -5: 160}
+	for in, want := range cases {
+		assert.Equal(t, want, thumbBucket(in), in)
+	}
+
+	dir := withUploadConf(t, "local")
+	env := newTestEnv(t)
+	env.engine.GET("/thumb", (&Upload{}).Thumbnail)
+	src := image.NewRGBA(image.Rect(0, 0, 2000, 10))
+	var buf bytes.Buffer
+	assert.Nil(t, png.Encode(&buf, src))
+	assert.Nil(t, os.WriteFile(filepath.Join(dir, "wide.png"), buf.Bytes(), 0o600))
+	for w := 600; w <= 640; w++ {
+		assert.Equal(t, http.StatusOK, serveThumb(t, env, fmt.Sprintf("/thumb?name=wide.png&w=%d", w)).Code)
+	}
+	cached, err := os.ReadDir(filepath.Join(dir, ".thumbs"))
+	assert.Nil(t, err)
+	assert.Len(t, cached, 1)
 }
 
 // 只接受上传目录下的单个文件名, 且必须是图片

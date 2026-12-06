@@ -3679,7 +3679,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "integer",
-                        "description": "目标宽度(64-1280, 默认 480)",
+                        "description": "目标宽度, 向上取整到 160/320/480/640/960/1280 之一(默认 480)",
                         "name": "w",
                         "in": "query"
                     }

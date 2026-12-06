@@ -32,18 +32,33 @@ name 必须是上传目录下的单个文件名(系统生成的 md5_时间戳), 
 
 const (
 	thumbDefaultWidth = 480
-	thumbMinWidth     = 64
-	thumbMaxWidth     = 1280
 	// 解码前先看尺寸, 防止 1 像素的压缩炸弹把内存打满
 	thumbMaxPixels = 40_000_000
 )
+
+// 只输出这几档宽度, 请求的宽度向上取整到最近一档。
+// 以前 64~1280 任意宽度都生成一份: 一张图能被刷出上千个缩略图文件, 每次都要整图解码。
+var thumbWidths = []int{160, 320, 480, 640, 960, 1280}
+
+func thumbBucket(w int) int {
+	for _, b := range thumbWidths {
+		if w <= b {
+			return b
+		}
+	}
+	return thumbWidths[len(thumbWidths)-1]
+}
+
+// 同一时间最多两张图在解码: 4000 万像素的图解码后要 160MB 内存,
+// 冷启动时一批请求同时打进来不能一起解。拿到名额后再查一次缓存, 前一个请求可能已经生成好了
+var thumbSlots = make(chan struct{}, 2)
 
 // @Summary 本地图片缩略图
 // @Description 按宽度缩放本地存储的上传图片, 结果缓存在上传目录 .thumbs/ 下; 非本地上传的地址请直接用原地址
 // @Tags Upload
 // @Produce image/jpeg
 // @Param name query string true "上传目录下的文件名"
-// @Param w query int false "目标宽度(64-1280, 默认 480)"
+// @Param w query int false "目标宽度, 向上取整到 160/320/480/640/960/1280 之一(默认 480)"
 // @Success 200 {file} file "缩略图"
 // @Router /thumb [get]
 func (*Upload) Thumbnail(c *gin.Context) {
@@ -60,7 +75,7 @@ func (*Upload) Thumbnail(c *gin.Context) {
 
 	width := thumbDefaultWidth
 	if w, err := strconv.Atoi(c.Query("w")); err == nil {
-		width = min(max(w, thumbMinWidth), thumbMaxWidth)
+		width = thumbBucket(w)
 	}
 
 	storePath := g.GetConfig().Upload.StorePath
@@ -72,7 +87,7 @@ func (*Upload) Thumbnail(c *gin.Context) {
 
 	thumbPath := filepath.Join(storePath, ".thumbs", thumbFileName(name, width))
 	if _, err := os.Stat(thumbPath); err != nil {
-		if err := makeThumbnail(srcPath, thumbPath, width); err != nil {
+		if err := makeThumbnailLimited(srcPath, thumbPath, width); err != nil {
 			// 缩略图生成失败不能让文章卡片直接裂图, 退回原图
 			slog.Warn("生成缩略图失败, 退回原图", "err", err, "name", name)
 			c.Header("Cache-Control", "public, max-age=3600")
@@ -83,6 +98,15 @@ func (*Upload) Thumbnail(c *gin.Context) {
 
 	c.Header("Cache-Control", "public, max-age=604800")
 	c.File(thumbPath)
+}
+
+func makeThumbnailLimited(srcPath, dstPath string, width int) error {
+	thumbSlots <- struct{}{}
+	defer func() { <-thumbSlots }()
+	if _, err := os.Stat(dstPath); err == nil {
+		return nil
+	}
+	return makeThumbnail(srcPath, dstPath, width)
 }
 
 // 缩略图文件名: 宽度_原文件名.扩展名; png 保留透明, 其余统一 jpeg
