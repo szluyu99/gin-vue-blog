@@ -1,0 +1,69 @@
+import { mount } from '@vue/test-utils'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import api from '@/api'
+
+import SearchPage from './index.vue'
+
+const routerMock = vi.hoisted(() => ({ push: vi.fn() }))
+
+vi.mock('vue-router', async importOriginal => ({
+  ...await importOriginal(),
+  useRoute: () => ({ query: { keyword: '并发' } }),
+  useRouter: () => routerMock,
+}))
+
+vi.mock('@/api', () => ({
+  default: {
+    searchArticlesPage: vi.fn(),
+  },
+}))
+
+function mountPage() {
+  return mount(SearchPage, {
+    global: { stubs: { RouterLink: { template: '<a><slot /></a>' } } },
+  })
+}
+
+describe('搜索页', () => {
+  beforeEach(() => {
+    routerMock.push.mockClear()
+    api.searchArticlesPage.mockReset().mockResolvedValue({
+      code: 0,
+      data: {
+        page_data: [{ id: 1, title: '<span>并发</span>', content: '正文' }],
+        total: 12,
+        page_num: 1,
+        page_size: 10,
+      },
+    })
+    window.scrollTo = vi.fn()
+  })
+
+  it('按地址栏关键字加载第一页', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(1))
+
+    expect(api.searchArticlesPage).toHaveBeenCalledWith(expect.objectContaining({
+      keyword: '并发',
+      page_num: 1,
+      page_size: 10,
+    }))
+    expect(wrapper.vm.total).toBe(12)
+    expect(wrapper.vm.pageCount).toBe(2)
+  })
+
+  it('提交搜索时把关键字写进地址栏', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.searchArticlesPage).toHaveBeenCalled())
+
+    wrapper.vm.input = '  索引  '
+    wrapper.vm.handleSubmit()
+    expect(routerMock.push).toHaveBeenCalledWith({ path: '/search', query: { keyword: '索引' } })
+
+    // 空关键字不跳转
+    wrapper.vm.input = ''
+    wrapper.vm.handleSubmit()
+    expect(routerMock.push).toHaveBeenCalledTimes(1)
+  })
+})

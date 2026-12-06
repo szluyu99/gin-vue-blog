@@ -266,6 +266,23 @@ func SearchArticle(db *gorm.DB, keyword string, limit int) (list []Article, err 
 	return list, result.Error
 }
 
+// SearchArticlePage 分页版搜索, 给独立搜索页用; 弹窗仍用上面的前 20 条
+func SearchArticlePage(db *gorm.DB, keyword string, page, size int) (list []Article, total int64, err error) {
+	like := "%" + keyword + "%"
+	query := db.Model(&Article{}).
+		Where("is_delete = ? AND status = ? AND (title LIKE ? OR content LIKE ?)",
+			false, STATUS_PUBLIC, like, like)
+
+	if err := query.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	err = query.Select("id", "title", "content").
+		Order("id DESC").
+		Scopes(Paginate(page, size)).
+		Find(&list).Error
+	return list, total, err
+}
+
 /*
 物理删除文章, 同时删除 [文章-标签] 关联 和 文章下的评论
 

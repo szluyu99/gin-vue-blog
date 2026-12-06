@@ -723,6 +723,53 @@ func (*Front) SearchArticle(c *gin.Context) {
 		return
 	}
 
+	ReturnSuccess(c, buildArticleSearchVO(articleList, keyword))
+}
+
+type SearchArticleQuery struct {
+	PageQuery
+	Keyword string `form:"keyword"`
+}
+
+// @Summary 搜索文章(分页)
+// @Description 独立搜索页用: 按关键字分页搜索标题和内容, 命中处高亮
+// @Tags Front
+// @Produce json
+// @Param keyword query string false "搜索关键字"
+// @Param page_num query int false "页码"
+// @Param page_size query int false "每页数量"
+// @Success 0 {object} Response[PageResult[ArticleSearchVO]]
+// @Router /front/article/search/page [get]
+func (*Front) SearchArticlePage(c *gin.Context) {
+	var query SearchArticleQuery
+	if err := c.ShouldBindQuery(&query); err != nil {
+		ReturnError(c, g.ErrRequest, err)
+		return
+	}
+
+	list := make([]ArticleSearchVO, 0)
+	var total int64
+	if query.Keyword != "" {
+		articles, count, err := model.SearchArticlePage(GetDB(c), query.Keyword, query.Page, query.Size)
+		if err != nil {
+			ReturnError(c, g.ErrDbOp, err)
+			return
+		}
+		list = buildArticleSearchVO(articles, query.Keyword)
+		total = count
+	}
+
+	ReturnSuccess(c, PageResult[ArticleSearchVO]{
+		List:  list,
+		Total: total,
+		Size:  query.Size,
+		Page:  query.Page,
+	})
+}
+
+// 把搜到的文章转成结果项: 截取关键字附近的正文并高亮
+func buildArticleSearchVO(articleList []model.Article, keyword string) []ArticleSearchVO {
+	result := make([]ArticleSearchVO, 0, len(articleList))
 	for _, article := range articleList {
 		content := article.Content
 		// 关键字在内容中的起始位置
@@ -753,8 +800,7 @@ func (*Front) SearchArticle(c *gin.Context) {
 			Content: highlightKeyword(content, keyword),
 		})
 	}
-
-	ReturnSuccess(c, result)
+	return result
 }
 
 // 获取带中文的字符串中子字符串的实际位置，非字节位置

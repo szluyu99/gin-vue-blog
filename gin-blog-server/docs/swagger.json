@@ -1103,6 +1103,46 @@
                 }
             }
         },
+        "/front/article/search/page": {
+            "get": {
+                "description": "独立搜索页用: 按关键字分页搜索标题和内容, 命中处高亮",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Front"
+                ],
+                "summary": "搜索文章(分页)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "搜索关键字",
+                        "name": "keyword",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "页码",
+                        "name": "page_num",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "每页数量",
+                        "name": "page_size",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "0": {
+                        "description": "",
+                        "schema": {
+                            "$ref": "#/definitions/handle.Response-handle_PageResult-handle_ArticleSearchVO"
+                        }
+                    }
+                }
+            }
+        },
         "/front/article/{id}": {
             "get": {
                 "description": "文章详情, 附带上下篇/推荐/最新文章与点赞浏览评论数, 同一访客一小时内只计一次浏览量",
@@ -4527,6 +4567,30 @@
                 }
             }
         },
+        "handle.PageResult-handle_ArticleSearchVO": {
+            "type": "object",
+            "properties": {
+                "page_data": {
+                    "description": "分页数据",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/handle.ArticleSearchVO"
+                    }
+                },
+                "page_num": {
+                    "description": "每页条数",
+                    "type": "integer"
+                },
+                "page_size": {
+                    "description": "上次页数",
+                    "type": "integer"
+                },
+                "total": {
+                    "description": "总条数",
+                    "type": "integer"
+                }
+            }
+        },
         "handle.PageResult-handle_ArticleVO": {
             "type": "object",
             "properties": {
@@ -5376,6 +5440,27 @@
                     "allOf": [
                         {
                             "$ref": "#/definitions/handle.PageResult-handle_ArchiveVO"
+                        }
+                    ]
+                },
+                "message": {
+                    "description": "响应消息",
+                    "type": "string"
+                }
+            }
+        },
+        "handle.Response-handle_PageResult-handle_ArticleSearchVO": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "description": "业务状态码",
+                    "type": "integer"
+                },
+                "data": {
+                    "description": "响应数据",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/handle.PageResult-handle_ArticleSearchVO"
                         }
                     ]
                 },

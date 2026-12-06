@@ -398,6 +398,38 @@ func TestFrontSearchArticle(t *testing.T) {
 	assert.Empty(t, result)
 }
 
+// 独立搜索页: 分页返回, 越界页为空但 total 仍是全部命中数
+func TestFrontSearchArticlePage(t *testing.T) {
+	env := newTestEnv(t)
+	env.engine.GET("/front/article/search/page", (&Front{}).SearchArticlePage)
+
+	for i := 0; i < 12; i++ {
+		assert.Nil(t, env.db.Create(&model.Article{
+			Title: "分页测试", Content: "分页关键字", Status: model.STATUS_PUBLIC,
+		}).Error)
+	}
+	assert.Nil(t, env.db.Create(&model.Article{
+		Title: "私密", Content: "分页关键字", Status: model.STATUS_SECRET,
+	}).Error)
+
+	var page PageResult[ArticleSearchVO]
+	decodeData(t, env.do(t, http.MethodGet, "/front/article/search/page?keyword=分页&page_num=1&page_size=5", nil).Data, &page)
+	assert.Equal(t, int64(12), page.Total, "私密文章不参与搜索")
+	assert.Len(t, page.List, 5)
+
+	decodeData(t, env.do(t, http.MethodGet, "/front/article/search/page?keyword=分页&page_num=3&page_size=5", nil).Data, &page)
+	assert.Len(t, page.List, 2)
+
+	decodeData(t, env.do(t, http.MethodGet, "/front/article/search/page?keyword=分页&page_num=9&page_size=5", nil).Data, &page)
+	assert.Empty(t, page.List)
+	assert.Equal(t, int64(12), page.Total)
+
+	// 关键字为空时不查库, 返回空页
+	decodeData(t, env.do(t, http.MethodGet, "/front/article/search/page", nil).Data, &page)
+	assert.Empty(t, page.List)
+	assert.Equal(t, int64(0), page.Total)
+}
+
 // 搜索结果前台是用 v-html 渲染的, 关键字和正文都必须转义后再插高亮标签
 func TestFrontSearchArticleEscapesHTML(t *testing.T) {
 	env := newTestEnv(t)

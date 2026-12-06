@@ -28,6 +28,8 @@ export default {
   getArchives: (params = {}) => request.get('/article/archive', { params }),
   /** 文章搜索 */
   searchArticles: (params = {}) => request.get('/article/search', { params }),
+  /** 文章搜索(分页, 独立搜索页用) */
+  searchArticlesPage: (params = {}) => request.get('/article/search/page', { params }),
 
   /** 菜单列表 */
   getCategorys: () => request.get('/category/list'),

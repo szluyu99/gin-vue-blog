@@ -174,6 +174,15 @@ function handleKeydown(e) {
             找不到您查询的内容：{{ keyword }}
           </div>
         </div>
+        <!-- 弹窗最多显示 20 条, 长尾结果去独立搜索页翻页 -->
+        <RouterLink
+          v-if="keyword"
+          :to="{ path: '/search', query: { keyword } }"
+          class="mt-3 block text-center text-sm text-primary hover:underline"
+          @click="searchFlag = false"
+        >
+          查看全部结果
+        </RouterLink>
       </div>
     </div>
   </UModal>
