@@ -78,4 +78,13 @@ describe('setPageMeta', () => {
 
     expect(document.getElementById('gvb-structured-data')).toBeNull()
   })
+
+  // 搜索结果页传 noindex, 切到普通页面时要清掉, 否则全站都变成不收录
+  it('robots 标签随页面切换写入和移除', () => {
+    setPageMeta({ title: '搜索', robots: 'noindex,follow' })
+    expect(metaContent('name', 'robots')).toBe('noindex,follow')
+
+    setPageMeta({ title: '首页' })
+    expect(metaContent('name', 'robots')).toBeUndefined()
+  })
 })

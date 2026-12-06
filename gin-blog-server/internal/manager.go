@@ -54,11 +54,13 @@ func RegisterHandlers(r *gin.Engine) {
 	r.GET("/sitemap.xml", seoAPI.Sitemap)
 	r.GET("/rss.xml", seoAPI.RSS)
 	r.GET("/robots.txt", seoAPI.Robots)
-	// 文章 HTML 快照: nginx 按 UA 只把搜索引擎爬虫转发到这里, 普通用户仍拿 SPA
-	r.GET("/prerender/article/:id", seoAPI.ArticlePrerender)
+	// 文章 HTML 快照: nginx 按 UA 只把搜索引擎爬虫转发到这里, 普通用户仍拿 SPA。
+	// 快照接口是公开的, 加一层限流防止被当成免登录的全文出口反复刷
+	prerenderLimit := middleware.RateLimit("prerender", 120, time.Minute)
+	r.GET("/prerender/article/:id", prerenderLimit, seoAPI.ArticlePrerender)
 	// 分类 / 标签快照: 列出该分类或标签下的公开文章入口
-	r.GET("/prerender/category/:id", seoAPI.CategoryPrerender)
-	r.GET("/prerender/tag/:id", seoAPI.TagPrerender)
+	r.GET("/prerender/category/:id", prerenderLimit, seoAPI.CategoryPrerender)
+	r.GET("/prerender/tag/:id", prerenderLimit, seoAPI.TagPrerender)
 
 	registerBaseHandler(r)
 	registerAdminHandler(r)

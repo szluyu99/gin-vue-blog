@@ -27,6 +27,7 @@ function mountPage() {
 
 describe('搜索页', () => {
   beforeEach(() => {
+    document.head.innerHTML = ''
     routerMock.push.mockClear()
     api.searchArticlesPage.mockReset().mockResolvedValue({
       code: 0,
@@ -51,6 +52,14 @@ describe('搜索页', () => {
     }))
     expect(wrapper.vm.total).toBe(12)
     expect(wrapper.vm.pageCount).toBe(2)
+  })
+
+  it('搜索结果页写 noindex, 不让搜索引擎抓 ?keyword= 的组合', async () => {
+    mountPage()
+    await vi.waitFor(() => expect(api.searchArticlesPage).toHaveBeenCalled())
+
+    expect(document.head.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex,follow')
+    expect(document.head.querySelector('meta[name="description"]')?.getAttribute('content')).toContain('并发')
   })
 
   it('提交搜索时把关键字写进地址栏', async () => {

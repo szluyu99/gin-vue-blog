@@ -71,9 +71,9 @@ function setStructuredData(data) {
 
 /**
  * @param {{title?: string, description?: string, image?: string, type?: string, keywords?: string,
- *   publishedTime?: string, modifiedTime?: string, structuredData?: object | object[]}} meta
+ *   robots?: string, publishedTime?: string, modifiedTime?: string, structuredData?: object | object[]}} meta
  */
-export function setPageMeta({ title, description, image, type = 'website', keywords = '', publishedTime = '', modifiedTime = '', structuredData = null } = {}) {
+export function setPageMeta({ title, description, image, type = 'website', keywords = '', robots = '', publishedTime = '', modifiedTime = '', structuredData = null } = {}) {
   if (title) {
     document.title = title
   }
@@ -83,6 +83,8 @@ export function setPageMeta({ title, description, image, type = 'website', keywo
 
   upsertMeta('name', 'description', description)
   upsertMeta('name', 'keywords', keywords)
+  // 搜索结果页这类不该被收录的页面传 noindex, 翻到普通页面时这里会自动移除
+  upsertMeta('name', 'robots', robots)
   upsertMeta('property', 'og:site_name', import.meta.env.VITE_APP_TITLE)
   upsertMeta('property', 'og:title', title)
   upsertMeta('property', 'og:description', description)
