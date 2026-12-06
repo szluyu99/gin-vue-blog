@@ -153,13 +153,26 @@ function replyComment(comment, target) {
   }
 }
 
+// 每条评论的回复各自只认最新一次请求: 连点回复页码时, 慢回来的旧页不能盖掉新页
+const replyLatest = new Map()
+function latestReply(commentId) {
+  if (!replyLatest.has(commentId)) {
+    replyLatest.set(commentId, latestOnly())
+  }
+  return replyLatest.get(commentId)()
+}
+
 // 提交回复后, 重新加载该评论的回复
 async function reloadReplies(comment) {
+  const isLatest = latestReply(comment.id)
   try {
     const { data } = await api.getCommentReplies(
       comment.id,
       { page_size: 5, page_num: replyPages[comment.id] ?? 1 },
     )
+    if (!isLatest()) {
+      return
+    }
     // * 局部更新某个评论的回复
     comment.reply_list = data
     comment.reply_count++ // 数量 + 1
@@ -172,9 +185,13 @@ async function reloadReplies(comment) {
 
 // "点击查看" 显示更多回复
 async function checkReplies(comment) {
+  const isLatest = latestReply(comment.id)
   try {
     // 查第一页 (5 条数据)
     const { data } = await api.getCommentReplies(comment.id, { page_num: 1, page_size: 5 })
+    if (!isLatest()) {
+      return
+    }
     comment.reply_list = data
     replyPages[comment.id] = 1
     expandedIds.add(comment.id)
@@ -186,8 +203,12 @@ async function checkReplies(comment) {
 
 // 修改回复分页中当前页数
 async function changeReplyCurrent(comment, pageNum) {
+  const isLatest = latestReply(comment.id)
   try {
     const { data } = await api.getCommentReplies(comment.id, { page_num: pageNum, page_size: 5 })
+    if (!isLatest()) {
+      return
+    }
     comment.reply_list = data
     replyPages[comment.id] = pageNum
   }
