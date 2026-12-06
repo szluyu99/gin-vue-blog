@@ -11,6 +11,7 @@ import ULoading from '@/components/ui/ULoading.vue'
 import { useAppStore, useUserStore } from '@/store'
 
 import { convertImgUrl } from '@/utils'
+import { latestOnly } from '@/utils/latest'
 import { safeUrl, sanitizeHtml } from '@/utils/sanitize'
 import CommentField from './CommentField.vue'
 // 评论 / 回复 框
@@ -38,35 +39,40 @@ const highlightId = ref(0) // 通知定位到的评论, 高亮几秒后自动褪
 const params = reactive({ type, page_size: 10, page_num: 1, topic_id: topicId }) // 加载评论的参数
 
 // 延时定时器: 卸载时清掉, 否则会在组件销毁后改状态
-let loadTimer = null
 let highlightTimer = null
 onUnmounted(() => {
-  clearTimeout(loadTimer)
   clearTimeout(highlightTimer)
 })
 
+// 只认最新一次加载: 「加载更多」还没回来时提交了评论 (reloadComments 回到第一页),
+// 旧的那页晚到会被追加到新列表后面, 页码也会多加一次
+const latest = latestOnly()
+
 async function getComments() {
+  const isLatest = latest()
+  const pageNum = params.page_num
   listLoading.value = true
   try {
-    const resp = await api.getComments(params)
-
-    // * 全局加载更多, 0.8s 延时
-    await new Promise((resolve) => {
-      loadTimer = setTimeout(() => {
-        params.page_num === 1
-          ? commentList.value = resp.data.page_data
-          : commentList.value.push(...resp.data.page_data)
-        commentCount.value = resp.data.total
-        params.page_num++
-        listLoading.value = false
-        resolve()
-      }, 800)
-    })
+    // 以前这里人为等 0.8s 再显示, 首屏和发完评论后的刷新都白白慢了一截
+    const resp = await api.getComments({ ...params, page_num: pageNum })
+    if (!isLatest()) {
+      return
+    }
+    const list = resp.data?.page_data ?? []
+    pageNum === 1
+      ? commentList.value = list
+      : commentList.value.push(...list)
+    commentCount.value = resp.data?.total ?? 0
+    params.page_num = pageNum + 1
   }
   catch (err) {
-    // 不复位 listLoading 的话, "点击加载更多" (v-if="!listLoading") 会永久消失
-    listLoading.value = false
     console.error(err)
+  }
+  finally {
+    // 不复位 listLoading 的话, "点击加载更多" (v-if="!listLoading") 会永久消失
+    if (isLatest()) {
+      listLoading.value = false
+    }
   }
 }
 
