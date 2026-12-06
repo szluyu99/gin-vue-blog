@@ -2,6 +2,7 @@ package model
 
 import (
 	"errors"
+	"regexp"
 	"time"
 
 	"gorm.io/gorm"
@@ -163,6 +164,15 @@ func RevokeTokens(db *gorm.DB, id int) error {
 // 只更新传进来的非空字段: 原来是 Select("nickname","avatar","intro","website").Updates(...),
 // 显式 Select 会把零值一起写库, 调用方漏传一个字段就等于把它清空
 // (前台个人中心表单没同步时, 只改昵称提交会把头像/简介/网站全清掉)
+// 注册时自动分配的昵称是「游客 + user_info.id」, 这种格式留给系统:
+// 有人先把自己改成「游客123」, 第 123 个用户注册时就会撞唯一索引, 直接注册失败
+var reservedNicknamePattern = regexp.MustCompile(`^游客\d+$`)
+
+// 昵称是否是系统保留格式 (自己当前的昵称本来就是这个格式时, 调用方应放行)
+func IsReservedNickname(nickname string) bool {
+	return reservedNicknamePattern.MatchString(nickname)
+}
+
 // 昵称是否已被别的用户占用 (exceptInfoId 是自己的 user_info.id, 改回原昵称不算冲突)
 func IsNicknameTaken(db *gorm.DB, nickname string, exceptInfoId int) (bool, error) {
 	var count int64

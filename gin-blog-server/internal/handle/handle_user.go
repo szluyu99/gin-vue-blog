@@ -52,6 +52,14 @@ func checkNickname(c *gin.Context, db *gorm.DB, nickname string, exceptInfoId in
 		ReturnError(c, g.ErrRequest, userErr(fmt.Sprintf("昵称不能超过 %d 个字", nicknameMax)))
 		return "", false
 	}
+	if model.IsReservedNickname(nickname) {
+		// 保留自己注册时分配的默认昵称不受影响
+		current, err := model.GetUserInfoById(db, exceptInfoId)
+		if err != nil || current.Nickname != nickname {
+			ReturnError(c, g.ErrRequest, userErr("「游客 + 数字」是系统默认昵称的格式，换一个吧"))
+			return "", false
+		}
+	}
 	taken, err := model.IsNicknameTaken(db, nickname, exceptInfoId)
 	if err != nil {
 		ReturnError(c, g.ErrDbOp, err)

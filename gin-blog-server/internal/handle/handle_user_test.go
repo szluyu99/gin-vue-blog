@@ -329,3 +329,21 @@ func TestUserUpdateRejectsTakenNickname(t *testing.T) {
 
 	assert.Equal(t, g.SUCCESS, env.do(t, http.MethodPut, "/user", map[string]any{"id": b.ID, "nickname": "乙"}).Code)
 }
+
+// 「游客 + 数字」留给注册时自动分配; 自己本来就叫这个可以原样保存
+func TestUserNicknameReservedGuestPattern(t *testing.T) {
+	env := newTestEnv(t)
+	env.engine.PUT("/user/current", (&User{}).UpdateCurrent)
+
+	info := model.UserInfo{Nickname: "游客7"}
+	assert.Nil(t, env.db.Create(&info).Error)
+	user := model.UserAuth{Username: "tester", Password: "x", UserInfoId: info.ID}
+	assert.Nil(t, env.db.Create(&user).Error)
+	env.user = &model.UserAuth{Model: model.Model{ID: user.ID}, Username: "tester", UserInfoId: info.ID}
+
+	assert.Equal(t, g.SUCCESS, env.do(t, http.MethodPut, "/user/current", map[string]any{"nickname": "游客7", "intro": "改简介"}).Code)
+	resp := env.do(t, http.MethodPut, "/user/current", map[string]any{"nickname": "游客123"})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+	assert.Contains(t, resp.Message, "系统默认昵称")
+	assert.Equal(t, g.SUCCESS, env.do(t, http.MethodPut, "/user/current", map[string]any{"nickname": "游客小明"}).Code, "只保留纯数字后缀")
+}
