@@ -8,6 +8,7 @@ import (
 	ginblog "gin-blog/internal"
 	g "gin-blog/internal/global"
 	"gin-blog/internal/middleware"
+	"gin-blog/internal/model"
 	"log/slog"
 	"net/http"
 	"os"
@@ -92,6 +93,8 @@ func main() {
 
 	// 定期把 Redis 计数抄一份进数据库, 进程被 kill -9 时最多丢这一个周期的增量
 	go flushCountersPeriodically(ctx, rdb, db)
+	// 操作日志 / 登录日志按天数清理, 不然这两张表会一直涨
+	go pruneLogsPeriodically(ctx, db, conf.Server.LogRetentionDays)
 
 	srv := &http.Server{
 		Addr:    serverAddr,
@@ -148,6 +151,39 @@ func flushCountersPeriodically(ctx context.Context, rdb *redis.Client, db *gorm.
 			if err := ginblog.FlushCounters(ctx, rdb, db); err != nil {
 				slog.Warn("定时落库计数失败", "err", err)
 			}
+		}
+	}
+}
+
+// 日志清理周期: 保留天数是按天算的, 一天一次足够
+const logPruneInterval = 24 * time.Hour
+
+// 启动时先清一次 (常驻服务也许很久才重启), 之后每天一次; days <= 0 表示不清理
+func pruneLogsPeriodically(ctx context.Context, db *gorm.DB, days int) {
+	if days <= 0 {
+		return
+	}
+	prune := func() {
+		cutoff := time.Now().AddDate(0, 0, -days)
+		n, err := model.PruneLogsBefore(db.WithContext(ctx), cutoff)
+		if err != nil {
+			slog.Warn("清理过期日志失败", "err", err)
+			return
+		}
+		if n > 0 {
+			slog.Info("已清理过期日志", "rows", n, "before", cutoff.Format(time.DateOnly))
+		}
+	}
+
+	prune()
+	ticker := time.NewTicker(logPruneInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			prune()
 		}
 	}
 }

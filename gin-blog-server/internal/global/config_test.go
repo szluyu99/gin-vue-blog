@@ -66,3 +66,16 @@ func TestCheckSecretsKeepsRealSecretsInDebug(t *testing.T) {
 	assert.Equal(t, "a-real-secret", conf.JWT.Secret)
 	assert.Equal(t, "a-real-salt", conf.Session.Salt)
 }
+
+// 仓库自带的两份配置都默认保留 180 天; 环境变量 LOG_RETENTION_DAYS 可以覆盖
+func TestLogRetentionDaysConfig(t *testing.T) {
+	// config.docker.yml 是 release 模式, 示例密钥会被拒绝, 用环境变量注入
+	t.Setenv("JWT_SECRET", "test-jwt-secret-value")
+	t.Setenv("SESSION_SALT", "test-session-salt-value")
+	for _, path := range []string{"../../config.yml", "../../config.docker.yml"} {
+		assert.Equal(t, 180, ReadConfig(path).Server.LogRetentionDays, path)
+	}
+
+	t.Setenv("LOG_RETENTION_DAYS", "0")
+	assert.Equal(t, 0, ReadConfig("../../config.yml").Server.LogRetentionDays)
+}

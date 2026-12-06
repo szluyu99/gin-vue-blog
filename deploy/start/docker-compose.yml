@@ -54,6 +54,8 @@ services:
       SERVER_PORT: ":8765"
       # SEO: 留空时按请求 Host 推断, 显式配置能让 sitemap/RSS 里的域名固定下来
       SITE_URL: ${SITE_URL:-}
+      # 操作日志 / 登录日志保留天数, 0 表示永久保留
+      LOG_RETENTION_DAYS: ${LOG_RETENTION_DAYS:-180}
       # 邮件服务 (找回密码 / 注册邮箱验证需要); 留空则沿用 config.docker.yml, 即不启用
       EMAIL_HOST: ${EMAIL_HOST:-}
       EMAIL_PORT: ${EMAIL_PORT:-}
