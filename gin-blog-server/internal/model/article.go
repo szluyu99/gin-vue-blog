@@ -1,6 +1,7 @@
 package model
 
 import (
+	"errors"
 	"time"
 
 	"gorm.io/gorm"
@@ -210,31 +211,37 @@ func GetRecommendList(db *gorm.DB, id, n int) (list []RecommendArticleVO, err er
 	return list, result.Error
 }
 
-// 查询上一篇文章 (id < 当前文章 id)
-func GetLastArticle(db *gorm.DB, id int) (val ArticlePaginationVO, err error) {
-	// 子查询也要过滤: 只在外层过滤的话, 上一篇恰好是草稿时会取到草稿 id,
-	// 外层再筛掉, 结果整条链接消失(明明前面还有公开文章)
-	sub := db.Table("article").
-		Select("max(id)").
-		Where("id < ? AND is_delete = 0 AND status = 1", id)
-	result := db.Table("article").
-		Select("id, title, img").
-		Where("is_delete = 0 AND status = 1 AND id = (?)", sub).
-		Limit(1).
-		Find(&val)
-	return val, result.Error
+// 上一篇 / 下一篇按发布时间 (created_at, id) 相邻, 和前台列表、归档的顺序一致。
+// 原来按 id 相邻: WordPress 导入的旧文 id 大但时间早, 上下篇会在几年间来回跳。
+// 只在公开且未删除的文章里找, 草稿 / 私密的不会露出标题和封面。
+func adjacentArticle(db *gorm.DB, id int, older bool) (val ArticlePaginationVO, err error) {
+	var cur Article
+	if err = db.Select("id", "created_at").Take(&cur, id).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return val, nil
+		}
+		return val, err
+	}
+	q := db.Model(&Article{}).Select("id, title, img").Where("is_delete = 0 AND status = 1")
+	if older {
+		q = q.Where("created_at < ? OR (created_at = ? AND id < ?)", cur.CreatedAt, cur.CreatedAt, cur.ID).
+			Order("created_at DESC, id DESC")
+	} else {
+		q = q.Where("created_at > ? OR (created_at = ? AND id > ?)", cur.CreatedAt, cur.CreatedAt, cur.ID).
+			Order("created_at ASC, id ASC")
+	}
+	err = q.Limit(1).Find(&val).Error
+	return val, err
 }
 
-// 查询下一篇文章 (id > 当前文章 id)
-func GetNextArticle(db *gorm.DB, id int) (data ArticlePaginationVO, err error) {
-	result := db.Model(&Article{}).
-		Select("id, title, img").
-		Where("is_delete = 0 AND status = 1 AND id > ?", id).
-		// 没有 ORDER BY 时 LIMIT 1 取哪一行由数据库决定, 不保证是紧挨着的下一篇
-		Order("id ASC").
-		Limit(1).
-		Find(&data)
-	return data, result.Error
+// 上一篇: 发布时间更早的那篇
+func GetLastArticle(db *gorm.DB, id int) (ArticlePaginationVO, error) {
+	return adjacentArticle(db, id, true)
+}
+
+// 下一篇: 发布时间更晚的那篇
+func GetNextArticle(db *gorm.DB, id int) (ArticlePaginationVO, error) {
+	return adjacentArticle(db, id, false)
 }
 
 // 公开文章是否存在: 点赞前校验, 避免拿任意 id 往 Redis 和备份表里写垃圾数据
