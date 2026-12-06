@@ -10,7 +10,16 @@ const index = ref(0)
 const talks = ref([])
 let timer = null
 
-async function rotate() {
+// 鼠标悬停 / 键盘聚焦在轮播上时暂停, 正在读的那句不会被换掉 (WCAG 2.2.2 可暂停);
+// 标签页在后台时也不换, 没人看的时候不用去请求一言
+const hovering = ref(false)
+const focused = ref(false)
+
+// force: 首次加载时总要换上第一条, 不受暂停条件影响
+async function rotate(force = false) {
+  if (!force && (hovering.value || focused.value || document.hidden)) {
+    return
+  }
   if (talks.value.length) {
     sentence.value = talks.value[index.value % talks.value.length].content
     index.value++
@@ -29,7 +38,7 @@ onMounted(async () => {
     console.error(err)
   }
 
-  await rotate()
+  await rotate(true)
   timer = setInterval(rotate, 5000)
 })
 
@@ -37,7 +46,11 @@ onUnmounted(() => clearInterval(timer))
 </script>
 
 <template>
-  <div class="card-view card-enter">
+  <div
+    class="card-view card-enter"
+    @mouseenter="hovering = true" @mouseleave="hovering = false"
+    @focusin="focused = true" @focusout="focused = false"
+  >
     <div class="flex text-center">
       <!-- 只是装饰图标, 原来是个什么都不做的空 button, 读屏会念「按钮」 -->
       <span class="i-mdi-chat-outline text-xl" aria-hidden="true" />
