@@ -122,6 +122,22 @@ func ParseEmailTemplate(dir, name string) (*template.Template, error) {
 }
 
 // 发送邮件
+/*
+SMTP 连接默认校验服务器证书。
+
+以前写死 InsecureSkipVerify: true, 465 / STARTTLS 等于没加密:
+中间人随便出一张证书就能拿到 SMTP 授权码, 以及邮件里的重置密码链接。
+gomail 只在 TLSConfig 为 nil 时才自己填 ServerName, 这里自己建就要带上。
+*/
+func newSMTPDialer(host string, port int, user, pass string, insecureSkipVerify bool) *gomail.Dialer {
+	d := gomail.NewDialer(host, port, user, pass)
+	d.TLSConfig = &tls.Config{
+		ServerName:         host,
+		InsecureSkipVerify: insecureSkipVerify, // #nosec G402 -- 只在配置显式打开时跳过 (自签证书)
+	}
+	return d
+}
+
 // 发送邮件需要配置邮箱服务器信息， 可以在config.yaml中配置
 // 以下情况会发生错误: 1. 邮箱配置错误,smtp信息错误 2. 修改模板后,解析模板失败!
 func SendEmail(email string, data *EmailData) error {
@@ -153,8 +169,13 @@ func SendEmail(email string, data *EmailData) error {
 	}
 	//为了确保html文件在各个邮件客户端都能正常显示，把html转换成内联模式
 	htmlString := body.String()
-	prem, _ := premailer.NewPremailerFromString(htmlString, nil)
-	htmlline, _ := prem.Transform()
+	// 内联失败就用原始 html 发, 以前忽略错误, prem 为 nil 时直接 panic
+	htmlline := htmlString
+	if prem, err := premailer.NewPremailerFromString(htmlString, nil); err == nil {
+		if inlined, err := prem.Transform(); err == nil {
+			htmlline = inlined
+		}
+	}
 	m := gomail.NewMessage() // 使用gomail库发送邮件
 
 	// 设定m头
@@ -167,8 +188,7 @@ func SendEmail(email string, data *EmailData) error {
 	m.AddAlternative("text/plain", html2text.HTML2Text(body.String()))
 
 	//配置SMTP连接
-	d := gomail.NewDialer(Host, Port, User, Pass)
-	d.TLSConfig = &tls.Config{InsecureSkipVerify: true}
+	d := newSMTPDialer(Host, Port, User, Pass, config.InsecureSkipVerify)
 	if err := d.DialAndSend(m); err != nil {
 		return err
 	}
