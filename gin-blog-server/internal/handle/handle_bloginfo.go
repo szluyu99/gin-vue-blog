@@ -337,14 +337,13 @@ func (*BlogInfo) Report(c *gin.Context) {
 
 	ctx := context.Background()
 
-	// 当前用户没有统计过访问人数 (不在 用户set 中)
-	if !rdb.SIsMember(ctx, g.KEY_UNIQUE_VISITOR_SET, uuid).Val() {
+	// 新访客才计入累计访问人数和地域: 直接看 SAdd 新增了几个,
+	// 原来先 SIsMember 再 SAdd, 同一访客几乎同时来两次 (两个标签页) 会被算成两个人
+	if rdb.SAdd(ctx, g.KEY_UNIQUE_VISITOR_SET, uuid).Val() == 1 {
 		// 统计地域信息
 		rdb.HIncrBy(ctx, g.VISITOR_AREA, visitorProvince(ipAddress), 1)
 		// 访问数量 + 1
 		rdb.Incr(ctx, g.VIEW_COUNT)
-		// 将当前用户记录到 用户set
-		rdb.SAdd(ctx, g.KEY_UNIQUE_VISITOR_SET, uuid)
 	}
 
 	// 按天计数不做去重: 累计值统计的是"来过多少人", 趋势要看的是"每天来了多少次",

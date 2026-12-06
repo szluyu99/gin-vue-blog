@@ -81,9 +81,10 @@ func registerBaseHandler(r *gin.Engine) {
 	// 退出会改状态(撤销 token / 清 cookie), 用 POST, 避免被跨站链接顺带登出
 	base.POST("/logout", middleware.JWTAuth(false), userAuthAPI.Logout) // 退出登录
 	// 本地图片缩略图: 匿名可访问, 文章卡片按宽度取小图, 生成结果落上传目录缓存
-	base.GET("/thumb", uploadAPI.Thumbnail)       // 只有现生成缩略图才计入限流, 见 Thumbnail
-	base.POST("/report", blogInfoAPI.Report)      // 上报信息
-	base.GET("/config", blogInfoAPI.GetConfigMap) // 获取配置
+	base.GET("/thumb", uploadAPI.Thumbnail) // 只有现生成缩略图才计入限流, 见 Thumbnail
+	// 前台每个标签页会话只报一次; 按天计数不去重, 不限流的话一个循环就能把趋势图刷上天
+	base.POST("/report", middleware.RateLimit("report", 60, time.Minute), blogInfoAPI.Report) // 上报信息
+	base.GET("/config", blogInfoAPI.GetConfigMap)                                             // 获取配置
 	base.GET("/email/verify", userAuthAPI.VerifyCode)
 	base.GET("/healthz", healthz) // 健康检查: 容器 HEALTHCHECK / 编排系统用, 只 ping 数据库
 }
