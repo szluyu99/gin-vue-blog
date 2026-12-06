@@ -2,6 +2,7 @@
 import { NIcon, NText, NUpload, NUploadDragger } from 'naive-ui'
 import { computed, ref, watch } from 'vue'
 import { convertImgUrl, parseJson } from '@/utils'
+import { IMAGE_TOO_LARGE_TEXT, imageTooLarge, uploadErrorText } from '@/utils/upload-limit'
 
 const props = defineProps({
   preview: {
@@ -24,12 +25,22 @@ watch(() => props.preview, val => previewImg.value = val)
 function handleImgUpload({ event }) {
   // 网关拦截或鉴权失败时响应不是 JSON, 不能直接 JSON.parse
   const res = parseJson(event?.target?.response)
-  if (res?.code !== 0) {
-    $message?.error(res?.message || '图片上传失败')
+  const errText = uploadErrorText(event?.target?.status, res)
+  if (errText) {
+    $message?.error(errText)
     return
   }
   previewImg.value = res.data
   emit('update:preview', previewImg.value)
+}
+
+// 选完图先看大小, 超过上限不发请求
+function beforeUpload({ file }) {
+  if (imageTooLarge(file?.file)) {
+    $message?.error(IMAGE_TOO_LARGE_TEXT)
+    return false
+  }
+  return true
 }
 
 // 判断是本地上传的图片或网络资源
@@ -45,6 +56,7 @@ defineExpose({ previewImg })
       action="/api/upload"
       accept="image/jpeg,image/png,image/gif,image/webp,image/bmp"
       :show-file-list="false"
+      @before-upload="beforeUpload"
       @finish="handleImgUpload"
     >
       <template v-if="previewImg">

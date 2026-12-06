@@ -71,4 +71,25 @@ describe('拖拽上传头像', () => {
     expect(fetchMock).not.toHaveBeenCalled()
     expect(window.$message.error).toHaveBeenCalledWith('只支持 JPG / PNG / GIF / WebP / BMP 图片')
   })
+
+  it('超过 10MB 的图片不发请求, 直接提示', async () => {
+    const wrapper = mount(UploadOne)
+    const big = new File(['x'], 'big.png', { type: 'image/png' })
+    Object.defineProperty(big, 'size', { value: 11 * 1024 * 1024 })
+    await wrapper.find('label').trigger('drop', { dataTransfer: { files: [big] } })
+
+    await vi.waitFor(() => expect(window.$message.error).toHaveBeenCalledWith('图片不能超过 10MB'))
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('网关 413 返回 HTML 时给出明确提示, 不弹 JSON 解析错误', async () => {
+    fetchMock.mockResolvedValue({ status: 413, json: () => Promise.reject(new SyntaxError('Unexpected token <')) })
+    const wrapper = mount(UploadOne)
+    await wrapper.find('label').trigger('drop', {
+      dataTransfer: { files: [new File(['x'], 'a.png', { type: 'image/png' })] },
+    })
+
+    await vi.waitFor(() => expect(window.$message.error).toHaveBeenCalledWith('图片不能超过 10MB'))
+    expect(wrapper.emitted('update:preview')).toBeFalsy()
+  })
 })

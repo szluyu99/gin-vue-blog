@@ -1,4 +1,5 @@
 import { convertImgUrl } from './index'
+import { IMAGE_TOO_LARGE_TEXT, imageTooLarge, uploadErrorText } from './upload-limit'
 
 /**
  * md-editor-v3 的 onUploadImg: 选图 / 粘贴 / 拖入的图片逐个传到 /api/upload, 再插入站内地址
@@ -7,6 +8,11 @@ import { convertImgUrl } from './index'
  * 任意一张失败就整体提示并插入空列表, 不留半截 markdown。
  */
 export async function uploadEditorImages(files, callback) {
+  if (files.some(imageTooLarge)) {
+    window.$message?.error(IMAGE_TOO_LARGE_TEXT)
+    callback([])
+    return
+  }
   try {
     const urls = await Promise.all(files.map(async (file) => {
       const formData = new FormData()
@@ -16,9 +22,11 @@ export async function uploadEditorImages(files, callback) {
         body: formData,
         credentials: 'include',
       })
-      const data = await resp.json()
-      if (data?.code !== 0) {
-        throw new Error(data?.message || '图片上传失败')
+      // 413 等网关错误回来的是 HTML, resp.json() 会抛「Unexpected token <」, 别把它弹给用户
+      const data = await resp.json().catch(() => null)
+      const errText = uploadErrorText(resp.status, data)
+      if (errText) {
+        throw new Error(errText)
       }
       return convertImgUrl(data.data)
     }))
