@@ -46,3 +46,25 @@ html[data-font-size='l'] .article-content {
 .banner-title {
   text-shadow: 0 2px 18px rgb(0 0 0 / 0.35);
 }
+
+/*
+首页整屏封面 + 紧跟其后的内容, 两处必须用同一个高度单位。
+100svh 是「浏览器工具栏展开时」的视口高度, 手机上滚动时工具栏收起也不会变, 不会跳;
+不支持 svh 的老浏览器退回 100vh(没有工具栏差异的桌面端两者一样)。
+*/
+.hero-height {
+  height: 100vh;
+  height: 100svh;
+}
+
+.after-hero {
+  margin-top: calc(100vh + 12px);
+  margin-top: calc(100svh + 12px);
+}
+
+@media (min-width: 1024px) {
+  .after-hero {
+    margin-top: calc(100vh + 30px);
+    margin-top: calc(100svh + 30px);
+  }
+}

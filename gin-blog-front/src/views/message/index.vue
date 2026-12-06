@@ -71,7 +71,7 @@ const coverStyle = computed(() => {
 </script>
 
 <template>
-  <div :style="coverStyle" class="banner-fade-down absolute inset-x-0 h-screen overflow-hidden">
+  <div :style="coverStyle" class="hero-height banner-fade-down absolute inset-x-0 overflow-hidden">
     <!-- 弹幕输入框 -->
     <div class="absolute inset-x-1 top-3/10 z-5 mx-auto w-[350px] animate-zoom-in border-1 rounded-3xl px-1 py-5 text-center text-light shadow-2xl lg:w-[420px]">
       <h1 class="text-2xl font-bold">

@@ -2,11 +2,12 @@
 import EasyTyper from 'easy-typer-js'
 import { storeToRefs } from 'pinia'
 
-import { computed, onMounted, reactive } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useAppStore } from '@/store'
 import { getOneSentence } from '@/utils'
 
 const { pageList, blogConfig } = storeToRefs(useAppStore())
+const bannerRef = ref(null)
 
 // 打字机特效配置
 const typer = reactive({
@@ -34,7 +35,8 @@ async function startTyper() {
 function scrollDown() {
   window.scrollTo({
     behavior: 'smooth',
-    top: document.documentElement.clientHeight,
+    // 滚到封面正下方, 和内容区的起点对齐(封面高度就是 100svh)
+    top: bannerRef.value?.offsetHeight ?? document.documentElement.clientHeight,
   })
 }
 
@@ -48,7 +50,10 @@ const coverStyle = computed(() => {
 </script>
 
 <template>
-  <div class="banner-overlay banner-fade-down absolute bottom-0 left-0 right-0 h-screen text-center text-white" :style="coverStyle">
+  <!-- 贴顶 + hero-height(100svh): 以前是 bottom-0 + h-screen(100vh), 手机浏览器有工具栏时
+       bottom-0 按「工具栏展开」的小视口算、100vh 按「工具栏收起」的大视口算, 封面被顶上去一截,
+       和下面按 100vh 排的内容之间空出一条工具栏高的白带 -->
+  <div ref="bannerRef" class="hero-height banner-overlay banner-fade-down absolute left-0 right-0 top-0 text-center text-white" :style="coverStyle">
     <div class="absolute inset-x-0 mt-[40vh] px-4 text-center space-y-4">
       <h1 class="banner-title animate-zoom-in text-4xl font-bold tracking-wide lg:text-6xl">
         {{ blogConfig.website_name }}
