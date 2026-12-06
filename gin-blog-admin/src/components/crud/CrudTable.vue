@@ -134,9 +134,9 @@ async function handleExport(columns = props.columns, data = tableData.value) {
     return window.$message.warning('没有数据')
   }
   const columnsData = columns.filter(item => !!item.title && !item.hideInExcel)
-  const thKeys = columnsData.map(item => item.key)
   const thData = columnsData.map(item => item.title)
-  const trData = data.map(item => thKeys.map(key => item[key]))
+  // 列上可以给 exportValue(row): 值是对象 (如 article) 时导出成可读文本, 不然表格里是 [object Object]
+  const trData = data.map(row => columnsData.map(col => col.exportValue ? col.exportValue(row) : row[col.key]))
 
   // exceljs 不提供浏览器端下载, 需自行生成 Blob 触发
   // 本函数为 async, 失败时的 rejection 不会被 Vue 的错误处理捕获, 故在此兜住

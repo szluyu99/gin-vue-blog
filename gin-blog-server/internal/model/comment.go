@@ -153,10 +153,19 @@ func GetCommentList(db *gorm.DB, page, size, typ int, isReview *bool, nickname s
 		Count(&total).
 		Preload("User").Preload("User.UserInfo").
 		Preload("ReplyUser").Preload("ReplyUser.UserInfo").
-		Preload("Article").
+		// 后台列表只需要文章标题, 不要把每篇正文都查出来
+		Preload("Article", func(db *gorm.DB) *gorm.DB { return db.Select("id", "title") }).
 		Order("id DESC").
 		Scopes(Paginate(page, size)).
 		Find(&data)
+
+	// topic_id 对说说评论存的是说说 id, 预加载会按同一个数去 article 表里找,
+	// 给说说评论挂上一篇不相干的文章; 只有文章评论保留
+	for i := range data {
+		if data[i].Type != TYPE_ARTICLE {
+			data[i].Article = nil
+		}
+	}
 
 	return data, total, result.Error
 }

@@ -13,6 +13,12 @@ vi.mock('@/api', () => ({
   },
 }))
 
+const push = vi.fn()
+vi.mock('vue-router', async importOriginal => ({
+  ...await importOriginal(),
+  useRouter: () => ({ push }),
+}))
+
 function mountPage() {
   return mount(CommentPage, {
     global: { stubs: { CommonPage: { template: '<div><slot name="action" /><slot /></div>' } } },
@@ -62,5 +68,21 @@ describe('评论管理', () => {
 
     expect(window.$message.success).not.toHaveBeenCalled()
     expect(api.getComments).not.toHaveBeenCalled()
+  })
+
+  it('所属列: 文章评论显示标题并能跳到写作页, 说说 / 友链评论不挂文章', () => {
+    const wrapper = mountPage()
+    const column = wrapper.vm.columns.find(e => e.title === '所属')
+
+    const vnode = column.render({ type: 1, topic_id: 7, article: { id: 7, title: 'Gin 中间件' } })
+    expect(vnode.children).toBe('Gin 中间件')
+    vnode.props.onClick()
+    expect(push).toHaveBeenCalledWith('/article/write/7')
+
+    expect(column.render({ type: 1, topic_id: 9, article: null }).children).toBe('文章已删除')
+    expect(column.render({ type: 3, topic_id: 2 }).children).toBe('说说 #2')
+    expect(column.render({ type: 2, topic_id: 0 }).children).toBe('友链页')
+    // 导出成文字, 不是 [object Object]
+    expect(column.exportValue({ type: 1, article: { id: 7, title: 'Gin 中间件' } })).toBe('Gin 中间件')
   })
 })
