@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -25,7 +25,7 @@ vi.mock('vue-router', async importOriginal => ({
   useRouter: () => routerMock,
 }))
 
-vi.mock('md-editor-v3', () => ({ MdEditor: { template: '<div />' } }))
+vi.mock('md-editor-v3', () => ({ MdEditor: { name: 'MdEditor', props: ['modelValue', 'theme'], template: '<div />' } }))
 
 function mountPage() {
   return mount(ArticleWrite, {
@@ -184,5 +184,15 @@ describe('写文章', () => {
 
     expect(callback).toHaveBeenCalledWith([])
     expect(window.$message.error).toHaveBeenCalledWith('数据库操作异常')
+  })
+
+  it('编辑器跟随后台明暗, 发布按钮用主色而不是危险色', async () => {
+    const { useThemeStore } = await import('@/store')
+    useThemeStore().setMode('dark')
+    const wrapper = mountPage()
+    await flushPromises()
+    expect(wrapper.findComponent({ name: 'MdEditor' }).props('theme')).toBe('dark')
+    const publish = wrapper.findAllComponents({ name: 'Button' }).find(b => b.text().includes('发布文章'))
+    expect(publish.props('type')).toBe('primary')
   })
 })

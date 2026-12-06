@@ -109,3 +109,8 @@
     linear-gradient(135deg, rgb(var(--primary-rgb) / 0.42), rgb(var(--primary-rgb) / 0.14)),
     var(--card-color, #18181d);
 }
+
+/* Markdown 编辑器深色底默认纯黑, 和卡片色对齐 */
+.md-editor-dark {
+  --md-bk-color: var(--card-color, #18181d);
+}

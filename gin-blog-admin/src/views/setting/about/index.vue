@@ -6,10 +6,12 @@ import { onMounted, ref } from 'vue'
 import api from '@/api'
 
 import CommonPage from '@/components/common/CommonPage.vue'
+import { useThemeStore } from '@/store'
 import 'md-editor-v3/lib/style.css'
 
 defineOptions({ name: '关于我' })
 
+const themeStore = useThemeStore()
 const aboutContent = ref('')
 const btnLoading = ref(false)
 
@@ -53,7 +55,7 @@ async function handleSave() {
       </NButton>
     </div>
     <!-- TODO: 文件上传封装 -->
-    <MdEditor v-model="aboutContent" style="height: calc(100vh - 245px)" />
+    <MdEditor v-model="aboutContent" :theme="themeStore.darkMode ? 'dark' : 'light'" style="height: calc(100vh - 245px)" />
   </CommonPage>
 </template>
 
