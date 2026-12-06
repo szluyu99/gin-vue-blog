@@ -39,14 +39,19 @@ const iconCollections = Object.fromEntries([
 export default defineConfig({
   shortcuts: [
     ['f-c-c', 'flex justify-center items-center'],
+    // 主色按钮: 文字色跟着风格走(纸墨风格的主色是近黑, 文字要反成白)
+    ['btn-primary', 'inline-flex items-center justify-center gap-1 rounded-full bg-primary px-4 py-1.5 text-on-primary font-medium shadow-sm transition-all duration-200 hover:bg-primary/90 hover:shadow-md active:scale-97 disabled:cursor-default disabled:opacity-50'],
   ],
-  // 语义色都指向 CSS 变量, 变量在 styles/index.css 里按 html.dark 切换,
-  // 这样切主题只改根元素 class, 不用给每个类名都写一遍 dark: 变体
+  // 语义色都指向 CSS 变量, 变量在 styles/themes.css 里按「风格 × 明暗」切换,
+  // 这样切主题只改根元素的 data-style 和 class, 不用给每个类名都写一遍变体。
+  // primary / accent 是 "R G B" 三元组, bg-primary/20 这类透明度写法才能生效
   theme: {
     colors: {
-      'primary': '#49b1f5',
+      'primary': 'rgb(var(--c-primary) / <alpha-value>)',
       // 强调色: 置顶标记、hover 高亮等处用, 原来散落在各处硬编码
-      'accent': '#ff7242',
+      'accent': 'rgb(var(--c-accent) / <alpha-value>)',
+      // 主色底上的文字色: 大多数风格是白, 纸墨风格主色是近黑/近白, 文字要反过来
+      'on-primary': 'var(--c-on-primary)',
       'surface': 'var(--c-surface)',
       'surface-soft': 'var(--c-surface-soft)',
       'main': 'var(--c-text)',

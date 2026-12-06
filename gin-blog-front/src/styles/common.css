@@ -1,12 +1,23 @@
-/* 通用按钮 */
+/* 通用按钮: 颜色跟主题走, 悬停换强调色 */
 .the-button {
-  @apply px-4 py-1 rounded-lg inline-block bg-[#49b1f5] text-white cursor-pointer duration-200;
-  @apply hover:bg-[#ff7242] disabled:cursor-default disabled:bg-gray-600 disabled:opacity-50;
+  @apply px-4 py-1.5 rounded-full inline-block bg-primary text-on-primary cursor-pointer duration-200 shadow-sm;
+  @apply hover:bg-accent hover:text-white hover:shadow-md active:scale-97 disabled:cursor-default disabled:bg-gray-500 disabled:opacity-50;
 }
 
-/* 卡片面板 */
+/* 卡片面板: 圆角 / 描边 / 阴影 / 毛玻璃都由主题变量决定, 见 themes.css */
 .card-view {
-  @apply bg-surface p-3 rounded-xl transition-500 hover:shadow-2xl;
+  @apply p-4;
+  background: var(--c-surface);
+  border: var(--card-border);
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow);
+  -webkit-backdrop-filter: var(--card-blur);
+  backdrop-filter: var(--card-blur);
+  transition: box-shadow 0.35s ease, background-color 0.3s ease;
+}
+
+.card-view:hover {
+  box-shadow: var(--card-shadow-hover);
 }
 
 /* 阅读字号: 只改文章正文, 导航和评论区不跟着缩放 */
@@ -29,4 +40,9 @@ html[data-font-size='l'] .article-content {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* 横幅标题: 一点文字阴影, 浅色封面上也不会糊掉 */
+.banner-title {
+  text-shadow: 0 2px 18px rgb(0 0 0 / 0.35);
 }

@@ -6,7 +6,7 @@ defineProps({
   },
   color: {
     type: String,
-    default: '#49b1f5', // 主题色, 原来是 green
+    default: 'rgb(var(--c-primary))', // 主题色, 跟着主题风格走
   },
   thickness: {
     type: Number,

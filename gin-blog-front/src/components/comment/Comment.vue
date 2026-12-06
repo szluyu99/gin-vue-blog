@@ -224,7 +224,7 @@ const isLike = computed(() => id => userStore.commentLikeSet.includes(id))
 <template>
   <div>
     <p class="flex items-center text-xl font-bold">
-      <span class="i-fa:comments mr-3 text-blue" /> 评论
+      <span class="i-fa:comments mr-3 text-primary" /> 评论
     </p>
     <!-- 评论框 -->
     <CommentField
@@ -260,10 +260,10 @@ const isLike = computed(() => id => userStore.commentLikeSet.includes(id))
             <span v-if="!safeUrl(comment.user?.info?.website)" class="text-sm">
               {{ comment.user?.info?.nickname }}
             </span>
-            <a v-else :href="safeUrl(comment.user?.info?.website)" target="_blank" rel="noopener noreferrer" class="color-[#1abc9c] font-500 transition-300">
+            <a v-else :href="safeUrl(comment.user?.info?.website)" target="_blank" rel="noopener noreferrer" class="text-primary font-500 transition-300">
               {{ comment.user?.info?.nickname }}
             </a>
-            <span v-if="comment.is_blogger" class="ml-2 inline-block rounded-3 bg-#ffa51e px-2 py-0.5 text-xs color-#fff">
+            <span v-if="comment.is_blogger" class="ml-2 inline-block rounded-full bg-accent px-2 py-0.5 text-xs text-white" data-blogger-badge>
               博主
             </span>
           </div>
@@ -282,7 +282,7 @@ const isLike = computed(() => id => userStore.commentLikeSet.includes(id))
               />
               <span v-show="comment.like_count"> {{ comment.like_count }} </span>
             </div>
-            <button class="color-#ef2f11" @click="replyComment(comment, comment)">
+            <button class="text-accent transition-opacity hover:opacity-80" data-action="reply" @click="replyComment(comment, comment)">
               回复
             </button>
           </div>
@@ -303,10 +303,10 @@ const isLike = computed(() => id => userStore.commentLikeSet.includes(id))
                 <span v-if="!safeUrl(reply.user?.info?.website)" class="text-sm">
                   {{ reply.user?.info.nickname }}
                 </span>
-                <a v-else :href="safeUrl(reply.user?.info?.website)" target="_blank" rel="noopener noreferrer" class="color-#1abc9c font-500 transition-300">
+                <a v-else :href="safeUrl(reply.user?.info?.website)" target="_blank" rel="noopener noreferrer" class="text-primary font-500 transition-300">
                   {{ reply.user?.info.nickname }}
                 </a>
-                <span v-if="reply.is_blogger" class="ml-2 inline-block rounded-3 bg-#ffa51e px-2 py-0.5 text-xs color-#fff">
+                <span v-if="reply.is_blogger" class="ml-2 inline-block rounded-full bg-accent px-2 py-0.5 text-xs text-white" data-blogger-badge>
                   博主
                 </span>
               </div>
@@ -324,7 +324,7 @@ const isLike = computed(() => id => userStore.commentLikeSet.includes(id))
                   />
                   <span v-show="reply.like_count"> {{ reply.like_count }} </span>
                 </div>
-                <button class="color-#ef2f11" @click="replyComment(comment, reply)">
+                <button class="text-accent transition-opacity hover:opacity-80" data-action="reply" @click="replyComment(comment, reply)">
                   回复
                 </button>
               </div>
@@ -333,7 +333,7 @@ const isLike = computed(() => id => userStore.commentLikeSet.includes(id))
                 <!-- "@名称" 是被回复者(reply_user), 不是回复者自己;
                      回复自己 / 直接回复顶级评论(reply_user_id 为空)时不显示 -->
                 <template v-if="reply.reply_user_id && reply.reply_user_id !== reply.user_id">
-                  <a v-if="safeUrl(reply.reply_user?.info?.website)" :href="safeUrl(reply.reply_user?.info?.website)" target="_blank" rel="noopener noreferrer" class="color-#1abc9c">
+                  <a v-if="safeUrl(reply.reply_user?.info?.website)" :href="safeUrl(reply.reply_user?.info?.website)" target="_blank" rel="noopener noreferrer" class="text-primary">
                     @{{ reply.reply_user?.info?.nickname }}
                   </a>
                   <span v-else>
@@ -352,7 +352,7 @@ const isLike = computed(() => id => userStore.commentLikeSet.includes(id))
             class="mt-4 text-[13px] color-muted"
           >
             共 <b> {{ comment.reply_count }} </b>  条回复
-            <button class="color-#00a1d6" @click="checkReplies(comment)">
+            <button class="text-primary" data-action="check-replies" @click="checkReplies(comment)">
               ，点击查看
             </button>
           </div>

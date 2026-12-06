@@ -48,7 +48,7 @@ async function submit() {
 
 <template>
   <div class="mx-auto mt-20 max-w-[480px] px-4">
-    <div class="rounded-xl bg-surface p-6 shadow-md">
+    <div class="theme-card p-6">
       <div class="mb-2 text-xl font-bold">
         重置密码
       </div>
@@ -57,7 +57,7 @@ async function submit() {
         <p class="my-6 text-muted">
           链接不完整，缺少重置凭证。请回到登录框重新申请找回密码。
         </p>
-        <RouterLink to="/" class="color-blue hover:underline">
+        <RouterLink to="/" class="text-primary hover:underline">
           返回首页
         </RouterLink>
       </template>

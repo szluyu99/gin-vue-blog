@@ -13,9 +13,8 @@ const props = defineProps({
 const PAGE_SIZE = 8
 
 // 判断图片放置位置 (左 or 右)
-const isRightClass = computed(() => props.idx % 2 === 0
-  ? 'rounded-t-xl md:order-0 md:rounded-l-xl md:rounded-tr-0'
-  : 'rounded-t-xl md:order-1 md:rounded-r-xl md:rounded-tl-0')
+// 圆角交给外层卡片的 overflow-hidden 统一裁, 这里只管左右位置
+const isRightClass = computed(() => props.idx % 2 === 0 ? 'md:order-0' : 'md:order-1')
 
 // 入场错峰的序号: idx 是全列表下标, 滚动加载后会一直涨,
 // 按每页条数取模才能让每批新追加的卡片各自从 0 开始错峰
@@ -24,7 +23,7 @@ const enterIndex = computed(() => props.idx % PAGE_SIZE)
 
 <template>
   <div
-    class="card-enter group h-[430px] w-full flex flex-col items-center rounded-xl bg-surface shadow-md transition-600 md:h-[280px] md:flex-row hover:shadow-2xl"
+    class="theme-card theme-card-hover card-enter group h-[430px] w-full flex flex-col items-center overflow-hidden md:h-[280px] md:flex-row"
     :style="{ '--i': enterIndex }"
   >
     <!-- 封面图 -->
@@ -33,7 +32,7 @@ const enterIndex = computed(() => props.idx % PAGE_SIZE)
       <RouterLink :to="`/article/${article.id}`">
         <!-- object-cover: 原来是默认的 fill(实测), 封面比例和容器不一致时会被拉伸变形 -->
         <img
-          class="h-full w-full object-cover transition-600 hover:scale-110"
+          class="h-full w-full object-cover transition-700 group-hover:scale-105"
           loading="lazy" :src="imageUrl(article.img, 640)" :alt="article.title"
         >
       </RouterLink>
@@ -41,14 +40,14 @@ const enterIndex = computed(() => props.idx % PAGE_SIZE)
     <!-- 文章信息 -->
     <div class="my-4 w-9/10 md:w-55/100 space-y-4 md:px-10">
       <RouterLink :to="`/article/${article.id}`">
-        <span class="text-2xl font-bold transition-300 group-hover:text-violet">
+        <span class="font-heading text-2xl font-bold leading-snug transition-300 group-hover:text-primary">
           {{ article.title }}
         </span>
       </RouterLink>
       <div class="flex flex-wrap text-sm color-muted">
         <!-- 置顶 -->
         <!-- 后端 Article.IsTop 是 bool, JSON 里是 true/false, 之前写的 === 1 永远为假 -->
-        <span v-if="article.is_top" class="flex items-center text-accent">
+        <span v-if="article.is_top" class="flex items-center rounded-full bg-accent/12 px-2 text-accent">
           <span class="i-carbon:align-vertical-top mr-1" /> 置顶
         </span>
         <span v-if="article.is_top" class="mx-1.5">|</span>
@@ -58,18 +57,18 @@ const enterIndex = computed(() => props.idx % PAGE_SIZE)
         </span>
         <span class="mx-1.5">|</span>
         <!-- 分类 -->
-        <RouterLink :to="`/categories/${article.category_id}?name=${article.category?.name}`" class="flex items-center">
+        <RouterLink :to="`/categories/${article.category_id}?name=${article.category?.name}`" class="flex items-center transition-colors hover:text-primary">
           <span class="i-mdi-inbox-full mr-1" /> {{ article.category?.name }}
         </RouterLink>
         <span class="mx-1.5">|</span>
         <!-- 标签 -->
         <div class="flex gap-1">
-          <RouterLink v-for="tag in article.tags" :key="tag.id" :to="`/tags/${tag.id}?name=${tag.name}`" class="flex items-center">
+          <RouterLink v-for="tag in article.tags" :key="tag.id" :to="`/tags/${tag.id}?name=${tag.name}`" class="flex items-center transition-colors hover:text-primary">
             <span class="i-mdi-tag-multiple mr-1" /> {{ tag.name }}
           </RouterLink>
         </div>
       </div>
-      <div class="ell-4 text-sm leading-6">
+      <div class="ell-4 text-sm color-muted leading-6">
         {{ article.content }}
       </div>
     </div>

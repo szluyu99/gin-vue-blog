@@ -78,13 +78,13 @@ watch(() => route.query.keyword, (value) => {
     <form class="mb-6 flex gap-2" role="search" @submit.prevent="handleSubmit">
       <input
         v-model="input"
-        class="block w-full border-0 rounded-full bg-surface px-4 py-2 text-main outline-none ring-1 ring-line ring-inset placeholder:text-muted focus:ring-2 focus:ring-green-300"
+        class="block w-full border-0 rounded-full bg-surface px-4 py-2 text-main outline-none ring-1 ring-line ring-inset placeholder:text-muted focus:ring-2 focus:ring-primary/60"
         placeholder="输入文章标题或内容..."
         aria-label="搜索文章标题或内容"
       >
       <button
         type="submit"
-        class="shrink-0 rounded-full bg-primary px-5 py-2 text-white transition-colors hover:opacity-90"
+        class="btn-primary shrink-0 px-5 py-2"
       >
         搜索
       </button>
@@ -101,7 +101,7 @@ watch(() => route.query.keyword, (value) => {
       <li
         v-for="item in list"
         :key="item.id"
-        class="border border-line rounded bg-surface p-4 transition-shadow hover:shadow-md"
+        class="theme-card theme-card-hover p-4"
       >
         <RouterLink
           :to="`/article/${item.id}`"

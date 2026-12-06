@@ -7,7 +7,7 @@ const { blogInfo } = storeToRefs(useAppStore())
 
 <template>
   <footer class="f-c-c">
-    <div class="footer-wrap w-full px-5 py-10 text-center text-white leading-8">
+    <div class="footer-wrap w-full px-5 py-10 text-center text-sm text-white/90 leading-8">
       <p> &copy;{{ 2022 }} - {{ new Date().getFullYear() }} By 阵、雨</p>
       <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">
         {{ blogInfo.blog_config?.website_record }}
@@ -18,9 +18,10 @@ const { blogInfo } = storeToRefs(useAppStore())
 
 <style scoped>
 .footer-wrap {
-  background: linear-gradient(-45deg, #ee7752, #ce3e75, #23a6d5, #23d5ab);
-  background-size: 400% 400%;
-  animation: Gradient 8s ease infinite;
+  /* 渐变跟着主题风格走; 纸墨风格是纯色, 动画对纯色没有效果, 不影响 */
+  background: var(--c-footer-bg);
+  background-size: 300% 300%;
+  animation: Gradient 14s ease infinite;
 }
 
 @keyframes Gradient {

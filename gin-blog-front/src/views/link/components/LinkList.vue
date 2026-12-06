@@ -26,7 +26,7 @@ defineProps({
       <a
         v-for="link of linkList" :key="link.id"
         :href="link.address" target="_blank" rel="noopener noreferrer"
-        class="group flex items-center gap-4 rounded-xl bg-surface-soft p-3 shadow-sm transition-300 hover:shadow-md hover:-translate-y-1"
+        class="group theme-card theme-card-hover flex items-center gap-4 p-3"
       >
         <!-- 头像: 必须同时写宽高。只写 w- 时图片没加载出来(图床挂了/网络不通)
              高度就是 0, 整行文字会跟着塌上去 —— 实测过 65x0 -->

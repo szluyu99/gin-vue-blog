@@ -104,8 +104,12 @@ async function logout() {
       </RouterLink>
       <!-- 右上角图标 -->
       <div class="flex items-center gap-2 text-2xl">
-        <button :title="appStore.isDark ? '切换浅色模式' : '切换深色模式'" @click="appStore.toggleTheme()">
-          <span :class="appStore.isDark ? 'i-mdi:weather-sunny' : 'i-mdi:weather-night'" />
+        <button
+          aria-label="主题设置" title="主题设置" data-theme-toggle
+          :aria-expanded="appStore.themePanelFlag"
+          @click="appStore.setThemePanelFlag(!appStore.themePanelFlag)"
+        >
+          <span aria-hidden="true" class="i-mdi:palette-outline" />
         </button>
         <button aria-label="搜索" @click="appStore.setSearchFlag(true)">
           <span aria-hidden="true" class="i-ic:round-search" />
@@ -163,7 +167,21 @@ async function logout() {
               </ul>
             </template>
           </div>
-          <!-- 主题切换 -->
+          <!-- 主题风格 -->
+          <div class="menus-item">
+            <button
+              type="button"
+              class="menu-btn flex items-center"
+              title="主题设置"
+              aria-label="主题设置"
+              data-theme-toggle
+              :aria-expanded="appStore.themePanelFlag"
+              @click="appStore.setThemePanelFlag(!appStore.themePanelFlag)"
+            >
+              <span class="i-mdi:palette-outline text-xl" />
+            </button>
+          </div>
+          <!-- 明暗切换 -->
           <div class="menus-item">
             <button
               type="button"
@@ -284,52 +302,53 @@ async function logout() {
 </template>
 
 <style scoped lang="scss">
+/* 横幅上: 透明底 + 白字, 加一点文字阴影, 任何封面上都看得清 */
 .nav {
-  transition: all 0.8s;
+  transition: background-color 0.5s, box-shadow 0.5s, color 0.5s;
   color: #fff;
-  background: rgba(0, 0, 0, 0) !important;
+  text-shadow: 0 1px 8px rgb(0 0 0 / 0.35);
+  background: transparent !important;
 }
 
+/* 滚动后: 风格对应的半透明底 + 毛玻璃, 颜色全部来自 themes.css */
 .nav-fixed {
-  transition: all 0.8s;
-  color: #000;
-  background: rgba(255, 255, 255, 0.8) !important;
-  box-shadow: 0 5px 6px -5px rgba(133, 133, 133, 0.6);
+  transition: background-color 0.5s, box-shadow 0.5s, color 0.5s;
+  color: var(--c-nav-text);
+  background: var(--c-nav-bg) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  backdrop-filter: blur(14px) saturate(160%);
+  box-shadow: 0 1px 0 var(--c-border), 0 8px 24px -16px rgb(0 0 0 / 0.35);
   & .menu-btn:hover {
-    color: #49b1f5 !important;
+    color: rgb(var(--c-primary)) !important;
   }
-}
-
-/* 滚动后导航栏是实底的, 深色模式下要跟着变暗, 否则一片白 */
-html.dark .nav-fixed {
-  color: var(--c-text);
-  background: rgba(24, 26, 31, 0.85) !important;
-  box-shadow: 0 5px 6px -5px rgba(0, 0, 0, 0.8);
 }
 
 .menus-item {
   position: relative;
   display: inline-block;
-  // margin: 0 0 0 1rem;
   a, button {
-    transition: all 0.2s;
+    transition: color 0.2s, opacity 0.2s;
+  }
+  .menu-btn {
+    position: relative;
+    cursor: pointer;
+    padding: 4px 2px;
   }
   .menu-btn::after {
     position: absolute;
-    bottom: -5px;
-    left: 0;
-    z-index: -1;
+    bottom: -4px;
+    left: 50%;
     width: 0;
-    height: 3px;
-    background-color: #80c8f8;
+    height: 2px;
+    border-radius: 2px;
+    background-color: rgb(var(--c-primary));
     content: "";
-    transition: all 0.3s ease-in-out;
+    transition: width 0.25s ease, left 0.25s ease;
   }
-  .menu-btn {
-    cursor: pointer;
-    &:hover::after {
-      width: 100%;
-    }
+  .menu-btn:hover::after,
+  .menu-btn.router-link-exact-active::after {
+    left: 0;
+    width: 100%;
   }
 }
 
@@ -344,10 +363,17 @@ html.dark .nav-fixed {
   display: none;
   right: 0;
   width: max-content;
-  margin-top: 8px;
-  box-shadow: 0 5px 20px -4px rgba(0, 0, 0, 0.5);
+  min-width: 140px;
+  margin-top: 10px;
+  padding: 6px;
+  overflow: hidden;
+  border: 1px solid var(--c-border);
+  border-radius: 14px;
+  box-shadow: 0 16px 40px -12px rgb(0 0 0 / 0.35);
   background-color: var(--c-surface);
-  animation: submenu 0.3s 0.1s ease both;
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  animation: submenu 0.22s ease both;
   // 面板底色是 --c-surface, 文字必须自己定成 --c-text:
   // 否则会继承 .nav 的白字(横幅上是白的), 落到白色面板上就看不见了。
   // 原来只给 a 定了颜色, 通知下拉里是 li/p/span, 所以只有那一块是白字
@@ -356,22 +382,23 @@ html.dark .nav-fixed {
 
   &::before {
     position: absolute;
-    top: -8px;
+    top: -12px;
     left: 0;
     width: 100%;
-    height: 20px;
+    height: 12px;
     content: "";
   }
   a, .submenu-btn {
-    line-height: 2;
+    line-height: 1.8;
     color: var(--c-text) !important;
     text-shadow: none;
     display: block;
-    padding: 6px 14px;
+    padding: 6px 12px;
+    border-radius: 9px;
   }
   a:hover, .submenu-btn:hover {
-    background: #4ab1f4;
-    color: #fff !important;
+    background: rgb(var(--c-primary) / 0.12);
+    color: rgb(var(--c-primary)) !important;
   }
   .submenu-btn {
     width: 100%;
@@ -382,13 +409,11 @@ html.dark .nav-fixed {
 @keyframes submenu {
   0% {
     opacity: 0;
-    filter: alpha(opacity=0);
-    transform: translateY(10px);
+    transform: translateY(6px);
   }
 
   100% {
     opacity: 1;
-    filter: none;
     transform: translateY(0);
   }
 }

@@ -55,7 +55,7 @@ const pages = computed(() => {
         v-else
         type="button"
         class="mx-1 cursor-pointer"
-        :class="item.value === current ? 'color-#00a1d6 font-bold' : ''"
+        :class="item.value === current ? 'text-primary font-bold' : ''"
         :aria-current="item.value === current ? 'page' : undefined"
         @click="emit('changeCurrent', item.value)"
       >

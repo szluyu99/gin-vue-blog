@@ -31,25 +31,25 @@ async function copyLink() {
 </script>
 
 <template>
-  <div class="border-1 border-lightblue border-dashed px-4 py-3 leading-7">
+  <div class="relative overflow-hidden border-l-4 border-primary rounded-r-xl bg-primary/6 px-4 py-3 leading-7">
     <div class="relative">
-      <div class="absolute right-0 top-0 h-5 w-5 border-4px border-blue rounded-full bg-surface" />
-      <span class="color-#49b1f5 font-bold"> 文章作者： </span>
+      <span class="i-mdi:copyright absolute right-0 top-0 text-2xl text-primary/30" aria-hidden="true" />
+      <span class="text-primary font-bold"> 文章作者： </span>
       <RouterLink to="/" class="color-muted !underline">
         {{ blogConfig.website_author }}
       </RouterLink>
     </div>
     <div>
-      <span class="color-#49b1f5 font-bold"> 文章链接： </span>
+      <span class="text-primary font-bold"> 文章链接： </span>
       <a :href="articleHref" class="break-all color-muted !underline">
         {{ articleHref }}
       </a>
-      <button class="ml-2 inline-flex items-center color-muted hover:color-blue" aria-label="复制文章链接" @click="copyLink">
+      <button class="ml-2 inline-flex items-center color-muted hover:text-primary" aria-label="复制文章链接" @click="copyLink">
         <span class="i-mdi:content-copy" aria-hidden="true" />
       </button>
     </div>
     <div>
-      <span class="color-#49b1f5 font-bold"> 版权声明： </span>
+      <span class="text-primary font-bold"> 版权声明： </span>
       <span>
         本博客所有文章除特别声明外，均采用
         <a

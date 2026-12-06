@@ -50,14 +50,14 @@ const coverStyle = computed(() => {
   const page = pageList.value.find(e => e.label === props.label)
   return page
     ? `background: url('${page.cover}') center center / cover no-repeat;`
-    : 'background: grey center center / cover no-repeat;'
+    : 'background: linear-gradient(135deg, rgb(var(--c-primary)), rgb(var(--c-accent))) center center / cover no-repeat;'
 })
 </script>
 
 <template>
   <!-- 顶部图片 -->
-  <div :style="coverStyle" class="banner-fade-down absolute inset-x-0 top-0 h-[280px] f-c-c lg:h-[400px]">
-    <h1 class="mt-[40px] animate-fade-in-down animate-duration-800 text-3xl text-light font-bold lg:text-4xl">
+  <div :style="coverStyle" class="banner-overlay banner-fade-down absolute inset-x-0 top-0 h-[280px] f-c-c lg:h-[400px]">
+    <h1 class="banner-title mt-[40px] animate-fade-in-down animate-duration-800 text-3xl text-white font-bold tracking-wide lg:text-4xl">
       {{ props.title }}
     </h1>
   </div>

@@ -88,7 +88,7 @@ describe('文章详情', () => {
     expect(wrapper.vm.tocOpen).toBe(true)
   })
 
-  it('封面走 convertImgUrl, 没有封面时用灰底', async () => {
+  it('封面走 convertImgUrl, 没有封面时用主题色渐变', async () => {
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
 
@@ -97,7 +97,8 @@ describe('文章详情', () => {
     api.getArticleDetail.mockResolvedValue({ code: 0, data: { ...article, img: '' } })
     const wrapper2 = mountPage()
     await vi.waitFor(() => expect(wrapper2.vm.loading).toBe(false))
-    expect(wrapper2.vm.styleVal).toContain('rgba(0,0,0,0.1)')
+    expect(wrapper2.vm.styleVal).toContain('linear-gradient')
+    expect(wrapper2.vm.styleVal).toContain('--c-primary')
   })
 
   // 后端这些字段可能是 null: 未分类、没有上一篇、没有推荐文章

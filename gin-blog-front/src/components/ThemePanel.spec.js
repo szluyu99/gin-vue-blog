@@ -1,0 +1,61 @@
+import { mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it } from 'vitest'
+
+import { useAppStore } from '@/store'
+import { THEME_STYLES } from '@/utils/theme'
+import ThemePanel from './ThemePanel.vue'
+
+describe('主题面板', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    localStorage.clear()
+    document.documentElement.classList.remove('dark')
+  })
+
+  function mountOpen() {
+    const store = useAppStore()
+    store.setThemePanelFlag(true)
+    const wrapper = mount(ThemePanel, { attachTo: document.body })
+    return { store, wrapper }
+  }
+
+  it('关着的时候不渲染', () => {
+    const wrapper = mount(ThemePanel)
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+  })
+
+  it('列出全部风格, 当前风格标成选中', async () => {
+    const { wrapper } = mountOpen()
+    await wrapper.vm.$nextTick()
+
+    const options = wrapper.findAll('[data-style-option]')
+    expect(options).toHaveLength(THEME_STYLES.length)
+    expect(wrapper.find('[data-style-option="sky"]').attributes('aria-checked')).toBe('true')
+    wrapper.unmount()
+  })
+
+  it('点风格和明暗会改 store 与根元素', async () => {
+    const { store, wrapper } = mountOpen()
+    await wrapper.vm.$nextTick()
+
+    await wrapper.find('[data-style-option="forest"]').trigger('click')
+    expect(store.style).toBe('forest')
+    expect(document.documentElement.dataset.style).toBe('forest')
+
+    const dark = wrapper.findAll('[role="radio"]').find(b => b.text().includes('深色'))
+    await dark.trigger('click')
+    expect(store.theme).toBe('dark')
+    expect(document.documentElement.classList.contains('dark')).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('esc 关闭面板', async () => {
+    const { store, wrapper } = mountOpen()
+    await wrapper.vm.$nextTick()
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    expect(store.themePanelFlag).toBe(false)
+    wrapper.unmount()
+  })
+})

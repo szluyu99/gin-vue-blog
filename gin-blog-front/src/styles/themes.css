@@ -1,0 +1,304 @@
+/*
+ * 主题系统: 「风格」×「明暗」两个维度
+ *
+ * - 风格写在 <html data-style="...">: sky 晴空 / aurora 极光 / sakura 樱花 / forest 森林 / ink 纸墨
+ * - 明暗写在 <html class="dark">, 和以前一样
+ *
+ * 组件里只用语义 token (bg-primary / text-accent / bg-surface / .theme-card ...),
+ * 不写死色值。新增一套风格 = 在这里补一组变量 + 在 utils/theme.js 的 THEME_STYLES 里登记。
+ *
+ * --c-primary / --c-accent 是 "R G B" 三元组, 这样 UnoCSS 的 bg-primary/20 这类透明度写法才能生效;
+ * 其余颜色是完整色值, 直接 var() 使用。
+ */
+
+/* ---------- 晴空 (默认): 保留原站的天蓝 + 橙, 底色是很淡的彩虹 ---------- */
+:root,
+:root[data-style='sky'] {
+  --c-primary: 73 177 245;
+  --c-accent: 255 114 66;
+  --c-surface: #fff;
+  --c-surface-soft: #f3f6fa;
+  --c-text: #1f2328;
+  --c-text-muted: #6b7280;
+  --c-border: #dfe3ea;
+  --c-divider: #d2ebfd;
+  --c-body-bg:
+    radial-gradient(1200px 600px at 10% -10%, rgb(73 177 245 / 0.12), transparent 60%),
+    radial-gradient(900px 500px at 110% 10%, rgb(255 114 66 / 0.10), transparent 60%),
+    linear-gradient(180deg, #f7fbff 0%, #f4f7fb 100%);
+  --c-nav-bg: rgb(255 255 255 / 0.72);
+  --c-nav-text: #1f2328;
+  --c-footer-bg: linear-gradient(120deg, #3b9be0, #49b1f5 40%, #6cc3f7 70%, #ff9a6b);
+  --c-banner-overlay: linear-gradient(180deg, rgb(0 0 0 / 0.25) 0%, rgb(0 0 0 / 0.05) 40%, rgb(0 0 0 / 0.35) 100%);
+  --card-radius: 16px;
+  --card-border: 1px solid rgb(255 255 255 / 0.6);
+  --card-shadow: 0 1px 2px rgb(15 23 42 / 0.04), 0 8px 24px -12px rgb(15 23 42 / 0.12);
+  --card-shadow-hover: 0 2px 4px rgb(15 23 42 / 0.05), 0 20px 40px -16px rgb(15 23 42 / 0.22);
+  --card-blur: none;
+  --font-heading: inherit;
+  --c-on-primary: #fff;
+}
+
+:root.dark,
+:root.dark[data-style='sky'] {
+  --c-primary: 96 188 248;
+  --c-accent: 255 138 96;
+  --c-surface: #1e232b;
+  --c-surface-soft: #272d36;
+  --c-text: #dbe1e8;
+  --c-text-muted: #8f99a6;
+  --c-border: #343b46;
+  --c-divider: #303844;
+  --c-body-bg:
+    radial-gradient(1200px 600px at 10% -10%, rgb(73 177 245 / 0.10), transparent 60%),
+    radial-gradient(900px 500px at 110% 10%, rgb(255 114 66 / 0.06), transparent 60%),
+    linear-gradient(180deg, #14171c 0%, #171b21 100%);
+  --c-nav-bg: rgb(20 23 28 / 0.75);
+  --c-nav-text: #dbe1e8;
+  --c-footer-bg: linear-gradient(120deg, #123048, #1b4a6b 50%, #4a2d24);
+  --card-border: 1px solid rgb(255 255 255 / 0.04);
+  --card-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px -12px rgb(0 0 0 / 0.6);
+  --card-shadow-hover: 0 2px 4px rgb(0 0 0 / 0.35), 0 20px 40px -16px rgb(0 0 0 / 0.75);
+}
+
+/* ---------- 极光: 紫 + 青, 半透明毛玻璃卡片, 深色模式下最好看 ---------- */
+:root[data-style='aurora'] {
+  --c-primary: 124 92 255;
+  --c-accent: 20 184 166;
+  --c-surface: rgb(255 255 255 / 0.72);
+  --c-surface-soft: rgb(243 240 255 / 0.85);
+  --c-text: #1e1b2e;
+  --c-text-muted: #6b6785;
+  --c-border: #e2dcff;
+  --c-divider: #e6e0ff;
+  --c-body-bg:
+    radial-gradient(900px 600px at 0% 0%, rgb(124 92 255 / 0.22), transparent 60%),
+    radial-gradient(800px 600px at 100% 20%, rgb(20 184 166 / 0.18), transparent 60%),
+    radial-gradient(900px 700px at 50% 110%, rgb(236 72 153 / 0.14), transparent 60%),
+    #f6f4ff;
+  --c-nav-bg: rgb(255 255 255 / 0.6);
+  --c-nav-text: #1e1b2e;
+  --c-footer-bg: linear-gradient(120deg, #5b3df5, #7c5cff 35%, #14b8a6 75%, #22d3ee);
+  --c-banner-overlay: linear-gradient(160deg, rgb(91 61 245 / 0.35) 0%, rgb(0 0 0 / 0.05) 45%, rgb(20 184 166 / 0.30) 100%);
+  --card-radius: 20px;
+  --card-border: 1px solid rgb(255 255 255 / 0.7);
+  --card-shadow: 0 1px 2px rgb(76 29 149 / 0.06), 0 12px 32px -16px rgb(76 29 149 / 0.25);
+  --card-shadow-hover: 0 2px 4px rgb(76 29 149 / 0.08), 0 24px 48px -18px rgb(76 29 149 / 0.38);
+  --card-blur: blur(14px) saturate(140%);
+  --font-heading: inherit;
+}
+
+:root.dark[data-style='aurora'] {
+  --c-primary: 157 134 255;
+  --c-accent: 45 212 191;
+  --c-surface: rgb(30 27 48 / 0.62);
+  --c-surface-soft: rgb(44 39 70 / 0.7);
+  --c-text: #e7e4f7;
+  --c-text-muted: #9b96b8;
+  --c-border: rgb(157 134 255 / 0.18);
+  --c-divider: rgb(157 134 255 / 0.16);
+  --c-body-bg:
+    radial-gradient(900px 600px at 0% 0%, rgb(124 92 255 / 0.30), transparent 60%),
+    radial-gradient(800px 600px at 100% 20%, rgb(20 184 166 / 0.22), transparent 60%),
+    radial-gradient(900px 700px at 50% 110%, rgb(236 72 153 / 0.16), transparent 60%),
+    #0e0c1a;
+  --c-nav-bg: rgb(14 12 26 / 0.6);
+  --c-nav-text: #e7e4f7;
+  --c-footer-bg: linear-gradient(120deg, #23185e, #3a2a9a 40%, #0f6b63 80%);
+  --card-border: 1px solid rgb(255 255 255 / 0.08);
+  --card-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px -16px rgb(0 0 0 / 0.7);
+  --card-shadow-hover: 0 0 0 1px rgb(157 134 255 / 0.25), 0 24px 48px -18px rgb(124 92 255 / 0.45);
+}
+
+/* ---------- 樱花: 粉 + 玫红, 暖白底, 圆角更大 ---------- */
+:root[data-style='sakura'] {
+  --c-primary: 236 72 153;
+  --c-accent: 251 146 60;
+  --c-surface: #fff;
+  --c-surface-soft: #fff4f8;
+  --c-text: #3b2530;
+  --c-text-muted: #8f6b7b;
+  --c-border: #f6d5e3;
+  --c-divider: #fbe0ec;
+  --c-body-bg:
+    radial-gradient(1000px 600px at 15% -10%, rgb(244 114 182 / 0.18), transparent 60%),
+    radial-gradient(900px 600px at 100% 30%, rgb(253 186 116 / 0.14), transparent 60%),
+    #fff8fb;
+  --c-nav-bg: rgb(255 248 251 / 0.75);
+  --c-nav-text: #3b2530;
+  --c-footer-bg: linear-gradient(120deg, #f472b6, #ec4899 40%, #fb923c);
+  --c-banner-overlay: linear-gradient(180deg, rgb(131 24 67 / 0.25) 0%, rgb(0 0 0 / 0) 45%, rgb(131 24 67 / 0.35) 100%);
+  --card-radius: 24px;
+  --card-border: 1px solid #fce7f0;
+  --card-shadow: 0 1px 2px rgb(190 24 93 / 0.05), 0 10px 28px -14px rgb(190 24 93 / 0.22);
+  --card-shadow-hover: 0 2px 4px rgb(190 24 93 / 0.06), 0 22px 44px -18px rgb(190 24 93 / 0.32);
+  --card-blur: none;
+  --font-heading: inherit;
+}
+
+:root.dark[data-style='sakura'] {
+  --c-primary: 244 114 182;
+  --c-accent: 253 164 95;
+  --c-surface: #2a1f25;
+  --c-surface-soft: #35272f;
+  --c-text: #f3e3ea;
+  --c-text-muted: #b493a3;
+  --c-border: #4a3340;
+  --c-divider: #4a3340;
+  --c-body-bg:
+    radial-gradient(1000px 600px at 15% -10%, rgb(244 114 182 / 0.14), transparent 60%),
+    radial-gradient(900px 600px at 100% 30%, rgb(251 146 60 / 0.08), transparent 60%),
+    #1a1316;
+  --c-nav-bg: rgb(26 19 22 / 0.75);
+  --c-nav-text: #f3e3ea;
+  --c-footer-bg: linear-gradient(120deg, #5a1f3d, #831843 50%, #7c3a1a);
+  --card-border: 1px solid rgb(244 114 182 / 0.08);
+  --card-shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 10px 28px -14px rgb(0 0 0 / 0.7);
+  --card-shadow-hover: 0 0 0 1px rgb(244 114 182 / 0.2), 0 22px 44px -18px rgb(0 0 0 / 0.8);
+}
+
+/* ---------- 森林: 墨绿 + 琥珀, 米白纸感底色 ---------- */
+:root[data-style='forest'] {
+  --c-primary: 16 150 110;
+  --c-accent: 217 119 6;
+  --c-surface: #fffdf8;
+  --c-surface-soft: #f3f1e8;
+  --c-text: #1f2a24;
+  --c-text-muted: #66746b;
+  --c-border: #e2dfd1;
+  --c-divider: #dfe9e1;
+  --c-body-bg:
+    radial-gradient(1000px 600px at 0% 0%, rgb(16 150 110 / 0.10), transparent 60%),
+    radial-gradient(900px 600px at 100% 100%, rgb(217 119 6 / 0.08), transparent 60%),
+    #f6f4ec;
+  --c-nav-bg: rgb(246 244 236 / 0.78);
+  --c-nav-text: #1f2a24;
+  --c-footer-bg: linear-gradient(120deg, #0f5132, #10966e 55%, #a16207);
+  --c-banner-overlay: linear-gradient(180deg, rgb(6 46 30 / 0.3) 0%, rgb(0 0 0 / 0.05) 45%, rgb(6 46 30 / 0.4) 100%);
+  --card-radius: 14px;
+  --card-border: 1px solid #ebe7da;
+  --card-shadow: 0 1px 2px rgb(31 42 36 / 0.05), 0 8px 22px -14px rgb(31 42 36 / 0.2);
+  --card-shadow-hover: 0 2px 4px rgb(31 42 36 / 0.06), 0 18px 36px -16px rgb(31 42 36 / 0.3);
+  --card-blur: none;
+  --font-heading: inherit;
+}
+
+:root.dark[data-style='forest'] {
+  --c-primary: 52 199 146;
+  --c-accent: 245 158 11;
+  --c-surface: #1b221e;
+  --c-surface-soft: #232c27;
+  --c-text: #dfe7e1;
+  --c-text-muted: #8fa096;
+  --c-border: #2f3a34;
+  --c-divider: #2c3832;
+  --c-body-bg:
+    radial-gradient(1000px 600px at 0% 0%, rgb(16 150 110 / 0.14), transparent 60%),
+    radial-gradient(900px 600px at 100% 100%, rgb(217 119 6 / 0.06), transparent 60%),
+    #121814;
+  --c-nav-bg: rgb(18 24 20 / 0.78);
+  --c-nav-text: #dfe7e1;
+  --c-footer-bg: linear-gradient(120deg, #0b2e20, #0f5132 55%, #5c3a06);
+  --card-border: 1px solid rgb(255 255 255 / 0.04);
+  --card-shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 8px 22px -14px rgb(0 0 0 / 0.7);
+  --card-shadow-hover: 0 2px 4px rgb(0 0 0 / 0.4), 0 18px 36px -16px rgb(0 0 0 / 0.8);
+}
+
+/* ---------- 纸墨: 极简黑白, 衬线标题, 不用渐变和大阴影, 读字为主 ---------- */
+:root[data-style='ink'] {
+  --c-primary: 38 38 38;
+  --c-accent: 185 28 28;
+  --c-surface: #fffefb;
+  --c-surface-soft: #f5f3ee;
+  --c-text: #1c1b19;
+  --c-text-muted: #6f6b63;
+  --c-border: #e3dfd6;
+  --c-divider: #e3dfd6;
+  --c-body-bg: #f8f6f1;
+  --c-nav-bg: rgb(248 246 241 / 0.9);
+  --c-nav-text: #1c1b19;
+  --c-footer-bg: #1c1b19;
+  --c-banner-overlay: linear-gradient(180deg, rgb(0 0 0 / 0.35), rgb(0 0 0 / 0.45));
+  --card-radius: 6px;
+  --card-border: 1px solid #e3dfd6;
+  --card-shadow: none;
+  --card-shadow-hover: 0 1px 0 #d6d1c5, 0 12px 24px -18px rgb(0 0 0 / 0.35);
+  --card-blur: none;
+  --font-heading: 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', 'STSong', Georgia, serif;
+}
+
+:root.dark[data-style='ink'] {
+  --c-primary: 230 226 218;
+  --c-accent: 248 113 113;
+  --c-surface: #1b1a18;
+  --c-surface-soft: #232220;
+  --c-text: #e6e2da;
+  --c-text-muted: #9a958b;
+  --c-border: #33312d;
+  --c-divider: #33312d;
+  --c-body-bg: #141311;
+  --c-nav-bg: rgb(20 19 17 / 0.9);
+  --c-nav-text: #e6e2da;
+  --c-footer-bg: #0d0c0b;
+  --card-border: 1px solid #2c2a27;
+  --card-shadow: none;
+  --card-shadow-hover: 0 1px 0 #3a3733, 0 12px 24px -18px rgb(0 0 0 / 0.8);
+}
+
+/* 纸墨的主色是近黑/近白, 主色按钮上的文字要反过来, 否则黑底黑字 */
+:root[data-style='ink'] {
+  --c-on-primary: #fffefb;
+}
+
+:root.dark[data-style='ink'] {
+  --c-on-primary: #141311;
+}
+
+/* ---------- 通用组件: 卡片 / 按钮 / 标题 ---------- */
+
+/* 卡片: 圆角、描边、阴影、毛玻璃都跟着风格走 */
+.theme-card {
+  background: var(--c-surface);
+  border: var(--card-border);
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow);
+  -webkit-backdrop-filter: var(--card-blur);
+  backdrop-filter: var(--card-blur);
+  transition: box-shadow 0.35s ease, transform 0.35s ease, background-color 0.3s ease;
+}
+
+.theme-card-hover:hover {
+  box-shadow: var(--card-shadow-hover);
+  transform: translateY(-3px);
+}
+
+/* 标题字体: 纸墨风格换成衬线, 其他风格不变 */
+h1,
+h2,
+h3,
+.font-heading {
+  font-family: var(--font-heading);
+}
+
+/* 横幅蒙层: 封面图上叠一层渐变, 白字在任何封面上都看得清 */
+.banner-overlay {
+  position: relative;
+  isolation: isolate;
+}
+
+.banner-overlay::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--c-banner-overlay);
+  content: '';
+  pointer-events: none;
+}
+
+/* 主题切换时颜色平滑过渡, 但不影响布局类动画 */
+html.theme-transition,
+html.theme-transition *,
+html.theme-transition *::before,
+html.theme-transition *::after {
+  transition: background-color 0.35s ease, border-color 0.35s ease, color 0.35s ease, box-shadow 0.35s ease !important;
+}

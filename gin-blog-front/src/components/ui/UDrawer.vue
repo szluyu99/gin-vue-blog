@@ -117,7 +117,7 @@ const styleObject = computed(() => {
 <template>
   <Teleport to="body">
     <div v-if="modelValue" class="fixed inset-0 z-30" @click="close">
-      <div class="absolute inset-0 bg-gray-500 opacity-75" />
+      <div class="absolute inset-0 bg-black/45 backdrop-blur-sm" />
     </div>
     <div
       ref="panelRef"
