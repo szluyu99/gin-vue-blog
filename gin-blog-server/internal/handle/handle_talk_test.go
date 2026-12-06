@@ -142,7 +142,7 @@ func TestFrontTalk(t *testing.T) {
 
 	// 私密的前台取不到
 	resp = env.do(t, http.MethodGet, "/front/talk/"+itoa(secret.ID), nil)
-	assert.Equal(t, g.ErrDbOp.Code(), resp.Code)
+	assert.Equal(t, g.ErrResourceNotExist.Code(), resp.Code)
 
 	// 非法 id
 	resp = env.do(t, http.MethodGet, "/front/talk/abc", nil)

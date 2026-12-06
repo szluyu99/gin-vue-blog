@@ -1,6 +1,7 @@
 package handle
 
 import (
+	"errors"
 	g "gin-blog/internal/global"
 	"gin-blog/internal/model"
 	"gin-blog/internal/utils"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/redis/go-redis/v9"
+	"gorm.io/gorm"
 )
 
 type Front struct{}
@@ -210,6 +212,10 @@ func (*Front) GetTalk(c *gin.Context) {
 	}
 
 	talk, err := model.GetBlogTalk(GetDB(c), id)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		ReturnError(c, g.ErrResourceNotExist, userErr("说说不存在或已设为私密"))
+		return
+	}
 	if err != nil {
 		ReturnError(c, g.ErrDbOp, err)
 		return
@@ -573,6 +579,11 @@ func (*Front) GetArticleInfo(c *gin.Context) {
 
 	// 文章详情
 	val, err := model.GetBlogArticle(db, id)
+	// 不存在 / 私密 / 在回收站: 以前当成「数据库操作异常」返回, 前台弹一条红色报错停在空白页
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		ReturnError(c, g.ErrResourceNotExist, userErr("文章不存在或已设为私密"))
+		return
+	}
 	if err != nil {
 		ReturnError(c, g.ErrDbOp, err)
 		return

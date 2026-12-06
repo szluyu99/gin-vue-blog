@@ -20,9 +20,11 @@ onMounted(async () => {
     talk.value = resp.data
   }
   catch (err) {
-    // 私密说说在后端就当作不存在, 这里跟文章详情一样跳 404
+    // 私密说说在后端就当作不存在 (6002), 跳 404; 网络错误、限流等就留在原页, 拦截器已经弹过提示
     console.error(err)
-    router.replace('/404')
+    if (err?.code === 6002) {
+      router.replace('/404')
+    }
   }
   finally {
     loading.value = false

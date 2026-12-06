@@ -7,7 +7,7 @@ import javascript from 'highlight.js/lib/languages/javascript'
 import json from 'highlight.js/lib/languages/json'
 import { marked } from 'marked'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import api from '@/api'
 
 import Comment from '@/components/comment/Comment.vue'
@@ -38,6 +38,9 @@ hljs.registerLanguage('json', json)
 hljs.registerLanguage('javascript', javascript)
 
 const route = useRoute()
+const router = useRouter()
+// 后端 g.ErrResourceNotExist
+const RESOURCE_NOT_EXIST = 6002
 const appStore = useAppStore()
 
 const data = ref({
@@ -177,6 +180,10 @@ onMounted(async () => {
   }
   catch (err) {
     console.error(err)
+    // 文章不存在 / 私密 / 在回收站: 跳 404, 别停在一个空白的详情页上
+    if (err?.code === RESOURCE_NOT_EXIST) {
+      router.replace('/404')
+    }
   }
   finally {
     loading.value = false

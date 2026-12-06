@@ -53,8 +53,15 @@ describe('说说详情页', () => {
 
   // 私密说说在后端就 404, 前端拿不到数据时跳回 404 页
   it('取不到说说时跳转 404', async () => {
-    api.getTalk.mockRejectedValue(new Error('not found'))
+    api.getTalk.mockRejectedValue({ code: 6002, message: '说说不存在或已设为私密' })
     mountPage()
     await vi.waitFor(() => expect(replace).toHaveBeenCalledWith('/404'))
+  })
+
+  it('网络错误、限流时留在原页, 不误跳 404', async () => {
+    api.getTalk.mockRejectedValue({ code: 1211, message: '操作太频繁' })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
+    expect(replace).not.toHaveBeenCalled()
   })
 })
