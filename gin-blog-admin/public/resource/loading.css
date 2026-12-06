@@ -87,3 +87,13 @@
 	font-weight: 500;
   color: var(--primary-color);
 }
+
+/* 首屏底色和主题一致, 深色用户不闪白 (dark 类由 loading.js 提前加上) */
+html {
+  background-color: #f4f6fa;
+}
+
+html.dark {
+  background-color: #101014;
+  color: #e9e9e9;
+}

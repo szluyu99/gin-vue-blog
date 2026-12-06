@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { buildThemeOverrides, DEFAULT_PRESET, findPreset, mix, rgbTriplet, THEME_PRESETS } from './theme'
@@ -58,5 +60,39 @@ describe('后台主题预设', () => {
   it('mix / rgbTriplet', () => {
     expect(mix('#000000', '#FFFFFF', 0.5)).toBe('#808080')
     expect(rgbTriplet('#316C72')).toBe('49 108 114')
+  })
+})
+
+describe('首屏主题脚本 public/resource/loading.js', () => {
+  const src = readFileSync(resolve(__dirname, '../../public/resource/loading.js'), 'utf-8')
+
+  it.each(THEME_PRESETS.map(p => [p.key, p]))('%s 的色值和 THEME_PRESETS 一致', (key, p) => {
+    expect(src).toContain(`${key}: ['${p.light}', '${p.dark}']`)
+  })
+
+  function run(storage, prefersDark = false) {
+    document.documentElement.className = ''
+    document.documentElement.removeAttribute('style')
+    localStorage.clear()
+    Object.entries(storage).forEach(([k, v]) => localStorage.setItem(k, v))
+    window.matchMedia = () => ({ matches: prefersDark })
+    // eslint-disable-next-line no-new-func
+    new Function(src)()
+    const el = document.documentElement
+    return { dark: el.classList.contains('dark'), rgb: el.style.getPropertyValue('--primary-rgb') }
+  }
+
+  it('按保存的 mode / preset 套深色和主色', () => {
+    expect(run({ gvb_admin_theme: JSON.stringify({ mode: 'dark', preset: 'violet' }) })).toEqual({ dark: true, rgb: '160 140 255' })
+  })
+
+  it('跟随系统时看 prefers-color-scheme', () => {
+    expect(run({ gvb_admin_theme: JSON.stringify({ mode: 'system' }) }, true).dark).toBe(true)
+    expect(run({}, false)).toEqual({ dark: false, rgb: '49 108 114' })
+  })
+
+  it('沿用旧版 vueuse-color-scheme, 坏数据不报错', () => {
+    expect(run({ 'vueuse-color-scheme': 'dark' }).dark).toBe(true)
+    expect(run({ gvb_admin_theme: '{bad json' }).rgb).toBe('49 108 114')
   })
 })
