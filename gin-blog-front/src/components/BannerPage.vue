@@ -1,10 +1,12 @@
 <script setup>
+import { useMediaQuery } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 
 import USkeleton from '@/components/ui/USkeleton.vue'
 import { useAppStore } from '@/store'
+import { coverUrl } from '@/utils'
 
 import AppFooter from './layout/AppFooter.vue'
 
@@ -45,11 +47,14 @@ const props = defineProps({
 
 const { pageList } = storeToRefs(useAppStore())
 
+// 窄屏用缩略图, 见 utils coverUrl
+const narrow = useMediaQuery('(max-width: 767px)')
+
 // 根据后端配置动态获取封面
 const coverStyle = computed(() => {
   const page = pageList.value.find(e => e.label === props.label)
   return page
-    ? `background: url('${page.cover}') center center / cover no-repeat;`
+    ? `background: url('${coverUrl(page.cover, narrow.value)}') center center / cover no-repeat;`
     : 'background: linear-gradient(135deg, rgb(var(--c-primary)), rgb(var(--c-accent))) center center / cover no-repeat;'
 })
 </script>

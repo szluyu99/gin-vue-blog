@@ -1,5 +1,5 @@
 <script setup>
-import { useWindowScroll, useWindowSize } from '@vueuse/core'
+import { useMediaQuery, useWindowScroll, useWindowSize } from '@vueuse/core'
 import hljs from 'highlight.js/lib/core'
 import bash from 'highlight.js/lib/languages/bash'
 import go from 'highlight.js/lib/languages/go'
@@ -14,7 +14,7 @@ import Comment from '@/components/comment/Comment.vue'
 import AppFooter from '@/components/layout/AppFooter.vue'
 import UDrawer from '@/components/ui/UDrawer.vue'
 import { useAppStore } from '@/store'
-import { convertImgUrl } from '@/utils'
+import { convertImgUrl, coverUrl } from '@/utils'
 import { lazyLoadImages } from '@/utils/article-content'
 import { addCopyButtons } from '@/utils/code-block'
 import { typesetMath } from '@/utils/mathjax'
@@ -207,9 +207,11 @@ const staleDays = computed(() => {
   return days >= STALE_DAYS ? days : 0
 })
 
+// 窄屏用缩略图, 见 utils coverUrl
+const narrow = useMediaQuery('(max-width: 767px)')
 const styleVal = computed(() =>
   data.value.img
-    ? `background: url('${convertImgUrl(data.value.img)}') center center / cover no-repeat;`
+    ? `background: url('${coverUrl(data.value.img, narrow.value)}') center center / cover no-repeat;`
     : 'background: linear-gradient(135deg, rgb(var(--c-primary)), rgb(var(--c-accent))) center center / cover no-repeat;',
 )
 </script>

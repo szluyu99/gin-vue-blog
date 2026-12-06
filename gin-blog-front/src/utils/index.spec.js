@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { convertImgUrl, imageUrl, notificationTarget, stripMarkdown } from '@/utils'
+import { convertImgUrl, coverUrl, imageUrl, notificationTarget, stripMarkdown } from '@/utils'
 import { hasMath } from '@/utils/mathjax'
 
 describe('convertImgUrl', () => {
@@ -31,6 +31,17 @@ describe('imageUrl', () => {
   it('外链和占位图原样返回', () => {
     expect(imageUrl('https://cdn.example.com/a.png')).toBe('https://cdn.example.com/a.png')
     expect(imageUrl('')).toBe(convertImgUrl(''))
+  })
+})
+
+describe('coverUrl', () => {
+  it('窄屏的本地封面用 1280 宽缩略图, 宽屏用原图', () => {
+    expect(coverUrl('public/uploaded/a.jpg', true)).toBe('/api/thumb?name=a.jpg&w=1280')
+    expect(coverUrl('public/uploaded/a.jpg', false)).toBe('/public/uploaded/a.jpg')
+  })
+
+  it('外链封面不改写', () => {
+    expect(coverUrl('https://cdn.example.com/a.jpg', true)).toBe('https://cdn.example.com/a.jpg')
   })
 })
 

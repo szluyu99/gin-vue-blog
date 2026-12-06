@@ -38,6 +38,18 @@ export function imageUrl(imgUrl, width = 640) {
 }
 
 /**
+ * 整屏宽封面 (首页 / 页面横幅 / 文章头图) 的背景地址
+ *
+ * 手机上用 1280 宽的缩略图 (3 倍屏横向也够), 不用去下几 MB 的原图;
+ * 桌面宽屏仍用原图, 免得放大发糊。外链和七牛云地址 imageUrl 会原样返回。
+ * @param {string} imgUrl
+ * @param {boolean} narrow 是否窄屏
+ */
+export function coverUrl(imgUrl, narrow) {
+  return narrow ? imageUrl(imgUrl, 1280) : convertImgUrl(imgUrl)
+}
+
+/**
  * 去掉 Markdown 记号, 用于列表页展示纯文本摘要
  *
  * 以前的做法是 marked(md) 转成 HTML 再用正则剥标签, 为了这一个用途把整个
