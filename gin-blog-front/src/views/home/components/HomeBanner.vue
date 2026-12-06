@@ -1,10 +1,11 @@
 <script setup>
+import { useMediaQuery } from '@vueuse/core'
 import EasyTyper from 'easy-typer-js'
 import { storeToRefs } from 'pinia'
 
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useAppStore } from '@/store'
-import { getOneSentence } from '@/utils'
+import { coverUrl, getOneSentence } from '@/utils'
 
 const { pageList, blogConfig } = storeToRefs(useAppStore())
 const bannerRef = ref(null)
@@ -40,11 +41,14 @@ function scrollDown() {
   })
 }
 
+// 窄屏用缩略图, 见 utils coverUrl
+const narrow = useMediaQuery('(max-width: 767px)')
+
 // 根据后端配置动态获取封面
 const coverStyle = computed(() => {
   const page = pageList.value.find(e => e.label === 'home')
   return page
-    ? `background: url('${page.cover}') center center / cover no-repeat;`
+    ? `background: url('${coverUrl(page.cover, narrow.value)}') center center / cover no-repeat;`
     : 'background: linear-gradient(135deg, rgb(var(--c-primary)), rgb(var(--c-accent))) center center / cover no-repeat;'
 })
 </script>
