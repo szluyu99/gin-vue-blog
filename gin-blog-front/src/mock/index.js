@@ -122,7 +122,7 @@ function paginate(list, { page_num = 1, page_size = 10 } = {}) {
 
 // 搜索: 与后端一致, 命中关键字用 span 高亮
 function highlight(text, keyword) {
-  return text.replaceAll(keyword, `<span style='color:#f47466'>${keyword}</span>`)
+  return text.replaceAll(keyword, `<mark>${keyword}</mark>`)
 }
 
 // 点赞/取消点赞: 同时维护当前用户的点赞集合与目标的点赞数

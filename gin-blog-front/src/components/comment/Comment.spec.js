@@ -250,6 +250,12 @@ describe('前台评论列表', () => {
     expect(liked.element.parentElement.textContent).toContain('1')
   })
 
+  it('评论头像带昵称作为替代文字', async () => {
+    const wrapper = await mountComment([makeComment(1)])
+    const img = wrapper.find('#comment-1 img')
+    expect(img.attributes('alt')).toBe('用户1的头像')
+  })
+
   // 站内通知点进来: 目标评论可能在第二页往后, 要自动翻到它
   it('带 ?comment= 时翻页找到那条回复, 滚过去并高亮', async () => {
     route.query = { comment: '22' }

@@ -53,4 +53,14 @@ describe('首页说说轮播', () => {
 
     expect(wrapper.text()).toContain('一言文案')
   })
+
+  it('没有无名按钮; 进入说说页的箭头有可读名称', async () => {
+    api.getTalks.mockResolvedValue({ code: 0, data: { page_data: [], total: 0 } })
+    const wrapper = mount(TalkingCarousel, { global: { stubs: { RouterLink: { template: '<a v-bind="$attrs"><slot /></a>' } } } })
+    await wrapper.vm.$nextTick()
+
+    // 原来左边的聊天图标是个空 <button>, 读屏会念出一个没有名字的按钮
+    expect(wrapper.findAll('button').filter(b => !b.text() && !b.attributes('aria-label'))).toHaveLength(0)
+    expect(wrapper.find('a').attributes('aria-label')).toBe('查看全部说说')
+  })
 })

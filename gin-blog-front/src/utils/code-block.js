@@ -81,12 +81,13 @@ export function addCopyButtons(root) {
       'line-height:1.5',
       'color:#fff',
       'background:rgba(0,0,0,.35)',
-      'opacity:0.45',
+      // 0.45 时白字只有 4.49:1, 差一点够不上 AA; 0.6 约 7:1, 仍然不抢正文
+      'opacity:0.6',
       'transition:opacity .2s',
     ].join(';')
     // 常态半透明: 之前默认全透明, 不知道有这功能的人永远不会把鼠标放上去
     pre.addEventListener('mouseenter', () => (btn.style.opacity = '1'))
-    pre.addEventListener('mouseleave', () => (btn.style.opacity = '0.45'))
+    pre.addEventListener('mouseleave', () => (btn.style.opacity = '0.6'))
 
     btn.addEventListener('click', async () => {
       try {
