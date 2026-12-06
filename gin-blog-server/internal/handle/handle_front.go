@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
@@ -40,7 +41,83 @@ func highlightKeyword(text, keyword string) string {
 		return escaped
 	}
 	// 用语义标签 <mark>, 颜色交给前台主题 (原来写死 #f47466, 白底上只有 2.8:1, 深色模式也不跟着变)
-	return strings.ReplaceAll(escaped, escapedKeyword, "<mark>"+escapedKeyword+"</mark>")
+	// 不区分大小写: 数据库 LIKE 搜 "go" 会命中 "Go", 高亮也要跟上, 并保留原文大小写
+	src, kw := []rune(escaped), foldRunes([]rune(escapedKeyword))
+	folded := foldRunes(src)
+	var b strings.Builder
+	last := 0
+	for i := 0; i+len(kw) <= len(src); {
+		if runesEqual(folded[i:i+len(kw)], kw) {
+			b.WriteString(string(src[last:i]))
+			b.WriteString("<mark>" + string(src[i:i+len(kw)]) + "</mark>")
+			i += len(kw)
+			last = i
+			continue
+		}
+		i++
+	}
+	b.WriteString(string(src[last:]))
+	return b.String()
+}
+
+// 逐个字符转小写; 按 rune 处理, 转换前后下标一一对应
+func foldRunes(rs []rune) []rune {
+	out := make([]rune, len(rs))
+	for i, r := range rs {
+		out[i] = unicode.ToLower(r)
+	}
+	return out
+}
+
+func runesEqual(a, b []rune) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// 在 rune 切片里不区分大小写地找子串, 返回 rune 下标, 找不到返回 -1
+func foldIndex(src, kw []rune) int {
+	if len(kw) == 0 {
+		return -1
+	}
+	folded, fkw := foldRunes(src), foldRunes(kw)
+	for i := 0; i+len(fkw) <= len(folded); i++ {
+		if runesEqual(folded[i:i+len(fkw)], fkw) {
+			return i
+		}
+	}
+	return -1
+}
+
+const (
+	snippetBefore   = 25  // 关键字前保留的字数
+	snippetAfter    = 175 // 关键字后保留的字数
+	snippetFallback = 200 // 正文里没有关键字 (只命中标题) 时取开头这么多字
+)
+
+/*
+截取关键字附近的正文做搜索摘要。
+原来用 strings.Index 区分大小写, 而数据库 LIKE 不区分: 搜 "go" 命中正文里的 "Go" 时找不到位置,
+只命中标题时也一样, 结果把整篇正文原样塞进响应, 一次搜索最多 20 篇全文。
+*/
+func searchSnippet(content, keyword string) string {
+	rs := []rune(content)
+	start := foldIndex(rs, []rune(keyword))
+	if start < 0 {
+		if len(rs) > snippetFallback {
+			return string(rs[:snippetFallback])
+		}
+		return content
+	}
+	from := max(start-snippetBefore, 0)
+	to := min(start+len([]rune(keyword))+snippetAfter, len(rs))
+	return string(rs[from:to])
 }
 
 type FAddMessageReq struct {
@@ -799,29 +876,7 @@ func (*Front) SearchArticlePage(c *gin.Context) {
 func buildArticleSearchVO(articleList []model.Article, keyword string) []ArticleSearchVO {
 	result := make([]ArticleSearchVO, 0, len(articleList))
 	for _, article := range articleList {
-		content := article.Content
-		// 关键字在内容中的起始位置
-		keywordStartIndex := unicodeIndex(content, keyword)
-		if keywordStartIndex != -1 { // 关键字在内容中
-			preIndex, afterIndex := 0, 0
-			if keywordStartIndex > 25 {
-				preIndex = keywordStartIndex - 25
-			}
-			// 防止中文截取出乱码 (中文在 golang 是 3 个字符, 使用 rune 中文占一个数组下标)
-			preText := substring(content, preIndex, keywordStartIndex)
-
-			// 关键字在内容中的结束位置
-			keywordEndIndex := keywordStartIndex + unicodeLen(keyword)
-			afterLength := len(content) - keywordEndIndex
-			if afterLength > 175 {
-				afterIndex = keywordEndIndex + 175
-			} else {
-				afterIndex = keywordEndIndex + afterLength
-			}
-			afterText := substring(content, keywordStartIndex, afterIndex)
-			content = preText + afterText
-		}
-
+		content := searchSnippet(article.Content, keyword)
 		result = append(result, ArticleSearchVO{
 			ID:      article.ID,
 			Title:   highlightKeyword(article.Title, keyword),
@@ -829,47 +884,6 @@ func buildArticleSearchVO(articleList []model.Article, keyword string) []Article
 		})
 	}
 	return result
-}
-
-// 获取带中文的字符串中子字符串的实际位置，非字节位置
-func unicodeIndex(str, substr string) int {
-	// 子串在字符串的字节位置
-	result := strings.Index(str, substr)
-	if result > 0 {
-		prefix := []byte(str)[0:result]
-		rs := []rune(string(prefix))
-		result = len(rs)
-	}
-	return result
-}
-
-// 获取带中文的字符串实际长度，非字节长度
-func unicodeLen(str string) int {
-	var r = []rune(str)
-	return len(r)
-}
-
-// 解决中文获取位置不正确问题
-func substring(source string, start int, end int) string {
-	var unicodeStr = []rune(source)
-	length := len(unicodeStr)
-	if start >= end {
-		return ""
-	}
-	if start < 0 {
-		start = 0
-	}
-	if end > length {
-		end = length
-	}
-	if start <= 0 && end >= length {
-		return source
-	}
-	var substring = ""
-	for i := start; i < end; i++ {
-		substring += string(unicodeStr[i])
-	}
-	return substring
 }
 
 // 列表摘要保留的字符数: 前台去掉 Markdown 记号后最多显示两三行, 留足余量
