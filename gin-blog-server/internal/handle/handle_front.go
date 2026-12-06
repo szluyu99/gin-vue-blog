@@ -243,6 +243,18 @@ func (*Front) SaveMessage(c *gin.Context) {
 	}
 	db := GetDB(c)
 
+	// 轻量反垃圾: 链接太多直接拒绝; 同一昵称 5 分钟内重复内容不重复入库
+	if model.TooManyLinks(req.Content) {
+		ReturnError(c, g.ErrRequest, errors.New("留言里的链接太多，请精简后再发"))
+		return
+	}
+	if dup, err := model.HasRecentDuplicateMessage(db, req.Nickname, req.Content); err != nil {
+		slog.Warn("检查重复留言失败", "err", err)
+	} else if dup {
+		ReturnError(c, g.ErrRequest, errors.New("刚刚已经发过相同的内容了"))
+		return
+	}
+
 	ipAddress := utils.IP.GetIpAddress(c)
 	ipSource := utils.IP.GetIpSource(ipAddress)
 	// 留言要读留言自己的审核开关, 之前读的是评论的开关, 后台设置里的 is_message_review 根本没人用
@@ -260,7 +272,6 @@ func (*Front) SaveMessage(c *gin.Context) {
 
 // 保存评论（只能新增，不能编辑）
 // TODO: 添加自定义头像和昵称留言功能（即可以不登录评论）
-// TODO: 开启邮箱通知用户功能
 // TODO: HTMLUtil.Filter 过滤 HTML 元素中的字符串...
 // @Summary 新增评论
 // @Description 新增评论或回复评论, 需要登录
@@ -285,6 +296,19 @@ func (*Front) SaveComment(c *gin.Context) {
 		return
 	}
 	db := GetDB(c)
+
+	// 轻量反垃圾: 链接太多直接拒绝; 同一账号 5 分钟内重复内容不重复入库
+	if model.TooManyLinks(req.Content) {
+		ReturnError(c, g.ErrRequest, errors.New("评论里的链接太多，请精简后再发"))
+		return
+	}
+	if dup, err := model.HasRecentDuplicateComment(db, auth.ID, req.Content); err != nil {
+		slog.Warn("检查重复评论失败", "err", err)
+	} else if dup {
+		ReturnError(c, g.ErrRequest, errors.New("刚刚已经发过相同的内容了"))
+		return
+	}
+
 	/*
 		这个开关的语义是「免审核」, 不是「要审核」:
 		  true  → 新评论直接 IsReview = true, 前台立刻可见
@@ -311,9 +335,12 @@ func (*Front) SaveComment(c *gin.Context) {
 	}
 
 	// 站内通知: 写失败不影响发评论本身, 只记日志
-	// (邮件通知默认关闭, 这是「别人回复了你」唯一的出口)
-	if err := model.NotifyOnComment(db, comment); err != nil {
+	// 邮件提醒是可选的补充, 没开开关或没配 SMTP 时内部直接跳过
+	notification, err := model.NotifyOnComment(db, comment)
+	if err != nil {
 		slog.Warn("写站内通知失败", "err", err, "comment_id", comment.ID)
+	} else {
+		notifyCommentEmail(c, notification)
 	}
 
 	ReturnSuccess(c, comment)

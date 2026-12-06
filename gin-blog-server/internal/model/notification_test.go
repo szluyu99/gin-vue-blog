@@ -140,45 +140,86 @@ func TestNotifyOnComment(t *testing.T) {
 		assert.Nil(t, err)
 		return c
 	}
+	// 返回创建出的通知, 没有产生时是 nil
+	notify := func(c *Comment) *Notification {
+		n, err := NotifyOnComment(db, c)
+		assert.Nil(t, err)
+		return n
+	}
 
 	// 1. 游客在文章下发顶级评论 -> 通知作者
 	top, err := AddComment(db, guest.ID, TYPE_ARTICLE, article.ID, "顶级评论", true)
 	assert.Nil(t, err)
-	assert.Nil(t, NotifyOnComment(db, top))
+	assert.NotNil(t, notify(top))
 	assert.Equal(t, int64(1), countFor(author.ID))
 
 	// 2. 作者回复游客 -> 通知游客
 	reply, err := ReplyComment(db, author.ID, guest.ID, top.ID, "多谢", true)
 	assert.Nil(t, err)
-	assert.Nil(t, NotifyOnComment(db, reply))
+	assert.NotNil(t, notify(reply))
 	assert.Equal(t, int64(1), countFor(guest.ID))
 
 	// 3. 作者评论自己的文章 -> 不通知
 	own, err := AddComment(db, author.ID, TYPE_ARTICLE, article.ID, "自己补充", true)
 	assert.Nil(t, err)
-	assert.Nil(t, NotifyOnComment(db, own))
+	assert.Nil(t, notify(own))
 	assert.Equal(t, int64(1), countFor(author.ID), "自己评论自己的文章不该产生通知")
 
 	// 4. 自己回复自己 -> 不通知
 	selfReply, err := ReplyComment(db, guest.ID, guest.ID, top.ID, "补充一句", true)
 	assert.Nil(t, err)
-	assert.Nil(t, NotifyOnComment(db, selfReply))
+	assert.Nil(t, notify(selfReply))
 	assert.Equal(t, int64(1), countFor(guest.ID), "自己回复自己不该产生通知")
 
 	// 5. 待审核的评论先不通知
 	pending, err := AddComment(db, guest.ID, TYPE_ARTICLE, article.ID, "待审核", false)
 	assert.Nil(t, err)
-	assert.Nil(t, NotifyOnComment(db, pending))
+	assert.Nil(t, notify(pending))
 	assert.Equal(t, int64(1), countFor(author.ID))
 
 	// 6. 友链页的评论没有跳转目标, 不通知
 	linkComment, err := AddComment(db, guest.ID, TYPE_LINK, 0, "申请友链", true)
 	assert.Nil(t, err)
-	assert.Nil(t, NotifyOnComment(db, linkComment))
+	assert.Nil(t, notify(linkComment))
 	assert.Equal(t, int64(1), countFor(author.ID))
 
 	// nil 不能 panic
-	assert.Nil(t, NotifyOnComment(db, nil))
+	assert.Nil(t, notify(nil))
+}
+
+// 邮件提醒要实时查收件人邮箱、昵称和文章标题, 不能依赖通知里存的快照
+func TestGetNotifyEmailTarget(t *testing.T) {
+	db := newModelDB(t)
+	receiver := UserAuth{
+		Username: "receiver", Password: "x",
+		UserInfo: &UserInfo{Nickname: "接收者", Avatar: "a.png", Email: "receiver@example.com"},
+	}
+	assert.Nil(t, db.Create(&receiver).Error)
+	commenter := seedNotifyUser(t, db, "评论者")
+	article := seedArticle(t, db, Article{Title: "被评论的文章", Status: STATUS_PUBLIC, UserId: receiver.ID})
+
+	target, err := GetNotifyEmailTarget(db, &Notification{
+		UserId: receiver.ID, FromUserId: commenter.ID, ArticleId: article.ID,
+	})
+	assert.Nil(t, err)
+	assert.NotNil(t, target)
+	assert.Equal(t, "receiver@example.com", target.Email)
+	assert.Equal(t, "接收者", target.Nickname)
+	assert.Equal(t, "评论者", target.Commenter)
+	assert.Equal(t, "被评论的文章", target.ArticleTitle)
+
+	// 没填邮箱的账号查出来是空串, 调用方据此跳过发送
+	noEmail := seedNotifyUser(t, db, "no-email")
+	target, err = GetNotifyEmailTarget(db, &Notification{
+		UserId: noEmail.ID, FromUserId: commenter.ID, ArticleId: article.ID,
+	})
+	assert.Nil(t, err)
+	assert.Equal(t, "", target.Email)
+
+	// nil 通知不 panic
+	target, err = GetNotifyEmailTarget(db, nil)
+	assert.Nil(t, err)
+	assert.Nil(t, target)
 }
 
 // 审核通过时补发通知: 只挑真正 false -> true 的, 重复点"通过"不该重复通知

@@ -68,11 +68,14 @@ func (*Comment) UpdateReview(c *gin.Context) {
 	}
 
 	// 过审这一刻才补发通知: 评论待审核期间是不可见的, 当时没发
-	// 通知写失败不影响审核结果, 只记日志
+	// 通知写失败不影响审核结果, 只记日志; 邮件同样是可选补充
 	for i := range approved {
-		if err := model.NotifyOnComment(db, &approved[i]); err != nil {
+		notification, err := model.NotifyOnComment(db, &approved[i])
+		if err != nil {
 			slog.Warn("审核通过后写站内通知失败", "err", err, "comment_id", approved[i].ID)
+			continue
 		}
+		notifyCommentEmail(c, notification)
 	}
 
 	ReturnSuccess(c, rows)
