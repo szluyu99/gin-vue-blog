@@ -10,19 +10,19 @@ export const THEME_STYLES = [
     key: 'sky',
     name: '晴空',
     desc: '天蓝 + 暖橙，清爽明亮',
-    swatch: { light: ['#f4f8fd', '#49b1f5', '#ff7242'], dark: ['#171b21', '#60bcf8', '#ff8a60'] },
+    swatch: { light: ['#f4f8fd', '#0d95ef', '#ff5419'], dark: ['#171b21', '#60bcf8', '#ff8a60'] },
   },
   {
     key: 'aurora',
     name: '极光',
     desc: '紫青渐变 + 毛玻璃卡片',
-    swatch: { light: ['#f1edff', '#7c5cff', '#14b8a6'], dark: ['#0e0c1a', '#9d86ff', '#2dd4bf'] },
+    swatch: { light: ['#f1edff', '#7c5cff', '#12a191'], dark: ['#0e0c1a', '#9d86ff', '#2dd4bf'] },
   },
   {
     key: 'sakura',
     name: '樱花',
     desc: '柔粉暖白，圆润可爱',
-    swatch: { light: ['#fff4f8', '#ec4899', '#fb923c'], dark: ['#1a1316', '#f472b6', '#fda45f'] },
+    swatch: { light: ['#fff4f8', '#ec4899', '#e86b05'], dark: ['#1a1316', '#f472b6', '#fda45f'] },
   },
   {
     key: 'forest',

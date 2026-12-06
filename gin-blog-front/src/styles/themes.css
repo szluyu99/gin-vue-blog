@@ -14,8 +14,8 @@
 /* ---------- 晴空 (默认): 保留原站的天蓝 + 橙, 底色是很淡的彩虹 ---------- */
 :root,
 :root[data-style='sky'] {
-  --c-primary: 73 177 245;
-  --c-accent: 255 114 66;
+  --c-primary: 13 149 239; /* 原站 #49b1f5 在白底上只有 2.4:1, 压深到 3.2:1 */
+  --c-accent: 255 84 25;
   --c-surface: #fff;
   --c-surface-soft: #f3f6fa;
   --c-text: #1f2328;
@@ -59,12 +59,14 @@
   --card-border: 1px solid rgb(255 255 255 / 0.04);
   --card-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px -12px rgb(0 0 0 / 0.6);
   --card-shadow-hover: 0 2px 4px rgb(0 0 0 / 0.35), 0 20px 40px -16px rgb(0 0 0 / 0.75);
+  /* 深色模式的主色是亮色, 白字只有 2~3:1, 换成深色文字 */
+  --c-on-primary: #0b1220;
 }
 
 /* ---------- 极光: 紫 + 青, 半透明毛玻璃卡片, 深色模式下最好看 ---------- */
 :root[data-style='aurora'] {
   --c-primary: 124 92 255;
-  --c-accent: 20 184 166;
+  --c-accent: 18 161 145;
   --c-surface: rgb(255 255 255 / 0.72);
   --c-surface-soft: rgb(243 240 255 / 0.85);
   --c-text: #1e1b2e;
@@ -108,12 +110,14 @@
   --card-border: 1px solid rgb(255 255 255 / 0.08);
   --card-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px -16px rgb(0 0 0 / 0.7);
   --card-shadow-hover: 0 0 0 1px rgb(157 134 255 / 0.25), 0 24px 48px -18px rgb(124 92 255 / 0.45);
+  /* 深色模式的主色是亮色, 白字只有 2~3:1, 换成深色文字 */
+  --c-on-primary: #0e0c1a;
 }
 
 /* ---------- 樱花: 粉 + 玫红, 暖白底, 圆角更大 ---------- */
 :root[data-style='sakura'] {
   --c-primary: 236 72 153;
-  --c-accent: 251 146 60;
+  --c-accent: 232 107 5;
   --c-surface: #fff;
   --c-surface-soft: #fff4f8;
   --c-text: #3b2530;
@@ -155,6 +159,8 @@
   --card-border: 1px solid rgb(244 114 182 / 0.08);
   --card-shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 10px 28px -14px rgb(0 0 0 / 0.7);
   --card-shadow-hover: 0 0 0 1px rgb(244 114 182 / 0.2), 0 22px 44px -18px rgb(0 0 0 / 0.8);
+  /* 深色模式的主色是亮色, 白字只有 2~3:1, 换成深色文字 */
+  --c-on-primary: #1a1316;
 }
 
 /* ---------- 森林: 墨绿 + 琥珀, 米白纸感底色 ---------- */
@@ -202,6 +208,8 @@
   --card-border: 1px solid rgb(255 255 255 / 0.04);
   --card-shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 8px 22px -14px rgb(0 0 0 / 0.7);
   --card-shadow-hover: 0 2px 4px rgb(0 0 0 / 0.4), 0 18px 36px -16px rgb(0 0 0 / 0.8);
+  /* 深色模式的主色是亮色, 白字只有 2~3:1, 换成深色文字 */
+  --c-on-primary: #0a1812;
 }
 
 /* ---------- 纸墨: 极简黑白, 衬线标题, 不用渐变和大阴影, 读字为主 ---------- */
