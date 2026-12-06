@@ -227,6 +227,9 @@ func (*SEO) Robots(c *gin.Context) {
 	body := "User-agent: *\n" +
 		"Disallow: /admin\n" +
 		"Disallow: /api\n" +
+		// 快照是给爬虫看 /article 时由 nginx 内转的, 原始快照地址不该单独被收录
+		"Disallow: /prerender\n" +
+		"Disallow: /swagger\n" +
 		"Allow: /\n\n" +
 		"Sitemap: " + base + "/sitemap.xml\n"
 	c.Header("Cache-Control", "public, max-age=3600")

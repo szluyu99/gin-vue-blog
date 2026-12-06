@@ -63,7 +63,12 @@ watch(() => route.query.keyword, (value) => {
   keyword.value = String(value ?? '').trim()
   input.value = keyword.value
   page.value = 1
-  setPageMeta({ title: keyword.value ? `搜索：${keyword.value}` : '搜索' })
+  setPageMeta({
+    title: keyword.value ? `搜索：${keyword.value}` : '搜索',
+    description: keyword.value ? `搜索「${keyword.value}」找到的相关文章` : '搜索站内文章',
+    // 搜索结果页没有收录价值, 别让搜索引擎把 ?keyword= 的无限组合都抓一遍
+    robots: 'noindex,follow',
+  })
   search()
 }, { immediate: true })
 </script>

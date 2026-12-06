@@ -139,6 +139,8 @@ func TestSEORobots(t *testing.T) {
 	body := w.Body.String()
 	assert.Contains(t, body, "Disallow: /admin")
 	assert.Contains(t, body, "Disallow: /api")
+	assert.Contains(t, body, "Disallow: /prerender")
+	assert.Contains(t, body, "Disallow: /swagger")
 	assert.Contains(t, body, "Sitemap: https://blog.example.com/sitemap.xml")
 }
 
