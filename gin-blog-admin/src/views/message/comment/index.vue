@@ -1,6 +1,7 @@
 <script setup>
 import { NButton, NImage, NInput, NPopconfirm, NSelect, NTabPane, NTabs, NTag } from 'naive-ui'
 import { h, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 
 import api from '@/api'
 import { commentTypeMap, commentTypeOptions } from '@/assets/config'
@@ -12,6 +13,16 @@ import { useCRUD } from '@/composables'
 import { convertImgUrl, decodeHtml, formatDate, IMG_PLACEHOLDER } from '@/utils'
 
 defineOptions({ name: '评论管理' })
+
+const router = useRouter()
+
+// 评论挂在哪: 文章标题 / 说说编号 / 友链页
+function topicText(row) {
+  if (row.type === 1) {
+    return row.article?.title ?? '文章已删除'
+  }
+  return row.type === 3 ? `说说 #${row.topic_id}` : '友链页'
+}
 
 onMounted(() => {
   handleChangeTab('all') // 默认查看全部
@@ -59,7 +70,25 @@ const columns = [
       return h('span', row.user?.info?.nickname || '无')
     },
   },
-  // TODO: 合理的显示评论的文章信息
+  {
+    title: '所属',
+    key: 'article',
+    width: 80,
+    align: 'center',
+    ellipsis: { tooltip: true },
+    exportValue: row => topicText(row),
+    // 文章评论显示标题 (点开是写作页), 说说 / 友链评论没有对应文章
+    render(row) {
+      if (row.type === 1 && row.article) {
+        return h(
+          'a',
+          { class: 'cursor-pointer hover:text-primary', onClick: () => router.push(`/article/write/${row.article.id}`) },
+          row.article.title,
+        )
+      }
+      return h('span', { class: 'op-50' }, topicText(row))
+    },
+  },
   {
     title: '回复对象',
     // 这里的 key 只用于导出(CrudTable 按 item[key] 取值), 展示走 render

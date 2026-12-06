@@ -190,7 +190,8 @@ function toComment(c) {
     nickname: user?.info?.nickname ?? '匿名',
     avatar: user?.info?.avatar ?? '',
     reply_nickname: replyUser?.info?.nickname ?? '',
-    article_title: article?.title ?? '',
+    // 和后端一致: 只有文章评论带 article, 且只有 id / title
+    article: c.type === 1 && article ? { id: article.id, title: article.title } : null,
   }
 }
 

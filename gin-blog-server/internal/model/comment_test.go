@@ -60,6 +60,25 @@ func TestGetCommentList(t *testing.T) {
 	assert.Equal(t, "username", v1.ReplyUser.Username)          // preload replyUser
 	assert.Equal(t, "nickname", v1.ReplyUser.UserInfo.Nickname) // preload replyUser.userInfo
 	assert.Equal(t, "title", v1.Article.Title)                  // preload article
+	assert.Equal(t, "", v1.Article.Content)                     // 列表不查正文
+}
+
+// 说说评论的 topic_id 是说说 id, 不能被挂上同 id 的文章
+func TestGetCommentListTalkHasNoArticle(t *testing.T) {
+	db := newModelDB(t)
+
+	user := UserAuth{Username: "u", Password: "123456", UserInfo: &UserInfo{Nickname: "n"}}
+	assert.Nil(t, db.Create(&user).Error)
+	article := Article{Title: "不相干的文章"}
+	assert.Nil(t, db.Create(&article).Error)
+
+	_, err := AddComment(db, user.ID, TYPE_TALK, article.ID, "说说评论", true)
+	assert.Nil(t, err)
+
+	data, total, err := GetCommentList(db, 1, 10, 0, nil, "")
+	assert.Nil(t, err)
+	assert.Equal(t, 1, int(total))
+	assert.Nil(t, data[0].Article)
 }
 
 // 前台评论列表: 顶级评论分页生效, 回复一次查回并按父评论分组
