@@ -28,6 +28,9 @@ var AdminResources = []ResourceModule{
 			{Name: "修改文章置顶", Url: "/article/top", Method: "PUT"},
 			{Name: "导出文章", Url: "/article/export", Method: "POST"},
 			{Name: "导入文章", Url: "/article/import", Method: "POST"},
+			{Name: "文章修订列表", Url: "/article/revision/list", Method: "GET"},
+			{Name: "文章修订详情", Url: "/article/revision/:id", Method: "GET"},
+			{Name: "恢复文章修订", Url: "/article/revision/restore", Method: "POST"},
 		},
 	},
 	{

@@ -807,6 +807,20 @@ definitions:
         description: 响应消息
         type: string
     type: object
+  handle.Response-array_model_ArticleRevisionVO:
+    properties:
+      code:
+        description: 业务状态码
+        type: integer
+      data:
+        description: 响应数据
+        items:
+          $ref: '#/definitions/model.ArticleRevisionVO'
+        type: array
+      message:
+        description: 响应消息
+        type: string
+    type: object
   handle.Response-array_model_CategoryVO:
     properties:
       code:
@@ -1217,6 +1231,32 @@ definitions:
         description: 响应消息
         type: string
     type: object
+  handle.Response-model_ArticleRevision:
+    properties:
+      code:
+        description: 业务状态码
+        type: integer
+      data:
+        allOf:
+        - $ref: '#/definitions/model.ArticleRevision'
+        description: 响应数据
+      message:
+        description: 响应消息
+        type: string
+    type: object
+  handle.Response-model_ArticleRevisionDetail:
+    properties:
+      code:
+        description: 业务状态码
+        type: integer
+      data:
+        allOf:
+        - $ref: '#/definitions/model.ArticleRevisionDetail'
+        description: 响应数据
+      message:
+        description: 响应消息
+        type: string
+    type: object
   handle.Response-model_BlogArticleVO:
     properties:
       code:
@@ -1475,6 +1515,13 @@ definitions:
         description: 独立访客数
         type: integer
     type: object
+  handle.restoreRevisionReq:
+    properties:
+      id:
+        type: integer
+    required:
+    - id
+    type: object
   map_string_string:
     additionalProperties:
       type: string
@@ -1526,6 +1573,55 @@ definitions:
         type: string
       title:
         type: string
+    type: object
+  model.ArticleRevision:
+    properties:
+      article_id:
+        type: integer
+      created_at:
+        type: string
+      id:
+        type: integer
+      title:
+        type: string
+      updated_at:
+        type: string
+      user_id:
+        type: integer
+    type: object
+  model.ArticleRevisionDetail:
+    properties:
+      article_id:
+        type: integer
+      content:
+        type: string
+      created_at:
+        type: string
+      id:
+        type: integer
+      title:
+        type: string
+      updated_at:
+        type: string
+      user_id:
+        type: integer
+    type: object
+  model.ArticleRevisionVO:
+    properties:
+      article_id:
+        type: integer
+      created_at:
+        type: string
+      id:
+        type: integer
+      nickname:
+        type: string
+      title:
+        type: string
+      updated_at:
+        type: string
+      user_id:
+        type: integer
     type: object
   model.BlogArticleVO:
     properties:
@@ -2387,6 +2483,72 @@ paths:
       security:
       - ApiKeyAuth: []
       summary: 条件查询文章列表
+      tags:
+      - Article
+  /article/revision/{id}:
+    get:
+      description: 取某个版本的标题与正文, 用于预览
+      parameters:
+      - description: 修订 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "0":
+          description: ""
+          schema:
+            $ref: '#/definitions/handle.Response-model_ArticleRevisionDetail'
+      security:
+      - ApiKeyAuth: []
+      summary: 文章修订详情
+      tags:
+      - Article
+  /article/revision/list:
+    get:
+      description: 按文章 ID 查最近的保存快照, 不含正文
+      parameters:
+      - description: 文章 ID
+        in: query
+        name: article_id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "0":
+          description: ""
+          schema:
+            $ref: '#/definitions/handle.Response-array_model_ArticleRevisionVO'
+      security:
+      - ApiKeyAuth: []
+      summary: 文章修订列表
+      tags:
+      - Article
+  /article/revision/restore:
+    post:
+      consumes:
+      - application/json
+      description: 把文章标题与正文恢复成该版本; 当前内容会作为新版本留在历史里
+      parameters:
+      - description: 修订 ID
+        in: body
+        name: form
+        required: true
+        schema:
+          $ref: '#/definitions/handle.restoreRevisionReq'
+      produces:
+      - application/json
+      responses:
+        "0":
+          description: ""
+          schema:
+            $ref: '#/definitions/handle.Response-model_ArticleRevision'
+      security:
+      - ApiKeyAuth: []
+      summary: 恢复到指定修订
       tags:
       - Article
   /article/soft-delete:

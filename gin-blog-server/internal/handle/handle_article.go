@@ -129,6 +129,11 @@ func (*Article) SaveOrUpdate(c *gin.Context) {
 		return
 	}
 
+	// 每次保存留一份标题+正文快照, 误覆盖时能找回; 失败不影响保存本身
+	if err := model.AddArticleRevision(db, &article, auth.ID); err != nil {
+		slog.Warn("记录文章修订失败", "err", err, "article_id", article.ID)
+	}
+
 	ReturnSuccess(c, article)
 }
 
@@ -359,6 +364,102 @@ func (*Article) UpdateTop(c *gin.Context) {
 	}
 
 	ReturnSuccess(c, nil)
+}
+
+type revisionQuery struct {
+	ArticleId int `form:"article_id"`
+}
+
+type restoreRevisionReq struct {
+	Id int `json:"id" binding:"required"`
+}
+
+// @Summary 文章修订列表
+// @Description 按文章 ID 查最近的保存快照, 不含正文
+// @Tags Article
+// @Produce json
+// @Param article_id query int true "文章 ID"
+// @Success 0 {object} Response[[]model.ArticleRevisionVO]
+// @Security ApiKeyAuth
+// @Router /article/revision/list [get]
+func (*Article) GetRevisions(c *gin.Context) {
+	var query revisionQuery
+	if err := c.ShouldBindQuery(&query); err != nil {
+		ReturnError(c, g.ErrRequest, err)
+		return
+	}
+	if query.ArticleId <= 0 {
+		ReturnError(c, g.ErrRequest, errors.New("缺少文章 ID"))
+		return
+	}
+
+	list, err := model.GetArticleRevisions(GetDB(c), query.ArticleId)
+	if err != nil {
+		ReturnError(c, g.ErrDbOp, err)
+		return
+	}
+	ReturnSuccess(c, list)
+}
+
+// @Summary 文章修订详情
+// @Description 取某个版本的标题与正文, 用于预览
+// @Tags Article
+// @Produce json
+// @Param id path int true "修订 ID"
+// @Success 0 {object} Response[model.ArticleRevisionDetail]
+// @Security ApiKeyAuth
+// @Router /article/revision/{id} [get]
+func (*Article) GetRevision(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil {
+		ReturnError(c, g.ErrRequest, err)
+		return
+	}
+
+	revision, err := model.GetArticleRevisionById(GetDB(c), id)
+	if err != nil {
+		// 版本可能已经被清理(只留最近 10 个)
+		ReturnError(c, g.ErrRequest, errors.New("版本不存在，可能已经被清理"))
+		return
+	}
+	ReturnSuccess(c, model.ArticleRevisionDetail{
+		ArticleRevision: *revision,
+		Content:         revision.Content,
+	})
+}
+
+// @Summary 恢复到指定修订
+// @Description 把文章标题与正文恢复成该版本; 当前内容会作为新版本留在历史里
+// @Tags Article
+// @Accept json
+// @Produce json
+// @Param form body restoreRevisionReq true "修订 ID"
+// @Success 0 {object} Response[model.ArticleRevision]
+// @Security ApiKeyAuth
+// @Router /article/revision/restore [post]
+func (*Article) RestoreRevision(c *gin.Context) {
+	var req restoreRevisionReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		ReturnError(c, g.ErrRequest, err)
+		return
+	}
+	auth, ok := MustCurrentUserAuth(c)
+	if !ok {
+		return
+	}
+
+	db := GetDB(c)
+	revision, err := model.GetArticleRevisionById(db, req.Id)
+	if err != nil {
+		ReturnError(c, g.ErrRequest, errors.New("版本不存在，可能已经被清理"))
+		return
+	}
+
+	if err := model.RestoreArticleRevision(db, revision, auth.ID); err != nil {
+		ReturnError(c, g.ErrDbOp, err)
+		return
+	}
+	ReturnSuccess(c, revision)
 }
 
 // @Summary 批量导出文章

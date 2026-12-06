@@ -16,6 +16,9 @@ export default {
   updateArticleTop: (id, is_top) => request.put('/article/top', { id, is_top }), // 修改文章置顶
   exportArticles: (data = []) => request.post('/article/export', data), // 导出文章
   importArticles: data => request.post('/article/import', data), // 导入文章
+  getArticleRevisions: articleId => request.get('/article/revision/list', { params: { article_id: articleId } }), // 文章修订列表
+  getArticleRevision: id => request.get(`/article/revision/${id}`), // 文章修订详情
+  restoreArticleRevision: id => request.post('/article/revision/restore', { id }), // 恢复到指定修订
 
   // 分类相关接口
   getCategorys: (params = {}) => request.get('/category/list', { params }),
