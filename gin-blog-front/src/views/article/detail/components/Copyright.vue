@@ -31,17 +31,18 @@ async function copyLink() {
 </script>
 
 <template>
-  <div class="relative overflow-hidden border-l-4 border-primary rounded-r-xl bg-primary/6 px-4 py-3 leading-7">
+  <!-- 框底是主色淡底, 次要灰字压上去只有 4.2~4.4:1, 链接改用正文色 -->
+  <div class="relative overflow-hidden border-l-4 border-primary rounded-r-xl bg-primary/4 px-4 py-3 leading-7">
     <div class="relative">
       <span class="i-mdi:copyright absolute right-0 top-0 text-2xl text-primary/30" aria-hidden="true" />
       <span class="text-primary font-bold"> 文章作者： </span>
-      <RouterLink to="/" class="color-muted !underline">
+      <RouterLink to="/" class="text-main !underline">
         {{ blogConfig.website_author }}
       </RouterLink>
     </div>
     <div>
       <span class="text-primary font-bold"> 文章链接： </span>
-      <a :href="articleHref" class="break-all color-muted !underline">
+      <a :href="articleHref" class="break-all text-main !underline">
         {{ articleHref }}
       </a>
       <button class="ml-2 inline-flex items-center color-muted hover:text-primary" aria-label="复制文章链接" @click="copyLink">
@@ -55,7 +56,7 @@ async function copyLink() {
         <a
           href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank"
           rel="noopener noreferrer"
-          class="color-muted !underline"
+          class="text-main !underline"
         >
           CC BY-NC-SA 4.0
         </a>

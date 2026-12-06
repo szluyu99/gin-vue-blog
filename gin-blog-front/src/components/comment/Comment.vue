@@ -292,7 +292,7 @@ const isLike = computed(() => id => userStore.commentLikeSet.includes(id))
               />
               <span v-show="comment.like_count"> {{ comment.like_count }} </span>
             </div>
-            <button class="text-accent transition-opacity hover:opacity-80" data-action="reply" @click="replyComment(comment, comment)">
+            <button class="text-primary transition-opacity hover:opacity-80" data-action="reply" @click="replyComment(comment, comment)">
               回复
             </button>
           </div>
@@ -334,7 +334,7 @@ const isLike = computed(() => id => userStore.commentLikeSet.includes(id))
                   />
                   <span v-show="reply.like_count"> {{ reply.like_count }} </span>
                 </div>
-                <button class="text-accent transition-opacity hover:opacity-80" data-action="reply" @click="replyComment(comment, reply)">
+                <button class="text-primary transition-opacity hover:opacity-80" data-action="reply" @click="replyComment(comment, reply)">
                   回复
                 </button>
               </div>

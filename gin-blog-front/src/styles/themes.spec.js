@@ -98,11 +98,30 @@ describe.each(combos)('主题 %s (深色: %s)', (style, dark) => {
     expect(contrast(color('--c-accent'), surface)).toBeGreaterThanOrEqual(3)
   })
 
+  // 主色大量用作小号文字 (text-primary: 链接、标签、目录高亮、按钮字), 小字要 4.5:1;
+  // 浅底卡片 (surface-soft, 如目录、版权框) 也要够
+  it('主色当小字用: 在卡片和浅底卡片上 >= 4.5:1', () => {
+    const soft = parseColor(v['--c-surface-soft'], surface)
+    expect(contrast(color('--c-primary'), surface)).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(color('--c-primary'), soft)).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it('主色按钮上的小字 >= 4.5:1', () => {
+    expect(contrast(color('--c-on-primary'), color('--c-primary'))).toBeGreaterThanOrEqual(4.5)
+  })
+
   it('主色和强调色按钮上的文字 >= 3:1', () => {
     const onPrimary = color('--c-on-primary')
     expect(contrast(onPrimary, color('--c-primary'))).toBeGreaterThanOrEqual(3)
     expect(contrast(onPrimary, color('--c-accent'))).toBeGreaterThanOrEqual(3)
   })
+})
+
+// 主题面板里的色块是 utils/theme.js 手写的, 改了 themes.css 容易忘了同步
+it.each(THEME_STYLES.flatMap(t => [[t.key, false, t], [t.key, true, t]]))('%s (深色: %s) 面板色块的主色和 themes.css 一致', (style, dark, item) => {
+  const v = resolve(style, dark)
+  const hex = `#${v['--c-primary'].trim().split(/\s+/).map(n => Number(n).toString(16).padStart(2, '0')).join('')}`
+  expect(item.swatch[dark ? 'dark' : 'light'][1].toLowerCase()).toBe(hex)
 })
 
 it('每套风格都在 themes.css 里定义了浅色和深色', () => {
