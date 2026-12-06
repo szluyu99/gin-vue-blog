@@ -1,6 +1,7 @@
 <script setup>
 import { NButton, NDataTable, NSpace } from 'naive-ui'
 import { nextTick, reactive, ref } from 'vue'
+import { latestOnly } from '@/utils/latest'
 
 const props = defineProps({
   /** 是否不设定列的分割线 */
@@ -60,7 +61,11 @@ const pagination = reactive({
   },
 })
 
+// 快速切换筛选 / 翻页时, 慢回来的旧请求不能把别的条件下的数据填进表格, 见 utils/latest.js
+const latest = latestOnly()
+
 async function handleQuery() {
+  const isLatest = latest()
   selections.value = [] // 重置选中
 
   try {
@@ -78,6 +83,9 @@ async function handleQuery() {
       ...props.extraParams,
       ...paginationParams,
     })
+    if (!isLatest()) {
+      return
+    }
     // data 为 null 时原来会在 data.length 上抛 TypeError, 又被下面的空 catch 吞掉,
     // 表现是「点了搜索什么都没发生」。这里显式当成空列表处理
     const list = data?.page_data ?? data ?? []
@@ -85,14 +93,19 @@ async function handleQuery() {
     pagination.itemCount = data?.total ?? tableData.value.length
   }
   catch (err) {
+    if (!isLatest()) {
+      return
+    }
     console.error(err)
     window.$message?.error('数据加载失败, 请重试')
     tableData.value = []
     pagination.itemCount = 0
   }
   finally {
-    emit('dataChange', tableData.value)
-    loading.value = false
+    if (isLatest()) {
+      emit('dataChange', tableData.value)
+      loading.value = false
+    }
   }
 }
 
