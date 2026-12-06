@@ -7,7 +7,8 @@ import AppPage from '@/components/common/AppPage.vue'
   <AppPage>
     <NResult m-auto status="404" description="抱歉，您访问的页面不存在。">
       <template #icon>
-        <img src="/image/404.webp" width="500">
+        <!-- 插图是装饰, 文字说明在 description 里; 窄屏按比例缩小 -->
+        <img src="/image/404.webp" width="500" height="500" alt="" class="h-auto max-w-full">
       </template>
       <template #footer>
         <NButton @click="$router.replace('/')">
