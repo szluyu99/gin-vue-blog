@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/gin-contrib/sessions"
@@ -94,6 +95,15 @@ func saveLoginLog(c *gin.Context, db *gorm.DB, userAuth *model.UserAuth, usernam
 	}
 }
 
+// 用户名不存在时拿来比对的哈希, 让耗时和密码错误时一样; 首次用到时生成
+var dummyPasswordHash = sync.OnceValue(func() string {
+	h, err := utils.BcryptHash("gvb-dummy-password-for-timing")
+	if err != nil {
+		panic(err)
+	}
+	return h
+})
+
 // @Summary 登录
 // @Description 用户名密码登录, 成功后返回 JWT Token; 同一 用户名+IP 连续失败 5 次后锁定 15 分钟
 // @Tags UserAuth
@@ -126,7 +136,9 @@ func (*UserAuth) Login(c *gin.Context) {
 	userAuth, err := model.GetUserAuthInfoByName(db, req.Username)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			// 不能返回"用户不存在", 否则错误码本身就是一个用户名枚举接口
+			// 不能返回"用户不存在", 否则错误码本身就是一个用户名枚举接口。
+			// 也要照样做一次 bcrypt: 不然不存在的用户名几乎立刻返回, 靠耗时就能枚举
+			utils.BcryptCheck(req.Password, dummyPasswordHash())
 			recordLoginFail(rdb, failKey)
 			saveLoginLog(c, db, nil, req.Username, "", "用户名或密码错误")
 			ReturnError(c, g.ErrLoginFail, nil)
