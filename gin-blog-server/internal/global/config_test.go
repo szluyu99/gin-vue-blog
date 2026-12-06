@@ -79,3 +79,17 @@ func TestLogRetentionDaysConfig(t *testing.T) {
 	t.Setenv("LOG_RETENTION_DAYS", "0")
 	assert.Equal(t, 0, ReadConfig("../../config.yml").Server.LogRetentionDays)
 }
+
+// SMTP 默认校验证书, 只有显式设置环境变量才跳过
+func TestEmailInsecureSkipVerifyConfig(t *testing.T) {
+	t.Setenv("JWT_SECRET", "test-jwt-secret-value")
+	t.Setenv("SESSION_SALT", "test-session-salt-value")
+	for _, path := range []string{"../../config.yml", "../../config.docker.yml"} {
+		assert.False(t, ReadConfig(path).Email.InsecureSkipVerify, path)
+	}
+
+	t.Setenv("EMAIL_INSECURE_SKIP_VERIFY", "true")
+	assert.True(t, ReadConfig("../../config.yml").Email.InsecureSkipVerify)
+	t.Setenv("EMAIL_INSECURE_SKIP_VERIFY", "false")
+	assert.False(t, ReadConfig("../../config.yml").Email.InsecureSkipVerify)
+}

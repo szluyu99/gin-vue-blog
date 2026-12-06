@@ -63,6 +63,10 @@ type Config struct {
 		Port     int    // 前往要发邮件的邮箱查看其 smtp 协议端口, 大多为 465
 		SmtpPass string // 邮箱密钥 不是密码是开启smtp后给你的密钥
 		SmtpUser string // 邮箱账号
+		// 跳过 SMTP 服务器的 TLS 证书校验。默认 false: 以前写死成跳过,
+		// 网络路径上任何人都能冒充邮件服务器, 拿到 SMTP 授权码和重置密码链接。
+		// 只有自建邮件服务器用自签证书时才打开
+		InsecureSkipVerify bool
 	}
 	Captcha struct {
 		SendEmail  bool // 是否通过邮箱发送验证码
@@ -118,11 +122,12 @@ var envBindings = map[string]string{
 	"redis.addr":              "REDIS_ADDR",
 	"redis.password":          "REDIS_PASSWORD",
 	// 找回密码 / 邮箱验证需要 SMTP; 允许部署时用环境变量配置, 不用改镜像里的配置文件
-	"email.host":     "EMAIL_HOST",
-	"email.port":     "EMAIL_PORT",
-	"email.from":     "EMAIL_FROM",
-	"email.smtpuser": "EMAIL_SMTP_USER",
-	"email.smtppass": "EMAIL_SMTP_PASS",
+	"email.host":               "EMAIL_HOST",
+	"email.port":               "EMAIL_PORT",
+	"email.from":               "EMAIL_FROM",
+	"email.smtpuser":           "EMAIL_SMTP_USER",
+	"email.smtppass":           "EMAIL_SMTP_PASS",
+	"email.insecureskipverify": "EMAIL_INSECURE_SKIP_VERIFY",
 }
 
 // 仓库里配置文件自带的示例密钥, 谁都能从 GitHub 上读到,

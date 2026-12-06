@@ -62,6 +62,7 @@ services:
       EMAIL_FROM: ${EMAIL_FROM:-}
       EMAIL_SMTP_USER: ${EMAIL_SMTP_USER:-}
       EMAIL_SMTP_PASS: ${EMAIL_SMTP_PASS:-}
+      EMAIL_INSECURE_SKIP_VERIFY: ${EMAIL_INSECURE_SKIP_VERIFY:-false}
       # 三容器模式默认 SQLite; MySQL 由 docker-compose.mysql.yml 覆盖成 mysql
       SERVER_DBTYPE: sqlite
       SQLITE_DSN: /gvb/data/gvb.db
