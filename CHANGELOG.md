@@ -5,7 +5,7 @@
 
 ## [Unreleased]
 
-> `v1.0.1` ~ `v1.0.28` 的改动都汇总在这里，每个 tag 的镜像已发布到 GHCR（public，无需登录）。
+> `v1.0.1` ~ `v1.0.29` 的改动都汇总在这里，每个 tag 的镜像已发布到 GHCR（public，无需登录）。
 
 ### 新增
 
@@ -21,7 +21,7 @@
 - 文章底部分享图标真正可用：微博 / QQ / Telegram 打开对应分享页，微信复制链接并提示
 - 移动端侧边栏的登录 / 退出和首页向下箭头改成按钮，键盘 / 辅助设备也能触发
 - 后台写作页的 Markdown 编辑器支持选图 / 粘贴上传本地图片，自动插入站内地址
-- 部署支持三容器 SQLite（`./bootstrap.sh lite`）和直接拉 GHCR 镜像（`./bootstrap.sh pull`），服务间改用 compose 服务名互连，不再固定网段；MySQL 改用官方 `mysql:8.0` + 初始化 SQL，少维护一个自定义镜像；打 `v*` tag 会发布 `v1.0.28` / `1.0.22` / `latest` 三档镜像
+- 部署支持三容器 SQLite（`./bootstrap.sh lite`）和直接拉 GHCR 镜像（`./bootstrap.sh pull`），服务间改用 compose 服务名互连，不再固定网段；MySQL 改用官方 `mysql:8.0` + 初始化 SQL，少维护一个自定义镜像；打 `v*` tag 会发布 `v1.0.29` / `1.0.29` / `latest` 三档镜像
 - 部署目录新增 `backup.sh` / `restore.sh`：备份数据库和上传文件，恢复后自动清 Redis 缓存；CI 对 MySQL 和 SQLite 两种模式都跑备份恢复测试
 - `backup.sh` 默认只保留最近 10 份备份（`KEEP_BACKUPS` 可调，0 关闭），定时执行不会把磁盘占满
 - 镜像改为多架构发布（`linux/amd64` + `linux/arm64`）：Go 与前端在构建机架构上编译，只有最终镜像层走 QEMU；PR 也会跑一遍多架构构建，pull 冒烟会检查 manifest 里包含 arm64
