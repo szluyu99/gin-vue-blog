@@ -54,6 +54,9 @@ func thumbBucket(w int) int {
 // 冷启动时一批请求同时打进来不能一起解。拿到名额后再查一次缓存, 前一个请求可能已经生成好了
 var thumbSlots = make(chan struct{}, 2)
 
+// 每个 IP 每分钟最多现生成多少张缩略图
+const thumbGenLimit = 120
+
 // @Summary 本地图片缩略图
 // @Description 按宽度缩放本地存储的上传图片, 结果缓存在上传目录 .thumbs/ 下; 非本地上传的地址请直接用原地址
 // @Tags Upload
@@ -62,9 +65,6 @@ var thumbSlots = make(chan struct{}, 2)
 // @Param w query int false "目标宽度, 向上取整到 160/320/480/640/960/1280 之一(默认 480)"
 // @Success 200 {file} file "缩略图"
 // @Router /thumb [get]
-// 每个 IP 每分钟最多现生成多少张缩略图
-const thumbGenLimit = 120
-
 func (*Upload) Thumbnail(c *gin.Context) {
 	name := c.Query("name")
 	// 只接受单层文件名: 目录穿越、绝对路径、子目录都挡掉
