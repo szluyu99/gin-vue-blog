@@ -1,9 +1,12 @@
 package middleware
 
 import (
+	"fmt"
 	"gin-blog/internal/model"
 	"net/http"
+	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
@@ -148,4 +151,59 @@ func TestGetOptString(t *testing.T) {
 func TestGetOptResource(t *testing.T) {
 	assert.Equal(t, "Resource", getOptResource("gin-blog/api/v1.(*Resource).Delete-fm"))
 	assert.Equal(t, "Article", getOptResource("gin-blog/internal/handle.(*Article).Save-fm"))
+}
+
+// 导入这类 multipart 请求只记大小, 不把整个文件写进日志; handler 仍然拿得到完整请求体
+func TestOperationLogSkipsMultipartBody(t *testing.T) {
+	e := newMwEnv(t)
+	e.handle(http.MethodPost, "/article/import", OperationLog())
+
+	body := "--x\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.md\"\r\n\r\n" +
+		strings.Repeat("正文", 50000) + "\r\n--x--\r\n"
+	w := e.request(http.MethodPost, "/api/article/import", body,
+		map[string]string{"Content-Type": "multipart/form-data; boundary=x"})
+	assert.Equal(t, http.StatusOK, w.Code)
+
+	var log model.OperationLog
+	assert.Nil(t, e.db.First(&log).Error)
+	assert.Equal(t, fmt.Sprintf("[multipart 请求体未记录, %d 字节]", len(body)), log.RequestParam)
+}
+
+// 大请求体 (整篇文章) 截断到上限, 切在合法 UTF-8 边界上并注明原长度
+func TestOperationLogCapsLargeBody(t *testing.T) {
+	e := newMwEnv(t)
+	e.handle(http.MethodPost, "/article", OperationLog())
+
+	body := `{"title":"长文","content":"` + strings.Repeat("中文内容", 20000) + `"}`
+	e.request(http.MethodPost, "/api/article", body, nil)
+
+	var log model.OperationLog
+	assert.Nil(t, e.db.First(&log).Error)
+	assert.True(t, utf8.ValidString(log.RequestParam))
+	assert.Less(t, len(log.RequestParam), operationLogFieldMax+100)
+	assert.True(t, strings.HasPrefix(log.RequestParam, `{"title":"长文"`))
+	assert.Contains(t, log.RequestParam, fmt.Sprintf("共 %d 字节", len(body)))
+}
+
+func TestCapLogField(t *testing.T) {
+	assert.Equal(t, "short", capLogField("short"))
+	exact := strings.Repeat("a", operationLogFieldMax)
+	assert.Equal(t, exact, capLogField(exact))
+	// 第 8192 字节落在一个汉字中间时往前退到字符边界
+	s := "a" + strings.Repeat("汉", operationLogFieldMax)
+	got := capLogField(s)
+	assert.True(t, utf8.ValidString(got))
+}
+
+// 敏感字段先打码再截断: 超长的改密码请求也不能把明文截进日志
+func TestOperationLogMasksBeforeCapping(t *testing.T) {
+	e := newMwEnv(t)
+	e.handle(http.MethodPut, "/user/password", OperationLog())
+
+	body := `{"new_password":"S3cret!pw","note":"` + strings.Repeat("x", 20000) + `"}`
+	e.request(http.MethodPut, "/api/user/password", body, nil)
+
+	var log model.OperationLog
+	assert.Nil(t, e.db.First(&log).Error)
+	assert.NotContains(t, log.RequestParam, "S3cret!pw")
 }

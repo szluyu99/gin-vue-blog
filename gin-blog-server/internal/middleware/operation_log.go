@@ -3,6 +3,7 @@ package middleware
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	g "gin-blog/internal/global"
 	"gin-blog/internal/handle"
 	"gin-blog/internal/model"
@@ -10,6 +11,7 @@ import (
 	"io"
 	"log/slog"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -94,7 +96,7 @@ func OperationLog() gin.HandlerFunc {
 				OptUrl:        c.Request.RequestURI,
 				OptMethod:     c.HandlerName(),
 				OptDesc:       GetOptString(c.Request.Method) + moduleName, // TODO: 优化
-				RequestParam:  maskSensitive(string(body)),
+				RequestParam:  logRequestBody(c, body),
 				RequestMethod: c.Request.Method,
 				UserId:        userId,
 				Nickname:      nickname,
@@ -102,7 +104,7 @@ func OperationLog() gin.HandlerFunc {
 				IpSource:      ipSource,
 			}
 			c.Next()
-			operationLog.ResponseData = maskSensitive(blw.body.String()) // 从缓存中获取响应体内容
+			operationLog.ResponseData = capLogField(maskSensitive(blw.body.String())) // 从缓存中获取响应体内容
 
 			db := c.MustGet(g.CTX_DB).(*gorm.DB)
 			if err := db.Create(&operationLog).Error; err != nil {
@@ -113,6 +115,35 @@ func OperationLog() gin.HandlerFunc {
 			c.Next()
 		}
 	}
+}
+
+// 请求体 / 响应体落库的上限, 审计看个大概就够了
+const operationLogFieldMax = 8 << 10
+
+/*
+请求体落库前的处理
+
+  - multipart (导入 Markdown / WordPress 导出, 最大 20MB) 只记大小:
+    原来整个文件原样写进 request_param, 后台日志列表一页就要查回几十 MB
+  - 其余先抹敏感字段再截断: 顺序不能反, 截断后的 JSON 解析不了, 只能整段打码
+*/
+func logRequestBody(c *gin.Context, body []byte) string {
+	if strings.HasPrefix(c.ContentType(), "multipart/") {
+		return fmt.Sprintf("[multipart 请求体未记录, %d 字节]", len(body))
+	}
+	return capLogField(maskSensitive(string(body)))
+}
+
+// 超过上限的截断到合法的 UTF-8 边界, 并注明原长度
+func capLogField(s string) string {
+	if len(s) <= operationLogFieldMax {
+		return s
+	}
+	cut := operationLogFieldMax
+	for cut > 0 && !utf8.RuneStart(s[cut]) {
+		cut--
+	}
+	return s[:cut] + fmt.Sprintf("…[已截断, 共 %d 字节]", len(s))
 }
 
 // "gin-blog/api/v1.(*Resource).Delete-fm" => "Resource"
