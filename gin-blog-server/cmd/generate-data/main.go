@@ -154,6 +154,8 @@ func generateDefaultConfigs(db *gorm.DB) {
 		// false = 要在后台点「通过」。Desc 写清楚, 免得照名字理解反了
 		{Key: "is_comment_review", Value: "true", Desc: "评论免审核(true 新评论直接展示, false 需后台通过)"},
 		{Key: "is_message_review", Value: "true", Desc: "留言免审核(true 新留言直接展示, false 需后台通过)"},
+		// 邮件提醒是站内通知的补充: 默认关闭, 需要先在 config.yml 里配好 SMTP
+		{Key: "is_email_notify", Value: "false", Desc: "评论/回复邮件提醒(需配置 SMTP, 只发给有邮箱的接收者)"},
 	}
 
 	for _, config := range configs {

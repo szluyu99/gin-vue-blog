@@ -31,6 +31,7 @@ const form = ref({
   article_cover: 'https://raw.githubusercontent.com/szluyu99/gin-vue-blog/main/images/config/default_article_cover.png',
   is_comment_review: 1,
   is_message_review: 1,
+  is_email_notify: 'false',
   // is_email_notice: 0,
   // social_login_list: [],
   // social_url_list: [],
@@ -211,16 +212,20 @@ function handleSave(formInst) {
               </NRadio>
             </NRadioGroup>
           </NFormItem>
-          <!-- <NFormItem label="邮箱通知" path="is_email_notice">
-            <NRadioGroup v-model:value="form.is_email_notice" name="is_email_notice">
-              <NRadio :value="0">
-                关闭
-              </NRadio>
-              <NRadio :value="1">
+          <!-- 站内通知的补充: 用户关掉页面后也能收到评论/回复提醒 -->
+          <NFormItem label="评论邮件提醒" path="is_email_notify">
+            <NRadioGroup v-model:value="form.is_email_notify" name="is_email_notify">
+              <NRadio value="true">
                 开启
               </NRadio>
+              <NRadio value="false">
+                关闭
+              </NRadio>
             </NRadioGroup>
-          </NFormItem> -->
+            <template #feedback>
+              需要先在 config.yml 配好 SMTP；只发给留了邮箱的接收者
+            </template>
+          </NFormItem>
           <NButton type="primary" @click="handleSave(otherFormRef)">
             确认
           </NButton>

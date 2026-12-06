@@ -62,6 +62,18 @@ describe('网站管理', () => {
     expect(wrapper.vm.form.website_name).toBe('阵、雨的个人博客')
   })
 
+  // 邮件提醒默认关闭, 打开需要先配好 SMTP; 后端存的是字符串
+  it('评论邮件提醒读取后端配置, 空配置时默认关闭', async () => {
+    api.getConfig.mockResolvedValue({ code: 0, data: { is_email_notify: 'true' } })
+    let wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.form.is_email_notify).toBe('true'))
+
+    api.getConfig.mockResolvedValue({ code: 0, data: {} })
+    wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getConfig).toHaveBeenCalledTimes(2))
+    expect(wrapper.vm.form.is_email_notify).toBe('false')
+  })
+
   it('保存提交当前表单并提示成功', async () => {
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.vm.form.website_name).toBe('线上的站名'))

@@ -98,6 +98,7 @@ cd gin-blog-admin && pnpm install && pnpm dev
 - **修改 `.env*` 没生效**：vite 不会热更环境变量，必须重启 dev server。注意 `pnpm dev` 只读 `.env` 和 `.env.development`，改 `.env.production` 对开发模式无效。
 - **`pnpm install` 报 `ERR_PNPM_IGNORED_BUILDS`**：pnpm 10+ 默认禁止依赖执行安装脚本，两个前端项目已在 `pnpm-workspace.yaml` 的 `allowBuilds` 中批准，如仍报错执行 `pnpm approve-builds` 并把选项全部设为 `true`。
 - **前台页面空白、没有文章**：`generate_data.sh` 只生成系统基础数据，不含文章/分类/标签等内容数据。要么在后台自行添加，要么灌一批样例内容：`./dev.sh seed --demo`，或直接 `cd gin-blog-server/cmd/generate-data && go run main.go -t demo`。
+- **评论邮件提醒怎么开**：默认关闭。先在 `config.yml` 的 `Email` 段配好 SMTP（和找回密码用的是同一套），再到后台「网站管理 → 评论邮件提醒」开启。只在评论公开后发送（免审核立即发、审核通过时补发），只发给留了邮箱的收发件人，点邮件里的链接直达那条评论。
 - **注册用户要不要配邮箱**：不用。`config.yml` 的 `Captcha.SendEmail` 默认 `false`，注册请求直接把用户建出来。想改成邮箱验证注册，把它设为 `true` 并把 `Email` 段（`Host` / `Port` / `From` / `SmtpPass` / `SmtpUser`）配全，否则注册会返回 `6101 发送邮件失败`。另外注意环境里若存在 `EMAIL` 变量会让整个 `Email` 段读不到（见 `code_audit.md` F12）。
 - **启动日志出现 `[警告] JWT.Secret 还是仓库里的示例值`**：debug 模式会改用本次启动随机生成的密钥，本地可以忽略，但重启后需要重新登录。`Server.Mode: release` 时这两项（`JWT.Secret` / `Session.Salt`）为空或仍是示例值会直接拒绝启动，想固定登录态就用环境变量 `JWT_SECRET` / `SESSION_SALT` 注入；Docker 部署由 `deploy/bootstrap.sh` 自动生成。
 - **改了数据库但接口仍返回旧数据**：`page` / `config`（含「关于我」）在 Redis 里有 10 分钟读穿缓存。走后台接口改动会立即失效；直接改库或跑 `generate-data` 灌种子不会触发失效，等 TTL 到期即可，急的话 `redis-cli -n 7 del page config`。

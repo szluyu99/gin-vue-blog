@@ -151,6 +151,7 @@ export const config = {
   article_cover: `${IMG_BASE}/config/default_article_cover.png`,
   is_comment_review: 'true',
   is_message_review: 'true',
+  is_email_notify: 'false',
 }
 
 // 分类

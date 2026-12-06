@@ -260,7 +260,6 @@ func (*Front) SaveMessage(c *gin.Context) {
 
 // 保存评论（只能新增，不能编辑）
 // TODO: 添加自定义头像和昵称留言功能（即可以不登录评论）
-// TODO: 开启邮箱通知用户功能
 // TODO: HTMLUtil.Filter 过滤 HTML 元素中的字符串...
 // @Summary 新增评论
 // @Description 新增评论或回复评论, 需要登录
@@ -311,9 +310,12 @@ func (*Front) SaveComment(c *gin.Context) {
 	}
 
 	// 站内通知: 写失败不影响发评论本身, 只记日志
-	// (邮件通知默认关闭, 这是「别人回复了你」唯一的出口)
-	if err := model.NotifyOnComment(db, comment); err != nil {
+	// 邮件提醒是可选的补充, 没开开关或没配 SMTP 时内部直接跳过
+	notification, err := model.NotifyOnComment(db, comment)
+	if err != nil {
 		slog.Warn("写站内通知失败", "err", err, "comment_id", comment.ID)
+	} else {
+		notifyCommentEmail(c, notification)
 	}
 
 	ReturnSuccess(c, comment)

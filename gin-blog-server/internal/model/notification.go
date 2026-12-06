@@ -127,11 +127,13 @@ func DeleteNotifications(db *gorm.DB, userId int, ids []int) (int64, error) {
   - 只有文章下的评论才通知: 友链/说说页的评论没有可跳转的目标
 
 待审核的评论先不通知, 否则等于把还没过审的内容推给了对方;
-过审后补发通知需要在后台审核动作里再触发, 目前没做。
+过审时由后台审核动作再触发一次(见 ReviewComments)。
+
+返回创建出来的通知, 调用方可以接着发邮件; 没有产生通知时返回 nil。
 */
-func NotifyOnComment(db *gorm.DB, comment *Comment) error {
+func NotifyOnComment(db *gorm.DB, comment *Comment) (*Notification, error) {
 	if comment == nil || !comment.IsReview || comment.Type != TYPE_ARTICLE {
-		return nil
+		return nil, nil
 	}
 
 	receiver, typ := comment.ReplyUserId, NOTIFY_COMMENT_REPLY
@@ -142,21 +144,63 @@ func NotifyOnComment(db *gorm.DB, comment *Comment) error {
 			Select("user_id").
 			Where("id = ?", comment.TopicId).
 			Scan(&authorId).Error; err != nil {
-			return err
+			return nil, err
 		}
 		receiver, typ = authorId, NOTIFY_ARTICLE_COMMENT
 	}
 
 	if receiver == 0 || receiver == comment.UserId {
-		return nil
+		return nil, nil
 	}
 
-	return AddNotification(db, &Notification{
+	n := &Notification{
 		UserId:     receiver,
 		FromUserId: comment.UserId,
 		Type:       typ,
 		ArticleId:  comment.TopicId,
 		CommentId:  comment.ID,
 		Content:    comment.Content,
-	})
+	}
+	return n, AddNotification(db, n)
+}
+
+// 邮件提醒需要的收件人信息, 都从关联表实时查:
+// 用户改了邮箱 / 文章改了标题, 发的应该是新的
+type NotifyEmailTarget struct {
+	Email        string
+	Nickname     string
+	ArticleTitle string
+	Commenter    string
+}
+
+func GetNotifyEmailTarget(db *gorm.DB, n *Notification) (*NotifyEmailTarget, error) {
+	if n == nil {
+		return nil, nil
+	}
+	target := &NotifyEmailTarget{}
+
+	// 接收者: user_auth -> user_info(email / nickname)
+	err := db.Table("user_auth ua").
+		Joins("LEFT JOIN user_info ui ON ui.id = ua.user_info_id").
+		Where("ua.id = ?", n.UserId).
+		Select("ui.email AS email, ui.nickname AS nickname").
+		Scan(target).Error
+	if err != nil {
+		return nil, err
+	}
+	if n.ArticleId > 0 {
+		if err := db.Model(&Article{}).Where("id = ?", n.ArticleId).
+			Pluck("title", &target.ArticleTitle).Error; err != nil {
+			return nil, err
+		}
+	}
+	// 触发者昵称, 邮件里要写清楚是谁
+	if err := db.Table("user_auth ua").
+		Joins("LEFT JOIN user_info ui ON ui.id = ua.user_info_id").
+		Where("ua.id = ?", n.FromUserId).
+		Pluck("ui.nickname", &target.Commenter).Error; err != nil {
+		return nil, err
+	}
+
+	return target, nil
 }

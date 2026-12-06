@@ -1,7 +1,9 @@
 package utils
 
 import (
+	"html/template"
 	"net/url"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -80,4 +82,52 @@ func TestGetResetPasswordEmailData(t *testing.T) {
 	assert.Equal(t, "abc@qq.com", data.UserName)
 	assert.NotEmpty(t, data.Subject)
 	assert.Equal(t, "email-reset-password.tpl", data.Template)
+}
+
+// 评论提醒模板要能被解析并渲染, 且评论正文按 HTML 转义, 不能把用户输入原样塞进来
+func TestCommentNotifyTemplateRenders(t *testing.T) {
+	tmpl, err := ParseEmailTemplate("../../assets/templates", "email-comment-notify.tpl")
+	assert.Nil(t, err)
+
+	var body strings.Builder
+	data := &EmailData{
+		URL:       template.URL("https://blog.example.com/article/3?comment=9"),
+		UserName:  "收件人",
+		Subject:   "评论者 回复了你的评论",
+		Template:  "email-comment-notify.tpl",
+		Commenter: "评论者",
+		Action:    "回复了你的评论",
+		Title:     "一篇文章",
+		Content:   "<script>alert(1)</script>",
+	}
+	err = tmpl.ExecuteTemplate(&body, "email-comment-notify.tpl", data)
+	assert.Nil(t, err)
+
+	rendered := body.String()
+	assert.Contains(t, rendered, "评论者")
+	assert.Contains(t, rendered, "回复了你的评论")
+	assert.Contains(t, rendered, "https://blog.example.com/article/3?comment=9")
+	assert.NotContains(t, rendered, "<script>alert(1)</script>", "评论内容必须转义")
+	assert.Contains(t, rendered, "&lt;script&gt;")
+}
+
+// 每封邮件各有自己的 content, 一起解析会互相覆盖 —— 之前所有邮件都渲染成
+// 最后解析的那封(重置密码邮件里出现的是注册激活文案)
+func TestEmailTemplatesDoNotOverwriteEachOther(t *testing.T) {
+	var verify, reset strings.Builder
+	for _, c := range []struct {
+		name   string
+		marker string
+		out    *strings.Builder
+	}{
+		{"email-verify.tpl", "激活您的账户", &verify},
+		{"email-reset-password.tpl", "重置你账号密码", &reset},
+	} {
+		tmpl, err := ParseEmailTemplate("../../assets/templates", c.name)
+		assert.Nil(t, err)
+		assert.Nil(t, tmpl.ExecuteTemplate(c.out, c.name, &EmailData{UserName: "u", Subject: "s"}))
+		assert.Contains(t, c.out.String(), c.marker, c.name+" 应渲染自己的正文")
+	}
+	assert.NotContains(t, verify.String(), "重置你账号密码")
+	assert.NotContains(t, reset.String(), "激活您的账户")
 }

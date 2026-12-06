@@ -14,7 +14,6 @@ import (
 	"html/template"
 	"log/slog"
 	"net/url"
-	"os"
 	"path/filepath"
 	"strings"
 )
@@ -25,6 +24,12 @@ type EmailData struct {
 	UserName string       // 用户名即邮箱地址
 	Subject  string       // 邮件主题
 	Template string       // 模板文件名, 为空时用注册邮件模板
+
+	// 评论/回复提醒模板用到的字段, 其它模板不用时留空即可
+	Commenter string // 触发者昵称
+	Action    string // 评论了你的文章 / 回复了你的评论
+	Title     string // 文章标题
+	Content   string // 评论内容(已反转义, 模板会再转义)
 }
 
 // 将邮箱地址转换成小写，并去除空格
@@ -104,24 +109,16 @@ func GetResetPasswordEmailData(email, resetURL string) *EmailData {
 	}
 }
 
-// 解析模板目录
-func ParseTemplateDir(dir string) (*template.Template, error) {
-	var paths []string
-	// 遍历模板目录，将所有模板文件路径添加到paths中
-	err := filepath.Walk(dir, func(path string, info os.FileInfo, err error) error {
-		if err != nil {
-			return err
-		}
-		if !info.IsDir() {
-			paths = append(paths, path)
-		}
-		return nil
-	})
-
-	if err != nil {
-		return nil, err
-	}
-	return template.ParseFiles(paths...)
+// 解析一封邮件用到的模板: base + styles + 指定模板
+//
+// 不能把整个目录一起 ParseFiles: 每封邮件都 {{define "content"}}, 同名定义
+// 后解析的会覆盖前面的, 结果是所有邮件都渲染成同一封。只解析当前这封即可。
+func ParseEmailTemplate(dir, name string) (*template.Template, error) {
+	return template.ParseFiles(
+		filepath.Join(dir, "base.tpl"),
+		filepath.Join(dir, "style.tpl"),
+		filepath.Join(dir, name),
+	)
 }
 
 // 发送邮件
@@ -138,17 +135,18 @@ func SendEmail(email string, data *EmailData) error {
 	// 不要打印密码/验证码/重置链接: 这些都会进容器日志
 	slog.Debug("准备发送邮件", "host", Host, "port", Port)
 
-	var body bytes.Buffer
-	// 解析模板
-	tmpl, err := ParseTemplateDir(AssetsPath("templates"))
-	if err != nil {
-		return errors.New("解析模板失败")
-	}
-
 	tmplName := data.Template
 	if tmplName == "" {
 		tmplName = "email-verify.tpl"
 	}
+
+	var body bytes.Buffer
+	// 解析模板
+	tmpl, err := ParseEmailTemplate(AssetsPath("templates"), tmplName)
+	if err != nil {
+		return errors.New("解析模板失败")
+	}
+
 	// 把html数据存储在body中, 第二个参数是模板名称, 第三个参数把占位符换成 data
 	if err := tmpl.ExecuteTemplate(&body, tmplName, &data); err != nil {
 		return errors.New("渲染邮件模板失败")
