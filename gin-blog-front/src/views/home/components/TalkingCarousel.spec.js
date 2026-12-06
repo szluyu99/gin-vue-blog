@@ -43,6 +43,51 @@ describe('首页说说轮播', () => {
     expect(wrapper.text()).toContain('第二条说说')
   })
 
+  it('鼠标悬停或键盘聚焦时暂停轮播, 离开后继续', async () => {
+    api.getTalks.mockResolvedValue({
+      code: 0,
+      data: { page_data: [{ id: 1, content: '第一条说说' }, { id: 2, content: '第二条说说' }], total: 2 },
+    })
+    vi.useFakeTimers()
+
+    const wrapper = mount(TalkingCarousel, { global: { stubs: { RouterLink: true } } })
+    await vi.advanceTimersByTimeAsync(0)
+    const card = wrapper.find('.card-view')
+
+    await card.trigger('mouseenter')
+    await vi.advanceTimersByTimeAsync(15000)
+    expect(wrapper.text()).toContain('第一条说说')
+
+    await card.trigger('mouseleave')
+    await card.trigger('focusin')
+    await vi.advanceTimersByTimeAsync(15000)
+    expect(wrapper.text()).toContain('第一条说说')
+
+    await card.trigger('focusout')
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(wrapper.text()).toContain('第二条说说')
+  })
+
+  it('标签页在后台时不轮播', async () => {
+    api.getTalks.mockResolvedValue({
+      code: 0,
+      data: { page_data: [{ id: 1, content: '第一条说说' }, { id: 2, content: '第二条说说' }], total: 2 },
+    })
+    vi.useFakeTimers()
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+
+    const wrapper = mount(TalkingCarousel, { global: { stubs: { RouterLink: true } } })
+    await vi.advanceTimersByTimeAsync(0)
+    hidden.mockReturnValue(true)
+    await vi.advanceTimersByTimeAsync(15000)
+    expect(wrapper.text()).toContain('第一条说说')
+
+    hidden.mockReturnValue(false)
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(wrapper.text()).toContain('第二条说说')
+    hidden.mockRestore()
+  })
+
   it('没有说说时退回一言兜底', async () => {
     api.getTalks.mockResolvedValue({ code: 0, data: { page_data: [], total: 0 } })
     vi.useFakeTimers()
