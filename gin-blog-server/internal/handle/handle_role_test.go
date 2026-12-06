@@ -108,3 +108,46 @@ func TestRoleCreateKeepsRelations(t *testing.T) {
 	assert.Nil(t, err)
 	assert.True(t, pass)
 }
+
+// 角色列表: 每个角色带出各自的关联, 没有关联的给 []; 查关联出错要报错,
+// 不能带着空权限返回 (编辑弹窗回填后一保存就把权限清空了)
+func TestRoleListRelationsBatch(t *testing.T) {
+	env := newTestEnv(t)
+	api := Role{}
+	env.engine.GET("/role/list", api.GetTreeList)
+
+	r1, err := model.AddResource(env.db, "文章列表", "/article/list", "GET", false)
+	assert.Nil(t, err)
+	r2, err := model.AddResource(env.db, "评论列表", "/comment/list", "GET", false)
+	assert.Nil(t, err)
+	m1 := model.Menu{Name: "文章管理", Path: "/article"}
+	assert.Nil(t, env.db.Create(&m1).Error)
+
+	roles := []model.Role{{Name: "a", Label: "A"}, {Name: "b", Label: "B"}, {Name: "c", Label: "C"}}
+	for i := range roles {
+		assert.Nil(t, env.db.Create(&roles[i]).Error)
+	}
+	assert.Nil(t, env.db.Create(&[]model.RoleResource{
+		{RoleId: roles[0].ID, ResourceId: r2.ID},
+		{RoleId: roles[0].ID, ResourceId: r1.ID},
+		{RoleId: roles[1].ID, ResourceId: r2.ID},
+	}).Error)
+	assert.Nil(t, env.db.Create(&model.RoleMenu{RoleId: roles[1].ID, MenuId: m1.ID}).Error)
+
+	resp := env.do(t, http.MethodGet, "/role/list?page_num=1&page_size=10", nil)
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	var page PageResult[model.RoleVO]
+	decodeData(t, resp.Data, &page)
+	assert.Len(t, page.List, 3)
+	assert.Equal(t, []string{"a", "b", "c"}, []string{page.List[0].Name, page.List[1].Name, page.List[2].Name})
+	assert.Equal(t, []int{r1.ID, r2.ID}, page.List[0].ResourceIds)
+	assert.Equal(t, []int{}, page.List[0].MenuIds)
+	assert.Equal(t, []int{r2.ID}, page.List[1].ResourceIds)
+	assert.Equal(t, []int{m1.ID}, page.List[1].MenuIds)
+	assert.Equal(t, []int{}, page.List[2].ResourceIds)
+
+	// 关联表查询失败: 必须报错, 不能返回空权限
+	assert.Nil(t, env.db.Migrator().DropTable(&model.RoleMenu{}))
+	resp = env.do(t, http.MethodGet, "/role/list?page_num=1&page_size=10", nil)
+	assert.Equal(t, g.ErrDbOp.Code(), resp.Code)
+}
