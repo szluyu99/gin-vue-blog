@@ -2,10 +2,11 @@
 import { MdEditor } from 'md-editor-v3'
 import { NButton } from 'naive-ui'
 
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import api from '@/api'
 
 import CommonPage from '@/components/common/CommonPage.vue'
+import { useUnsavedGuard } from '@/composables/useUnsavedGuard'
 import { useThemeStore } from '@/store'
 import { uploadEditorImages } from '@/utils/editor-upload'
 import 'md-editor-v3/lib/style.css'
@@ -15,12 +16,18 @@ defineOptions({ name: '关于我' })
 const themeStore = useThemeStore()
 const aboutContent = ref('')
 const btnLoading = ref(false)
+// 最近一次加载 / 保存的内容; null 表示还没加载完, 不算有改动
+const savedContent = ref(null)
+const isDirty = computed(() => savedContent.value !== null && aboutContent.value !== savedContent.value)
+const { confirmLeave } = useUnsavedGuard(isDirty)
+defineExpose({ confirmLeave })
 
 onMounted(async () => {
   // 裸 await 会在接口失败时留下未捕获的 rejection
   try {
     const resp = await api.getAbout()
     aboutContent.value = resp.data ?? ''
+    savedContent.value = aboutContent.value
   }
   catch (err) {
     console.error(err)
@@ -30,7 +37,9 @@ onMounted(async () => {
 async function handleSave() {
   try {
     btnLoading.value = true
-    await api.updateAbout({ content: aboutContent.value })
+    const content = aboutContent.value
+    await api.updateAbout({ content })
+    savedContent.value = content
     window.$message.success('更新成功')
   }
   catch (err) {

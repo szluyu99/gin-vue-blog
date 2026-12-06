@@ -1,8 +1,8 @@
 <script setup>
 import { MdEditor } from 'md-editor-v3'
 import { NButton, NDrawer, NDrawerContent, NDynamicTags, NForm, NFormItem, NInput, NPopconfirm, NRadio, NRadioGroup, NSelect, NSpace, NSwitch, NTag } from 'naive-ui'
-import { computed, h, nextTick, onActivated, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
+import { computed, h, nextTick, onActivated, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import api from '@/api'
 
 import { articleTypeOptions } from '@/assets/config'
@@ -10,6 +10,7 @@ import UploadOne from '@/components//UploadOne.vue'
 import CommonPage from '@/components/common/CommonPage.vue'
 
 import CrudModal from '@/components/crud/CrudModal.vue'
+import { useUnsavedGuard } from '@/composables/useUnsavedGuard'
 import { useTagStore, useThemeStore } from '@/store'
 import { formatDate } from '@/utils'
 import { uploadEditorImages } from '@/utils/editor-upload'
@@ -95,32 +96,8 @@ function markSaved() {
 }
 const isDirty = computed(() => savedSnapshot.value !== '' && formSnapshot() !== savedSnapshot.value)
 
-// 站内跳转: 有改动时先确认
-function confirmLeave() {
-  if (!isDirty.value) {
-    return true
-  }
-  return new Promise((resolve) => {
-    window.$dialog.confirm({
-      title: '有未保存的修改',
-      content: '离开后这次的修改会丢失，确定离开吗？',
-      confirm: () => resolve(true),
-      cancel: () => resolve(false),
-      onClose: () => resolve(false),
-    })
-  })
-}
-onBeforeRouteLeave(() => confirmLeave())
-
-// 关闭 / 刷新浏览器标签: 只能用浏览器自带的确认框
-function onBeforeUnload(e) {
-  if (isDirty.value) {
-    e.preventDefault()
-    e.returnValue = ''
-  }
-}
-window.addEventListener('beforeunload', onBeforeUnload)
-onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload))
+const { confirmLeave } = useUnsavedGuard(isDirty)
+defineExpose({ confirmLeave })
 
 // 根据路由中的 id 参数获取文章信息
 async function getArticleInfo() {

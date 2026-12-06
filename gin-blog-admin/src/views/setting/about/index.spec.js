@@ -105,4 +105,25 @@ describe('关于我', () => {
     expect(callback.mock.calls[0][0][0]).toContain('/public/uploaded/a.png')
     vi.unstubAllGlobals()
   })
+
+  it('改了没保存时离开要确认, 保存后不再拦', async () => {
+    const confirm = vi.fn()
+    window.$dialog = { confirm }
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.aboutContent).toBe('# 关于我'))
+    expect(wrapper.vm.confirmLeave()).toBe(true)
+
+    wrapper.vm.aboutContent = '# 关于我\n新增一段'
+    const ev = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(ev)
+    expect(ev.defaultPrevented).toBe(true)
+
+    const leaving = wrapper.vm.confirmLeave()
+    confirm.mock.calls[0][0].confirm()
+    await expect(leaving).resolves.toBe(true)
+
+    await wrapper.vm.handleSave()
+    expect(wrapper.vm.confirmLeave()).toBe(true)
+    wrapper.unmount()
+  })
 })
