@@ -44,3 +44,31 @@ func AllowRate(c *gin.Context, scope string, limit int, window time.Duration) bo
 	}
 	return count <= int64(limit)
 }
+
+/*
+按用户的固定窗口配额: 和 AllowRate 一样, 只是按登录用户而不是 IP 计数
+
+换 IP 绕不过去, 适合「一个账号一天最多能做多少次」这类限制。
+*/
+func AllowUserQuota(c *gin.Context, scope string, userId, limit int, window time.Duration) bool {
+	rdb := GetRDB(c)
+	if rdb == nil {
+		return true
+	}
+	seconds := int64(window.Seconds())
+	if seconds <= 0 {
+		seconds = 1
+	}
+	ctx := c.Request.Context()
+	bucket := time.Now().Unix() / seconds
+	key := fmt.Sprintf("%s%s:user:%d:%d", rateLimitKeyPrefix, scope, userId, bucket)
+	count, err := rdb.Incr(ctx, key).Result()
+	if err != nil {
+		slog.Warn("配额计数失败, 本次放行", "scope", scope, "err", err)
+		return true
+	}
+	if count == 1 {
+		rdb.Expire(ctx, key, window)
+	}
+	return count <= int64(limit)
+}

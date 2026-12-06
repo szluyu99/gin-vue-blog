@@ -190,3 +190,26 @@ func TestUploadFileUsesLoginUser(t *testing.T) {
 	resp := env.upload(t, "/upload", "a.png", pngContent)
 	assert.Equal(t, g.SUCCESS, resp.Code)
 }
+
+// 前台上传按账号每天限次数 (换 IP 绕不过去); 后台上传不受影响, 别的账号也不受影响
+func TestFrontUploadDailyQuotaPerUser(t *testing.T) {
+	withUploadConf(t, "local")
+	env := newTestEnv(t)
+	env.loginAs(7, "tester")
+	env.engine.POST("/api/front/upload", (&Upload{}).UploadFile)
+	env.engine.POST("/api/upload", (&Upload{}).UploadFile)
+
+	for i := 0; i < frontUploadDailyLimit; i++ {
+		if !assert.Equal(t, g.SUCCESS, env.upload(t, "/api/front/upload", "a.png", pngContent).Code, "第 %d 次", i+1) {
+			return
+		}
+	}
+	resp := env.upload(t, "/api/front/upload", "a.png", pngContent)
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+	assert.Contains(t, resp.Message, "明天再试")
+
+	assert.Equal(t, g.SUCCESS, env.upload(t, "/api/upload", "a.png", pngContent).Code, "后台上传不受限")
+
+	env.loginAs(8, "other")
+	assert.Equal(t, g.SUCCESS, env.upload(t, "/api/front/upload", "a.png", pngContent).Code, "别的账号不受影响")
+}

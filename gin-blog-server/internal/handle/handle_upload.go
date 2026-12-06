@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"path"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 )
@@ -24,6 +25,9 @@ var (
 
 // 上传大小上限: 10MB
 const maxUploadSize = 10 << 20
+
+// 前台每个账号每天最多上传多少次 (前台只有换头像会上传)
+const frontUploadDailyLimit = 20
 
 // 允许上传的图片后缀
 // 不放 svg: svg 里可以写 <script>, 上传后从同源访问就是存储型 XSS
@@ -60,6 +64,14 @@ func (*Upload) UploadFile(c *gin.Context) {
 	// 不自己拦一次的话任何人都能往服务器写文件
 	auth, ok := MustCurrentUserAuth(c)
 	if !ok {
+		return
+	}
+
+	// 前台上传 (头像) 按账号限每天的次数: 路由上的 IP 限流是每分钟 30 次,
+	// 一个账号换着 IP 一天能写进几十 GB; 后台写文章插图不受这个限制
+	if strings.HasPrefix(c.FullPath(), "/api/front/") &&
+		!AllowUserQuota(c, "front-upload", auth.ID, frontUploadDailyLimit, 24*time.Hour) {
+		ReturnError(c, g.ErrRequest, userErr("今天上传的次数太多了，明天再试吧"))
 		return
 	}
 
