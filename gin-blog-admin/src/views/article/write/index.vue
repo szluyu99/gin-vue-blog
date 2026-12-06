@@ -10,12 +10,14 @@ import UploadOne from '@/components//UploadOne.vue'
 import CommonPage from '@/components/common/CommonPage.vue'
 
 import CrudModal from '@/components/crud/CrudModal.vue'
-import { useTagStore } from '@/store'
+import { useTagStore, useThemeStore } from '@/store'
 import { convertImgUrl, formatDate } from '@/utils'
 import 'md-editor-v3/lib/style.css'
 
 defineOptions({ name: '发布文章' })
 
+// 编辑器自带浅/深两套样式, 不传 theme 时深色后台里也是一整块白底
+const themeStore = useThemeStore()
 const route = useRoute()
 const router = useRouter()
 const tagStore = useTagStore()
@@ -277,7 +279,7 @@ function renderTag(tag, index) {
 
 <template>
   <CommonPage :show-header="false" title="写文章">
-    <div class="mb-4 flex items-center bg-white space-x-2">
+    <div class="mb-4 flex items-center space-x-2">
       <NInput
         v-model:value="formModel.title"
         type="text"
@@ -290,13 +292,13 @@ function renderTag(tag, index) {
         </template>
         历史版本
       </NButton>
-      <NButton ghost type="error" :loading="btnLoading" @click="handleDraft">
+      <NButton secondary :loading="btnLoading" @click="handleDraft">
         <template #icon>
           <span v-if="!btnLoading" class="i-line-md:uploading-loop" />
         </template>
         保存草稿
       </NButton>
-      <NButton type="error" :loading="btnLoading" @click="handlePublish">
+      <NButton type="primary" :loading="btnLoading" @click="handlePublish">
         <template #icon>
           <span v-if="!btnLoading" class="i-line-md:confirm-circle" />
         </template>
@@ -307,6 +309,7 @@ function renderTag(tag, index) {
     <MdEditor
       v-model="formModel.content"
       :on-upload-img="handleUploadImg"
+      :theme="themeStore.darkMode ? 'dark' : 'light'"
       style="height: calc(100vh - 245px)"
     />
 

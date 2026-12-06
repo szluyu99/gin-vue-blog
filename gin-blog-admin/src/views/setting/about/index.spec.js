@@ -1,4 +1,5 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import api from '@/api'
@@ -13,7 +14,7 @@ vi.mock('@/api', () => ({
 
 // md-editor-v3 在 jsdom 下初始化较重, 用桩替掉, 只关心 v-model 的值
 vi.mock('md-editor-v3', () => ({
-  MdEditor: { name: 'MdEditor', props: ['modelValue'], template: '<div class="md-editor-stub" />' },
+  MdEditor: { name: 'MdEditor', props: ['modelValue', 'theme'], template: '<div class="md-editor-stub" />' },
 }))
 vi.mock('md-editor-v3/lib/style.css', () => ({}))
 
@@ -25,6 +26,8 @@ function mountPage() {
 
 describe('关于我', () => {
   beforeEach(() => {
+    setActivePinia(createPinia())
+    localStorage.clear()
     api.getAbout.mockReset().mockResolvedValue({ code: 0, data: '# 关于我' })
     api.updateAbout.mockReset().mockResolvedValue({ code: 0 })
     window.$message = { success: vi.fn(), error: vi.fn(), info: vi.fn() }
@@ -74,5 +77,18 @@ describe('关于我', () => {
 
     expect(window.$message.success).not.toHaveBeenCalled()
     expect(wrapper.vm.btnLoading).toBe(false)
+  })
+
+  it('编辑器跟随后台明暗', async () => {
+    const { useThemeStore } = await import('@/store')
+    const store = useThemeStore()
+    store.setMode('dark')
+    const wrapper = mountPage()
+    await flushPromises()
+    const editor = wrapper.findComponent({ name: 'MdEditor' })
+    expect(editor.props('theme')).toBe('dark')
+    store.setMode('light')
+    await flushPromises()
+    expect(editor.props('theme')).toBe('light')
   })
 })
