@@ -11,6 +11,9 @@ vi.mock('@/api', () => ({
     getTagOption: vi.fn().mockResolvedValue({ code: 0, data: [] }),
     getArticleById: vi.fn(),
     saveOrUpdateArticle: vi.fn().mockResolvedValue({ code: 0 }),
+    getArticleRevisions: vi.fn().mockResolvedValue({ code: 0, data: [] }),
+    getArticleRevision: vi.fn().mockResolvedValue({ code: 0, data: {} }),
+    restoreArticleRevision: vi.fn().mockResolvedValue({ code: 0 }),
   },
 }))
 
@@ -116,6 +119,40 @@ describe('写文章', () => {
 
     expect(api.saveOrUpdateArticle).toHaveBeenCalledWith(expect.objectContaining({ id: 4, status: 3 }))
     expect(routerMock.replace).not.toHaveBeenCalled()
+  })
+
+  // 历史版本: 列出来、预览正文、回滚后重新拉文章
+  it('编辑文章时能查看历史版本并回滚', async () => {
+    routeParams = { id: '4' }
+    api.getArticleById.mockResolvedValue({
+      code: 0,
+      data: { id: 4, title: '草稿', content: '当前正文', category: null, tags: [], status: 3 },
+    })
+    api.getArticleRevisions.mockResolvedValue({
+      code: 0,
+      data: [{ id: 7, article_id: 4, title: '旧版', created_at: '2026-12-01T10:00:00.000Z' }],
+    })
+    api.getArticleRevision.mockResolvedValue({ code: 0, data: { id: 7, content: '旧正文' } })
+
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.formModel.title).toBe('草稿'))
+
+    await wrapper.vm.openRevisions()
+    expect(wrapper.vm.revisions).toHaveLength(1)
+    expect(wrapper.vm.selectedRevision.content).toBe('旧正文')
+
+    await wrapper.vm.handleRestore()
+    expect(api.restoreArticleRevision).toHaveBeenCalledWith(7)
+    expect(window.$message.success).toHaveBeenCalledWith('已恢复到该版本')
+  })
+
+  it('新建文章时不请求历史版本', async () => {
+    api.getArticleRevisions.mockClear()
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getCategoryOption).toHaveBeenCalled())
+
+    await wrapper.vm.openRevisions()
+    expect(api.getArticleRevisions).not.toHaveBeenCalled()
   })
 
   // 编辑器里的图片走本站上传, 以前没有 onUploadImg, 选图后没反应

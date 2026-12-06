@@ -234,6 +234,10 @@ const handlers = [
   }],
   ['POST', /^\/article\/export$/, () => ok([])],
   ['POST', /^\/article\/import$/, () => ok()],
+  // Mock 模式不维护修订历史, 返回空列表让页面正常降级
+  ['GET', /^\/article\/revision\/list$/, () => ok([])],
+  ['GET', /^\/article\/revision\/\d+$/, () => fail('Mock 模式没有历史版本')],
+  ['POST', /^\/article\/revision\/restore$/, () => ok()],
   ['PUT', /^\/article\/soft-delete$/, (params, body) => {
     state.articles.filter(e => body.ids?.includes(e.id)).forEach(e => e.is_delete = body.is_delete)
     return ok()

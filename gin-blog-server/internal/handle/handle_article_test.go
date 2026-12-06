@@ -28,6 +28,9 @@ func newArticleEnv(t *testing.T) *testEnv {
 	env.engine.POST("/article/export", api.Export)
 	env.engine.DELETE("/article", api.Delete)
 	env.engine.POST("/article/import", api.Import)
+	env.engine.GET("/article/revision/list", api.GetRevisions)
+	env.engine.GET("/article/revision/:id", api.GetRevision)
+	env.engine.POST("/article/revision/restore", api.RestoreRevision)
 
 	// SaveOrUpdate 用 auth.UserInfoId 作为作者
 	auth := env.loginAs(1, "admin")
@@ -101,6 +104,60 @@ func TestArticleSaveOrUpdate(t *testing.T) {
 	// 详情 id 不合法
 	resp = env.do(t, http.MethodGet, "/article/abc", nil)
 	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+}
+
+// 保存时留修订, 能预览并恢复到旧版本
+func TestArticleRevisions(t *testing.T) {
+	env := newArticleEnv(t)
+
+	resp := env.do(t, http.MethodPost, "/article", map[string]any{
+		"title": "初稿", "content": "第一版", "type": model.TYPE_ORIGINAL, "status": model.STATUS_PUBLIC,
+	})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	var created model.Article
+	decodeData(t, resp.Data, &created)
+
+	// 再改一次正文
+	resp = env.do(t, http.MethodPost, "/article", map[string]any{
+		"id": created.ID, "title": "初稿", "content": "第二版", "type": model.TYPE_ORIGINAL, "status": model.STATUS_PUBLIC,
+	})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+
+	var revisions []model.ArticleRevisionVO
+	decodeData(t, env.do(t, http.MethodGet, "/article/revision/list?article_id="+itoa(created.ID), nil).Data, &revisions)
+	assert.Len(t, revisions, 2)
+	assert.Equal(t, created.ID, revisions[0].ArticleId)
+
+	// 内容相同的重复保存不新增版本
+	resp = env.do(t, http.MethodPost, "/article", map[string]any{
+		"id": created.ID, "title": "初稿", "content": "第二版", "type": model.TYPE_ORIGINAL, "status": model.STATUS_PUBLIC,
+	})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	decodeData(t, env.do(t, http.MethodGet, "/article/revision/list?article_id="+itoa(created.ID), nil).Data, &revisions)
+	assert.Len(t, revisions, 2)
+
+	// 详情能拿到正文
+	oldest := revisions[1]
+	var revision model.ArticleRevisionDetail
+	decodeData(t, env.do(t, http.MethodGet, "/article/revision/"+itoa(oldest.ID), nil).Data, &revision)
+	assert.Equal(t, "第一版", revision.Content)
+
+	// 恢复到第一版
+	resp = env.do(t, http.MethodPost, "/article/revision/restore", map[string]any{"id": oldest.ID})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+
+	var detail model.Article
+	decodeData(t, env.do(t, http.MethodGet, "/article/"+itoa(created.ID), nil).Data, &detail)
+	assert.Equal(t, "第一版", detail.Content)
+
+	// 恢复本身也留一个版本, 历史从 2 条变成 3 条
+	decodeData(t, env.do(t, http.MethodGet, "/article/revision/list?article_id="+itoa(created.ID), nil).Data, &revisions)
+	assert.Len(t, revisions, 3)
+
+	// 不存在的版本 / 缺少 article_id
+	assert.Equal(t, g.ErrRequest.Code(), env.do(t, http.MethodGet, "/article/revision/99999", nil).Code)
+	assert.Equal(t, g.ErrRequest.Code(), env.do(t, http.MethodGet, "/article/revision/list", nil).Code)
+	assert.Equal(t, g.ErrRequest.Code(), env.do(t, http.MethodPost, "/article/revision/restore", map[string]any{"id": 99999}).Code)
 }
 
 // 不传标签时也要能保存, 且没有默认封面时用配置表里的封面

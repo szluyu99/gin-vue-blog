@@ -1,6 +1,6 @@
 <script setup>
 import { MdEditor } from 'md-editor-v3'
-import { NButton, NDynamicTags, NForm, NFormItem, NInput, NRadio, NRadioGroup, NSelect, NSpace, NSwitch, NTag } from 'naive-ui'
+import { NButton, NDrawer, NDrawerContent, NDynamicTags, NForm, NFormItem, NInput, NPopconfirm, NRadio, NRadioGroup, NSelect, NSpace, NSwitch, NTag } from 'naive-ui'
 import { h, nextTick, onActivated, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import api from '@/api'
@@ -11,7 +11,7 @@ import CommonPage from '@/components/common/CommonPage.vue'
 
 import CrudModal from '@/components/crud/CrudModal.vue'
 import { useTagStore } from '@/store'
-import { convertImgUrl } from '@/utils'
+import { convertImgUrl, formatDate } from '@/utils'
 import 'md-editor-v3/lib/style.css'
 
 defineOptions({ name: '发布文章' })
@@ -129,6 +129,64 @@ async function handleDraft() {
   }
 }
 
+// 历史版本: 每次保存都会留一个标题+正文快照, 误覆盖时能找回
+const revisionVisible = ref(false)
+const revisionLoading = ref(false)
+const revisions = ref([])
+const selectedRevision = ref(null)
+const restoring = ref(false)
+
+async function openRevisions() {
+  if (!formModel.value.id) {
+    return
+  }
+  revisionVisible.value = true
+  revisionLoading.value = true
+  selectedRevision.value = null
+  try {
+    const resp = await api.getArticleRevisions(formModel.value.id)
+    revisions.value = resp.data ?? []
+    if (revisions.value.length) {
+      await selectRevision(revisions.value[0])
+    }
+  }
+  catch (err) {
+    console.error(err)
+  }
+  finally {
+    revisionLoading.value = false
+  }
+}
+
+async function selectRevision(item) {
+  try {
+    const resp = await api.getArticleRevision(item.id)
+    selectedRevision.value = resp.data
+  }
+  catch (err) {
+    console.error(err)
+  }
+}
+
+async function handleRestore() {
+  if (!selectedRevision.value || restoring.value) {
+    return
+  }
+  restoring.value = true
+  try {
+    await api.restoreArticleRevision(selectedRevision.value.id)
+    $message.success('已恢复到该版本')
+    revisionVisible.value = false
+    await getArticleInfo()
+  }
+  catch (err) {
+    console.error(err)
+  }
+  finally {
+    restoring.value = false
+  }
+}
+
 // 发布文章
 function handlePublish() {
   if (!formModel.value.title || !formModel.value.title?.trim()) {
@@ -226,6 +284,12 @@ function renderTag(tag, index) {
         class="mr-5 flex-1 py-1 text-lg color-primary font-bold"
         placeholder="输入文章标题..."
       />
+      <NButton v-if="formModel.id" ghost @click="openRevisions">
+        <template #icon>
+          <span class="i-mdi:history" />
+        </template>
+        历史版本
+      </NButton>
       <NButton ghost type="error" :loading="btnLoading" @click="handleDraft">
         <template #icon>
           <span v-if="!btnLoading" class="i-line-md:uploading-loop" />
@@ -344,6 +408,43 @@ function renderTag(tag, index) {
         </NFormItem>
       </NForm>
     </CrudModal>
+
+    <NDrawer v-model:show="revisionVisible" :width="480">
+      <NDrawerContent title="历史版本" closable>
+        <div v-if="revisionLoading" class="py-6 text-center text-gray-500">
+          加载中...
+        </div>
+        <div v-else-if="!revisions.length" class="py-6 text-center text-gray-500">
+          还没有历史版本，保存一次后就会出现
+        </div>
+        <div v-else class="h-full flex flex-col gap-3">
+          <div class="flex-1 overflow-auto space-y-1">
+            <button
+              v-for="item in revisions"
+              :key="item.id"
+              type="button"
+              class="w-full flex items-center justify-between gap-3 border-0 rounded bg-transparent px-3 py-2 text-left hover:bg-gray-100 dark:hover:bg-gray-700"
+              :class="selectedRevision?.id === item.id ? 'bg-gray-100 dark:bg-gray-700' : ''"
+              @click="selectRevision(item)"
+            >
+              <span class="truncate">{{ item.title }}</span>
+              <span class="shrink-0 text-xs text-gray-500">{{ formatDate(item.created_at, 'YYYY-MM-DD HH:mm') }}</span>
+            </button>
+          </div>
+          <div v-if="selectedRevision" class="border-t border-gray-200 pt-3 dark:border-gray-700">
+            <pre class="mb-3 max-h-60 overflow-auto whitespace-pre-wrap break-all rounded bg-gray-50 p-3 text-sm dark:bg-gray-800">{{ selectedRevision.content }}</pre>
+            <NPopconfirm @positive-click="handleRestore">
+              <template #trigger>
+                <NButton type="warning" :loading="restoring">
+                  回滚到此版本
+                </NButton>
+              </template>
+              当前内容会被该版本覆盖（原内容仍留在历史里），确定吗？
+            </NPopconfirm>
+          </div>
+        </div>
+      </NDrawerContent>
+    </NDrawer>
   </CommonPage>
 </template>
 

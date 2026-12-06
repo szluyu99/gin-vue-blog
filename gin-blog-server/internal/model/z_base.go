@@ -17,21 +17,22 @@ func MakeMigrate(db *gorm.DB) error {
 	db.SetupJoinTable(&UserAuth{}, "Roles", &UserAuthRole{})
 
 	return db.AutoMigrate(
-		&Article{},      // 文章
-		&Category{},     // 分类
-		&Tag{},          // 标签
-		&Comment{},      // 评论
-		&Talk{},         // 说说
-		&Message{},      // 消息
-		&FriendLink{},   // 友链
-		&Page{},         // 页面
-		&Config{},       // 网站设置
-		&OperationLog{}, // 操作日志
-		&LoginLog{},     // 登录日志
-		&ErrorLog{},     // 前端错误日志
-		&Notification{}, // 站内通知
-		&Upload{},       // 上传记录(后台媒体库)
-		&UserInfo{},     // 用户信息
+		&Article{},         // 文章
+		&ArticleRevision{}, // 文章修订历史
+		&Category{},        // 分类
+		&Tag{},             // 标签
+		&Comment{},         // 评论
+		&Talk{},            // 说说
+		&Message{},         // 消息
+		&FriendLink{},      // 友链
+		&Page{},            // 页面
+		&Config{},          // 网站设置
+		&OperationLog{},    // 操作日志
+		&LoginLog{},        // 登录日志
+		&ErrorLog{},        // 前端错误日志
+		&Notification{},    // 站内通知
+		&Upload{},          // 上传记录(后台媒体库)
+		&UserInfo{},        // 用户信息
 
 		&CounterSnapshot{}, // Redis 计数的落库备份
 
