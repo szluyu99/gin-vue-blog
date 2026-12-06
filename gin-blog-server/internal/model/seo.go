@@ -46,7 +46,8 @@ func GetPublicArticlesByCategory(db *gorm.DB, categoryID, limit int) ([]SitemapA
 	err := db.Model(&Article{}).
 		Select("id, title, `desc`, created_at").
 		Where("is_delete = 0 AND status = ? AND category_id = ?", STATUS_PUBLIC, categoryID).
-		Order("is_top DESC, id DESC").
+		// 和前台列表一致: 置顶优先, 其余按发布时间 (导入的旧文 id 大但时间早)
+		Order("is_top DESC, created_at DESC, id DESC").
 		Limit(limit).
 		Scan(&list).Error
 	return list, err
@@ -59,7 +60,7 @@ func GetPublicArticlesByTag(db *gorm.DB, tagID, limit int) ([]SitemapArticle, er
 		Select("article.id, article.title, article.`desc`, article.created_at").
 		Joins("JOIN article_tag ON article_tag.article_id = article.id").
 		Where("article.is_delete = 0 AND article.status = ? AND article_tag.tag_id = ?", STATUS_PUBLIC, tagID).
-		Order("article.is_top DESC, article.id DESC").
+		Order("article.is_top DESC, article.created_at DESC, article.id DESC").
 		Limit(limit).
 		Scan(&list).Error
 	return list, err
