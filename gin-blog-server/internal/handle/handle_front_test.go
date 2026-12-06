@@ -6,8 +6,10 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -290,6 +292,29 @@ func TestFrontGetArticleListPaging(t *testing.T) {
 	decodeData(t, env.do(t, http.MethodGet, "/front/article/list?page_num=99&page_size=5", nil).Data, &page)
 	assert.Empty(t, page.List)
 	assert.Equal(t, int64(12), page.Total)
+}
+
+// 列表只带正文开头做摘要, 不传整篇 Markdown
+func TestFrontGetArticleListExcerpt(t *testing.T) {
+	env := newTestEnv(t)
+	env.engine.GET("/front/article/list", (&Front{}).GetArticleList)
+
+	long := "```go\nfunc main() {}\n```\n" + strings.Repeat("正文", 5000)
+	assert.Nil(t, env.db.Create(&model.Article{Title: "长文", Status: model.STATUS_PUBLIC, Content: long}).Error)
+
+	var page PageResult[model.Article]
+	decodeData(t, env.do(t, http.MethodGet, "/front/article/list?page_num=1&page_size=10", nil).Data, &page)
+	assert.Len(t, page.List, 1)
+	got := page.List[0].Content
+	assert.Equal(t, listExcerptRunes, utf8.RuneCountInString(got))
+	assert.NotContains(t, got, "func main")
+	assert.True(t, utf8.ValidString(got))
+}
+
+func TestListExcerpt(t *testing.T) {
+	assert.Equal(t, "开头 ", listExcerpt("开头 ```\n没闭合的代码"))
+	assert.Equal(t, "短文", listExcerpt("短文"))
+	assert.Equal(t, "a   b", listExcerpt("a ```x``` b"))
 }
 
 // 文章详情: 附带上下篇/推荐/最新, 且浏览量 +1

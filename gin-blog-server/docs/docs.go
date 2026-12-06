@@ -1038,7 +1038,7 @@ const docTemplate = `{
         },
         "/front/article/list": {
             "get": {
-                "description": "只返回公开且不在回收站的文章",
+                "description": "只返回公开且不在回收站的文章; content 是去掉代码块后截断的开头部分, 只够做摘要",
                 "produces": [
                     "application/json"
                 ],
