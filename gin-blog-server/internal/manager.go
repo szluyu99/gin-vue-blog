@@ -276,11 +276,14 @@ func registerBlogHandler(r *gin.Engine) {
 
 	article := base.Group("/article")
 	{
-		article.GET("/list", frontAPI.GetArticleList)           // 前台文章列表
-		article.GET("/:id", frontAPI.GetArticleInfo)            // 前台文章详情
-		article.GET("/archive", frontAPI.GetArchiveList)        // 前台文章归档
-		article.GET("/search", frontAPI.SearchArticle)          // 前台文章搜索
-		article.GET("/search/page", frontAPI.SearchArticlePage) // 前台文章搜索(分页)
+		article.GET("/list", frontAPI.GetArticleList)    // 前台文章列表
+		article.GET("/:id", frontAPI.GetArticleInfo)     // 前台文章详情
+		article.GET("/archive", frontAPI.GetArchiveList) // 前台文章归档
+		// 搜索要对标题和全文做 LIKE 扫描, 是匿名接口里最重的, 单独限流;
+		// 弹窗输入有 300ms 防抖, 正常打字一分钟到不了 60 次
+		searchLimit := middleware.RateLimit("search", 60, time.Minute)
+		article.GET("/search", searchLimit, frontAPI.SearchArticle)          // 前台文章搜索
+		article.GET("/search/page", searchLimit, frontAPI.SearchArticlePage) // 前台文章搜索(分页)
 	}
 	category := base.Group("/category")
 	{
