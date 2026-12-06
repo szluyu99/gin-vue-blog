@@ -40,6 +40,31 @@ func GetPublicArticleByID(db *gorm.DB, id int) (*SitemapArticle, error) {
 	return article, nil
 }
 
+// GetPublicArticlesByCategory 取某分类下的公开文章, 供爬虫的分类 HTML 快照列出文章入口
+func GetPublicArticlesByCategory(db *gorm.DB, categoryID, limit int) ([]SitemapArticle, error) {
+	list := make([]SitemapArticle, 0, 32)
+	err := db.Model(&Article{}).
+		Select("id, title, `desc`, created_at").
+		Where("is_delete = 0 AND status = ? AND category_id = ?", STATUS_PUBLIC, categoryID).
+		Order("is_top DESC, id DESC").
+		Limit(limit).
+		Scan(&list).Error
+	return list, err
+}
+
+// GetPublicArticlesByTag 取某标签下的公开文章
+func GetPublicArticlesByTag(db *gorm.DB, tagID, limit int) ([]SitemapArticle, error) {
+	list := make([]SitemapArticle, 0, 32)
+	err := db.Model(&Article{}).
+		Select("article.id, article.title, article.`desc`, article.created_at").
+		Joins("JOIN article_tag ON article_tag.article_id = article.id").
+		Where("article.is_delete = 0 AND article.status = ? AND article_tag.tag_id = ?", STATUS_PUBLIC, tagID).
+		Order("article.is_top DESC, article.id DESC").
+		Limit(limit).
+		Scan(&list).Error
+	return list, err
+}
+
 func getPublicArticles(db *gorm.DB, limit int, columns string) ([]SitemapArticle, error) {
 	list := make([]SitemapArticle, 0, 32)
 	query := db.Model(&Article{}).

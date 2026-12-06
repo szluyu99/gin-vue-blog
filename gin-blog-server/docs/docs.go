@@ -2780,6 +2780,76 @@ const docTemplate = `{
                 }
             }
         },
+        "/prerender/category/{id}": {
+            "get": {
+                "description": "分类页对爬虫输出纯 HTML, 列出该分类下的公开文章入口; 分类不存在返回 404",
+                "produces": [
+                    "text/html"
+                ],
+                "tags": [
+                    "SEO"
+                ],
+                "summary": "分类 HTML 快照(爬虫)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "分类 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "分类 HTML 页面",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "404": {
+                        "description": "分类不存在",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/prerender/tag/{id}": {
+            "get": {
+                "description": "标签页对爬虫输出纯 HTML, 列出该标签下的公开文章入口; 标签不存在返回 404",
+                "produces": [
+                    "text/html"
+                ],
+                "tags": [
+                    "SEO"
+                ],
+                "summary": "标签 HTML 快照(爬虫)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "标签 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "标签 HTML 页面",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "404": {
+                        "description": "标签不存在",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
         "/register": {
             "post": {
                 "description": "校验邮箱是否已注册; Captcha.SendEmail 为 false 时直接创建用户, 为 true 时发送验证邮件, 待验证后才创建",

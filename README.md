@@ -61,7 +61,7 @@
 - 站内通知：评论被回复 / 自己的文章被评论时头部铃铛提醒，有独立通知页；点通知直接跳到文章里那条评论并高亮。可选的邮件提醒会在评论公开后发到接收者邮箱（后台开关，需先配置 SMTP）
 - 点赞与访客统计
 - 用户注册：默认直接建号，可开启邮箱验证码注册（`config.yml` 的 `Captcha.SendEmail`）
-- 分享与 SEO：文章页按数据写 description / og 标签和 `BlogPosting` + `BreadcrumbList` JSON-LD；`sitemap.xml` / `rss.xml` / `robots.txt` 由后端按数据库生成（站点地图收录有公开文章的分类页、标签页）；搜索引擎爬虫访问文章详情由 Nginx 按 UA 转发到后端的 HTML 快照，普通浏览器仍加载 SPA
+- 分享与 SEO：文章页按数据写 description / og 标签和 `BlogPosting` + `BreadcrumbList` JSON-LD；`sitemap.xml` / `rss.xml` / `robots.txt` 由后端按数据库生成（站点地图收录有公开文章的分类页、标签页）；搜索引擎爬虫访问文章详情 / 分类 / 标签页由 Nginx 按 UA 转发到后端生成的 HTML 快照（分类、标签页列出公开文章入口），普通浏览器仍加载 SPA
 
 后台（`gin-blog-admin`）：
 
