@@ -65,8 +65,10 @@ func TestForgotPasswordDoesNotRevealAccount(t *testing.T) {
 	resp = env.do(t, http.MethodPost, "/password/forgot", map[string]any{"email": "abc@qq.com"})
 	assert.Equal(t, g.SUCCESS, resp.Code)
 	assert.Equal(t, 1, countKeysWithPrefix(env, g.PASSWORD_RESET_COOLDOWN))
-	// 发不出去的 code 不该留在 Redis 里
-	assert.Zero(t, countKeysWithPrefix(env, g.PASSWORD_RESET))
+	// 发不出去的 code 不该留在 Redis 里 (后台发信, 等它失败后清理)
+	assert.Eventually(t, func() bool {
+		return countKeysWithPrefix(env, g.PASSWORD_RESET) == 0
+	}, 5*time.Second, 10*time.Millisecond)
 
 	// 60 秒冷却: 再来一次不重复发信, 也不报错
 	resp = env.do(t, http.MethodPost, "/password/forgot", map[string]any{"email": "abc@qq.com"})
@@ -145,4 +147,36 @@ func TestResetPasswordRejectsBadStoredCode(t *testing.T) {
 	})
 	assert.Equal(t, g.ErrResetCodeInvalid.Code(), resp.Code)
 	assert.False(t, env.mr.Exists(g.PASSWORD_RESET+code))
+}
+
+// 存在的账号不能因为同步发信而明显变慢: 否则靠耗时就能判断邮箱有没有注册
+func TestForgotPasswordDoesNotWaitForSMTP(t *testing.T) {
+	withEmailConf(t)
+
+	sent := make(chan string, 1)
+	old := sendResetEmail
+	sendResetEmail = func(email string, _ *utils.EmailData) error {
+		time.Sleep(time.Second) // 慢 SMTP
+		sent <- email
+		return nil
+	}
+	t.Cleanup(func() { sendResetEmail = old })
+
+	env := newTestEnv(t)
+	env.engine.POST("/password/forgot", (&UserAuth{}).ForgotPassword)
+	createUser(t, env, "abc@qq.com", "用户", "123456")
+
+	start := time.Now()
+	resp := env.do(t, http.MethodPost, "/password/forgot", map[string]any{"email": "abc@qq.com"})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	assert.Less(t, time.Since(start), 500*time.Millisecond, "请求不能等 SMTP 发完")
+
+	// 信照样会发出去, code 也保留着
+	select {
+	case email := <-sent:
+		assert.Equal(t, "abc@qq.com", email)
+	case <-time.After(5 * time.Second):
+		t.Fatal("重置邮件没有发出")
+	}
+	assert.Equal(t, 1, countKeysWithPrefix(env, g.PASSWORD_RESET))
 }

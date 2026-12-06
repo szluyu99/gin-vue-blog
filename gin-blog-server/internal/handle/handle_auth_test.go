@@ -404,3 +404,39 @@ func TestAuthVerifyCodeKeepsTokenWhenCreateFails(t *testing.T) {
 	assert.Nil(t, env.db.Model(&model.UserInfo{}).Count(&count).Error)
 	assert.Zero(t, count)
 }
+
+// 用户名不存在时也要做一次 bcrypt: 不然它几乎立刻返回, 靠耗时就能枚举用户名
+func TestAuthLoginMissingUserTakesAsLongAsWrongPassword(t *testing.T) {
+	withJWTConf(t)
+
+	env := newTestEnv(t)
+	env.engine.POST("/login", (&UserAuth{}).Login)
+	createUser(t, env, "admin@qq.com", "管理员", "123456")
+
+	minDuration := func(body func(i int) map[string]any) time.Duration {
+		best := time.Hour
+		for i := 0; i < 3; i++ {
+			start := time.Now()
+			resp := env.do(t, http.MethodPost, "/login", body(i))
+			d := time.Since(start)
+			assert.Equal(t, g.ErrLoginFail.Code(), resp.Code)
+			if d < best {
+				best = d
+			}
+		}
+		return best
+	}
+
+	// 先各跑一次预热 (首次生成占位哈希的耗时不算)
+	minDuration(func(i int) map[string]any {
+		return map[string]any{"username": "warmup" + itoa(i) + "@qq.com", "password": "x"}
+	})
+
+	wrong := minDuration(func(int) map[string]any {
+		return map[string]any{"username": "admin@qq.com", "password": "wrong"}
+	})
+	missing := minDuration(func(i int) map[string]any {
+		return map[string]any{"username": "nobody" + itoa(i) + "@qq.com", "password": "wrong"}
+	})
+	assert.Greater(t, missing, wrong/3, "missing=%v wrong=%v", missing, wrong)
+}
