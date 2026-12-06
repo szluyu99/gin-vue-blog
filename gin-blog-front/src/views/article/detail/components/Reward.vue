@@ -16,12 +16,19 @@ const count = ref(likeCount)
 // * 监听父组件传来的 likeCount, 不能直接用 props 中的值初始化 ref 变量
 watch(() => likeCount, newVal => count.value = newVal)
 
+// 请求进行中: 点赞是切换语义, 连点会点了又取消, 计数却加两次
+const liking = ref(false)
+
 async function likeArticle() {
   // 判断是否登录
   if (!userStore.userId) {
     appStore.setLoginFlag(true)
     return
   }
+  if (liking.value) {
+    return
+  }
+  liking.value = true
   try {
     await api.saveLikeArticle(articleId)
     // 判断是否点赞
@@ -38,6 +45,9 @@ async function likeArticle() {
   }
   catch (err) {
     console.error(err)
+  }
+  finally {
+    liking.value = false
   }
 }
 
@@ -62,6 +72,7 @@ function rewardArticle() {
       class="w-[110px] f-c-c rounded-full bg-primary py-1.5 text-sm text-on-primary transition-300 hover:opacity-85"
       :class="isLike && '!bg-accent'"
       :aria-pressed="isLike"
+      :aria-busy="liking"
       @click="likeArticle"
     >
       <span class="i-mdi:thumb-up mr-1" /> 点赞 {{ count }}

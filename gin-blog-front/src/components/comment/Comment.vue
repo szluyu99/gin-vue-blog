@@ -190,13 +190,20 @@ async function changeReplyCurrent(comment, pageNum) {
   }
 }
 
-// TODO: 点赞
+// 正在请求中的评论 id: 点赞接口是「切换」语义, 连点两下会发两次请求,
+// 后端点了又取消, 前端却按两次计数, 数字和高亮都对不上
+const likePending = new Set()
+
 async function likeComment(comment) {
   // 判断是否登录
   if (!userStore.userId) {
     appStore.setLoginFlag(true)
     return
   }
+  if (likePending.has(comment.id)) {
+    return
+  }
+  likePending.add(comment.id)
 
   try {
     await api.saveLikeComment(comment.id)
@@ -214,6 +221,9 @@ async function likeComment(comment) {
   }
   catch (err) {
     console.error(err)
+  }
+  finally {
+    likePending.delete(comment.id)
   }
 }
 
