@@ -29,6 +29,9 @@ type TalkVO struct {
 	Nickname     string `json:"nickname"`
 	Avatar       string `json:"avatar"`
 	CommentCount int64  `json:"comment_count"`
+
+	// 盖掉内嵌 Talk 里完整的 UserAuth (博主的登录名、最近登录 IP), 见 PublicUser
+	PublicUserView *PublicUser `json:"user"`
 }
 
 // 后台说说列表: status 为 0 表示不过滤
@@ -186,7 +189,7 @@ func talkCommentCounts(db *gorm.DB, talks []Talk) (map[int]int64, error) {
 
 // 昵称头像摊平到顶层: 前台只用这两个字段, 不必让页面自己层层取 user.info
 func newTalkVO(talk Talk, commentCount int64) TalkVO {
-	vo := TalkVO{Talk: talk, CommentCount: commentCount}
+	vo := TalkVO{Talk: talk, CommentCount: commentCount, PublicUserView: NewPublicUser(talk.User)}
 	if talk.User != nil && talk.User.UserInfo != nil {
 		vo.Nickname = talk.User.UserInfo.Nickname
 		vo.Avatar = talk.User.UserInfo.Avatar

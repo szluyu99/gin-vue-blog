@@ -6888,7 +6888,7 @@ const docTemplate = `{
                     }
                 },
                 "reply_user": {
-                    "$ref": "#/definitions/model.UserAuth"
+                    "$ref": "#/definitions/model.PublicUser"
                 },
                 "reply_user_id": {
                     "description": "被回复者",
@@ -6906,10 +6906,10 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "user": {
-                    "description": "Belongs To",
+                    "description": "同名 json 字段盖掉内嵌 Comment 里完整的 UserAuth, 见 PublicUser",
                     "allOf": [
                         {
-                            "$ref": "#/definitions/model.UserAuth"
+                            "$ref": "#/definitions/model.PublicUser"
                         }
                     ]
                 },
@@ -7287,6 +7287,31 @@ const docTemplate = `{
                 }
             }
         },
+        "model.PublicUser": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                },
+                "info": {
+                    "$ref": "#/definitions/model.PublicUserInfo"
+                }
+            }
+        },
+        "model.PublicUserInfo": {
+            "type": "object",
+            "properties": {
+                "avatar": {
+                    "type": "string"
+                },
+                "nickname": {
+                    "type": "string"
+                },
+                "website": {
+                    "type": "string"
+                }
+            }
+        },
         "model.RecommendArticleVO": {
             "type": "object",
             "properties": {
@@ -7520,10 +7545,10 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "user": {
-                    "description": "Belongs To",
+                    "description": "盖掉内嵌 Talk 里完整的 UserAuth (博主的登录名、最近登录 IP), 见 PublicUser",
                     "allOf": [
                         {
-                            "$ref": "#/definitions/model.UserAuth"
+                            "$ref": "#/definitions/model.PublicUser"
                         }
                     ]
                 },

@@ -16,6 +16,39 @@ type UserInfo struct {
 	Website  string `json:"website" gorm:"type:varchar(255)"`
 }
 
+/*
+前台公开展示的用户: 只有 id、昵称、头像、个人网站
+
+评论、说说原来直接把预加载的 UserAuth 整个序列化给前台, 任何访客都能拿到
+评论者的登录用户名、邮箱、最近登录 IP 和属地、最近登录时间, 说说则是博主本人的。
+前台 VO 里用同名 json 字段 (外层优先于内嵌结构体) 盖掉它, 后台接口不受影响。
+*/
+type PublicUser struct {
+	ID   int             `json:"id"`
+	Info *PublicUserInfo `json:"info"`
+}
+
+type PublicUserInfo struct {
+	Nickname string `json:"nickname"`
+	Avatar   string `json:"avatar"`
+	Website  string `json:"website"`
+}
+
+func NewPublicUser(u *UserAuth) *PublicUser {
+	if u == nil {
+		return nil
+	}
+	pu := &PublicUser{ID: u.ID}
+	if u.UserInfo != nil {
+		pu.Info = &PublicUserInfo{
+			Nickname: u.UserInfo.Nickname,
+			Avatar:   u.UserInfo.Avatar,
+			Website:  u.UserInfo.Website,
+		}
+	}
+	return pu
+}
+
 type UserInfoVO struct {
 	UserInfo
 	ArticleLikeSet []string `json:"article_like_set"`

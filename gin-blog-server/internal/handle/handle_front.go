@@ -531,10 +531,9 @@ func (*Front) GetReplyListByCommentId(c *gin.Context) {
 
 	data := make([]model.CommentVO, 0, len(replyList))
 	for _, reply := range replyList {
-		data = append(data, model.CommentVO{
-			Comment:   reply,
-			LikeCount: likeCountMap[reply.ID],
-		})
+		vo := model.NewCommentVO(reply)
+		vo.LikeCount = likeCountMap[reply.ID]
+		data = append(data, vo)
 	}
 
 	ReturnSuccess(c, data)

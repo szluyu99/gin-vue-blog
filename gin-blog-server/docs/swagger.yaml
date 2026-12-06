@@ -1817,7 +1817,7 @@ definitions:
           $ref: '#/definitions/model.CommentVO'
         type: array
       reply_user:
-        $ref: '#/definitions/model.UserAuth'
+        $ref: '#/definitions/model.PublicUser'
       reply_user_id:
         description: 被回复者
         type: integer
@@ -1831,8 +1831,8 @@ definitions:
         type: string
       user:
         allOf:
-        - $ref: '#/definitions/model.UserAuth'
-        description: Belongs To
+        - $ref: '#/definitions/model.PublicUser'
+        description: 同名 json 字段盖掉内嵌 Comment 里完整的 UserAuth, 见 PublicUser
       user_id:
         description: 评论者
         type: integer
@@ -2085,6 +2085,22 @@ definitions:
       updated_at:
         type: string
     type: object
+  model.PublicUser:
+    properties:
+      id:
+        type: integer
+      info:
+        $ref: '#/definitions/model.PublicUserInfo'
+    type: object
+  model.PublicUserInfo:
+    properties:
+      avatar:
+        type: string
+      nickname:
+        type: string
+      website:
+        type: string
+    type: object
   model.RecommendArticleVO:
     properties:
       created_at:
@@ -2238,8 +2254,8 @@ definitions:
         type: string
       user:
         allOf:
-        - $ref: '#/definitions/model.UserAuth'
-        description: Belongs To
+        - $ref: '#/definitions/model.PublicUser'
+        description: 盖掉内嵌 Talk 里完整的 UserAuth (博主的登录名、最近登录 IP), 见 PublicUser
       user_id:
         type: integer
     type: object
