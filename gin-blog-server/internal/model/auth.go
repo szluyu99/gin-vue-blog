@@ -463,6 +463,12 @@ func CreateNewUser(db *gorm.DB, username, password string) (*UserAuth, *UserInfo
 	if err != nil {
 		return nil, nil, nil, err
 	}
+	return CreateNewUserWithHash(db, username, pass)
+}
+
+// 用已经算好的 bcrypt 哈希建用户: 邮箱验证注册时 Redis 里只存哈希, 不存明文密码
+func CreateNewUserWithHash(db *gorm.DB, username, pass string) (*UserAuth, *UserInfo, *UserAuthRole, error) {
+	var err error
 
 	userinfo := &UserInfo{
 		Email:  username,

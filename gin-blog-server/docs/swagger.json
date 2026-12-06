@@ -832,7 +832,7 @@
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "注册信息(加密后的帐号密码)",
+                        "description": "注册验证 token (邮件链接里带的随机串)",
                         "name": "info",
                         "in": "query",
                         "required": true

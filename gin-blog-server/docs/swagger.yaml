@@ -2887,7 +2887,7 @@ paths:
     get:
       description: 点击邮件中的链接完成注册, 返回 HTML 页面
       parameters:
-      - description: 注册信息(加密后的帐号密码)
+      - description: 注册验证 token (邮件链接里带的随机串)
         in: query
         name: info
         required: true

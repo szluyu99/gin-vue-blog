@@ -112,7 +112,7 @@ func (*UserAuth) ForgotPassword(c *gin.Context) {
 				slog.Error("发送重置密码邮件 panic", "err", r)
 			}
 		}()
-		if err := sendResetEmail(email, utils.GetResetPasswordEmailData(email, resetURL)); err != nil {
+		if err := sendMail(email, utils.GetResetPasswordEmailData(email, resetURL)); err != nil {
 			slog.Error("发送重置密码邮件失败", "username", email, "err", err)
 			// 这封信发不出去, 对应的 code 也不该留着占位
 			rdb.Del(rctx, g.PASSWORD_RESET+code)
@@ -122,8 +122,8 @@ func (*UserAuth) ForgotPassword(c *gin.Context) {
 	ReturnSuccess(c, nil)
 }
 
-// 发重置密码邮件; 测试里替换成慢速 / 记录调用的实现
-var sendResetEmail = utils.SendEmail
+// 发邮件 (重置密码、注册验证); 测试里替换成慢速 / 记录调用的实现
+var sendMail = utils.SendEmail
 
 // @Summary 重置密码
 // @Description 用邮件里的一次性 code 设置新密码, 成功后该用户已签发的 token 全部失效

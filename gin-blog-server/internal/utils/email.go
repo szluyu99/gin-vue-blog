@@ -3,7 +3,6 @@ package utils
 import (
 	"bytes"
 	"crypto/tls"
-	"encoding/base64"
 	"errors"
 	"fmt"
 	g "gin-blog/internal/global"
@@ -42,43 +41,6 @@ func Format(email string) string {
 func GetCode() string {
 	code := randstr.String(24)
 	return code
-}
-
-// 返回 生成base64编码
-func Encode(s string) string {
-	data := base64.StdEncoding.EncodeToString([]byte(s))
-	return data
-}
-
-// 返回 解码base64
-func Decode(s string) (string, error) {
-	data, err := base64.StdEncoding.DecodeString(s)
-	if err != nil {
-		return "", errors.New("emailVertify failed, decode error!!!")
-	}
-	return string(data), nil
-}
-
-// 返回生成加密后的base64字符串
-func GenEmailVerificationInfo(email string, password string) string {
-	code := GetCode()
-	info := Encode(email + "|" + password + "|" + code) // 加密
-	return info
-}
-
-// 返回解析base64字符串后的 邮箱地址和code
-func ParseEmailVerificationInfo(info string) (string, string, error) {
-	data, err := Decode(info)
-	if err != nil {
-		return "", "", err
-	}
-
-	str := strings.Split(data, "|")
-	if len(str) != 3 { // 被篡改了格式
-		return "", "", errors.New("Wrong Vertifacion Info fomat")
-	}
-
-	return str[0], str[1], nil
 }
 
 // 生成注册验证链接
