@@ -8,6 +8,9 @@ import { useAppStore } from './store/app'
 import { setupErrorReport } from './utils/error-report'
 import { setupMock } from './utils/http'
 import { sanitizePersistedLogin } from './utils/legacy-storage'
+// 重置样式必须最先加载: 它里面有 button,[type=button]{background-color:transparent},
+// 和 .the-button 这类组件类同优先级, 放在后面会把按钮底色清掉 (评论「提交」按钮白字透明底, 浅色下看不见)
+import '@unocss/reset/tailwind.css'
 // custom style
 import './styles/themes.css'
 import './styles/index.css'
@@ -17,7 +20,6 @@ import './styles/common.css'
 import './styles/animate.css'
 // unocss
 import 'uno.css'
-import '@unocss/reset/tailwind.css'
 
 async function bootstrap() {
   // 旧版本存在 localStorage 里的 token / 密码, 升级后清掉

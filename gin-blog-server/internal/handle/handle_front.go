@@ -35,8 +35,8 @@ func highlightKeyword(text, keyword string) string {
 	if escapedKeyword == "" {
 		return escaped
 	}
-	return strings.ReplaceAll(escaped, escapedKeyword,
-		"<span style='color:#f47466'>"+escapedKeyword+"</span>")
+	// 用语义标签 <mark>, 颜色交给前台主题 (原来写死 #f47466, 白底上只有 2.8:1, 深色模式也不跟着变)
+	return strings.ReplaceAll(escaped, escapedKeyword, "<mark>"+escapedKeyword+"</mark>")
 }
 
 type FAddMessageReq struct {

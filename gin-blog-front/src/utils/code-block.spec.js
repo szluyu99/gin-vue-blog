@@ -38,7 +38,7 @@ describe('代码块复制按钮', () => {
 
     const btn = root.querySelector('[data-copy-btn]')
     expect(btn.style.position).toBe('absolute')
-    expect(btn.style.opacity).toBe('0.45')
+    expect(btn.style.opacity).toBe('0.6')
     expect(btn.className).toBe('')
     // 按钮要定位在代码块内, pre 得是定位父级
     expect(root.querySelector('pre').style.position).toBe('relative')
@@ -53,7 +53,7 @@ describe('代码块复制按钮', () => {
     pre.dispatchEvent(new MouseEvent('mouseenter'))
     expect(btn.style.opacity).toBe('1')
     pre.dispatchEvent(new MouseEvent('mouseleave'))
-    expect(btn.style.opacity).toBe('0.45')
+    expect(btn.style.opacity).toBe('0.6')
   })
 
   // 正文重新渲染时会重复调用

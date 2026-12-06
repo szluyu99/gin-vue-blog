@@ -263,7 +263,7 @@ const isLike = computed(() => id => userStore.commentLikeSet.includes(id))
         class="my-1 flex scroll-mt-24 rounded-lg p-1 transition-300"
         :class="highlightId === comment.id ? 'bg-primary/8 ring-2 ring-primary/40' : ''"
       >
-        <img :src="convertImgUrl(comment.user?.info?.avatar)" class="h-[40px] w-[40px] duration-600 hover:rotate-360" loading="lazy">
+        <img :src="convertImgUrl(comment.user?.info?.avatar)" :alt="`${comment.user?.info?.nickname ?? '用户'}的头像`" class="h-[40px] w-[40px] duration-600 hover:rotate-360" loading="lazy">
         <div class="ml-3 flex flex-1 flex-col">
           <!-- 评论人名称: 根据是否有 website 显示不同效果 -->
           <div>
@@ -305,7 +305,7 @@ const isLike = computed(() => id => userStore.commentLikeSet.includes(id))
             class="mt-2 flex scroll-mt-24 rounded-lg p-1 transition-300"
             :class="highlightId === reply.id ? 'bg-primary/8 ring-2 ring-primary/40' : ''"
           >
-            <img :src="convertImgUrl(reply.user?.info?.avatar)" class="h-[40px] w-[40px] duration-600 hover:rotate-360" loading="lazy">
+            <img :src="convertImgUrl(reply.user?.info?.avatar)" :alt="`${reply.user?.info?.nickname ?? '用户'}的头像`" class="h-[40px] w-[40px] duration-600 hover:rotate-360" loading="lazy">
             <div class="ml-2 flex flex-1 flex-col">
               <!-- 回复人名称 -->
               <div>

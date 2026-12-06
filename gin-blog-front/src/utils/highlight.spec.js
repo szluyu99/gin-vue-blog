@@ -5,8 +5,8 @@ import { escapeHtml, highlightText } from './highlight'
 describe('搜索结果高亮', () => {
   it('把关键字包进 mark, 不区分大小写', () => {
     expect(highlightText('Hello Go, go lang', 'go')).toBe(
-      'Hello <mark class="bg-yellow-200 px-0.5 text-inherit">Go</mark>, '
-      + '<mark class="bg-yellow-200 px-0.5 text-inherit">go</mark> lang',
+      'Hello <mark>Go</mark>, '
+      + '<mark>go</mark> lang',
     )
   })
 
@@ -25,6 +25,6 @@ describe('搜索结果高亮', () => {
   })
 
   it('正则元字符按普通字符匹配', () => {
-    expect(highlightText('a.b (c)', '.')).toContain('<mark class="bg-yellow-200 px-0.5 text-inherit">.</mark>')
+    expect(highlightText('a.b (c)', '.')).toContain('<mark>.</mark>')
   })
 })

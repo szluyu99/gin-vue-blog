@@ -386,12 +386,12 @@ func TestFrontSearchArticle(t *testing.T) {
 	// 命中标题
 	decodeData(t, env.do(t, http.MethodGet, "/front/article/search?keyword=并发", nil).Data, &result)
 	assert.Len(t, result, 1)
-	assert.Contains(t, result[0].Title, "<span style='color:#f47466'>并发</span>")
+	assert.Contains(t, result[0].Title, "<mark>并发</mark>")
 
 	// 命中内容(含中文截取), 私密文章不参与搜索
 	decodeData(t, env.do(t, http.MethodGet, "/front/article/search?keyword=索引", nil).Data, &result)
 	assert.Len(t, result, 1)
-	assert.Contains(t, result[0].Content, "<span style='color:#f47466'>索引</span>")
+	assert.Contains(t, result[0].Content, "<mark>索引</mark>")
 
 	// 没有命中
 	decodeData(t, env.do(t, http.MethodGet, "/front/article/search?keyword=不存在的词", nil).Data, &result)
@@ -448,7 +448,7 @@ func TestFrontSearchArticleEscapesHTML(t *testing.T) {
 	assert.Len(t, result, 1)
 	assert.NotContains(t, result[0].Title, "<b>")
 	assert.Contains(t, result[0].Title, "&lt;b&gt;")
-	assert.Contains(t, result[0].Title, "<span style='color:#f47466'>注入测试</span>", "高亮标签本身要保留")
+	assert.Contains(t, result[0].Title, "<mark>注入测试</mark>", "高亮标签本身要保留")
 	assert.NotContains(t, result[0].Content, "<script>")
 
 	// 关键字自身带标签时, 不能被当成 HTML 输出

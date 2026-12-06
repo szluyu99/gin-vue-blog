@@ -23,6 +23,7 @@ export function highlightText(text, keyword) {
   const pattern = escapeHtml(kw).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   return safe.replace(
     new RegExp(pattern, 'gi'),
-    match => `<mark class="bg-yellow-200 px-0.5 text-inherit">${match}</mark>`,
+    // 样式统一在 themes.css 的 mark 上, 跟随主题和明暗
+    match => `<mark>${match}</mark>`,
   )
 }

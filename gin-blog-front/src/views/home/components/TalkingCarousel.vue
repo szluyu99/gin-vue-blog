@@ -39,11 +39,12 @@ onUnmounted(() => clearInterval(timer))
 <template>
   <div class="card-view card-enter">
     <div class="flex text-center">
-      <button class="i-mdi-chat-outline text-xl" />
+      <!-- 只是装饰图标, 原来是个什么都不做的空 button, 读屏会念「按钮」 -->
+      <span class="i-mdi-chat-outline text-xl" aria-hidden="true" />
       <div class="flex-1">
         {{ sentence }}
       </div>
-      <RouterLink to="/talks" class="animate-arrow i-mdi-chevron-double-right text-2xl" />
+      <RouterLink to="/talks" class="animate-arrow i-mdi-chevron-double-right text-2xl" aria-label="查看全部说说" title="查看全部说说" />
     </div>
   </div>
 </template>

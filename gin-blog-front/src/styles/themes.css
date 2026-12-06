@@ -264,6 +264,16 @@
 
 /* ---------- 通用组件: 卡片 / 按钮 / 标题 ---------- */
 
+/* 搜索关键字高亮: 后端和搜索弹窗都输出 <mark>。只铺强调色的淡底, 文字沿用正文色,
+   命中的字用正文色, 浅色 / 深色下都是正文对比度 (原来是写死的 #f47466 文字, 白底只有 2.8:1) */
+mark {
+  padding: 0 2px;
+  border-radius: 3px;
+  background: rgb(var(--c-accent) / 0.22);
+  /* 用正文色而不是 inherit: 摘要是浅灰的 muted 字, 叠上底色后会掉到 3.6:1 */
+  color: var(--c-text);
+}
+
 /* 卡片: 圆角、描边、阴影、毛玻璃都跟着风格走 */
 .theme-card {
   background: var(--c-surface);
