@@ -170,7 +170,10 @@ func GetCommentList(db *gorm.DB, page, size, typ int, isReview *bool, nickname s
 	return data, total, result.Error
 }
 
-// 获取博客评论列表: 顶级评论分页, 每条评论带上它的回复
+// 评论列表里每条评论预带的回复条数, 其余的由前台点「查看更多」分页加载
+const CommentReplyPreview = 3
+
+// 获取博客评论列表: 顶级评论分页, 每条评论带上最新的 CommentReplyPreview 条回复和回复总数
 // 只返回审核通过的, 未审核的不能出现在前台(GetArticleCommentCount 也是按 is_review 统计的)
 func GetCommentVOList(db *gorm.DB, page, size, topic, typ int) (data []CommentVO, total int64, err error) {
 	// 过滤条件写成 scope, Count 和 Find 各用一次全新的查询,
@@ -211,16 +214,42 @@ func GetCommentVOList(db *gorm.DB, page, size, topic, typ int) (data []CommentVO
 		ids = append(ids, v.ID)
 	}
 
+	// 先只查回复的 id 和所属评论: 算出每条评论的回复总数, 并挑出最新的几条预览。
+	// 以前把这些评论下的全部回复连同 4 层用户信息一起查回来, 再在接口里截到 3 条,
+	// 一条热门评论有几百条回复时, 每次打开评论区都要把它们全部加载一遍。
+	// 不用窗口函数 (ROW_NUMBER), 兼容还在用 MySQL 5.7 的部署。
+	var refs []struct {
+		ID       int
+		ParentId int
+	}
+	if err := db.Model(&Comment{}).
+		Select("id, parent_id").
+		Where("parent_id IN ? AND is_review = ?", ids, true).
+		Order("id DESC").
+		Find(&refs).Error; err != nil {
+		return nil, 0, err
+	}
+	replyCount := make(map[int]int, len(ids))
+	previewIDs := make([]int, 0, len(ids)*CommentReplyPreview)
+	for _, r := range refs {
+		replyCount[r.ParentId]++
+		if replyCount[r.ParentId] <= CommentReplyPreview {
+			previewIDs = append(previewIDs, r.ID)
+		}
+	}
+
 	// 回复要带上 ReplyUser: 前台那句 "@某人" 是被回复者的昵称,
 	// 不 Preload 的话只能退化成显示回复者自己(看起来就是永远 @ 自己)
 	var replies []Comment
-	if err := db.Model(&Comment{}).
-		Where("parent_id IN ? AND is_review = ?", ids, true).
-		Preload("User").Preload("User.UserInfo").
-		Preload("ReplyUser").Preload("ReplyUser.UserInfo").
-		Order("id DESC").
-		Find(&replies).Error; err != nil {
-		return nil, 0, err
+	if len(previewIDs) > 0 {
+		if err := db.Model(&Comment{}).
+			Where("id IN ?", previewIDs).
+			Preload("User").Preload("User.UserInfo").
+			Preload("ReplyUser").Preload("ReplyUser.UserInfo").
+			Order("id DESC").
+			Find(&replies).Error; err != nil {
+			return nil, 0, err
+		}
 	}
 
 	grouped := make(map[int][]CommentVO, len(ids))
@@ -235,7 +264,7 @@ func GetCommentVOList(db *gorm.DB, page, size, topic, typ int) (data []CommentVO
 		}
 		data = append(data, CommentVO{
 			Comment:    v,
-			ReplyCount: len(replyList),
+			ReplyCount: replyCount[v.ID],
 			ReplyList:  replyList,
 		})
 	}

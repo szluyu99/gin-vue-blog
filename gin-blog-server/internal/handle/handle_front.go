@@ -471,9 +471,6 @@ func (*Front) GetCommentList(c *gin.Context) {
 	// 回复的 like_count 恒为 0, 展开更多之后又会变成真实值
 	ids := make([]int, 0, len(data))
 	for i := range data {
-		if len(data[i].ReplyList) > 3 {
-			data[i].ReplyList = data[i].ReplyList[:3] // 只显示 3 条回复
-		}
 		ids = append(ids, data[i].ID)
 		for _, reply := range data[i].ReplyList {
 			ids = append(ids, reply.ID)
