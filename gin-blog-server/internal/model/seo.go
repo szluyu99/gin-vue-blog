@@ -27,6 +27,19 @@ func GetPublicArticlesForRSS(db *gorm.DB, limit int) ([]SitemapArticle, error) {
 	return getPublicArticles(db, limit, "id, title, `desc`, content, category_id, updated_at, created_at")
 }
 
+// GetPublicArticleByID 取一篇公开文章的正文, 供爬虫 HTML 快照使用
+func GetPublicArticleByID(db *gorm.DB, id int) (*SitemapArticle, error) {
+	article := &SitemapArticle{}
+	err := db.Model(&Article{}).
+		Select("id, title, `desc`, content, category_id, updated_at, created_at").
+		Where("id = ? AND is_delete = 0 AND status = ?", id, STATUS_PUBLIC).
+		Take(article).Error
+	if err != nil {
+		return nil, err
+	}
+	return article, nil
+}
+
 func getPublicArticles(db *gorm.DB, limit int, columns string) ([]SitemapArticle, error) {
 	list := make([]SitemapArticle, 0, 32)
 	query := db.Model(&Article{}).

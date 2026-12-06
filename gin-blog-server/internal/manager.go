@@ -54,6 +54,8 @@ func RegisterHandlers(r *gin.Engine) {
 	r.GET("/sitemap.xml", seoAPI.Sitemap)
 	r.GET("/rss.xml", seoAPI.RSS)
 	r.GET("/robots.txt", seoAPI.Robots)
+	// 文章 HTML 快照: nginx 按 UA 只把搜索引擎爬虫转发到这里, 普通用户仍拿 SPA
+	r.GET("/prerender/article/:id", seoAPI.ArticlePrerender)
 
 	registerBaseHandler(r)
 	registerAdminHandler(r)

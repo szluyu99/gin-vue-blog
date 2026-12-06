@@ -1,6 +1,7 @@
 package handle
 
 import (
+	"errors"
 	g "gin-blog/internal/global"
 	"gin-blog/internal/model"
 	"html"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
 /*
@@ -226,6 +228,106 @@ func (*SEO) Robots(c *gin.Context) {
 		"Sitemap: " + base + "/sitemap.xml\n"
 	c.Header("Cache-Control", "public, max-age=3600")
 	c.Data(http.StatusOK, "text/plain; charset=utf-8", []byte(body))
+}
+
+// @Summary 文章 HTML 快照(爬虫)
+// @Description SPA 首页对爬虫只有空壳, Nginx 按 UA 把搜索引擎爬虫转发到这里; 只输出公开文章, 正文经过 HTML 转义
+// @Tags SEO
+// @Produce html
+// @Param id path int true "文章 ID"
+// @Success 200 {string} string "文章 HTML 页面"
+// @Failure 404 {string} string "文章不存在"
+// @Router /prerender/article/{id} [get]
+func (*SEO) ArticlePrerender(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil || id <= 0 {
+		c.String(http.StatusNotFound, "文章不存在")
+		return
+	}
+	db := GetDB(c)
+	article, err := model.GetPublicArticleByID(db, id)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			c.String(http.StatusNotFound, "文章不存在")
+			return
+		}
+		ReturnError(c, g.ErrDbOp, err)
+		return
+	}
+
+	base := siteBaseURL(c)
+	url := base + "/article/" + strconv.Itoa(article.ID)
+	siteName := model.GetConfig(db, "website_name")
+	if siteName == "" {
+		siteName = "Blog"
+	}
+	desc := articlePrerenderDesc(article)
+
+	var b strings.Builder
+	b.WriteString("<!DOCTYPE html>\n<html lang=\"zh-CN\">\n<head>\n")
+	b.WriteString("<meta charset=\"utf-8\">\n")
+	b.WriteString("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n")
+	b.WriteString("<title>")
+	b.WriteString(html.EscapeString(article.Title + " - " + siteName))
+	b.WriteString("</title>\n")
+	b.WriteString("<meta name=\"description\" content=\"")
+	b.WriteString(html.EscapeString(desc))
+	b.WriteString("\">\n")
+	b.WriteString("<meta name=\"robots\" content=\"index,follow\">\n")
+	b.WriteString("<link rel=\"canonical\" href=\"")
+	b.WriteString(html.EscapeString(url))
+	b.WriteString("\">\n")
+	b.WriteString("<meta property=\"og:type\" content=\"article\">\n")
+	b.WriteString("<meta property=\"og:title\" content=\"")
+	b.WriteString(html.EscapeString(article.Title))
+	b.WriteString("\">\n")
+	b.WriteString("<meta property=\"og:description\" content=\"")
+	b.WriteString(html.EscapeString(desc))
+	b.WriteString("\">\n")
+	b.WriteString("<meta property=\"og:url\" content=\"")
+	b.WriteString(html.EscapeString(url))
+	b.WriteString("\">\n")
+	b.WriteString("</head>\n<body>\n")
+	b.WriteString("<header><a href=\"")
+	b.WriteString(html.EscapeString(base))
+	b.WriteString("\">")
+	b.WriteString(html.EscapeString(siteName))
+	b.WriteString("</a></header>\n<main>\n<article>\n<h1>")
+	b.WriteString(html.EscapeString(article.Title))
+	b.WriteString("</h1>\n<p><time datetime=\"")
+	b.WriteString(article.CreatedAt.Format(time.RFC3339))
+	b.WriteString("\">")
+	b.WriteString(article.CreatedAt.Format("2006-01-02"))
+	b.WriteString("</time></p>\n")
+	if desc != "" {
+		b.WriteString("<p>")
+		b.WriteString(html.EscapeString(desc))
+		b.WriteString("</p>\n")
+	}
+	b.WriteString("<pre style=\"white-space:pre-wrap;word-break:break-word\">")
+	b.WriteString(html.EscapeString(article.Content))
+	b.WriteString("</pre>\n</article>\n<p><a href=\"")
+	b.WriteString(html.EscapeString(url))
+	b.WriteString("\">在浏览器中阅读全文</a></p>\n</main>\n</body>\n</html>\n")
+
+	// 抓取频率不高, 缓存 10 分钟; 文章更新后最多 10 分钟爬虫就能看到新版本
+	c.Header("Cache-Control", "public, max-age=600")
+	c.Data(http.StatusOK, "text/html; charset=utf-8", []byte(b.String()))
+}
+
+// articlePrerenderDesc 摘要优先用文章自带的 desc, 没填就从正文里截一段;
+// 换行和多余空白压成单个空格, 避免 meta description 里出现大段空行。
+func articlePrerenderDesc(article *model.SitemapArticle) string {
+	desc := strings.TrimSpace(article.Desc)
+	if desc == "" {
+		desc = article.Content
+	}
+	desc = strings.Join(strings.Fields(desc), " ")
+	runes := []rune(desc)
+	if len(runes) > 160 {
+		return string(runes[:160]) + "…"
+	}
+	return desc
 }
 
 func writeXMLTag(b *strings.Builder, tag, value string) {
