@@ -281,9 +281,63 @@ func GetRoleList(db *gorm.DB, num, size int, keyword string) (list []RoleVO, tot
 	}
 	db.Count(&total)
 	result := db.Select("id", "name", "label", "created_at", "is_disable").
+		Order("id").
 		Scopes(Paginate(num, size)).
 		Find(&list)
-	return list, total, result.Error
+	if result.Error != nil {
+		return nil, 0, result.Error
+	}
+	if err := fillRoleRelations(db.Session(&gorm.Session{NewDB: true}), list); err != nil {
+		return nil, 0, err
+	}
+	return list, total, nil
+}
+
+/*
+一次查出这一页角色关联的资源和菜单 id。
+
+以前在 handler 里每个角色各查两次, 而且错误直接丢掉: 查失败时角色带着空权限返回,
+后台编辑弹窗用它回填, 一保存 (UpdateRole 是整体替换) 就把权限清空了。
+没有关联的返回 [] 而不是 null, 前端回填不用再兜底。
+*/
+func fillRoleRelations(db *gorm.DB, list []RoleVO) error {
+	if len(list) == 0 {
+		return nil
+	}
+	ids := make([]int, len(list))
+	for i := range list {
+		ids[i] = list[i].ID
+	}
+
+	var resources []RoleResource
+	if err := db.Where("role_id IN ?", ids).Order("resource_id").Find(&resources).Error; err != nil {
+		return err
+	}
+	var menus []RoleMenu
+	if err := db.Where("role_id IN ?", ids).Order("menu_id").Find(&menus).Error; err != nil {
+		return err
+	}
+
+	resMap := make(map[int][]int, len(list))
+	for _, r := range resources {
+		resMap[r.RoleId] = append(resMap[r.RoleId], r.ResourceId)
+	}
+	menuMap := make(map[int][]int, len(list))
+	for _, m := range menus {
+		menuMap[m.RoleId] = append(menuMap[m.RoleId], m.MenuId)
+	}
+
+	for i := range list {
+		list[i].ResourceIds = resMap[list[i].ID]
+		if list[i].ResourceIds == nil {
+			list[i].ResourceIds = []int{}
+		}
+		list[i].MenuIds = menuMap[list[i].ID]
+		if list[i].MenuIds == nil {
+			list[i].MenuIds = []int{}
+		}
+	}
+	return nil
 }
 
 func GetRoleIdsByUserId(db *gorm.DB, userAuthId int) (ids []int, err error) {

@@ -1,12 +1,10 @@
 package handle
 
 import (
-	"errors"
 	g "gin-blog/internal/global"
 	"gin-blog/internal/model"
 
 	"github.com/gin-gonic/gin"
-	"gorm.io/gorm"
 )
 
 type Role struct{}
@@ -57,18 +55,14 @@ func (*Role) GetTreeList(c *gin.Context) {
 
 	db := GetDB(c)
 
-	result := make([]model.RoleVO, 0)
-
 	list, total, err := model.GetRoleList(db, query.Page, query.Size, query.Keyword)
-	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+	if err != nil {
 		ReturnError(c, g.ErrDbOp, err)
 		return
 	}
-
-	for _, role := range list {
-		role.ResourceIds, _ = model.GetResourceIdsByRoleId(db, role.ID)
-		role.MenuIds, _ = model.GetMenuIdsByRoleId(db, role.ID)
-		result = append(result, role)
+	result := list
+	if result == nil {
+		result = make([]model.RoleVO, 0)
 	}
 
 	ReturnSuccess(c, PageResult[model.RoleVO]{
