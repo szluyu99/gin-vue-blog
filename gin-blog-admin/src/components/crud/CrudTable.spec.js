@@ -74,4 +74,22 @@ describe('crudTable', () => {
     expect(wrapper.vm.tableData).toHaveLength(2)
     expect(wrapper.vm.pagination.itemCount).toBe(2)
   })
+
+  it('快速切换条件时, 慢回来的旧请求不会覆盖表格', async () => {
+    let resolveOld
+    const getData = vi.fn()
+      .mockImplementationOnce(() => new Promise((r) => { resolveOld = r }))
+      .mockResolvedValueOnce({ code: 0, data: { page_data: [{ id: 2, title: '新' }], total: 1 } })
+    const wrapper = mountTable(getData)
+
+    const old = wrapper.vm.handleQuery()
+    await wrapper.vm.handleQuery()
+    expect(wrapper.vm.tableData.map(r => r.id)).toEqual([2])
+
+    resolveOld({ code: 0, data: { page_data: [{ id: 1, title: '旧' }], total: 30 } })
+    await old
+    expect(wrapper.vm.tableData.map(r => r.id)).toEqual([2])
+    expect(wrapper.vm.pagination.itemCount).toBe(1)
+    expect(wrapper.vm.loading).toBe(false)
+  })
 })
