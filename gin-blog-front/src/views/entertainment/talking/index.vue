@@ -5,7 +5,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import api from '@/api'
 import BannerPage from '@/components/BannerPage.vue'
 import UPagination from '@/components/ui/UPagination.vue'
-import { convertImgUrl } from '@/utils'
+import { avatarUrl } from '@/utils'
 import { latestOnly } from '@/utils/latest'
 
 const PAGE_SIZE = 10
@@ -63,8 +63,8 @@ onMounted(getTalks)
       >
         <div class="flex items-center gap-2">
           <img
-            :src="convertImgUrl(talk.avatar)" :alt="talk.nickname"
-            class="h-9 w-9 shrink-0 rounded-full bg-surface object-cover"
+            :src="avatarUrl(talk.avatar)" :alt="talk.nickname"
+            class="h-9 w-9 shrink-0 rounded-full bg-surface object-cover" loading="lazy"
           >
           <div class="min-w-0 flex-1">
             <p class="flex items-center gap-2 text-sm">

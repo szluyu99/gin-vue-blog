@@ -7,7 +7,7 @@ import api from '@/api'
 import BannerPage from '@/components/BannerPage.vue'
 import UPagination from '@/components/ui/UPagination.vue'
 import { useAppStore, useNotificationStore, useUserStore } from '@/store'
-import { convertImgUrl, notificationTarget } from '@/utils'
+import { avatarUrl, notificationTarget } from '@/utils'
 import { latestOnly } from '@/utils/latest'
 import { decodeHtml } from '@/utils/sanitize'
 
@@ -139,8 +139,8 @@ watch(() => userStore.userId, (id) => {
           @click="open(item)"
         >
           <img
-            :src="convertImgUrl(item.from_avatar)" :alt="item.from_nickname"
-            class="h-10 w-10 shrink-0 rounded-full bg-surface object-cover"
+            :src="avatarUrl(item.from_avatar)" :alt="item.from_nickname"
+            class="h-10 w-10 shrink-0 rounded-full bg-surface object-cover" loading="lazy"
           >
           <div class="min-w-0 flex-1">
             <p class="text-sm">

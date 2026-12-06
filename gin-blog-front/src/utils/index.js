@@ -38,6 +38,21 @@ export function imageUrl(imgUrl, width = 640) {
 }
 
 /**
+ * 头像的展示地址: 本地上传的头像走缩略图
+ *
+ * 头像只显示 28~105px, 用户上传的原图却可能有几 MB。GIF 保留原图,
+ * 缩略图会把动图压成第一帧。
+ * @param {string} imgUrl
+ * @param {number} width 160 够 40px 头像的 3 倍屏; 80px 以上的大头像传 320
+ */
+export function avatarUrl(imgUrl, width = 160) {
+  if (/\.gif(?:[?#]|$)/i.test(imgUrl ?? '')) {
+    return convertImgUrl(imgUrl)
+  }
+  return imageUrl(imgUrl, width)
+}
+
+/**
  * 整屏宽封面 (首页 / 页面横幅 / 文章头图) 的背景地址
  *
  * 手机上用 1280 宽的缩略图 (3 倍屏横向也够), 不用去下几 MB 的原图;

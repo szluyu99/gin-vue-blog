@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { convertImgUrl, coverUrl, imageUrl, notificationTarget, stripMarkdown } from '@/utils'
+import { avatarUrl, convertImgUrl, coverUrl, imageUrl, notificationTarget, stripMarkdown } from '@/utils'
 import { hasMath } from '@/utils/mathjax'
 
 describe('convertImgUrl', () => {
@@ -19,6 +19,23 @@ describe('convertImgUrl', () => {
     // 拼上 localhost 后从别的机器访问页面时图片会裂
     expect(convertImgUrl('public/uploaded/a.png')).toBe('/public/uploaded/a.png')
     expect(convertImgUrl('/public/uploaded/a.png')).toBe('/public/uploaded/a.png')
+  })
+})
+
+describe('avatarUrl', () => {
+  it('本地上传的头像走 160 宽缩略图, 大头像可指定宽度', () => {
+    expect(avatarUrl('/public/uploaded/me.jpg')).toBe('/api/thumb?name=me.jpg&w=160')
+    expect(avatarUrl('public/uploaded/me.png', 320)).toBe('/api/thumb?name=me.png&w=320')
+  })
+
+  it('gIF 保留原图, 缩略图会把动图压成第一帧', () => {
+    expect(avatarUrl('/public/uploaded/cat.GIF')).toBe('/public/uploaded/cat.GIF')
+  })
+
+  it('外链和空值与 convertImgUrl 一致', () => {
+    expect(avatarUrl('https://q1.qlogo.cn/a.jpg')).toBe('https://q1.qlogo.cn/a.jpg')
+    expect(avatarUrl('')).toBe(convertImgUrl(''))
+    expect(avatarUrl(undefined)).toBe(convertImgUrl(undefined))
   })
 })
 

@@ -5,7 +5,7 @@ import vueDanmaku from 'vue3-danmaku'
 
 import api from '@/api'
 import { useAppStore, useUserStore } from '@/store'
-import { convertImgUrl } from '@/utils'
+import { avatarUrl } from '@/utils'
 import { decodeHtml } from '@/utils/sanitize'
 
 const userStore = useUserStore()
@@ -132,7 +132,7 @@ const coverStyle = computed(() => {
       >
         <template #dm="{ danmu }">
           <div class="flex items-center rounded-3xl bg-#00000060 px-2 py-1 text-white lg:px-4 lg:py-2">
-            <img class="h-[28px] rounded-full" :src="convertImgUrl(danmu.avatar)" alt="avatar" loading="lazy">
+            <img class="h-[28px] rounded-full" :src="avatarUrl(danmu.avatar)" alt="avatar" loading="lazy">
             <span class="ml-2 text-sm"> {{ `${danmu.nickname} : ${decodeHtml(danmu.content)}` }}</span>
           </div>
         </template>
