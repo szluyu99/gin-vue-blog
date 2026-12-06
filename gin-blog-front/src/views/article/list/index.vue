@@ -100,13 +100,13 @@ onMounted(() => {
       <div v-for="(article, idx) of articleList" :key="article.id" class="col-span-12 lg:col-span-4 md:col-span-6">
         <!-- 卡片: card-enter 见 styles/animate.css, --i 用来错峰入场 -->
         <div
-          class="card-enter rounded-xl bg-surface pb-2 shadow-md transition-300 hover:shadow-2xl"
+          class="theme-card theme-card-hover card-enter group overflow-hidden pb-2"
           :style="{ '--i': staggered ? idx : 0 }"
         >
           <!-- 图片 -->
-          <div class="overflow-hidden">
+          <div class="overflow-hidden bg-surface-soft">
             <RouterLink :to="`/article/${article.id}`">
-              <img :src="imageUrl(article.img, 640)" :alt="article.title" loading="lazy" class="h-[220px] w-full rounded-t-xl transition-600 hover:scale-110">
+              <img :src="imageUrl(article.img, 640)" :alt="article.title" loading="lazy" class="h-[220px] w-full object-cover transition-700 group-hover:scale-105">
             </RouterLink>
           </div>
           <!-- 内容 -->
@@ -114,7 +114,7 @@ onMounted(() => {
             <div class="space-y-1.5">
               <!-- 标题 -->
               <RouterLink :to="`/article/${article.id}`">
-                <p class="inline-block px-3 pt-2 hover:color-violet">
+                <p class="font-heading inline-block px-3 pt-2 font-bold transition-colors hover:text-primary">
                   {{ article.title }}
                 </p>
               </RouterLink>
@@ -130,7 +130,7 @@ onMounted(() => {
                 </span>
                 <!-- 分类 -->
                 <RouterLink :to="`/categories/${article.category_id}?name=${article.category?.name}`">
-                  <div class="flex items-center text-main transition-300 hover:color-violet">
+                  <div class="flex items-center text-main transition-300 hover:text-primary">
                     <span class="i-ic:outline-bookmark mr-1" />
                     <span> {{ article.category?.name }} </span>
                   </div>
@@ -142,7 +142,7 @@ onMounted(() => {
             <!-- 标签 -->
             <div class="px-3 space-x-1.5">
               <RouterLink v-for="tag of article.tags" :key="tag.id" :to="`/tags/${tag.id}?name=${tag.name}`">
-                <span class="inline-block cursor-pointer rounded-xl from-green-400 to-blue-500 bg-gradient-to-r px-2 py-1 text-xs text-white transition-500 hover:scale-110 hover:from-pink-500 hover:to-yellow-500">
+                <span class="inline-block cursor-pointer rounded-full bg-primary/12 px-2.5 py-0.5 text-xs text-primary transition-all hover:bg-primary hover:text-on-primary">
                   {{ tag.name }}
                 </span>
               </RouterLink>

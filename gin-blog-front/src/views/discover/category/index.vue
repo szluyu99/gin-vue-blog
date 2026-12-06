@@ -35,7 +35,7 @@ onMounted(async () => {
       <li v-for="c of categoryList" :key="c.id">
         <RouterLink
           :to="`categories/${c.id}?name=${c.name}`"
-          class="group flex items-center justify-between gap-3 rounded-xl bg-surface-soft px-4 py-3 shadow-sm transition-300 hover:shadow-md hover:-translate-y-0.5"
+          class="group theme-card theme-card-hover flex items-center justify-between gap-3 px-4 py-3"
         >
           <span class="flex items-center gap-2 truncate">
             <span class="h-3 w-3 shrink-0 rounded-full bg-primary transition-300 group-hover:bg-accent" />

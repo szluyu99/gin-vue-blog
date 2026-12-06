@@ -103,7 +103,7 @@ watch(() => userStore.userId, (id) => {
         <p class="color-muted">
           登录后才能查看站内通知
         </p>
-        <button class="rounded-md bg-primary px-4 py-1.5 text-white" @click="appStore.setLoginFlag(true)">
+        <button class="btn-primary" @click="appStore.setLoginFlag(true)">
           去登录
         </button>
       </div>
@@ -124,7 +124,7 @@ watch(() => userStore.userId, (id) => {
       <div v-if="list.length" class="space-y-2">
         <div
           v-for="item of list" :key="item.id"
-          class="flex cursor-pointer items-start gap-3 rounded-xl bg-surface-soft p-3 transition-300 hover:shadow-md hover:-translate-y-0.5"
+          class="theme-card theme-card-hover flex cursor-pointer items-start gap-3 p-3"
           :class="item.is_read ? 'op-70' : ''"
           @click="open(item)"
         >

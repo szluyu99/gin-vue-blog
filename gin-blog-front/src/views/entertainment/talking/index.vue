@@ -48,7 +48,7 @@ onMounted(getTalks)
       <RouterLink
         v-for="(talk, idx) of list" :key="talk.id"
         :to="`/talk/${talk.id}`"
-        class="card-enter block rounded-xl bg-surface-soft p-4 transition-300 hover:shadow-md hover:-translate-y-0.5"
+        class="card-enter theme-card theme-card-hover block p-4"
         :style="{ '--i': idx }"
       >
         <div class="flex items-center gap-2">

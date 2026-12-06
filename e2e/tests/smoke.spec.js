@@ -104,6 +104,26 @@ test.describe('移动端', () => {
     expect(csp, csp.join('\n')).toEqual([])
   })
 
+  // 主题: 顶栏调色板打开面板, 选风格后写进 <html data-style>, 刷新后由 /js/theme.js
+  // 在首屏前恢复(不经过 Vue), 所以刷新后第一时间读到的就该是新风格
+  test('主题面板切换风格, 刷新后保持', async ({ page }) => {
+    const csp = watchCsp(page)
+    await page.goto('/')
+
+    await page.getByRole('button', { name: '主题设置' }).first().click()
+    const panel = page.getByRole('dialog', { name: '主题设置' })
+    await expect(panel).toBeVisible()
+    await panel.getByRole('radio', { name: /极光/ }).click()
+    await expect(page.locator('html')).toHaveAttribute('data-style', 'aurora')
+
+    await page.reload()
+    await expect(page.locator('html')).toHaveAttribute('data-style', 'aurora')
+    // 主色变量真的换了: 极光是紫色 124 92 255
+    const primary = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--c-primary').trim())
+    expect(primary).toBe('124 92 255')
+    expect(csp, csp.join('\n')).toEqual([])
+  })
+
   test('文章目录抽屉能打开, 点一节后自动收起', async ({ page }) => {
     const csp = watchCsp(page)
     // 第 1 篇是种子文章, 正文里有多级标题

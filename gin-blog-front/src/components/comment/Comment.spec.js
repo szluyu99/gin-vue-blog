@@ -73,7 +73,7 @@ describe('前台评论列表', () => {
     expect(wrapper.findAllComponents(CommentField)).toHaveLength(1)
 
     // 第二条评论的「回复」按钮
-    await wrapper.findAll('button.color-\\#ef2f11')[1].trigger('click')
+    await wrapper.findAll('button[data-action="reply"]')[1].trigger('click')
 
     const fields = wrapper.findAllComponents(CommentField)
     expect(fields).toHaveLength(2)
@@ -85,7 +85,7 @@ describe('前台评论列表', () => {
 
   it('切换到另一条评论的回复框时, 上一个会关掉', async () => {
     const wrapper = await mountComment([makeComment(1), makeComment(2)])
-    const buttons = wrapper.findAll('button.color-\\#ef2f11')
+    const buttons = wrapper.findAll('button[data-action="reply"]')
 
     await buttons[0].trigger('click')
     expect(wrapper.findAllComponents(CommentField)[1].props('parentId')).toBe(1)
@@ -105,7 +105,7 @@ describe('前台评论列表', () => {
     expect(wrapper.findAllComponents(Paging)).toHaveLength(0)
 
     // 展开第二条评论的回复
-    await wrapper.findAll('button.color-\\#00a1d6')[1].trigger('click')
+    await wrapper.findAll('button[data-action="check-replies"]')[1].trigger('click')
     await wrapper.vm.$nextTick()
 
     expect(api.getCommentReplies).toHaveBeenCalledWith(2, { page_num: 1, page_size: 5 })
@@ -113,14 +113,14 @@ describe('前台评论列表', () => {
     expect(pagings).toHaveLength(1)
     expect(pagings[0].props('pageTotal')).toBe(2)
     // 第二条的「点击查看」被隐藏, 第一条不受影响
-    const checks = wrapper.findAll('button.color-\\#00a1d6')
+    const checks = wrapper.findAll('button[data-action="check-replies"]')
     expect(checks[0].isVisible()).toBe(true)
     expect(checks[1].isVisible()).toBe(false)
   })
 
   it('回复分页翻页带上对应评论的 id 与页码', async () => {
     const wrapper = await mountComment([makeComment(1, 8)])
-    await wrapper.find('button.color-\\#00a1d6').trigger('click')
+    await wrapper.find('button[data-action="check-replies"]').trigger('click')
     await wrapper.vm.$nextTick()
 
     api.getCommentReplies.mockClear()
@@ -135,13 +135,13 @@ describe('前台评论列表', () => {
   // 回归: 原来是 pageRefs.value[idx].current, 按下标取错组件就会刷到别人的回复
   it('提交回复后按当前页重新加载这条评论的回复', async () => {
     const wrapper = await mountComment([makeComment(1, 8)])
-    await wrapper.find('button.color-\\#00a1d6').trigger('click')
+    await wrapper.find('button[data-action="check-replies"]').trigger('click')
     await wrapper.vm.$nextTick()
     wrapper.findComponent(Paging).vm.$emit('changeCurrent', 2)
     await vi.advanceTimersByTimeAsync(0)
     await wrapper.vm.$nextTick()
 
-    await wrapper.findAll('button.color-\\#ef2f11')[0].trigger('click')
+    await wrapper.findAll('button[data-action="reply"]')[0].trigger('click')
     api.getCommentReplies.mockClear()
 
     const reply = wrapper.findAllComponents(CommentField)[1]
@@ -214,7 +214,7 @@ describe('前台评论列表', () => {
     ]
     const wrapper = await mountComment([root])
 
-    const badges = wrapper.findAll('span').filter(s => s.classes().includes('bg-#ffa51e'))
+    const badges = wrapper.findAll('span[data-blogger-badge]')
     expect(badges).toHaveLength(2)
   })
 

@@ -58,15 +58,17 @@ function addToFavorites() {
 </script>
 
 <template>
-  <div class="card-view card-enter space-y-4">
+  <div class="card-view card-enter relative overflow-hidden space-y-4">
+    <!-- 顶部一条主题色渐变, 头像压在上面, 卡片不再是一整块白 -->
+    <div class="pointer-events-none absolute inset-x-0 top-0 h-24 from-primary/25 via-accent/10 to-transparent bg-gradient-to-b" aria-hidden="true" />
     <!-- 博主 -->
-    <div class="flex items-center gap-3 lg:flex-col lg:text-center">
+    <div class="relative flex items-center gap-3 lg:flex-col lg:text-center">
       <img
-        class="h-16 w-16 shrink-0 rounded-full bg-surface-soft object-cover duration-600 lg:h-[105px] lg:w-[105px] hover:rotate-360"
+        class="h-16 w-16 shrink-0 border-4 border-[var(--c-surface)] rounded-full bg-surface-soft object-cover shadow-md duration-600 lg:h-[105px] lg:w-[105px] hover:rotate-360"
         :src="convertImgUrl(blogConfig.website_avatar)" alt="博主头像"
       >
       <div class="min-w-0">
-        <p class="truncate text-xl lg:text-2xl">
+        <p class="font-heading truncate text-xl font-bold lg:text-2xl">
           {{ blogConfig.website_author }}
         </p>
         <p class="text-sm color-muted lg:text-base">
@@ -84,7 +86,7 @@ function addToFavorites() {
         <p class="text-sm color-muted">
           {{ item.label }}
         </p>
-        <p class="text-xl">
+        <p class="text-xl font-bold">
           {{ item.value }}
         </p>
       </RouterLink>
@@ -123,18 +125,18 @@ function addToFavorites() {
         :href="`http://wpa.qq.com/msgrd?v=3&uin=${blogConfig.qq}&site=qq&menu=yes`"
         target="_blank" rel="noopener noreferrer" title="QQ"
       >
-        <span class="i-ant-design:qq-circle-filled inline-block transition-300 hover:text-accent" />
+        <span class="i-ant-design:qq-circle-filled inline-block transition-300 hover:text-primary" />
       </a>
       <a :href="blogConfig.github" target="_blank" rel="noopener noreferrer" title="GitHub">
-        <span class="i-mdi:github inline-block transition-300 hover:text-accent" />
+        <span class="i-mdi:github inline-block transition-300 hover:text-primary" />
       </a>
       <a :href="blogConfig.gitee" target="_blank" rel="noopener noreferrer" title="Gitee">
-        <span class="i-simple-icons:gitee inline-block transition-300 hover:text-accent" />
+        <span class="i-simple-icons:gitee inline-block transition-300 hover:text-primary" />
       </a>
     </div>
 
     <button
-      class="h-9 w-full f-c-c rounded bg-primary text-white transition-200 hover:bg-accent"
+      class="h-9 w-full btn-primary"
       @click="addToFavorites"
     >
       <span class="i-mdi:bookmark mr-1 inline-block text-xl" /> 加入书签

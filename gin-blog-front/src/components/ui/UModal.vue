@@ -139,7 +139,7 @@ onBeforeUnmount(() => {
           v-bind="$attrs"
           role="dialog"
           :aria-modal="isOpen ? 'true' : undefined"
-          class="relative inline-block w-full rounded-lg bg-surface shadow-xl transition-all"
+          class="relative inline-block w-full overflow-hidden border border-line rounded-2xl bg-surface shadow-2xl transition-all"
           :class="[
             padded ? 'p-4 lg:py-5 lg:px-7' : 'p-1',
             isOpen
@@ -152,7 +152,7 @@ onBeforeUnmount(() => {
         >
           <button
             v-if="dismissButton"
-            class="absolute right-5 top-5 h-6 w-6 rounded-full bg-surface-soft p-1 text-main hover:bg-line focus:outline-none focus:ring-2 focus:ring-gray-500"
+            class="absolute right-5 top-5 h-6 w-6 rounded-full bg-surface-soft p-1 text-main hover:bg-line focus:outline-none focus:ring-2 focus:ring-primary/60"
             aria-label="关闭"
             @click="close"
           >

@@ -9,6 +9,7 @@ import { setupErrorReport } from './utils/error-report'
 import { setupMock } from './utils/http'
 import { sanitizePersistedLogin } from './utils/legacy-storage'
 // custom style
+import './styles/themes.css'
 import './styles/index.css'
 
 import './styles/common.css'

@@ -1,0 +1,146 @@
+<script setup>
+import { onClickOutside, onKeyStroke } from '@vueuse/core'
+import { nextTick, ref, watch } from 'vue'
+
+import { useAppStore } from '@/store'
+import { THEME_MODES, THEME_STYLES } from '@/utils/theme'
+
+/*
+主题面板: 风格 × 明暗
+
+不是模态框: 选的时候要能看到背后的页面实时变化, 所以不加遮罩、不锁滚动。
+桌面端浮在右下角工具条旁边, 窄屏变成贴底的面板。Esc 或点外面关闭。
+*/
+const appStore = useAppStore()
+const panelRef = ref(null)
+
+function close() {
+  appStore.setThemePanelFlag(false)
+}
+
+onClickOutside(panelRef, (e) => {
+  // 点打开按钮本身时交给按钮切换, 否则这里先关、按钮再开, 看起来像点不动
+  if (e.target?.closest?.('[data-theme-toggle]')) {
+    return
+  }
+  if (appStore.themePanelFlag) {
+    close()
+  }
+})
+
+onKeyStroke('Escape', () => {
+  if (appStore.themePanelFlag) {
+    close()
+  }
+})
+
+// 打开后把焦点放进面板, 键盘用户可以直接用方向键 / Tab 选
+watch(() => appStore.themePanelFlag, async (open) => {
+  if (open) {
+    await nextTick()
+    panelRef.value?.querySelector('[aria-checked="true"]')?.focus()
+  }
+})
+
+function swatch(item) {
+  return item.swatch[appStore.isDark ? 'dark' : 'light']
+}
+</script>
+
+<template>
+  <Transition name="theme-panel">
+    <section
+      v-if="appStore.themePanelFlag"
+      ref="panelRef"
+      role="dialog"
+      aria-label="主题设置"
+      class="theme-card fixed inset-x-3 bottom-3 z-30 max-h-[80vh] overflow-y-auto p-4 sm:inset-x-auto sm:bottom-20 sm:right-14 sm:w-[340px]"
+      style="--card-blur: blur(18px) saturate(150%)"
+    >
+      <header class="mb-3 flex items-center justify-between">
+        <h2 class="flex items-center gap-1.5 text-base font-bold">
+          <span class="i-mdi:palette-outline text-lg text-primary" /> 主题
+        </h2>
+        <button
+          type="button"
+          class="h-7 w-7 f-c-c rounded-full color-muted transition-colors hover:bg-surface-soft hover:text-main"
+          aria-label="关闭主题设置"
+          @click="close"
+        >
+          <span class="i-mdi:close" />
+        </button>
+      </header>
+
+      <!-- 明暗 -->
+      <p class="mb-2 text-xs color-muted tracking-wide">
+        明暗
+      </p>
+      <div role="radiogroup" aria-label="明暗模式" class="grid grid-cols-3 mb-4 gap-1 rounded-full bg-surface-soft p-1">
+        <button
+          v-for="mode of THEME_MODES" :key="mode.key"
+          type="button"
+          role="radio"
+          :aria-checked="appStore.themeMode === mode.key"
+          class="f-c-c gap-1 rounded-full py-1.5 text-sm transition-all"
+          :class="appStore.themeMode === mode.key ? 'bg-surface text-primary font-medium shadow-sm' : 'color-muted hover:text-main'"
+          @click="appStore.setThemeMode(mode.key)"
+        >
+          <span :class="mode.icon" /> {{ mode.name }}
+        </button>
+      </div>
+
+      <!-- 风格 -->
+      <p class="mb-2 text-xs color-muted tracking-wide">
+        风格
+      </p>
+      <div role="radiogroup" aria-label="主题风格" class="grid grid-cols-2 gap-2">
+        <button
+          v-for="item of THEME_STYLES" :key="item.key"
+          type="button"
+          role="radio"
+          :aria-checked="appStore.style === item.key"
+          :data-style-option="item.key"
+          class="group relative overflow-hidden border-2 rounded-xl p-2 text-left transition-all"
+          :class="appStore.style === item.key ? 'border-primary' : 'border-transparent bg-surface-soft hover:border-line'"
+          @click="appStore.setStyle(item.key)"
+        >
+          <!-- 迷你预览: 底色 + 一张卡片 + 主色条 + 强调色点 -->
+          <div
+            class="relative mb-2 h-14 overflow-hidden rounded-lg"
+            :style="{ background: swatch(item)[0] }"
+            aria-hidden="true"
+          >
+            <div
+              class="absolute left-2 top-2 h-10 w-[62%] rounded-md"
+              :style="{ background: appStore.isDark ? 'rgb(255 255 255 / 0.08)' : '#fff', boxShadow: '0 4px 10px -6px rgb(0 0 0 / 0.35)' }"
+            />
+            <div class="absolute left-4 top-4 h-1.5 w-[40%] rounded-full" :style="{ background: swatch(item)[1] }" />
+            <div class="absolute left-4 top-7 h-1 w-[30%] rounded-full opacity-40" :style="{ background: swatch(item)[1] }" />
+            <div class="absolute right-3 top-3 h-4 w-4 rounded-full" :style="{ background: swatch(item)[2] }" />
+            <div class="absolute bottom-2 right-3 h-3 w-8 rounded-full" :style="{ background: swatch(item)[1] }" />
+          </div>
+          <p class="flex items-center justify-between text-sm font-medium">
+            {{ item.name }}
+            <span v-if="appStore.style === item.key" class="i-mdi:check-circle text-primary" />
+          </p>
+          <p class="truncate text-xs color-muted">
+            {{ item.desc }}
+          </p>
+        </button>
+      </div>
+    </section>
+  </Transition>
+</template>
+
+<style scoped>
+.theme-panel-enter-active,
+.theme-panel-leave-active {
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.theme-panel-enter-from,
+.theme-panel-leave-to {
+  opacity: 0;
+  transform: translateY(12px) scale(0.98);
+}
+</style>

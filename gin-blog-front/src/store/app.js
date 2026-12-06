@@ -1,18 +1,51 @@
 import { defineStore } from 'pinia'
 import api from '@/api'
 import { convertImgUrl } from '@/utils'
+import { DEFAULT_STYLE, isThemeStyle, withThemeTransition } from '@/utils/theme'
 
 const THEME_KEY = 'blog-theme'
+const STYLE_KEY = 'blog-style'
 const FONT_SIZE_KEY = 'blog-font-size'
 const FONT_SIZES = ['s', 'm', 'l']
 
-// 没存过偏好时跟随系统, 存过就以用户的选择为准
-function initialTheme() {
-  const saved = localStorage.getItem(THEME_KEY)
-  if (saved === 'dark' || saved === 'light') {
-    return saved
-  }
+function systemTheme() {
   return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+}
+
+// 明暗模式: 存过 light/dark 就以用户的选择为准, 没存过就是「跟随系统」
+function initialThemeMode() {
+  const saved = localStorage.getItem(THEME_KEY)
+  return saved === 'dark' || saved === 'light' ? saved : 'system'
+}
+
+function initialStyle() {
+  const saved = localStorage.getItem(STYLE_KEY)
+  return isThemeStyle(saved) ? saved : DEFAULT_STYLE
+}
+
+function applyTheme(theme) {
+  document.documentElement.classList.toggle('dark', theme === 'dark')
+}
+
+// 跟随系统时监听系统明暗变化; 切到手动模式就停止监听
+let systemQuery = null
+let systemListener = null
+function watchSystemTheme(store) {
+  systemQuery?.removeEventListener?.('change', systemListener)
+  systemQuery = null
+  systemListener = null
+  if (store && window.matchMedia) {
+    systemListener = (e) => {
+      if (store.themeMode === 'system') {
+        withThemeTransition(() => {
+          store.theme = e.matches ? 'dark' : 'light'
+          applyTheme(store.theme)
+        })
+      }
+    }
+    systemQuery = window.matchMedia('(prefers-color-scheme: dark)')
+    systemQuery.addEventListener?.('change', systemListener)
+  }
 }
 
 function initialFontSize() {
@@ -27,7 +60,10 @@ export const useAppStore = defineStore('app', {
     registerFlag: false,
     forgotFlag: false,
     collapsed: false, // 侧边栏折叠（移动端）
-    theme: 'light', // light | dark, 由 initTheme 校正
+    theme: 'light', // light | dark, 实际生效的明暗, 由 initTheme 校正
+    themeMode: 'system', // light | dark | system, 用户的选择
+    style: DEFAULT_STYLE, // 主题风格, 见 utils/theme.js 的 THEME_STYLES
+    themePanelFlag: false, // 主题面板是否打开
     fontSize: 'm', // s | m | l, 只影响文章正文
     // 刚注册完带过去给登录框填的用户名: 只在本次会话有效, 刷新就没了
     prefillUsername: '',
@@ -66,17 +102,55 @@ export const useAppStore = defineStore('app', {
     setSearchFlag(flag) { this.searchFlag = flag },
     setPrefillUsername(username) { this.prefillUsername = username ?? '' },
 
-    // 入口处调用一次, 把 store 和 <html> 的 class 对齐
+    setThemePanelFlag(flag) { this.themePanelFlag = flag },
+
+    // 入口处调用一次, 把 store 和 <html> 的 class / data-style 对齐
     initTheme() {
-      this.setTheme(initialTheme())
+      this.setStyle(initialStyle(), { animate: false })
+      const mode = initialThemeMode()
+      if (mode === 'system') {
+        this.setThemeMode('system', { animate: false })
+      }
+      else {
+        this.setTheme(mode, { animate: false })
+      }
     },
-    setTheme(theme) {
-      this.theme = theme === 'dark' ? 'dark' : 'light'
-      localStorage.setItem(THEME_KEY, this.theme)
-      document.documentElement.classList.toggle('dark', this.theme === 'dark')
+    // 手动指定浅色 / 深色; 非法值回落到浅色
+    setTheme(theme, { animate = true } = {}) {
+      const apply = () => {
+        this.theme = theme === 'dark' ? 'dark' : 'light'
+        this.themeMode = this.theme
+        localStorage.setItem(THEME_KEY, this.theme)
+        watchSystemTheme(null)
+        applyTheme(this.theme)
+      }
+      animate ? withThemeTransition(apply) : apply()
+    },
+    // 三选一: light / dark / system; system 时不存偏好, 每次按系统算
+    setThemeMode(mode, { animate = true } = {}) {
+      if (mode !== 'system') {
+        this.setTheme(mode, { animate })
+        return
+      }
+      const apply = () => {
+        this.themeMode = 'system'
+        localStorage.removeItem(THEME_KEY)
+        this.theme = systemTheme()
+        applyTheme(this.theme)
+        watchSystemTheme(this)
+      }
+      animate ? withThemeTransition(apply) : apply()
     },
     toggleTheme() {
       this.setTheme(this.theme === 'dark' ? 'light' : 'dark')
+    },
+    setStyle(style, { animate = true } = {}) {
+      const apply = () => {
+        this.style = isThemeStyle(style) ? style : DEFAULT_STYLE
+        localStorage.setItem(STYLE_KEY, this.style)
+        document.documentElement.dataset.style = this.style
+      }
+      animate ? withThemeTransition(apply) : apply()
     },
 
     // 阅读字号: 入口处对齐一次, 点击工具条循环切换

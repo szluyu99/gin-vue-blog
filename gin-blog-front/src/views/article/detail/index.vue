@@ -210,18 +210,18 @@ const staleDays = computed(() => {
 const styleVal = computed(() =>
   data.value.img
     ? `background: url('${convertImgUrl(data.value.img)}') center center / cover no-repeat;`
-    : 'background: rgba(0,0,0,0.1) center center / cover no-repeat;',
+    : 'background: linear-gradient(135deg, rgb(var(--c-primary)), rgb(var(--c-accent))) center center / cover no-repeat;',
 )
 </script>
 
 <template>
   <!-- 阅读进度 -->
   <div
-    class="fixed inset-x-0 top-0 z-999 h-0.5 bg-#49b1f5"
+    class="fixed inset-x-0 top-0 z-999 h-[3px] from-primary to-accent bg-gradient-to-r"
     :style="{ width: `${readProgress}%`, transition: 'width .1s linear' }"
   />
   <!-- 头部 -->
-  <div :style="styleVal" class="banner-fade-down absolute inset-x-0 top-0 h-[360px] f-c-c lg:h-[400px]">
+  <div :style="styleVal" class="banner-overlay banner-fade-down absolute inset-x-0 top-0 h-[360px] f-c-c lg:h-[400px]">
     <BannerInfo v-if="!loading" :article="data" />
   </div>
   <!-- 主体内容 -->
@@ -233,7 +233,7 @@ const styleVal = computed(() =>
         <!-- 老文章提示 -->
         <div
           v-if="!loading && staleDays"
-          class="mb-5 border-l-4 border-#f0ad4e rounded bg-#f0ad4e/10 px-4 py-2 text-sm lg:mx-10"
+          class="mb-5 border-l-4 border-amber-500 rounded-r-lg bg-amber-500/10 px-4 py-2 text-sm lg:mx-10"
         >
           本文最后更新于 {{ staleDays }} 天前，部分内容可能已经过时。
         </div>
@@ -288,7 +288,7 @@ const styleVal = computed(() =>
   <!-- 窄屏目录: 侧边栏在手机上不显示, 长文章只能靠抽屉里的目录跳转 -->
   <button
     v-if="!loading"
-    class="fixed bottom-24 left-4 z-10 flex items-center gap-1 rounded-full bg-#49b1f5 px-4 py-2 text-sm text-white shadow lg:hidden"
+    class="fixed bottom-24 left-4 z-10 btn-primary px-4 py-2 text-sm shadow-lg lg:hidden"
     aria-haspopup="dialog"
     aria-controls="article-toc"
     @click="tocOpen = true"

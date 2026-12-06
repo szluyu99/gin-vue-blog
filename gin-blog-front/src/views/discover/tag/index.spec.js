@@ -86,12 +86,13 @@ describe('标签列表', () => {
 
   // 原来是 `#${Math.floor(Math.random() * 16777215).toString(16)}`,
   // 约 6% 概率生成不足 6 位的无效色值, 而且每次进页面颜色都变
-  it('颜色取自固定色板, 同一个标签颜色稳定', () => {
+  it('颜色取自色板(前两格跟主题), 同一个标签颜色稳定', () => {
     const wrapper = mountPage()
 
     for (const tag of [{ id: 1 }, { id: 7 }, { id: 8 }, { id: 99 }]) {
       const c = wrapper.vm.color(tag)
-      expect(c).toMatch(/^#[0-9a-f]{6}$/)
+      // 前两格跟主题走(CSS 变量), 其余是固定的十六进制色
+      expect(c).toMatch(/^(#[0-9a-f]{6}|rgb\(var\(--c-(primary|accent)\)\))$/)
       expect(wrapper.vm.color(tag)).toBe(c)
     }
     // 按 id 取模, 色板长度 8

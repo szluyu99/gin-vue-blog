@@ -28,26 +28,12 @@
   font-family: 'Inter Variable', Inter, sans-serif;
   font-feature-settings: 'liga' 1, 'calt' 1; /* fix for Chrome */
 
-  /* 主题色板: 深色模式在 html.dark 下整体覆盖 */
+  /* 颜色、圆角、阴影等主题变量见 themes.css (风格 × 明暗) */
   color-scheme: light;
-  --c-surface: #fff;
-  --c-surface-soft: #f3f4f6;
-  --c-text: #18181b;
-  --c-text-muted: #6b7280;
-  --c-border: #d1d5db;
-  --c-divider: #d2ebfd;
-  --c-body-bg: linear-gradient(90deg, rgba(247, 149, 51, 0.1) 0, rgba(243, 112, 85, 0.1) 15%, rgba(239, 78, 123, 0.1) 30%, rgba(161, 102, 171, 0.1) 44%, rgba(80, 115, 184, 0.1) 58%, rgba(16, 152, 173, 0.1) 72%, rgba(7, 179, 155, 0.1) 86%, rgba(109, 186, 130, 0.1) 100%);
 }
 
 html.dark {
   color-scheme: dark;
-  --c-surface: #23272e;
-  --c-surface-soft: #2f343c;
-  --c-text: #d6dae0;
-  --c-text-muted: #8b939f;
-  --c-border: #3d434c;
-  --c-divider: #363c45;
-  --c-body-bg: linear-gradient(90deg, #16181d 0, #1b1e24 50%, #16181d 100%);
 }
 
 html, body, #app {
@@ -66,7 +52,7 @@ body {
   overflow-y: scroll;
   color: var(--c-text);
   background: var(--c-body-bg);
-  transition: background 0.3s, color 0.3s;
+  background-attachment: fixed;
 
   /* font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Lato, Roboto, "PingFang SC", "Microsoft YaHei", sans-serif !important; */
 
@@ -90,21 +76,31 @@ img {
 }
 
 ::-webkit-scrollbar-track {
-  background-color: rgba(73, 177, 245, 0.2);
-  border-radius: 2em;
+  background-color: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  background-color: #49b1f5;
-  background-image: -webkit-linear-gradient(45deg, rgba(255, 255, 255, 0.4) 25%, transparent 25%, transparent 50%, rgba(255, 255, 255, 0.4) 50%, rgba(255, 255, 255, 0.4) 75%, transparent 75%, transparent);
+  background-color: rgb(var(--c-primary) / 0.45);
+  border: 2px solid transparent;
+  background-clip: content-box;
   border-radius: 2em;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: rgb(var(--c-primary) / 0.7);
 }
 
 ::-webkit-scrollbar-corner {
   background-color: transparent;
 }
 
-::-moz-selection {
-  color: #fff;
-  background-color: #49b1f5;
+::selection {
+  color: var(--c-on-primary);
+  background-color: rgb(var(--c-primary) / 0.85);
+}
+
+/* Firefox 的滚动条 */
+html {
+  scrollbar-color: rgb(var(--c-primary) / 0.45) transparent;
+  scrollbar-width: thin;
 }

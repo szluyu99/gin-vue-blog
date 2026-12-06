@@ -135,7 +135,7 @@ function handleKeydown(e) {
           </div>
           <input
             v-model="keyword"
-            class="block w-full border-0 rounded-full py-2 pl-8 pr-5 text-main outline-none ring-1 ring-line ring-inset placeholder:text-muted focus:ring-2 focus:ring-green-300"
+            class="block w-full border-0 rounded-full py-2 pl-8 pr-5 text-main outline-none ring-1 ring-line ring-inset placeholder:text-muted focus:ring-2 focus:ring-primary/60"
             placeholder="输入文章标题或内容..."
             aria-label="搜索文章标题或内容"
             role="combobox"
@@ -159,7 +159,7 @@ function handleKeydown(e) {
               :aria-selected="index === activeIndex"
             >
               <RouterLink :to="`/article/${item.id}`" @click="searchFlag = false">
-                <span class="border-b-1 border-#999 border-solid text-lg" v-html="highlightText(item.title, keyword)" />
+                <span class="border-b-1 border-line border-solid text-lg" v-html="highlightText(item.title, keyword)" />
                 <div class="ell-4 mt-1">
                   <p class="color-muted" v-html="sanitizeHtml(item.content)" />
                 </div>

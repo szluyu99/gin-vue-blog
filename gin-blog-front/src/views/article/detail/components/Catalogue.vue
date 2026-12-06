@@ -81,7 +81,7 @@ watchThrottled(y, () => {
           <button
             type="button"
             class="w-full cursor-pointer border-l-4 border-transparent rounded py-1 text-left text-sm color-muted hover:bg-primary hover:bg-opacity-30"
-            :class="anchor.id === selectAnchor && 'bg-primary text-white border-l-accent'"
+            :class="anchor.id === selectAnchor && 'bg-primary text-on-primary border-l-accent'"
             :style="{ paddingLeft: `${5 + anchor.indent * 15}px` }"
             :aria-current="anchor.id === selectAnchor ? 'location' : undefined"
             @click="handleClickAnchor(anchor.id)"

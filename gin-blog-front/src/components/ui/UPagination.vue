@@ -18,7 +18,7 @@ const emit = defineEmits(['update:page'])
 // scoped 样式注入在 uno.css 之后, 同样是 0,1,0 特异度, 会把 :class 上条件加的
 // bg-primary 盖掉 —— 之前选中页就是这样变成白底白字的
 const BASE = 'h-9 min-w-9 f-c-c rounded-lg px-3 text-sm shadow-sm transition-300'
-const IDLE = 'bg-surface text-main hover:bg-primary hover:text-white hover:shadow-md'
+const IDLE = 'bg-surface text-main hover:bg-primary hover:text-on-primary hover:shadow-md'
 
 // 当前页附近的一段页码, 保证长度是 window(总页数不足时就全显示)
 const pages = computed(() => {
@@ -30,7 +30,7 @@ const pages = computed(() => {
 })
 
 function itemClass(active) {
-  return active ? `${BASE} bg-primary text-white font-bold shadow-md` : `${BASE} ${IDLE}`
+  return active ? `${BASE} bg-primary text-on-primary font-bold shadow-md` : `${BASE} ${IDLE}`
 }
 
 // 禁用态不给 hover: 靠 disabled: 变体和 hover 抢特异度, 结果取决于生成顺序

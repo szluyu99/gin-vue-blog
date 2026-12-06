@@ -43,20 +43,23 @@ const coverStyle = computed(() => {
   const page = pageList.value.find(e => e.label === 'home')
   return page
     ? `background: url('${page.cover}') center center / cover no-repeat;`
-    : 'background: grey center center / cover no-repeat;'
+    : 'background: linear-gradient(135deg, rgb(var(--c-primary)), rgb(var(--c-accent))) center center / cover no-repeat;'
 })
 </script>
 
 <template>
-  <div class="banner-fade-down absolute bottom-0 left-0 right-0 h-screen text-center text-white" :style="coverStyle">
-    <div class="absolute inset-x-0 mt-[43vh] text-center space-y-3">
-      <h1 class="animate-zoom-in text-4xl font-bold lg:text-5xl">
+  <div class="banner-overlay banner-fade-down absolute bottom-0 left-0 right-0 h-screen text-center text-white" :style="coverStyle">
+    <div class="absolute inset-x-0 mt-[40vh] px-4 text-center space-y-4">
+      <h1 class="banner-title animate-zoom-in text-4xl font-bold tracking-wide lg:text-6xl">
         {{ blogConfig.website_name }}
       </h1>
       <!-- min-h: 打字过程中句子从 1 行变 2 行时不要把下面的内容顶下去 -->
-      <div class="min-h-14 text-lg lg:text-xl">
-        {{ typer.output }}
-        <span class="animate-ping"> | </span>
+      <!-- 一言放进一块毛玻璃胶囊里, 封面再花也读得清 -->
+      <div class="min-h-14 f-c-c">
+        <p class="hero-quote inline-block rounded-full px-5 py-2 text-base lg:text-xl">
+          {{ typer.output }}
+          <span class="animate-pulse"> | </span>
+        </p>
       </div>
       <!-- 社交信息（移动端专用） -->
       <div class="text-2xl lg:hidden space-x-5">
@@ -75,10 +78,21 @@ const coverStyle = computed(() => {
     <button
       type="button"
       aria-label="向下滚动"
-      class="absolute bottom-0 w-full cursor-pointer border-none bg-transparent p-0"
+      class="absolute bottom-0 left-0 w-full cursor-pointer border-none bg-transparent p-0"
       @click="scrollDown"
     >
-      <span class="i-ep:arrow-down-bold inline-block animate-bounce text-2xl text-white" />
+      <span class="mb-4 h-10 w-10 inline-flex animate-bounce items-center justify-center border border-white/40 rounded-full bg-white/10 backdrop-blur-sm">
+        <span class="i-ep:arrow-down-bold text-xl text-white" />
+      </span>
     </button>
   </div>
 </template>
+
+<style scoped>
+.hero-quote {
+  background: rgb(0 0 0 / 0.18);
+  border: 1px solid rgb(255 255 255 / 0.18);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+</style>

@@ -77,8 +77,8 @@ function handleDrop(e) {
   <main class="flex items-center justify-center bg-surface-soft font-sans">
     <label
       for="dropzone-file"
-      class="mx-auto max-w-[300px] w-full cursor-pointer items-center border-1 border-blue-400 rounded-xl bg-surface p-2 text-center"
-      :class="dragging ? 'border-solid bg-blue-50' : 'border-dashed'"
+      class="mx-auto max-w-[300px] w-full cursor-pointer items-center border-2 border-primary/50 rounded-xl bg-surface p-2 text-center"
+      :class="dragging ? 'border-solid bg-primary/8' : 'border-dashed'"
       @dragenter.prevent="dragging = true"
       @dragover.prevent="dragging = true"
       @dragleave.prevent="dragging = false"
@@ -95,8 +95,8 @@ function handleDrop(e) {
       <template v-else>
         <div class="f-c-c lg:h-[160px] lg:w-[160px]">
           <div class="flex flex-col items-center">
-            <span class="i-mdi:upload text-[58px] text-blue-500" />
-            <span class="text-blue-400"> 点击或拖拽图片到这里</span>
+            <span class="i-mdi:upload text-[58px] text-primary" />
+            <span class="text-primary/80"> 点击或拖拽图片到这里</span>
           </div>
         </div>
       </template>

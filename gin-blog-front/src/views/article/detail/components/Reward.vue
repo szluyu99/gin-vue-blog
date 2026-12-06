@@ -59,7 +59,7 @@ function rewardArticle() {
          (比如加 accent token 之前启动的 dev server), 按钮就变成白字透明底, 直接消失。
          这么写最差也只是保持蓝色。!important 也免得和 bg-primary 比生成顺序 -->
     <button
-      class="w-[110px] f-c-c rounded-md bg-primary py-1.5 text-sm text-white transition-300 hover:opacity-85"
+      class="w-[110px] f-c-c rounded-full bg-primary py-1.5 text-sm text-on-primary transition-300 hover:opacity-85"
       :class="isLike && '!bg-accent'"
       :aria-pressed="isLike"
       @click="likeArticle"
@@ -68,7 +68,7 @@ function rewardArticle() {
     </button>
     <!-- 打赏是次要动作, 用描边区分主次 -->
     <button
-      class="w-[110px] f-c-c border-1 border-primary rounded-md py-1.5 text-sm text-primary transition-300 hover:bg-primary hover:text-white"
+      class="w-[110px] f-c-c border-1 border-primary rounded-full py-1.5 text-sm text-primary transition-300 hover:bg-primary hover:text-on-primary"
       @click="rewardArticle"
     >
       <span class="i-mdi:qrcode mr-1" /> 打赏

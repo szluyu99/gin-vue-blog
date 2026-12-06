@@ -17,6 +17,7 @@ describe('useAppStore', () => {
     vi.clearAllMocks()
     localStorage.clear()
     document.documentElement.classList.remove('dark')
+    delete document.documentElement.dataset.style
   })
 
   it('弹框开关只改对应字段', () => {
@@ -125,6 +126,58 @@ describe('useAppStore', () => {
 
     expect(store.theme).toBe('light')
     expect(document.documentElement.classList.contains('dark')).toBe(false)
+  })
+
+  it('主题风格: 默认晴空, 切换后写进 data-style 并持久化, 非法值回落默认', () => {
+    const store = useAppStore()
+    store.initTheme()
+    expect(store.style).toBe('sky')
+    expect(document.documentElement.dataset.style).toBe('sky')
+
+    store.setStyle('aurora')
+    expect(store.style).toBe('aurora')
+    expect(localStorage.getItem('blog-style')).toBe('aurora')
+    expect(document.documentElement.dataset.style).toBe('aurora')
+
+    store.setStyle('rainbow')
+    expect(store.style).toBe('sky')
+  })
+
+  it('initTheme 读回存过的风格', () => {
+    localStorage.setItem('blog-style', 'ink')
+    const store = useAppStore()
+    store.initTheme()
+
+    expect(store.style).toBe('ink')
+    expect(document.documentElement.dataset.style).toBe('ink')
+  })
+
+  // 跟随系统: 不存明暗偏好, 系统切换时页面跟着变; 手动选了浅色/深色后就不再跟
+  it('跟随系统模式会监听系统明暗变化, 切回手动后停止监听', () => {
+    let listener = null
+    const query = {
+      matches: false,
+      addEventListener: vi.fn((_, fn) => (listener = fn)),
+      removeEventListener: vi.fn(() => (listener = null)),
+    }
+    vi.stubGlobal('matchMedia', vi.fn().mockReturnValue(query))
+
+    const store = useAppStore()
+    localStorage.setItem('blog-theme', 'dark')
+    store.setThemeMode('system')
+    expect(store.themeMode).toBe('system')
+    expect(store.theme).toBe('light')
+    expect(localStorage.getItem('blog-theme')).toBeNull()
+
+    listener({ matches: true })
+    expect(store.theme).toBe('dark')
+    expect(document.documentElement.classList.contains('dark')).toBe(true)
+
+    store.setThemeMode('light')
+    expect(store.themeMode).toBe('light')
+    expect(localStorage.getItem('blog-theme')).toBe('light')
+    expect(listener).toBeNull()
+    vi.unstubAllGlobals()
   })
 
   it('阅读字号默认中, 循环切换并持久化', () => {
