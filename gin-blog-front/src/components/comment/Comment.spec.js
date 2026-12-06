@@ -230,6 +230,26 @@ describe('前台评论列表', () => {
     expect(like.attributes('aria-pressed')).toBe('false')
   })
 
+  it('点赞请求没回来前连点只发一次, 计数只加 1', async () => {
+    const { useUserStore } = await import('@/store')
+    useUserStore().userInfo.id = 1
+    let resolve
+    api.saveLikeComment.mockReset().mockImplementation(() => new Promise(r => resolve = r))
+    const wrapper = await mountComment([makeComment(1)])
+
+    const like = wrapper.find('button[aria-label="点赞"]')
+    await like.trigger('click')
+    await like.trigger('click')
+    expect(api.saveLikeComment).toHaveBeenCalledTimes(1)
+
+    resolve({ code: 0 })
+    await vi.runAllTimersAsync()
+    // 点赞后按钮名称变成「取消点赞」, 计数显示在旁边的 span 里
+    const liked = wrapper.find('button[aria-label="取消点赞"]')
+    expect(liked.attributes('aria-pressed')).toBe('true')
+    expect(liked.element.parentElement.textContent).toContain('1')
+  })
+
   // 站内通知点进来: 目标评论可能在第二页往后, 要自动翻到它
   it('带 ?comment= 时翻页找到那条回复, 滚过去并高亮', async () => {
     route.query = { comment: '22' }
