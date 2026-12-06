@@ -154,13 +154,13 @@ func TestForgotPasswordDoesNotWaitForSMTP(t *testing.T) {
 	withEmailConf(t)
 
 	sent := make(chan string, 1)
-	old := sendResetEmail
-	sendResetEmail = func(email string, _ *utils.EmailData) error {
+	old := sendMail
+	sendMail = func(email string, _ *utils.EmailData) error {
 		time.Sleep(time.Second) // 慢 SMTP
 		sent <- email
 		return nil
 	}
-	t.Cleanup(func() { sendResetEmail = old })
+	t.Cleanup(func() { sendMail = old })
 
 	env := newTestEnv(t)
 	env.engine.POST("/password/forgot", (&UserAuth{}).ForgotPassword)

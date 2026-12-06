@@ -1,12 +1,14 @@
 package handle
 
 import (
+	"encoding/base64"
 	g "gin-blog/internal/global"
 	"gin-blog/internal/model"
 	"gin-blog/internal/utils"
 	"gin-blog/internal/utils/jwt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -347,8 +349,7 @@ func TestAuthVerifyCode(t *testing.T) {
 
 	env.db.Create(&model.Role{Name: model.FrontUserRoleName, Label: "普通用户"})
 
-	info := utils.GenEmailVerificationInfo("new@qq.com", "123456")
-	assert.Nil(t, SetMailInfo(env.rdb, info, time.Minute))
+	info := pendingToken(t, env, "new@qq.com", "123456")
 
 	w := httptest.NewRecorder()
 	env.engine.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/verify?info="+info, nil))
@@ -384,8 +385,7 @@ func TestAuthVerifyCodeKeepsTokenWhenCreateFails(t *testing.T) {
 	// 故意让 CreateNewUser 失败: 把 user_auth_role 表删掉
 	assert.Nil(t, env.db.Migrator().DropTable(&model.UserAuthRole{}))
 
-	info := utils.GenEmailVerificationInfo("new@qq.com", "123456")
-	assert.Nil(t, SetMailInfo(env.rdb, info, time.Minute))
+	info := pendingToken(t, env, "new@qq.com", "123456")
 
 	w := httptest.NewRecorder()
 	env.engine.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/verify?info="+info, nil))
@@ -393,9 +393,9 @@ func TestAuthVerifyCodeKeepsTokenWhenCreateFails(t *testing.T) {
 	assert.Contains(t, w.Body.String(), "注册失败")
 
 	// 链接还在, 修好问题之后重新点一次仍然有效
-	exist, err := GetMailInfo(env.rdb, info)
+	pending, err := loadPendingRegistration(env.rdb, info)
 	assert.Nil(t, err)
-	assert.True(t, exist, "建用户失败不应该消耗掉验证链接")
+	assert.NotNil(t, pending, "建用户失败不应该消耗掉验证链接")
 
 	// 并且不能留下半个用户
 	var count int64
@@ -439,4 +439,73 @@ func TestAuthLoginMissingUserTakesAsLongAsWrongPassword(t *testing.T) {
 		return map[string]any{"username": "nobody" + itoa(i) + "@qq.com", "password": "wrong"}
 	})
 	assert.Greater(t, missing, wrong/3, "missing=%v wrong=%v", missing, wrong)
+}
+
+// 写一条待验证的注册, 返回链接里的 token
+func pendingToken(t *testing.T, env *testEnv, username, password string) string {
+	t.Helper()
+	hash, err := utils.BcryptHash(password)
+	assert.Nil(t, err)
+	token, err := savePendingRegistration(env.rdb, username, hash, time.Minute)
+	assert.Nil(t, err)
+	return token
+}
+
+// 注册验证邮件: 链接和 Redis 里都不能出现明文密码 (base64 也不行); 密码里带 "|" 也能注册
+func TestAuthRegisterLinkHasNoPassword(t *testing.T) {
+	withEmailConf(t)
+
+	var sentURL string
+	old := sendMail
+	sendMail = func(_ string, data *utils.EmailData) error {
+		sentURL = string(data.URL)
+		return nil
+	}
+	t.Cleanup(func() { sendMail = old })
+
+	env := newTestEnv(t)
+	env.engine.POST("/register", (&UserAuth{}).Register)
+	env.engine.GET("/api/email/verify", (&UserAuth{}).VerifyCode)
+	env.db.Create(&model.Role{Name: model.FrontUserRoleName, Label: "普通用户"})
+	g.GetConfig().Captcha.SendEmail = true
+
+	const password = "s3cret|pass"
+	resp := env.do(t, http.MethodPost, "/register", map[string]any{"email": "new@qq.com", "password": password})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	assert.NotEmpty(t, sentURL)
+
+	// 原文、URL 编码、base64 解出来都不能有密码
+	leaks := func(s string) bool {
+		if strings.Contains(s, "s3cret") {
+			return true
+		}
+		if unq, err := url.QueryUnescape(s); err == nil && strings.Contains(unq, "s3cret") {
+			return true
+		}
+		for _, enc := range []*base64.Encoding{base64.StdEncoding, base64.URLEncoding, base64.RawStdEncoding, base64.RawURLEncoding} {
+			if b, err := enc.DecodeString(s); err == nil && strings.Contains(string(b), "s3cret") {
+				return true
+			}
+		}
+		return false
+	}
+	u, err := url.Parse(sentURL)
+	assert.Nil(t, err)
+	assert.False(t, leaks(sentURL), "验证链接里有密码: "+sentURL)
+	assert.False(t, leaks(u.Query().Get("info")), "验证链接里有密码 (编码过)")
+	for _, key := range env.mr.Keys() {
+		assert.False(t, leaks(key), "Redis key 里有密码: "+key)
+		if val, err := env.mr.Get(key); err == nil {
+			assert.False(t, leaks(val), "Redis 里存了明文密码: "+key)
+		}
+	}
+
+	// 点链接完成注册, 带 "|" 的密码可以登录
+	w := httptest.NewRecorder()
+	env.engine.ServeHTTP(w, httptest.NewRequest(http.MethodGet, u.RequestURI(), nil))
+	assert.Contains(t, w.Body.String(), "注册成功")
+
+	var auth model.UserAuth
+	assert.Nil(t, env.db.Where("username", "new@qq.com").First(&auth).Error)
+	assert.True(t, utils.BcryptCheck(password, auth.Password))
 }

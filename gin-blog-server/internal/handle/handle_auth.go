@@ -283,7 +283,7 @@ func (*UserAuth) Logout(c *gin.Context) {
 }
 
 // 完成注册功能
-// 首先检查用户名是否存在，避免重复注册；其次把用户输入的信息加密保存在redis中，等待验证
+// 首先检查用户名是否存在，避免重复注册；其次把邮箱和密码哈希存进 Redis（链接只带随机 token），等待验证
 // 在以下情况下会出错：1. 用户邮箱已经注册过 2.用户邮箱无效等原因导致的发送邮件失败
 // @Summary 注册
 // @Description 校验邮箱是否已注册; Captcha.SendEmail 为 false 时直接创建用户, 为 true 时发送验证邮件, 待验证后才创建
@@ -337,12 +337,22 @@ func (*UserAuth) Register(c *gin.Context) {
 	}
 
 	// 通过邮箱验证
-	info := utils.GenEmailVerificationInfo(regreq.Username, regreq.Password)
-	SetMailInfo(GetRDB(c), info, 15*time.Minute) // 15分钟过期
-	// 链接域名按 SITE_URL / 请求 Host 拼, 不再写死 localhost:8765
-	EmailData := utils.GetEmailData(regreq.Username, info, siteBaseURL(c))
-	err = utils.SendEmail(regreq.Username, EmailData)
+	// 链接里只放随机 token, Redis 里存邮箱 + bcrypt 哈希, 明文密码不出这个函数
+	hash, err := utils.BcryptHash(regreq.Password)
 	if err != nil {
+		ReturnError(c, g.FailResult, err)
+		return
+	}
+	token, err := savePendingRegistration(GetRDB(c), regreq.Username, hash, 15*time.Minute) // 15分钟过期
+	if err != nil {
+		ReturnError(c, g.ErrRedisOp, err)
+		return
+	}
+	// 链接域名按 SITE_URL / 请求 Host 拼, 不再写死 localhost:8765
+	EmailData := utils.GetEmailData(regreq.Username, token, siteBaseURL(c))
+	err = sendMail(regreq.Username, EmailData)
+	if err != nil {
+		deletePendingRegistration(GetRDB(c), token)
 		ReturnError(c, g.ErrSendEmail, err)
 		return
 	}
@@ -351,14 +361,14 @@ func (*UserAuth) Register(c *gin.Context) {
 }
 
 // 邮箱验证
-// 当用户点击邮箱中的链接时，会携带info（加密后的帐号密码）向这个接口发送请求。
-// Verify会检查info是否存在redis中，若存在则认证成功，完成注册
+// 当用户点击邮箱中的链接时，会携带 info（随机 token）向这个接口发送请求。
+// 用 token 从 Redis 取出待验证的邮箱和密码哈希，取到则建用户完成注册
 // 会在以下方面出错： 1. 发送信息中没有info 2. info不存在redis中(已过期) 3. 创造新用户失败
 // @Summary 邮箱验证
 // @Description 点击邮件中的链接完成注册, 返回 HTML 页面
 // @Tags UserAuth
 // @Produce html
-// @Param info query string true "注册信息(加密后的帐号密码)"
+// @Param info query string true "注册验证 token (邮件链接里带的随机串)"
 // @Success 200 {string} string "注册结果页面"
 // @Router /email/verify [get]
 func (*UserAuth) VerifyCode(c *gin.Context) {
@@ -368,19 +378,9 @@ func (*UserAuth) VerifyCode(c *gin.Context) {
 		return
 	}
 
-	// 验证是否有code在数据库中
-	ifExist, err := GetMailInfo(GetRDB(c), code)
-	if err != nil {
-		returnErrorPage(c)
-		return
-	}
-	if !ifExist {
-		returnErrorPage(c)
-		return
-	}
-
-	username, password, err := utils.ParseEmailVerificationInfo(code)
-	if err != nil {
+	// 链接里的 token 对应 Redis 里待验证的注册信息
+	pending, err := loadPendingRegistration(GetRDB(c), code)
+	if err != nil || pending == nil {
 		returnErrorPage(c)
 		return
 	}
@@ -388,14 +388,14 @@ func (*UserAuth) VerifyCode(c *gin.Context) {
 	// 注册用户
 	// 注意顺序: 以前是先 DeleteMailInfo 再建用户, 建用户失败这个一次性链接就废了,
 	// 用户只能重新走一遍注册。改成建成功之后再删。
-	_, _, _, err = model.CreateNewUser(GetDB(c), username, password)
+	_, _, _, err = model.CreateNewUserWithHash(GetDB(c), pending.Username, pending.Hash)
 	if err != nil {
 		returnErrorPage(c)
 		return
 	}
 
 	// 删 token 失败最多导致链接可以重复点, 而重复点会被 CreateNewUser 里的查重挡住
-	DeleteMailInfo(GetRDB(c), code)
+	deletePendingRegistration(GetRDB(c), code)
 
 	// 注册成功，返回成功页面
 	c.Data(http.StatusOK, "text/html; charset=utf-8", []byte(`

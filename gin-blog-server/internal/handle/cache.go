@@ -3,8 +3,10 @@ package handle
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	g "gin-blog/internal/global"
 	"gin-blog/internal/model"
+	"gin-blog/internal/utils"
 	"log/slog"
 	"strconv"
 	"time"
@@ -150,12 +152,47 @@ func getConfigCache(rdb *redis.Client) (cache map[string]string, err error) {
 }
 
 // email
-func SetMailInfo(rdb *redis.Client, info string, expire time.Duration) error {
-	return rdb.Set(rctx, info, true, expire).Err()
+/*
+待验证的注册信息。
+
+以前链接里的 info 是 base64("邮箱|明文密码|随机串"), Redis 的 key 也是它:
+明文密码躺在用户的邮箱里、反向代理的访问日志 (GET 参数) 和浏览器历史里,
+base64 一解就是。密码里带 "|" 时还会被拆错, 永远注册不上。
+现在链接只带随机 token, Redis 里存邮箱和 bcrypt 哈希。
+*/
+type pendingRegistration struct {
+	Username string `json:"u"`
+	Hash     string `json:"h"`
 }
-func GetMailInfo(rdb *redis.Client, info string) (bool, error) {
-	return rdb.Get(rctx, info).Bool()
+
+func savePendingRegistration(rdb *redis.Client, username, hash string, expire time.Duration) (string, error) {
+	token := utils.GetCode()
+	val, err := json.Marshal(pendingRegistration{Username: username, Hash: hash})
+	if err != nil {
+		return "", err
+	}
+	if err := rdb.Set(rctx, g.REGISTER_VERIFY+token, val, expire).Err(); err != nil {
+		return "", err
+	}
+	return token, nil
 }
-func DeleteMailInfo(rdb *redis.Client, info string) error {
-	return rdb.Del(rctx, info).Err()
+
+// token 不存在 / 已过期时返回 nil, nil
+func loadPendingRegistration(rdb *redis.Client, token string) (*pendingRegistration, error) {
+	val, err := rdb.Get(rctx, g.REGISTER_VERIFY+token).Bytes()
+	if errors.Is(err, redis.Nil) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var p pendingRegistration
+	if err := json.Unmarshal(val, &p); err != nil || p.Username == "" || p.Hash == "" {
+		return nil, nil
+	}
+	return &p, nil
+}
+
+func deletePendingRegistration(rdb *redis.Client, token string) error {
+	return rdb.Del(rctx, g.REGISTER_VERIFY+token).Err()
 }

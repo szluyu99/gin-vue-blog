@@ -8,8 +8,10 @@ const (
 	ONLINE_USER  = "online_user:"  // 在线用户
 	OFFLINE_USER = "offline_user:" // 强制下线用户
 	LOGIN_FAIL   = "login_fail:"   // 登录连续失败次数 (login_fail:<用户名+IP 的哈希>), 带 TTL
-	VISITOR_AREA = "visitor_area"  // 地域统计
-	VIEW_COUNT   = "view_count"    // 访问数量
+	// 待验证的注册 (register_verify:<随机 token>), 值是邮箱 + bcrypt 哈希, 带 TTL
+	REGISTER_VERIFY = "register_verify:"
+	VISITOR_AREA    = "visitor_area" // 地域统计
+	VIEW_COUNT      = "view_count"   // 访问数量
 
 	/*
 		按天的访问量 (view_count:2006-01-02), 带 30 天 TTL

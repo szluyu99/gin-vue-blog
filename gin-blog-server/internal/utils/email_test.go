@@ -23,43 +23,8 @@ func TestGetCode(t *testing.T) {
 	assert.NotEqual(t, code, GetCode())
 }
 
-func TestEncodeDecode(t *testing.T) {
-	cases := []string{"", "abc@qq.com", "带中文的内容|123456", "a|b|c"}
-	for _, c := range cases {
-		got, err := Decode(Encode(c))
-		assert.Nil(t, err)
-		assert.Equal(t, c, got)
-	}
-
-	// 非法 base64
-	_, err := Decode("这不是 base64")
-	assert.NotNil(t, err)
-}
-
-func TestEmailVerificationInfo(t *testing.T) {
-	// 正常流程: 生成的信息能解析出邮箱和密码
-	info := GenEmailVerificationInfo("abc@qq.com", "123456")
-	email, password, err := ParseEmailVerificationInfo(info)
-	assert.Nil(t, err)
-	assert.Equal(t, "abc@qq.com", email)
-	assert.Equal(t, "123456", password)
-
-	// 密码中含分隔符时, 会被切成多段, 属于已知限制
-	info = GenEmailVerificationInfo("abc@qq.com", "12|34")
-	_, _, err = ParseEmailVerificationInfo(info)
-	assert.NotNil(t, err)
-
-	// 被篡改: 不是 base64
-	_, _, err = ParseEmailVerificationInfo("not-base64-@@@")
-	assert.NotNil(t, err)
-
-	// 被篡改: 是 base64 但段数不对
-	_, _, err = ParseEmailVerificationInfo(Encode("abc@qq.com|123456"))
-	assert.NotNil(t, err)
-}
-
 func TestGetEmailData(t *testing.T) {
-	info := GenEmailVerificationInfo("abc@qq.com", "123456")
+	info := "a+b/c=" // token 里出现 URL 特殊字符也要能原样取回
 	data := GetEmailData("abc@qq.com", info, "https://blog.example.com/")
 
 	assert.Equal(t, "abc@qq.com", data.UserName)
@@ -70,7 +35,7 @@ func TestGetEmailData(t *testing.T) {
 	u, err := url.Parse(string(data.URL))
 	assert.Nil(t, err)
 	assert.Equal(t, "https://blog.example.com/api/email/verify", u.Scheme+"://"+u.Host+u.Path)
-	// info 是 base64, 可能含 + / =, 必须转义后再拼进 query
+	// 必须转义后再拼进 query
 	assert.Equal(t, info, u.Query().Get("info"))
 }
 
