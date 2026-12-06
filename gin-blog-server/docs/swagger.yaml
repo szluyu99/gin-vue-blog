@@ -4084,6 +4084,52 @@ paths:
       summary: 文章 HTML 快照(爬虫)
       tags:
       - SEO
+  /prerender/category/{id}:
+    get:
+      description: 分类页对爬虫输出纯 HTML, 列出该分类下的公开文章入口; 分类不存在返回 404
+      parameters:
+      - description: 分类 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - text/html
+      responses:
+        "200":
+          description: 分类 HTML 页面
+          schema:
+            type: string
+        "404":
+          description: 分类不存在
+          schema:
+            type: string
+      summary: 分类 HTML 快照(爬虫)
+      tags:
+      - SEO
+  /prerender/tag/{id}:
+    get:
+      description: 标签页对爬虫输出纯 HTML, 列出该标签下的公开文章入口; 标签不存在返回 404
+      parameters:
+      - description: 标签 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - text/html
+      responses:
+        "200":
+          description: 标签 HTML 页面
+          schema:
+            type: string
+        "404":
+          description: 标签不存在
+          schema:
+            type: string
+      summary: 标签 HTML 快照(爬虫)
+      tags:
+      - SEO
   /register:
     post:
       consumes:

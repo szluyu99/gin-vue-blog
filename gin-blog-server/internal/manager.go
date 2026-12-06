@@ -56,6 +56,9 @@ func RegisterHandlers(r *gin.Engine) {
 	r.GET("/robots.txt", seoAPI.Robots)
 	// 文章 HTML 快照: nginx 按 UA 只把搜索引擎爬虫转发到这里, 普通用户仍拿 SPA
 	r.GET("/prerender/article/:id", seoAPI.ArticlePrerender)
+	// 分类 / 标签快照: 列出该分类或标签下的公开文章入口
+	r.GET("/prerender/category/:id", seoAPI.CategoryPrerender)
+	r.GET("/prerender/tag/:id", seoAPI.TagPrerender)
 
 	registerBaseHandler(r)
 	registerAdminHandler(r)

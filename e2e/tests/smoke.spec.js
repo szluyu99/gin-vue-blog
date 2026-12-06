@@ -250,6 +250,18 @@ test('爬虫拿到文章 HTML 快照, 手机浏览器仍拿 SPA', async ({ reque
   expect(snapshot).toContain('rel="canonical"')
   expect(snapshot).not.toContain('<div id="app">')
 
+  // 分类 / 标签页同理: 爬虫拿到文章入口列表, 不是空壳
+  for (const path of ['/categories/1', '/tags/1']) {
+    const list = await request.get(path, {
+      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; Baiduspider/2.0; +http://www.baidu.com/search/spider.html)' },
+    })
+    expect(list.status(), path).toBe(200)
+    const html = await list.text()
+    expect(html, path).toContain('<h1>')
+    expect(html, path).toContain('rel="canonical"')
+    expect(html, path).not.toContain('<div id="app">')
+  }
+
   const phone = await request.get('/article/1', {
     headers: { 'User-Agent': 'Mozilla/5.0 (Linux; Android 10; CUBOT X30) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36' },
   })

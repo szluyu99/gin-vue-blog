@@ -49,6 +49,9 @@ const sitemapMaxArticles = 2000
 // 说说同理, 单独给一个上限
 const sitemapMaxTalks = 2000
 
+// 分类 / 标签快照最多列出多少篇文章: 先给爬虫足够多的入口, 不做分页
+const prerenderListLimit = 50
+
 func siteBaseURL(c *gin.Context) string {
 	if site := strings.TrimSpace(os.Getenv("SITE_URL")); site != "" {
 		return strings.TrimRight(site, "/")
@@ -264,35 +267,9 @@ func (*SEO) ArticlePrerender(c *gin.Context) {
 	desc := articlePrerenderDesc(article)
 
 	var b strings.Builder
-	b.WriteString("<!DOCTYPE html>\n<html lang=\"zh-CN\">\n<head>\n")
-	b.WriteString("<meta charset=\"utf-8\">\n")
-	b.WriteString("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n")
-	b.WriteString("<title>")
-	b.WriteString(html.EscapeString(article.Title + " - " + siteName))
-	b.WriteString("</title>\n")
-	b.WriteString("<meta name=\"description\" content=\"")
-	b.WriteString(html.EscapeString(desc))
-	b.WriteString("\">\n")
-	b.WriteString("<meta name=\"robots\" content=\"index,follow\">\n")
-	b.WriteString("<link rel=\"canonical\" href=\"")
-	b.WriteString(html.EscapeString(url))
-	b.WriteString("\">\n")
-	b.WriteString("<meta property=\"og:type\" content=\"article\">\n")
-	b.WriteString("<meta property=\"og:title\" content=\"")
-	b.WriteString(html.EscapeString(article.Title))
-	b.WriteString("\">\n")
-	b.WriteString("<meta property=\"og:description\" content=\"")
-	b.WriteString(html.EscapeString(desc))
-	b.WriteString("\">\n")
-	b.WriteString("<meta property=\"og:url\" content=\"")
-	b.WriteString(html.EscapeString(url))
-	b.WriteString("\">\n")
-	b.WriteString("</head>\n<body>\n")
-	b.WriteString("<header><a href=\"")
-	b.WriteString(html.EscapeString(base))
-	b.WriteString("\">")
-	b.WriteString(html.EscapeString(siteName))
-	b.WriteString("</a></header>\n<main>\n<article>\n<h1>")
+	writePrerenderHead(&b, article.Title+" - "+siteName, desc, url, siteName, "article")
+	writePrerenderHeader(&b, base, siteName)
+	b.WriteString("<main>\n<article>\n<h1>")
 	b.WriteString(html.EscapeString(article.Title))
 	b.WriteString("</h1>\n<p><time datetime=\"")
 	b.WriteString(article.CreatedAt.Format(time.RFC3339))
@@ -313,6 +290,152 @@ func (*SEO) ArticlePrerender(c *gin.Context) {
 	// 抓取频率不高, 缓存 10 分钟; 文章更新后最多 10 分钟爬虫就能看到新版本
 	c.Header("Cache-Control", "public, max-age=600")
 	c.Data(http.StatusOK, "text/html; charset=utf-8", []byte(b.String()))
+}
+
+// @Summary 分类 HTML 快照(爬虫)
+// @Description 分类页对爬虫输出纯 HTML, 列出该分类下的公开文章入口; 分类不存在返回 404
+// @Tags SEO
+// @Produce html
+// @Param id path int true "分类 ID"
+// @Success 200 {string} string "分类 HTML 页面"
+// @Failure 404 {string} string "分类不存在"
+// @Router /prerender/category/{id} [get]
+func (*SEO) CategoryPrerender(c *gin.Context) {
+	(&SEO{}).prerenderTerm(c, "category")
+}
+
+// @Summary 标签 HTML 快照(爬虫)
+// @Description 标签页对爬虫输出纯 HTML, 列出该标签下的公开文章入口; 标签不存在返回 404
+// @Tags SEO
+// @Produce html
+// @Param id path int true "标签 ID"
+// @Success 200 {string} string "标签 HTML 页面"
+// @Failure 404 {string} string "标签不存在"
+// @Router /prerender/tag/{id} [get]
+func (*SEO) TagPrerender(c *gin.Context) {
+	(&SEO{}).prerenderTerm(c, "tag")
+}
+
+// prerenderTerm 分类页 / 标签页共用: 名字不同, 文章查询一个按 category_id 一个走 article_tag
+func (*SEO) prerenderTerm(c *gin.Context, kind string) {
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil || id <= 0 {
+		c.String(http.StatusNotFound, "页面不存在")
+		return
+	}
+
+	db := GetDB(c)
+	var name string
+	var articles []model.SitemapArticle
+	if kind == "category" {
+		var category model.Category
+		err = db.First(&category, id).Error
+		if err == nil {
+			name = category.Name
+			articles, err = model.GetPublicArticlesByCategory(db, id, prerenderListLimit)
+		}
+	} else {
+		var tag model.Tag
+		err = db.First(&tag, id).Error
+		if err == nil {
+			name = tag.Name
+			articles, err = model.GetPublicArticlesByTag(db, id, prerenderListLimit)
+		}
+	}
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			c.String(http.StatusNotFound, "页面不存在")
+			return
+		}
+		ReturnError(c, g.ErrDbOp, err)
+		return
+	}
+
+	base := siteBaseURL(c)
+	path := "/categories/"
+	if kind == "tag" {
+		path = "/tags/"
+	}
+	url := base + path + strconv.Itoa(id)
+	siteName := model.GetConfig(db, "website_name")
+	if siteName == "" {
+		siteName = "Blog"
+	}
+	desc := name + " 相关的文章"
+
+	var b strings.Builder
+	writePrerenderHead(&b, name+" - "+siteName, desc, url, siteName, "website")
+	writePrerenderHeader(&b, base, siteName)
+	b.WriteString("<main>\n<h1>")
+	b.WriteString(html.EscapeString(name))
+	b.WriteString("</h1>\n<p>")
+	b.WriteString(html.EscapeString(desc))
+	b.WriteString("</p>\n")
+	if len(articles) == 0 {
+		b.WriteString("<p>暂无文章</p>\n")
+	} else {
+		b.WriteString("<ul>\n")
+		for _, article := range articles {
+			link := base + "/article/" + strconv.Itoa(article.ID)
+			b.WriteString("<li><a href=\"")
+			b.WriteString(html.EscapeString(link))
+			b.WriteString("\">")
+			b.WriteString(html.EscapeString(article.Title))
+			b.WriteString("</a> <time datetime=\"")
+			b.WriteString(article.CreatedAt.Format(time.RFC3339))
+			b.WriteString("\">")
+			b.WriteString(article.CreatedAt.Format("2006-01-02"))
+			b.WriteString("</time></li>\n")
+		}
+		b.WriteString("</ul>\n")
+	}
+	b.WriteString("<p><a href=\"")
+	b.WriteString(html.EscapeString(url))
+	b.WriteString("\">在浏览器中阅读</a></p>\n</main>\n</body>\n</html>\n")
+
+	c.Header("Cache-Control", "public, max-age=600")
+	c.Data(http.StatusOK, "text/html; charset=utf-8", []byte(b.String()))
+}
+
+// writePrerenderHead 输出 DOCTYPE + head, og:type 文章是 article, 列表页是 website
+func writePrerenderHead(b *strings.Builder, title, desc, canonical, siteName, ogType string) {
+	b.WriteString("<!DOCTYPE html>\n<html lang=\"zh-CN\">\n<head>\n")
+	b.WriteString("<meta charset=\"utf-8\">\n")
+	b.WriteString("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n")
+	b.WriteString("<title>")
+	b.WriteString(html.EscapeString(title))
+	b.WriteString("</title>\n")
+	b.WriteString("<meta name=\"description\" content=\"")
+	b.WriteString(html.EscapeString(desc))
+	b.WriteString("\">\n")
+	b.WriteString("<meta name=\"robots\" content=\"index,follow\">\n")
+	b.WriteString("<link rel=\"canonical\" href=\"")
+	b.WriteString(html.EscapeString(canonical))
+	b.WriteString("\">\n")
+	b.WriteString("<meta property=\"og:type\" content=\"")
+	b.WriteString(ogType)
+	b.WriteString("\">\n")
+	b.WriteString("<meta property=\"og:site_name\" content=\"")
+	b.WriteString(html.EscapeString(siteName))
+	b.WriteString("\">\n")
+	b.WriteString("<meta property=\"og:title\" content=\"")
+	b.WriteString(html.EscapeString(title))
+	b.WriteString("\">\n")
+	b.WriteString("<meta property=\"og:description\" content=\"")
+	b.WriteString(html.EscapeString(desc))
+	b.WriteString("\">\n")
+	b.WriteString("<meta property=\"og:url\" content=\"")
+	b.WriteString(html.EscapeString(canonical))
+	b.WriteString("\">\n")
+	b.WriteString("</head>\n<body>\n")
+}
+
+func writePrerenderHeader(b *strings.Builder, base, siteName string) {
+	b.WriteString("<header><a href=\"")
+	b.WriteString(html.EscapeString(base))
+	b.WriteString("\">")
+	b.WriteString(html.EscapeString(siteName))
+	b.WriteString("</a></header>\n")
 }
 
 // articlePrerenderDesc 摘要优先用文章自带的 desc, 没填就从正文里截一段;

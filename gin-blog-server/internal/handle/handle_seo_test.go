@@ -216,3 +216,52 @@ func TestArticlePrerenderDescFallsBackToContent(t *testing.T) {
 	assert.LessOrEqual(t, len([]rune(desc)), 161)
 	assert.True(t, strings.HasSuffix(desc, "…"))
 }
+
+// 分类 / 标签快照要列出该分类或标签下的公开文章; 草稿、别的分类的文章不能混进来
+func TestTermPrerender(t *testing.T) {
+	t.Setenv("SITE_URL", "https://blog.example.com")
+	env := newTestEnv(t)
+	env.engine.GET("/prerender/category/:id", (&SEO{}).CategoryPrerender)
+	env.engine.GET("/prerender/tag/:id", (&SEO{}).TagPrerender)
+
+	category := &model.Category{Name: `分类 <b>`}
+	emptyCategory := &model.Category{Name: "空分类"}
+	assert.Nil(t, env.db.Create(category).Error)
+	assert.Nil(t, env.db.Create(emptyCategory).Error)
+	tag := &model.Tag{Name: "Go"}
+	assert.Nil(t, env.db.Create(tag).Error)
+
+	inCategory := &model.Article{Title: "分类里的公开文章", Status: model.STATUS_PUBLIC, CategoryId: category.ID}
+	inDraft := &model.Article{Title: "分类里的草稿", Status: model.STATUS_DRAFT, CategoryId: category.ID}
+	inTag := &model.Article{Title: "标签下的公开文章", Status: model.STATUS_PUBLIC}
+	assert.Nil(t, env.db.Create(inCategory).Error)
+	assert.Nil(t, env.db.Create(inDraft).Error)
+	assert.Nil(t, env.db.Create(inTag).Error)
+	assert.Nil(t, env.db.Create(&model.ArticleTag{ArticleId: inTag.ID, TagId: tag.ID}).Error)
+
+	w := seoRequest(t, env, fmt.Sprintf("/prerender/category/%d", category.ID))
+	assert.Equal(t, http.StatusOK, w.Code)
+	body := w.Body.String()
+	assert.Contains(t, body, "<h1>分类 &lt;b&gt;</h1>")
+	assert.Contains(t, body, fmt.Sprintf("href=\"https://blog.example.com/article/%d\"", inCategory.ID))
+	assert.NotContains(t, body, "分类里的草稿")
+	assert.NotContains(t, body, "标签下的公开文章")
+	assert.Contains(t, body, "rel=\"canonical\" href=\"https://blog.example.com/categories/"+strconv.Itoa(category.ID)+"\"")
+	assert.Contains(t, body, "og:type\" content=\"website\"")
+
+	// 没有公开文章的分类仍然能打开, 给爬虫一个明确的空页面
+	w = seoRequest(t, env, fmt.Sprintf("/prerender/category/%d", emptyCategory.ID))
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Contains(t, w.Body.String(), "暂无文章")
+
+	w = seoRequest(t, env, fmt.Sprintf("/prerender/tag/%d", tag.ID))
+	assert.Equal(t, http.StatusOK, w.Code)
+	body = w.Body.String()
+	assert.Contains(t, body, "<h1>Go</h1>")
+	assert.Contains(t, body, fmt.Sprintf("href=\"https://blog.example.com/article/%d\"", inTag.ID))
+	assert.NotContains(t, body, "分类里的公开文章")
+
+	assert.Equal(t, http.StatusNotFound, seoRequest(t, env, "/prerender/category/9999").Code)
+	assert.Equal(t, http.StatusNotFound, seoRequest(t, env, "/prerender/tag/9999").Code)
+	assert.Equal(t, http.StatusNotFound, seoRequest(t, env, "/prerender/category/abc").Code)
+}
