@@ -405,3 +405,21 @@ func TestPrevNextByPublishTime(t *testing.T) {
 	next, _ = GetNextArticle(db, newest.ID)
 	assert.Zero(t, next.ID, "最新的一篇没有下一篇")
 }
+
+// 爬虫快照的分类 / 标签列表和前台列表同序: 置顶优先, 其余按发布时间
+func TestPrerenderTermListsOrderByPublishTime(t *testing.T) {
+	db := newModelDB(t)
+	tag, _ := SaveOrUpdateTag(db, 0, "Go")
+	cat := Category{Name: "后端"}
+	assert.Nil(t, db.Create(&cat).Error)
+	now := time.Now()
+	recent := seedArticle(t, db, Article{Model: Model{CreatedAt: now}, Title: "新", Status: STATUS_PUBLIC, CategoryId: cat.ID, Tags: []*Tag{tag}})
+	old := seedArticle(t, db, Article{Model: Model{CreatedAt: now.AddDate(-2, 0, 0)}, Title: "旧", Status: STATUS_PUBLIC, CategoryId: cat.ID, Tags: []*Tag{tag}})
+
+	byCat, err := GetPublicArticlesByCategory(db, cat.ID, 10)
+	assert.Nil(t, err)
+	assert.Equal(t, []int{recent.ID, old.ID}, []int{byCat[0].ID, byCat[1].ID})
+	byTag, err := GetPublicArticlesByTag(db, tag.ID, 10)
+	assert.Nil(t, err)
+	assert.Equal(t, []int{recent.ID, old.ID}, []int{byTag[0].ID, byTag[1].ID})
+}
