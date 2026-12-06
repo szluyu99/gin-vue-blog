@@ -15,6 +15,8 @@
 
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="stylesheet" href="/resource/loading.css" />
+  <!-- 放在 head 里同步执行: 在任何内容绘制前套上深色类和主色 -->
+  <script src="/resource/loading.js"></script>
   <title> Gin Vue Blog </title>
   <!-- 腾讯验证码 -->
   <!-- <script src="https://ssl.captcha.qq.com/TCaptcha.js"></script> -->
@@ -43,7 +45,6 @@
       </div>
       <div class="loading-title"> Gin Vue Blog </div>
     </div>
-    <script src="/resource/loading.js"></script>
   </div>
   <script type="module" src="/src/main.js"></script>
 </body>
