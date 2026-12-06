@@ -118,9 +118,9 @@ test.describe('移动端', () => {
 
     await page.reload()
     await expect(page.locator('html')).toHaveAttribute('data-style', 'aurora')
-    // 主色变量真的换了: 极光是紫色 124 92 255
+    // 主色变量真的换了: 极光是紫色 108 72 255
     const primary = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--c-primary').trim())
-    expect(primary).toBe('124 92 255')
+    expect(primary).toBe('108 72 255')
     expect(csp, csp.join('\n')).toEqual([])
   })
 

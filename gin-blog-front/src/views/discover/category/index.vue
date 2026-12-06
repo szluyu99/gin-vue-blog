@@ -41,7 +41,7 @@ onMounted(async () => {
             <span class="h-3 w-3 shrink-0 rounded-full bg-primary transition-300 group-hover:bg-accent" />
             <span class="truncate text-lg group-hover:text-primary">{{ c.name }}</span>
           </span>
-          <span class="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">
+          <span class="shrink-0 rounded-full bg-primary/6 px-2 py-0.5 text-xs text-primary">
             {{ c.article_count ?? 0 }}
           </span>
         </RouterLink>

@@ -47,8 +47,9 @@ const enterIndex = computed(() => props.idx % PAGE_SIZE)
       <div class="flex flex-wrap text-sm color-muted">
         <!-- 置顶 -->
         <!-- 后端 Article.IsTop 是 bool, JSON 里是 true/false, 之前写的 === 1 永远为假 -->
-        <span v-if="article.is_top" class="flex items-center rounded-full bg-accent/12 px-2 text-accent">
-          <span class="i-carbon:align-vertical-top mr-1" /> 置顶
+        <!-- 强调色当小字不够 4.5:1, 文字用正文色, 强调色留给图钉图标和底色 -->
+        <span v-if="article.is_top" class="flex items-center rounded-full bg-accent/12 px-2 text-main">
+          <span class="i-carbon:align-vertical-top mr-1 text-accent" aria-hidden="true" /> 置顶
         </span>
         <span v-if="article.is_top" class="mx-1.5">|</span>
         <!-- 日期 -->

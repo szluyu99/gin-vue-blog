@@ -42,7 +42,7 @@ async function shareTo(platform) {
   <div class="flex items-center justify-between">
     <div class="space-x-2">
       <RouterLink v-for="tag of tagList" :key="tag.id" :to="`/tags/${tag.id}?name=${tag.name}`">
-        <span class="inline-block rounded-full bg-primary/10 px-2.5 py-1 text-xs text-primary transition-colors hover:bg-primary lg:text-sm hover:text-on-primary">
+        <span class="inline-block rounded-full bg-primary/6 px-2.5 py-1 text-xs text-primary transition-colors hover:bg-primary lg:text-sm hover:text-on-primary">
           {{ tag.name }}
         </span>
       </RouterLink>
