@@ -479,6 +479,45 @@ func TestFrontSaveMessage(t *testing.T) {
 	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
 }
 
+// 反垃圾: 一条内容里链接太多、或同一人短时间重复发同一句话, 直接拒绝
+func TestFrontContentAntiSpam(t *testing.T) {
+	env := newTestEnv(t)
+	env.loginAsFullUser(7, "tester", "测试昵称")
+	env.engine.POST("/front/comment", (&Front{}).SaveComment)
+	env.engine.POST("/front/message", (&Front{}).SaveMessage)
+
+	article := model.Article{Title: "文章", Status: model.STATUS_PUBLIC}
+	assert.Nil(t, env.db.Create(&article).Error)
+
+	postComment := func(content string) Response[any] {
+		return env.do(t, http.MethodPost, "/front/comment", map[string]any{
+			"topic_id": article.ID, "type": 1, "content": content,
+		})
+	}
+	postMessage := func(content string) Response[any] {
+		return env.do(t, http.MethodPost, "/front/message", map[string]any{
+			"nickname": "测试昵称", "content": content,
+		})
+	}
+
+	// 4 个链接: 拒绝
+	fourLinks := "https://a.com https://b.com https://c.com https://d.com"
+	assert.Equal(t, g.ErrRequest.Code(), postComment(fourLinks).Code)
+
+	// 3 个链接: 允许
+	threeLinks := "看看 https://a.com https://b.com https://c.com"
+	assert.Equal(t, g.SUCCESS, postComment(threeLinks).Code)
+
+	// 同一账号 5 分钟内重复同一句话: 第二次拒绝
+	assert.Equal(t, g.SUCCESS, postComment("同一句话").Code)
+	assert.Equal(t, g.ErrRequest.Code(), postComment("同一句话").Code)
+
+	// 留言走同一套规则
+	assert.Equal(t, g.ErrRequest.Code(), postMessage(fourLinks).Code)
+	assert.Equal(t, g.SUCCESS, postMessage("留言同一句话").Code)
+	assert.Equal(t, g.ErrRequest.Code(), postMessage("留言同一句话").Code)
+}
+
 // 新增评论与回复评论
 func TestFrontSaveComment(t *testing.T) {
 	env := newTestEnv(t)
