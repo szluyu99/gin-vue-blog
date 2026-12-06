@@ -62,4 +62,24 @@ describe('说说列表页', () => {
 
     expect(wrapper.text()).toContain('还没有说说')
   })
+
+  it('快速翻页时慢回来的旧页不会盖掉新页', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
+
+    let resolveOld
+    api.getTalks
+      .mockImplementationOnce(() => new Promise((r) => { resolveOld = r }))
+      .mockResolvedValueOnce({ code: 0, data: { page_data: [{ ...talks[0], id: 3 }], total: 30 } })
+
+    wrapper.vm.current = 2
+    await wrapper.vm.$nextTick()
+    wrapper.vm.current = 3
+    await vi.waitFor(() => expect(wrapper.vm.list[0]?.id).toBe(3))
+
+    resolveOld({ code: 0, data: { page_data: [{ ...talks[0], id: 2 }], total: 30 } })
+    await new Promise(r => setTimeout(r))
+    expect(wrapper.vm.list[0].id).toBe(3)
+    expect(wrapper.vm.loading).toBe(false)
+  })
 })

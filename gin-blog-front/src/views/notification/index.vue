@@ -8,6 +8,7 @@ import BannerPage from '@/components/BannerPage.vue'
 import UPagination from '@/components/ui/UPagination.vue'
 import { useAppStore, useNotificationStore, useUserStore } from '@/store'
 import { convertImgUrl, notificationTarget } from '@/utils'
+import { latestOnly } from '@/utils/latest'
 import { decodeHtml } from '@/utils/sanitize'
 
 const router = useRouter()
@@ -28,7 +29,11 @@ watch(current, () => {
   window.scrollTo({ behavior: 'smooth', top: 0 })
 })
 
+// 快速翻页、或请求在途时退出登录, 都只认最后一次, 见 utils/latest.js
+const latest = latestOnly()
+
 async function getNotifications() {
+  const isLatest = latest()
   if (!userStore.userId) {
     loading.value = false
     return
@@ -36,6 +41,9 @@ async function getNotifications() {
   loading.value = true
   try {
     const resp = await api.getNotifications({ page_num: current.value, page_size: PAGE_SIZE })
+    if (!isLatest()) {
+      return
+    }
     list.value = resp.data?.page_data ?? []
     total.value = resp.data?.total ?? 0
   }
@@ -43,7 +51,9 @@ async function getNotifications() {
     console.error(err)
   }
   finally {
-    loading.value = false
+    if (isLatest()) {
+      loading.value = false
+    }
   }
 }
 

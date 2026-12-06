@@ -6,6 +6,7 @@ import api from '@/api'
 import BannerPage from '@/components/BannerPage.vue'
 import UPagination from '@/components/ui/UPagination.vue'
 import { convertImgUrl } from '@/utils'
+import { latestOnly } from '@/utils/latest'
 
 const PAGE_SIZE = 10
 
@@ -20,10 +21,17 @@ watch(current, () => {
   window.scrollTo({ behavior: 'smooth', top: 0 })
 })
 
+// 快速翻页时只认最后一次请求, 见 utils/latest.js
+const latest = latestOnly()
+
 async function getTalks() {
+  const isLatest = latest()
   loading.value = true
   try {
     const resp = await api.getTalks({ page_num: current.value, page_size: PAGE_SIZE })
+    if (!isLatest()) {
+      return
+    }
     list.value = resp.data?.page_data ?? []
     total.value = resp.data?.total ?? 0
   }
@@ -31,7 +39,9 @@ async function getTalks() {
     console.error(err)
   }
   finally {
-    loading.value = false
+    if (isLatest()) {
+      loading.value = false
+    }
   }
 }
 
