@@ -10,7 +10,8 @@ import CrudModal from '@/components/crud/CrudModal.vue'
 import { useCRUD } from '@/composables'
 import { convertImgUrl } from '@/utils'
 
-// FIXME: 只有这个页面的 KeepAlive 为什么没有生效？
+// 组件名必须和菜单名一致, 后台菜单的「缓存」(KeepAlive) 才会生效
+defineOptions({ name: '页面管理' })
 
 const {
   modalVisible,

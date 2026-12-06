@@ -18,6 +18,9 @@ import AppPage from '@/components/common/AppPage.vue'
 import { useUserStore } from '@/store'
 import { formatDate } from '@/utils'
 
+// 组件名必须和菜单名一致, 后台菜单的「缓存」(KeepAlive) 才会生效
+defineOptions({ name: '首页' })
+
 // 不解构 store: 解构后失去响应性, getUserInfo() 回来后这里的昵称和头像不会更新
 const userStore = useUserStore()
 const router = useRouter()

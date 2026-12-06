@@ -156,7 +156,7 @@ func (*UserAuth) Login(c *gin.Context) {
 		slog.Warn("清理登录失败次数出错", "err", err)
 	}
 
-	// 获取 IP 相关信息 FIXME: 好像无法读取到 ip 信息
+	// 获取 IP 相关信息: utils.IP 走 gin 的 ClientIP(), 只信任配置里的代理传来的 X-Forwarded-For
 	ipAddress := utils.IP.GetIpAddress(c)
 	ipSource := utils.IP.GetIpSourceSimpleIdle(ipAddress)
 
