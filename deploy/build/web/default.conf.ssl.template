@@ -66,6 +66,16 @@ server {
     add_header Content-Security-Policy "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data: https://cdn.jsdelivr.net; connect-src 'self' https://v1.hitokoto.cn https://api.iconify.design; media-src 'self' https:; frame-src 'self' https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'" always;
 
     ######### 反向代理 start ########
+    # 导入文章: WordPress 导出文件后端允许 20MB (maxWordPressSize), 比上面的 12M 大,
+    # 不单独放宽的话 12~20MB 的导出文件在 Nginx 就被 413 挡掉, 后台只能提示「导入失败」
+    location = /api/article/import {
+        proxy_pass http://${BACKEND_HOST}:${SERVER_PORT};
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $gvb_forwarded_proto;
+        client_max_body_size 21M;
+    }
     location /api {
         proxy_pass http://${BACKEND_HOST}:${SERVER_PORT};
         # 获取真实 IP 
