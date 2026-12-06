@@ -6,7 +6,6 @@ import { useRouter } from 'vue-router'
 import api from '@/api'
 import UModal from '@/components/ui/UModal.vue'
 import { useAppStore } from '@/store'
-import { highlightText } from '@/utils/highlight'
 import { sanitizeHtml } from '@/utils/sanitize'
 
 const appStore = useAppStore()
@@ -159,7 +158,7 @@ function handleKeydown(e) {
               :aria-selected="index === activeIndex"
             >
               <RouterLink :to="`/article/${item.id}`" @click="searchFlag = false">
-                <span class="border-b-1 border-line border-solid text-lg" v-html="highlightText(item.title, keyword)" />
+                <span class="border-b-1 border-line border-solid text-lg" v-html="sanitizeHtml(item.title)" />
                 <div class="ell-4 mt-1">
                   <p class="color-muted" v-html="sanitizeHtml(item.content)" />
                 </div>

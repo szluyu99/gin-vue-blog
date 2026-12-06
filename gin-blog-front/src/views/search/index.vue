@@ -119,7 +119,7 @@ watch(() => route.query.keyword, (value) => {
           :to="`/article/${item.id}`"
           class="text-lg text-main font-bold hover:text-primary"
         >
-          <span v-html="item.title" />
+          <span v-html="sanitizeHtml(item.title)" />
         </RouterLink>
         <!-- 后端已经在正文里插了 <mark>, 这里只做消毒, 不再二次高亮 -->
         <p class="mt-2 text-sm color-muted" v-html="sanitizeHtml(item.content)" />
