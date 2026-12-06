@@ -7,6 +7,9 @@ import UploadOne from '@/components//UploadOne.vue'
 import CommonPage from '@/components/common/CommonPage.vue'
 import { useUserStore } from '@/store'
 
+// 组件名必须和菜单名一致, 后台菜单的「缓存」(KeepAlive) 才会生效
+defineOptions({ name: '个人中心' })
+
 const userStore = useUserStore()
 
 const infoFormRef = ref(null)
