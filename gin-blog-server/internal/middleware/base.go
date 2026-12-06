@@ -159,33 +159,7 @@ func Recovery(stack bool) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		defer func() {
 			if err := recover(); err != nil {
-				// Check for a broken connection, as it is not really a
-				// condition that warrants a panic stack trace.
-				var brokenPipe bool
-				if ne, ok := err.(*net.OpError); ok {
-					var se *os.SyscallError
-					if errors.As(ne, &se) {
-						seStr := strings.ToLower(se.Error())
-						if strings.Contains(seStr, "broken pipe") ||
-							strings.Contains(seStr, "connection reset by peer") {
-							brokenPipe = true
-						}
-					}
-				}
-
-				// 发生 panic, 返回错误信息
-				handle.ReturnHttpResponse(c, http.StatusInternalServerError, g.FAIL, g.GetMsg(g.FAIL), err)
-
-				// 处理 panic(xxx) 的操作
-				// if code, ok := err.(int); ok { // panic(code) 根据错误码获取 msg
-				// 	v2.Return(c, code, nil)
-				// } else if msg, ok := err.(string); ok { // panic(string) 返回 string
-				// 	v2.ReturnJSON(c, http.StatusOK, g.FAIL, msg, nil)
-				// } else if e, ok := err.(error); ok { // panic(error) 发送消息
-				// 	v2.ReturnJSON(c, http.StatusOK, g.FAIL, e.Error(), nil)
-				// } else { // 其他
-				// 	v2.Return(c, g.FAIL, nil)
-				// }
+				brokenPipe := isBrokenPipe(err)
 
 				httpRequest := dumpRequestRedacted(c.Request)
 				if brokenPipe {
@@ -199,6 +173,11 @@ func Recovery(stack bool) gin.HandlerFunc {
 					return
 				}
 
+				// 只返回通用的「系统错误」: 以前把 panic 的值放进 data 原样返回,
+				// panic(string) / 运行时错误里的路径、SQL、内部状态都会被客户端看到
+				handle.ReturnHttpResponse(c, http.StatusInternalServerError, g.FAIL, g.GetMsg(g.FAIL), nil)
+				c.Abort()
+
 				if stack {
 					slog.Error("[Recovery from panic]",
 						slog.Any("error", err),
@@ -211,11 +190,30 @@ func Recovery(stack bool) gin.HandlerFunc {
 						slog.String("request", string(httpRequest)),
 					)
 				}
-				c.AbortWithStatus(http.StatusInternalServerError)
 			}
 		}()
 		c.Next()
 	}
+}
+
+/*
+客户端已经断开 (broken pipe / connection reset) 时的 panic 不需要堆栈, 也写不回响应。
+以前先写响应再判断, 而且只认最外层就是 *net.OpError 的情况, 包一层就认不出来。
+*/
+func isBrokenPipe(v any) bool {
+	err, ok := v.(error)
+	if !ok {
+		return false
+	}
+	if errors.Is(err, http.ErrAbortHandler) {
+		return true
+	}
+	var se *os.SyscallError
+	if !errors.As(err, &se) {
+		return false
+	}
+	msg := strings.ToLower(se.Error())
+	return strings.Contains(msg, "broken pipe") || strings.Contains(msg, "connection reset by peer")
 }
 
 // panic 时把请求打进日志, 但不能带上凭证: Authorization / Cookie 能直接复用登录态

@@ -2,8 +2,12 @@ package middleware
 
 import (
 	g "gin-blog/internal/global"
+	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"syscall"
 	"testing"
 
 	"github.com/gin-contrib/sessions"
@@ -188,4 +192,33 @@ func TestOriginAllowed(t *testing.T) {
 	assert.False(t, originAllowed("https://evil.example.com", nil))
 	assert.False(t, originAllowed("http://8.8.8.8", nil))
 	assert.False(t, originAllowed("", nil))
+}
+
+// panic 的值不能返回给客户端: 里面可能有路径、SQL、内部状态
+func TestRecoveryHidesPanicValue(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	r.Use(Recovery(false))
+	r.GET("/boom", func(c *gin.Context) { panic("open /srv/secret/dsn root:pw@tcp(10.0.0.5)") })
+	r.GET("/err", func(c *gin.Context) { panic(fmt.Errorf("query failed: SELECT * FROM user_auth")) })
+
+	for _, path := range []string{"/boom", "/err"} {
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
+		assert.Equal(t, http.StatusInternalServerError, w.Code)
+		body := w.Body.String()
+		assert.Contains(t, body, `"code":`+fmt.Sprint(g.FAIL))
+		assert.NotContains(t, body, "10.0.0.5", path)
+		assert.NotContains(t, body, "user_auth", path)
+	}
+}
+
+// 客户端断开引起的 panic: 包了一层也要认出来
+func TestIsBrokenPipe(t *testing.T) {
+	reset := &net.OpError{Op: "write", Err: os.NewSyscallError("write", syscall.ECONNRESET)}
+	assert.True(t, isBrokenPipe(reset))
+	assert.True(t, isBrokenPipe(fmt.Errorf("flush: %w", reset)))
+	assert.True(t, isBrokenPipe(http.ErrAbortHandler))
+	assert.False(t, isBrokenPipe("boom"))
+	assert.False(t, isBrokenPipe(fmt.Errorf("other")))
 }
