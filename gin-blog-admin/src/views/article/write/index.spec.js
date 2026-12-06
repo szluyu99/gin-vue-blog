@@ -27,8 +27,10 @@ vi.mock('vue-router', async importOriginal => ({
 
 vi.mock('md-editor-v3', () => ({ MdEditor: { name: 'MdEditor', props: ['modelValue', 'theme'], template: '<div />' } }))
 
+// 每个用例结束都卸载: 页面会在 window 上挂 beforeunload, 留着会串到别的用例
+const mounted = []
 function mountPage() {
-  return mount(ArticleWrite, {
+  const wrapper = mount(ArticleWrite, {
     global: {
       stubs: {
         CommonPage: { template: '<div><slot name="action" /><slot /></div>' },
@@ -37,6 +39,8 @@ function mountPage() {
       },
     },
   })
+  mounted.push(wrapper)
+  return wrapper
 }
 
 describe('写文章', () => {
@@ -48,6 +52,7 @@ describe('写文章', () => {
   })
 
   afterEach(() => {
+    mounted.splice(0).forEach(w => w.unmount())
     vi.unstubAllGlobals()
   })
 
@@ -194,5 +199,39 @@ describe('写文章', () => {
     expect(wrapper.findComponent({ name: 'MdEditor' }).props('theme')).toBe('dark')
     const publish = wrapper.findAllComponents({ name: 'Button' }).find(b => b.text().includes('发布文章'))
     expect(publish.props('type')).toBe('primary')
+  })
+
+  it('有未保存的修改时离开要确认, 保存后不再拦', async () => {
+    const confirm = vi.fn()
+    window.$dialog = { confirm }
+    api.saveOrUpdateArticle.mockResolvedValue({ code: 0, data: { id: 21 } })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getCategoryOption).toHaveBeenCalled())
+
+    // 刚打开没有改动: 直接放行, 关浏览器标签也不拦
+    expect(wrapper.vm.isDirty).toBe(false)
+    expect(wrapper.vm.confirmLeave()).toBe(true)
+    const clean = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(clean)
+    expect(clean.defaultPrevented).toBe(false)
+
+    wrapper.vm.formModel.content = '写了一半'
+    expect(wrapper.vm.isDirty).toBe(true)
+
+    // 浏览器关闭 / 刷新: 触发浏览器自带的确认
+    const dirty = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(dirty)
+    expect(dirty.defaultPrevented).toBe(true)
+
+    // 站内跳转: 弹确认框, 取消就留下
+    const leaving = wrapper.vm.confirmLeave()
+    expect(confirm).toHaveBeenCalledTimes(1)
+    confirm.mock.calls[0][0].cancel()
+    await expect(leaving).resolves.toBe(false)
+
+    // 存成草稿后不再拦
+    await wrapper.vm.handleDraft()
+    expect(wrapper.vm.isDirty).toBe(false)
+    expect(wrapper.vm.confirmLeave()).toBe(true)
   })
 })

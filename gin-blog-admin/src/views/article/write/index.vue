@@ -1,8 +1,8 @@
 <script setup>
 import { MdEditor } from 'md-editor-v3'
 import { NButton, NDrawer, NDrawerContent, NDynamicTags, NForm, NFormItem, NInput, NPopconfirm, NRadio, NRadioGroup, NSelect, NSpace, NSwitch, NTag } from 'naive-ui'
-import { h, nextTick, onActivated, onMounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, h, nextTick, onActivated, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import api from '@/api'
 
 import { articleTypeOptions } from '@/assets/config'
@@ -71,6 +71,57 @@ watch(() => formModel.value.tag_names, (newVal) => {
   tagOptions.value = backTagOptions.filter(e => !newVal.includes(e.label))
 }, { deep: true })
 
+// 未保存提醒: 记下最近一次加载 / 保存时的表单, 和当前表单不一致就算有改动。
+// 以前关掉浏览器标签、点别的菜单或关掉顶部页签, 写了一半的文章直接没了
+// (页面被 KeepAlive 缓存, 但重新激活时会按路由重新加载表单)
+const savedSnapshot = ref('')
+function formSnapshot() {
+  const f = formModel.value
+  return JSON.stringify({
+    title: f.title ?? '',
+    content: f.content ?? '',
+    desc: f.desc ?? '',
+    img: f.img ?? '',
+    type: f.type,
+    status: f.status,
+    is_top: !!f.is_top,
+    original_url: f.original_url ?? '',
+    category_name: f.category_name ?? '',
+    tag_names: f.tag_names ?? [],
+  })
+}
+function markSaved() {
+  savedSnapshot.value = formSnapshot()
+}
+const isDirty = computed(() => savedSnapshot.value !== '' && formSnapshot() !== savedSnapshot.value)
+
+// 站内跳转: 有改动时先确认
+function confirmLeave() {
+  if (!isDirty.value) {
+    return true
+  }
+  return new Promise((resolve) => {
+    window.$dialog.confirm({
+      title: '有未保存的修改',
+      content: '离开后这次的修改会丢失，确定离开吗？',
+      confirm: () => resolve(true),
+      cancel: () => resolve(false),
+      onClose: () => resolve(false),
+    })
+  })
+}
+onBeforeRouteLeave(() => confirmLeave())
+
+// 关闭 / 刷新浏览器标签: 只能用浏览器自带的确认框
+function onBeforeUnload(e) {
+  if (isDirty.value) {
+    e.preventDefault()
+    e.returnValue = ''
+  }
+}
+window.addEventListener('beforeunload', onBeforeUnload)
+onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload))
+
 // 根据路由中的 id 参数获取文章信息
 async function getArticleInfo() {
   const id = route.params.id // 路由中获取参数
@@ -79,6 +130,7 @@ async function getArticleInfo() {
   // 必须带上 tag_names 和 category_name, 否则 watch tag_names 的回调会拿到 undefined
   if (!id) {
     formModel.value = { status: 1, is_top: false, title: '', type: 1, tag_names: [], category_name: '' }
+    markSaved()
     return
   }
 
@@ -91,6 +143,7 @@ async function getArticleInfo() {
     // 导入生成的草稿没有分类和标签, category 为 null
     formModel.value.tag_names = tags?.map(e => e.name) ?? []
     formModel.value.category_name = category?.name ?? ''
+    markSaved()
     window.$loadingBar?.finish()
   }
   catch {
@@ -117,6 +170,7 @@ async function handleDraft() {
     if (savedId) {
       formModel.value.id = savedId
     }
+    markSaved()
     // 新建的草稿要换成编辑地址, 否则下一次保存又会新建一篇
     if (!route.params.id && savedId) {
       const oldPath = route.path
@@ -209,6 +263,7 @@ async function handleSave() {
       try {
         await api.saveOrUpdateArticle(formModel.value)
         modalVisible.value = false
+        markSaved()
         $message.success('操作成功!')
         // 关闭当前标签, 并跳转回文章列表
         tagStore.removeTag(route.path)
