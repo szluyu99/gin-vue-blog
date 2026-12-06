@@ -106,3 +106,30 @@ func TestPageQueryBind(t *testing.T) {
 	assert.Equal(t, 20, query.Size)
 	assert.Equal(t, "vue", query.Keyword)
 }
+
+// 系统错误的原文不能返回给客户端: 里面可能有内网地址、SQL、表名
+func TestReturnErrorHidesInternalErrorDetail(t *testing.T) {
+	internal := errors.New("dial tcp 10.0.0.5:465: connect: connection refused")
+	for _, r := range []g.Result{g.ErrDbOp, g.ErrRedisOp, g.ErrSendEmail, g.FailResult, g.ErrUserNotExist, g.ErrUserExist, g.ErrFileUpload, g.ErrTokenCreate} {
+		c, w := newTestContext()
+		ReturnError(c, r, internal)
+		resp := parseBody(t, w)
+		assert.Equal(t, r.Code(), resp.Code)
+		assert.Equal(t, r.Msg(), resp.Data, r.Msg())
+		assert.NotContains(t, w.Body.String(), "10.0.0.5", r.Msg())
+	}
+
+	// 写给用户看的错误照常返回
+	for _, r := range []g.Result{g.ErrRequest, g.ErrFileType, g.ErrWXRParse} {
+		c, w := newTestContext()
+		ReturnError(c, r, errors.New("文件格式不对"))
+		assert.Equal(t, "文件格式不对", parseBody(t, w).Data, r.Msg())
+	}
+
+	// userErr 不论挂在哪个错误码上都返回
+	c, w := newTestContext()
+	ReturnError(c, g.FailResult, userErr("请稍后再试"))
+	resp := parseBody(t, w)
+	assert.Equal(t, "请稍后再试", resp.Message)
+	assert.Equal(t, "请稍后再试", resp.Data)
+}

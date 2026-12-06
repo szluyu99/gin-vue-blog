@@ -48,6 +48,13 @@ func ReturnSuccess(c *gin.Context, data any) {
 	ReturnResponse(c, g.OkResult, data)
 }
 
+// 这些错误码带的 error 是写给用户看的 (参数校验、文件类型、导入文件解析), 可以原样返回
+var exposeErrDetail = map[int]bool{
+	g.ErrRequest.Code():  true,
+	g.ErrFileType.Code(): true,
+	g.ErrWXRParse.Code(): true,
+}
+
 // 所有可预料的错误 = 业务错误 + 系统错误, 在业务层面处理, 返回 HTTP 200 状态码
 // 对于不可预料的错误, 会触发 panic, 由 gin 中间件捕获, 并返回 HTTP 500 状态码
 // err 是业务错误, data 是错误数据 (可以是 error 或 string)
@@ -68,9 +75,11 @@ func ReturnError(c *gin.Context, r g.Result, data any) {
 		switch v := data.(type) {
 		case error:
 			slog.Error(v.Error()) // 日志记全量, 排障要用
-			// 数据库错误原文里可能有表名、字段名甚至 SQL 片段, 不能原样返回给客户端。
-			// 业务错误(参数校验等)的文案是写给用户看的, 照常返回。
-			if r.Code() != g.ErrDbOp.Code() {
+			// 只有写给用户看的错误才把原文返回给客户端, 其余一律只给错误码自带的文案。
+			// 以前是黑名单, 只拦了 ErrDbOp: Redis / SMTP 的原文里有内网地址
+			// (dial tcp 10.x.x.x:465), ErrUserNotExist / ErrUserExist 带的其实是数据库错误,
+			// 都原样返回了。
+			if ue != nil || exposeErrDetail[r.Code()] {
 				val = v.Error()
 			}
 		case string:
