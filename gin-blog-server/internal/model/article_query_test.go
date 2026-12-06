@@ -366,3 +366,20 @@ func TestImportArticle(t *testing.T) {
 	assert.Nil(t, db.Model(&Tag{}).Count(&count).Error)
 	assert.Zero(t, count)
 }
+
+// 前台列表按发布时间倒序 (置顶仍在最前): 后导入的历史文章 id 大但时间早, 不能排到新文章前面
+func TestBlogArticleListOrdersByPublishTime(t *testing.T) {
+	db := newModelDB(t)
+	now := time.Now()
+	recent := seedArticle(t, db, Article{Model: Model{CreatedAt: now.Add(-time.Hour)}, Title: "新写的", Status: STATUS_PUBLIC})
+	imported := seedArticle(t, db, Article{Model: Model{CreatedAt: now.AddDate(-3, 0, 0)}, Title: "导入的旧文", Status: STATUS_PUBLIC})
+	top := seedArticle(t, db, Article{Model: Model{CreatedAt: now.AddDate(-5, 0, 0)}, Title: "置顶", Status: STATUS_PUBLIC, IsTop: true})
+
+	list, _, err := GetBlogArticleList(db, 1, 10, 0, 0)
+	assert.Nil(t, err)
+	ids := []int{}
+	for _, a := range list {
+		ids = append(ids, a.ID)
+	}
+	assert.Equal(t, []int{top.ID, recent.ID, imported.ID}, ids)
+}
