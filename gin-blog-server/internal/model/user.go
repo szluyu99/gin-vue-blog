@@ -163,6 +163,13 @@ func RevokeTokens(db *gorm.DB, id int) error {
 // 只更新传进来的非空字段: 原来是 Select("nickname","avatar","intro","website").Updates(...),
 // 显式 Select 会把零值一起写库, 调用方漏传一个字段就等于把它清空
 // (前台个人中心表单没同步时, 只改昵称提交会把头像/简介/网站全清掉)
+// 昵称是否已被别的用户占用 (exceptInfoId 是自己的 user_info.id, 改回原昵称不算冲突)
+func IsNicknameTaken(db *gorm.DB, nickname string, exceptInfoId int) (bool, error) {
+	var count int64
+	err := db.Model(&UserInfo{}).Where("nickname = ? AND id <> ?", nickname, exceptInfoId).Count(&count).Error
+	return count > 0, err
+}
+
 func UpdateUserInfo(db *gorm.DB, id int, nickname, avatar, intro, website string) error {
 	updates := map[string]any{}
 	for column, value := range map[string]string{
