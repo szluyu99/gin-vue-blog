@@ -392,6 +392,15 @@ jobs:
           grep -q '数据库连接成功' /tmp/server.log
           ! grep -qF "$mysql_pwd" /tmp/server.log
 
+      # gvb.sql 建的 article_tag 只有 (tag_id, article_id) 主键, 自动迁移要补上按 article_id 查的索引
+      - name: Migration adds the article_tag index
+        working-directory: deploy/start
+        run: |
+          mysql_pwd=$(grep '^MYSQL_ROOT_PASSWORD=' .env | cut -d= -f2)
+          echo "::add-mask::$mysql_pwd"
+          docker exec gvb-mysql mysql -uroot -p"$mysql_pwd" -N -B -e \
+            "SHOW INDEX FROM gvb.article_tag WHERE Key_name = 'idx_article_tag_article'" 2>/dev/null | grep -q article_id
+
       # 重启后种子数据不能重复写入, 且代码里已经不存在的资源要被清理掉
       - name: Seeding reconciles the resource table
         working-directory: deploy/start

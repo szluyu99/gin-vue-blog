@@ -43,9 +43,11 @@ type Article struct {
 }
 
 type ArticleTag struct {
-	// gorm 依据 many2many 自建这张表, 主键就是 (tag_id, article_id), 已经带索引
-	ArticleId int
-	TagId     int
+	// gorm 依据 many2many 自建这张表, 主键是 (tag_id, article_id), 只能加速按 tag_id 查。
+	// 文章详情取标签、相关推荐、删文章都是按 article_id 查, 单独再建一个索引,
+	// 不然每次都要扫整张关联表 (gvb.sql 导入的 MySQL 表也没有这个索引, 迁移时补上)
+	TagId     int `gorm:"primaryKey"`
+	ArticleId int `gorm:"primaryKey;index:idx_article_tag_article"`
 }
 
 type BlogArticleVO struct {
