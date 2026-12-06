@@ -258,7 +258,6 @@ definitions:
         type: integer
     required:
     - content
-    - nickname
     type: object
   handle.ForgotPasswordReq:
     properties:

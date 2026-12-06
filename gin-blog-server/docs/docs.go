@@ -4528,8 +4528,7 @@ const docTemplate = `{
         "handle.FAddMessageReq": {
             "type": "object",
             "required": [
-                "content",
-                "nickname"
+                "content"
             ],
             "properties": {
                 "avatar": {
