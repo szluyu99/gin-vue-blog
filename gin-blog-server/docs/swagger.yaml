@@ -4565,6 +4565,29 @@ paths:
       summary: 说说列表
       tags:
       - Talk
+  /thumb:
+    get:
+      description: 按宽度缩放本地存储的上传图片, 结果缓存在上传目录 .thumbs/ 下; 非本地上传的地址请直接用原地址
+      parameters:
+      - description: 上传目录下的文件名
+        in: query
+        name: name
+        required: true
+        type: string
+      - description: 目标宽度(64-1280, 默认 480)
+        in: query
+        name: w
+        type: integer
+      produces:
+      - image/jpeg
+      responses:
+        "200":
+          description: 缩略图
+          schema:
+            type: file
+      summary: 本地图片缩略图
+      tags:
+      - Upload
   /upload:
     delete:
       consumes:

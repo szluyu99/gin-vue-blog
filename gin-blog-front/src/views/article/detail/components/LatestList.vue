@@ -1,6 +1,6 @@
 <script setup>
 import dayjs from 'dayjs'
-import { convertImgUrl } from '@/utils'
+import { imageUrl } from '@/utils'
 
 const { articleList } = defineProps({
   articleList: Array,
@@ -25,7 +25,7 @@ const { articleList } = defineProps({
             <div class="flex items-center">
               <!-- object-cover: 原来是默认的 fill, 非正方形封面会被拉伸变形 -->
               <img
-                :src="convertImgUrl(item.img)"
+                :src="imageUrl(item.img, 160)"
                 class="h-15 w-15 shrink-0 rounded bg-surface-soft object-cover"
                 loading="lazy" :alt="item.title"
               >

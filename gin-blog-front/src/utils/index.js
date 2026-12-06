@@ -21,6 +21,23 @@ export function convertImgUrl(imgUrl) {
 }
 
 /**
+ * 图片的展示地址: 本地上传的图片走缩略图接口, 外链原样返回
+ *
+ * 文章卡片只有 200~400px 宽, 原图可能几 MB。只改写形如 /public/uploaded/xxx 的
+ * 本地地址; 七牛云和外链本身有 CDN / 图片处理, 不动。
+ * @param {string} imgUrl
+ * @param {number} width 目标宽度
+ */
+export function imageUrl(imgUrl, width = 640) {
+  const url = convertImgUrl(imgUrl)
+  const match = /\/uploaded\/([^/?#]+)$/.exec(url)
+  if (!match) {
+    return url
+  }
+  return `${import.meta.env.VITE_API || '/api'}/thumb?name=${encodeURIComponent(match[1])}&w=${width}`
+}
+
+/**
  * 去掉 Markdown 记号, 用于列表页展示纯文本摘要
  *
  * 以前的做法是 marked(md) 转成 HTML 再用正则剥标签, 为了这一个用途把整个

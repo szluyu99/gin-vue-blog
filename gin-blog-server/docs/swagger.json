@@ -3547,6 +3547,41 @@
                 }
             }
         },
+        "/thumb": {
+            "get": {
+                "description": "按宽度缩放本地存储的上传图片, 结果缓存在上传目录 .thumbs/ 下; 非本地上传的地址请直接用原地址",
+                "produces": [
+                    "image/jpeg"
+                ],
+                "tags": [
+                    "Upload"
+                ],
+                "summary": "本地图片缩略图",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "上传目录下的文件名",
+                        "name": "name",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "目标宽度(64-1280, 默认 480)",
+                        "name": "w",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "缩略图",
+                        "schema": {
+                            "type": "file"
+                        }
+                    }
+                }
+            }
+        },
         "/upload": {
             "post": {
                 "security": [

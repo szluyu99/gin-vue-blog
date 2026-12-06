@@ -2,7 +2,7 @@
 import dayjs from 'dayjs'
 import { computed } from 'vue'
 
-import { convertImgUrl } from '@/utils'
+import { imageUrl } from '@/utils'
 
 const props = defineProps({
   idx: Number,
@@ -34,7 +34,7 @@ const enterIndex = computed(() => props.idx % PAGE_SIZE)
         <!-- object-cover: 原来是默认的 fill(实测), 封面比例和容器不一致时会被拉伸变形 -->
         <img
           class="h-full w-full object-cover transition-600 hover:scale-110"
-          loading="lazy" :src="convertImgUrl(article.img)" :alt="article.title"
+          loading="lazy" :src="imageUrl(article.img, 640)" :alt="article.title"
         >
       </RouterLink>
     </div>
