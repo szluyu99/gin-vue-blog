@@ -371,12 +371,22 @@ function handleChangeTab(value) {
   $table.value?.handleSearch()
 }
 
-// 文件上传前检查类型
+// 和后端 maxImportSize / maxWordPressSize 一致
+const MAX_MARKDOWN_MB = 5
+const MAX_WXR_MB = 20
+const IMPORT_TOO_LARGE_TEXT = `文件太大：Markdown 最大 ${MAX_MARKDOWN_MB}MB，WordPress 导出最大 ${MAX_WXR_MB}MB`
+
+// 文件上传前检查类型和大小
 function beforeUpload(data) {
   // 后端同时接受 .md / .markdown / WordPress 导出的 .xml
   const name = data.file.name.toLowerCase()
   if (!name.endsWith('.md') && !name.endsWith('.markdown') && !name.endsWith('.xml')) {
     $message.error('只能上传 .md / .markdown / WordPress 导出的 .xml 文件')
+    return false
+  }
+  const limitMB = name.endsWith('.xml') ? MAX_WXR_MB : MAX_MARKDOWN_MB
+  if ((data.file.file?.size ?? 0) > limitMB * 1024 * 1024) {
+    $message.error(IMPORT_TOO_LARGE_TEXT)
     return false
   }
   return true
@@ -396,6 +406,10 @@ function afterUpload({ event }) {
     else {
       $message.success('文章导入成功！')
     }
+  }
+  else if (event?.target?.status === 413) {
+    // Nginx 挡下的超大文件, 响应是 HTML
+    $message.error(IMPORT_TOO_LARGE_TEXT)
   }
   else {
     $message.error(res?.message || '文章导入失败！')

@@ -15,6 +15,16 @@ server {
     # 后台用不到 jsdelivr(MathJax) 和 hitokoto, 比前台更严; iconify 图标仍要在线取
     add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://api.iconify.design; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'" always;
 
+    # 导入文章: WordPress 导出文件后端允许 20MB (maxWordPressSize), 比上面的 12M 大,
+    # 不单独放宽的话 12~20MB 的导出文件在 Nginx 就被 413 挡掉, 后台只能提示「导入失败」
+    location = /api/article/import {
+        proxy_pass http://${BACKEND_HOST}:${SERVER_PORT};
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $gvb_forwarded_proto;
+        client_max_body_size 21M;
+    }
     location /api {
         proxy_pass http://${BACKEND_HOST}:${SERVER_PORT};
         proxy_set_header Host $http_host;
