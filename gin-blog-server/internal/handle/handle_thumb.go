@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	g "gin-blog/internal/global"
 
@@ -53,6 +54,9 @@ func thumbBucket(w int) int {
 // 冷启动时一批请求同时打进来不能一起解。拿到名额后再查一次缓存, 前一个请求可能已经生成好了
 var thumbSlots = make(chan struct{}, 2)
 
+// 每个 IP 每分钟最多现生成多少张缩略图
+const thumbGenLimit = 120
+
 // @Summary 本地图片缩略图
 // @Description 按宽度缩放本地存储的上传图片, 结果缓存在上传目录 .thumbs/ 下; 非本地上传的地址请直接用原地址
 // @Tags Upload
@@ -87,6 +91,15 @@ func (*Upload) Thumbnail(c *gin.Context) {
 
 	thumbPath := filepath.Join(storePath, ".thumbs", thumbFileName(name, width))
 	if _, err := os.Stat(thumbPath); err != nil {
+		// 只限制「现生成」: 解码缩放吃 CPU, 要防有人拿各种宽度刷;
+		// 已生成的缩略图只是发个小文件, 原来整条路由按 IP 每分钟 120 次,
+		// 评论区头像一多、或同一出口 IP 的几个访客一起看, 就会超限裂图。
+		// 超出配额也不报错, 先给原图 (no-cache 让浏览器下次再来拿缩略图)
+		if !AllowRate(c, "thumb", thumbGenLimit, time.Minute) {
+			c.Header("Cache-Control", "no-cache")
+			c.File(srcPath)
+			return
+		}
 		if err := makeThumbnailLimited(srcPath, thumbPath, width); err != nil {
 			// 缩略图生成失败不能让文章卡片直接裂图, 退回原图
 			slog.Warn("生成缩略图失败, 退回原图", "err", err, "name", name)
