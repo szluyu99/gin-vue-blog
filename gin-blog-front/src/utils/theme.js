@@ -46,6 +46,25 @@ export const THEME_MODES = [
   { key: 'system', name: '跟随系统', icon: 'i-mdi:monitor' },
 ]
 
+// 手机浏览器地址栏 / 状态栏的颜色: 取当前风格的底色 (面板色块第一格)。
+// public/js/theme.js 首屏也会设一次, 两边的色值由 theme.spec.js 校验一致
+export function themeColorOf(style, dark) {
+  const item = THEME_STYLES.find(t => t.key === style) ?? THEME_STYLES.find(t => t.key === DEFAULT_STYLE)
+  return item.swatch[dark ? 'dark' : 'light'][0]
+}
+
+// 按 <html> 上当前的 dark 类和 data-style 同步 <meta name="theme-color">
+export function syncThemeColor() {
+  const root = document.documentElement
+  let meta = document.querySelector('meta[name="theme-color"]')
+  if (!meta) {
+    meta = document.createElement('meta')
+    meta.name = 'theme-color'
+    document.head.appendChild(meta)
+  }
+  meta.content = themeColorOf(root.dataset.style, root.classList.contains('dark'))
+}
+
 export function isThemeStyle(key) {
   return THEME_STYLES.some(item => item.key === key)
 }
