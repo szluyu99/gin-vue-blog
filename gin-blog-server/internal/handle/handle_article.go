@@ -483,7 +483,7 @@ func (*Article) Export(c *gin.Context) {
 		return
 	}
 	if len(ids) > maxExportCount {
-		ReturnError(c, g.ErrRequest, fmt.Errorf("一次最多导出 %d 篇文章", maxExportCount))
+		ReturnError(c, g.ErrRequest, userErr(fmt.Sprintf("一次最多导出 %d 篇文章", maxExportCount)))
 		return
 	}
 

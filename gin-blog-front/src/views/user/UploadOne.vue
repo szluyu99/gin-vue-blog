@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { convertImgUrl } from '@/utils'
+import { IMAGE_TOO_LARGE_TEXT, imageTooLarge, uploadErrorText } from '@/utils/upload-limit'
 
 const props = defineProps({
   preview: {
@@ -32,6 +33,10 @@ async function uploadFile(file) {
     window.$message?.error('只支持 JPG / PNG / GIF / WebP / BMP 图片')
     return
   }
+  if (imageTooLarge(file)) {
+    window.$message?.error(IMAGE_TOO_LARGE_TEXT)
+    return
+  }
 
   const formData = new FormData()
   formData.append('file', file)
@@ -42,9 +47,11 @@ async function uploadFile(file) {
       body: formData,
     })
 
-    const responseJSON = await response.json()
-    if (responseJSON.code !== 0) {
-      window.$message?.error(responseJSON.message)
+    // 413 等网关错误回来的是 HTML, 不能直接 .json()
+    const responseJSON = await response.json().catch(() => null)
+    const errText = uploadErrorText(response.status, responseJSON)
+    if (errText) {
+      window.$message?.error(errText)
       return
     }
 
