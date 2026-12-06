@@ -318,6 +318,12 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' -F file=@/tmp/big.xml http://127.0.0.1/api/article/import)" = "200"
           # 其它接口仍然是 12M
           test "$(curl -s -o /dev/null -w '%{http_code}' -F file=@/tmp/big.xml http://127.0.0.1/api/upload)" = "413"
+          # 搜索按 IP 限流 60 次/分钟 (固定窗口, 可能刚好跨分钟, 所以最多试 130 次), 超出返回 1211
+          limited=0
+          for i in $(seq 1 130); do
+            if curl -s 'http://127.0.0.1/api/front/article/search?keyword=rl' | grep -q '"code":1211'; then limited=1; break; fi
+          done
+          test "$limited" = 1
 
       # generate-data 是权限数据的唯一来源, 这里锁住它的结果:
       # admin 能改配置; 新注册的前台用户既不能改配置, 也不能读后台数据; 未登录更不能
