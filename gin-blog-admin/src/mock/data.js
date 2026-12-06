@@ -35,6 +35,7 @@ export const menus = [
   { id: 24, parent_id: 7, name: '页面管理', path: 'page', component: '/setting/page', icon: 'iconoir:journal-page', order_num: 2, redirect: '', is_catalogue: false, is_hidden: false, keep_alive: false, is_external: false, external_link: '' },
   { id: 25, parent_id: 7, name: '友链管理', path: 'link', component: '/setting/link', icon: 'mdi:telegram', order_num: 3, redirect: '', is_catalogue: false, is_hidden: false, keep_alive: false, is_external: false, external_link: '' },
   { id: 26, parent_id: 7, name: '关于我', path: 'about', component: '/setting/about', icon: 'cib:about-me', order_num: 4, redirect: '', is_catalogue: false, is_hidden: false, keep_alive: false, is_external: false, external_link: '' },
+  { id: 27, parent_id: 7, name: '媒体库', path: 'media', component: '/setting/media', icon: 'mdi:image-multiple-outline', order_num: 5, redirect: '', is_catalogue: false, is_hidden: false, keep_alive: false, is_external: false, external_link: '' },
 ]
 
 // 接口资源 (parent_id 为 0 的是模块)
@@ -153,6 +154,13 @@ export const config = {
   is_message_review: 'true',
   is_email_notify: 'false',
 }
+
+// 媒体库: 上传记录
+export const uploads = [
+  { id: 1, user_id: 1, name: 'header.jpeg', url: `${IMG_BASE}/common/header.jpeg`, size: 102400, created_at: '2026-12-01T10:00:00.000Z', updated_at: '2026-12-01T10:00:00.000Z' },
+  { id: 2, user_id: 1, name: 'default_article_cover.png', url: `${IMG_BASE}/config/default_article_cover.png`, size: 204800, created_at: '2026-11-28T08:30:00.000Z', updated_at: '2026-11-28T08:30:00.000Z' },
+  { id: 3, user_id: 1, name: 'user_avatar.jpeg', url: `${IMG_BASE}/config/user_avatar.jpeg`, size: 51200, created_at: '2026-11-20T15:20:00.000Z', updated_at: '2026-11-20T15:20:00.000Z' },
+]
 
 // 分类
 export const categories = [

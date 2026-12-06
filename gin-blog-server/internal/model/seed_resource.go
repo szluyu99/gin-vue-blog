@@ -122,6 +122,8 @@ var AdminResources = []ResourceModule{
 		Name: "文件模块",
 		Items: []ResourceItem{
 			{Name: "文件上传", Url: "/upload", Method: "POST"},
+			{Name: "媒体库列表", Url: "/upload/list", Method: "GET"},
+			{Name: "删除媒体文件", Url: "/upload", Method: "DELETE"},
 		},
 	},
 	{

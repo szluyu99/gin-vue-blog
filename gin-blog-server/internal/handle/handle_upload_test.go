@@ -58,6 +58,50 @@ func TestUploadFileLocal(t *testing.T) {
 	content, err := os.ReadFile(filepath.Join(dir, entries[0].Name()))
 	assert.Nil(t, err)
 	assert.Equal(t, pngContent, string(content))
+
+	// 上传成功后要落一条媒体记录, 后台媒体库靠它
+	var records []model.Upload
+	assert.Nil(t, env.db.Find(&records).Error)
+	assert.Len(t, records, 1)
+	assert.Equal(t, filePath, records[0].Url)
+	assert.Equal(t, int64(len(pngContent)), records[0].Size)
+	assert.Equal(t, "封面.png", records[0].Name)
+	assert.NotEmpty(t, records[0].Key)
+}
+
+// 媒体库: 列表支持关键字, 删除记录时把文件一起删掉
+func TestUploadListAndDelete(t *testing.T) {
+	dir := withUploadConf(t, "local")
+	env := newUploadEnv(t)
+	env.engine.GET("/upload/list", (&Upload{}).GetList)
+	env.engine.DELETE("/upload", (&Upload{}).Delete)
+
+	assert.Equal(t, g.SUCCESS, env.upload(t, "/upload", "first.png", pngContent).Code)
+	assert.Equal(t, g.SUCCESS, env.upload(t, "/upload", "second.png", pngContent+"2").Code)
+
+	var page PageResult[model.Upload]
+	decodeData(t, env.do(t, http.MethodGet, "/upload/list", nil).Data, &page)
+	assert.Equal(t, int64(2), page.Total)
+	assert.Len(t, page.List, 2)
+
+	// 关键字过滤文件名
+	decodeData(t, env.do(t, http.MethodGet, "/upload/list?keyword=first", nil).Data, &page)
+	assert.Equal(t, int64(1), page.Total)
+	assert.Equal(t, "first.png", page.List[0].Name)
+
+	// 删除一条: 数据库与磁盘文件都要少一个
+	assert.Equal(t, g.SUCCESS, env.do(t, http.MethodDelete, "/upload", []int{page.List[0].ID}).Code)
+	entries, err := os.ReadDir(dir)
+	assert.Nil(t, err)
+	assert.Len(t, entries, 1)
+
+	var remain int64
+	assert.Nil(t, env.db.Model(&model.Upload{}).Count(&remain).Error)
+	assert.Equal(t, int64(1), remain)
+
+	// 空列表 / 不存在的 id
+	assert.Equal(t, g.ErrRequest.Code(), env.do(t, http.MethodDelete, "/upload", []int{}).Code)
+	assert.Equal(t, g.ErrRequest.Code(), env.do(t, http.MethodDelete, "/upload", []int{99999}).Code)
 }
 
 // 未登录不能上传: /front/upload 走 JWTAuth(false), 中间件不会拦, handler 必须自己拦

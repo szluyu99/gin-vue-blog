@@ -73,6 +73,10 @@ export default {
   getOnlineUsers: (params = { keyword: '' }) => request.get('/user/online', { params }), // 在线用户列表
   forceOfflineUser: id => request.post(`/user/offline/${id}`), // 强制离线
 
+  // 媒体库相关接口
+  getUploads: (params = {}) => request.get('/upload/list', { params }),
+  deleteUploads: (data = []) => request.delete('/upload', { data }),
+
   // 博客设置相关接口
   getConfig: () => request.get('/config'),
   updateConfig: data => request.patch('/config', data),
