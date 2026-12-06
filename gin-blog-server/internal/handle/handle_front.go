@@ -424,6 +424,26 @@ func (*Front) SaveComment(c *gin.Context) {
 	var comment *model.Comment
 	var err error
 
+	// 评论对象要先校验: 主题必须公开存在, 回复必须挂在顶级评论下且回复的人在楼里
+	if req.ReplyUserId == 0 {
+		open, err := model.IsTopicOpen(db, req.Type, req.TopicId)
+		if err != nil {
+			ReturnError(c, g.ErrDbOp, err)
+			return
+		}
+		if !open {
+			ReturnError(c, g.ErrRequest, userErr("评论的内容不存在或不允许评论"))
+			return
+		}
+	} else if err := model.CheckReplyTarget(db, req.ParentId, req.ReplyUserId); err != nil {
+		if errors.Is(err, model.ErrCommentTarget) {
+			ReturnError(c, g.ErrRequest, userErr("回复的评论不存在或不允许回复"))
+		} else {
+			ReturnError(c, g.ErrDbOp, err)
+		}
+		return
+	}
+
 	if req.ReplyUserId == 0 {
 		comment, err = model.AddComment(db, auth.ID, req.Type, req.TopicId, req.Content, isReview)
 	} else {
@@ -466,6 +486,19 @@ func (*Front) GetCommentList(c *gin.Context) {
 
 	db := GetDB(c)
 	rdb := GetRDB(c)
+
+	// 私密 / 草稿 / 已删除的主题不展示评论 (猜到 id 也读不到);
+	// type 为文章或说说却不带 topic_id 时原来会把所有文章的评论混在一起返回, 同样挡掉
+	// (不带 type 同理, 前台总会带上)
+	open, err := model.IsTopicOpen(db, query.Type, query.TopicId)
+	if err != nil {
+		ReturnError(c, g.ErrDbOp, err)
+		return
+	}
+	if !open {
+		ReturnSuccess(c, PageResult[model.CommentVO]{List: []model.CommentVO{}, Size: query.Size, Page: query.Page})
+		return
+	}
 
 	data, total, err := model.GetCommentVOList(db, query.Page, query.Size, query.TopicId, query.Type)
 	if err != nil {
@@ -522,6 +555,14 @@ func (*Front) GetReplyListByCommentId(c *gin.Context) {
 
 	db := GetDB(c)
 	rdb := GetRDB(c)
+
+	if open, err := model.IsCommentTopicOpen(db, id); err != nil {
+		ReturnError(c, g.ErrDbOp, err)
+		return
+	} else if !open {
+		ReturnSuccess(c, []model.CommentVO{})
+		return
+	}
 
 	replyList, err := model.GetCommentReplyList(db, id, query.Page, query.Size)
 	if err != nil {

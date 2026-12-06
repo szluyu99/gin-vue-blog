@@ -1,6 +1,8 @@
 package model
 
 import (
+	"errors"
+
 	"gorm.io/gorm"
 )
 
@@ -71,6 +73,89 @@ func GetTopicAuthorId(db *gorm.DB, typ, topicId int) int {
 		db.Model(&Talk{}).Where("id = ?", topicId).Pluck("user_id", &author)
 	}
 	return author
+}
+
+// 评论的对象不存在、不公开, 或回复的人不在这条楼里
+var ErrCommentTarget = errors.New("评论对象不存在或不可评论")
+
+/*
+主题是否开放评论 (发评论、看评论都要过这一关)
+
+文章要未删除且公开, 说说要公开; 友链页没有主题, topic_id 固定为 0。
+原来完全不校验: 能给草稿 / 私密 / 已删除的文章和不存在的 id 发评论,
+猜到私密文章的 id 还能读到它下面的评论。
+*/
+func IsTopicOpen(db *gorm.DB, typ, topicId int) (bool, error) {
+	switch typ {
+	case TYPE_ARTICLE:
+		if topicId <= 0 {
+			return false, nil
+		}
+		return IsArticlePublic(db, topicId)
+	case TYPE_TALK:
+		if topicId <= 0 {
+			return false, nil
+		}
+		var count int64
+		err := db.Model(&Talk{}).Where("id = ? AND status = ?", topicId, STATUS_PUBLIC).Count(&count).Error
+		return count > 0, err
+	case TYPE_LINK:
+		return topicId == 0, nil
+	}
+	return false, nil
+}
+
+/*
+校验回复的目标, 不合法时返回 ErrCommentTarget
+
+  - 父评论必须存在且是顶级评论 (前台楼中楼都挂在顶级评论下, 只有两层)
+  - 父评论所在的主题必须开放评论
+  - 被回复的人必须是父评论作者, 或在这条楼里回复过的人:
+    原来 reply_user_id 随便填, 能给任意用户发一条「有人回复了你」的站内通知 / 邮件
+*/
+func CheckReplyTarget(db *gorm.DB, parentId, replyUserId int) error {
+	var parent Comment
+	if err := db.Select("id", "user_id", "parent_id", "topic_id", "type").First(&parent, parentId).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return ErrCommentTarget
+		}
+		return err
+	}
+	if parent.ParentId != 0 {
+		return ErrCommentTarget
+	}
+	open, err := IsTopicOpen(db, parent.Type, parent.TopicId)
+	if err != nil {
+		return err
+	}
+	if !open {
+		return ErrCommentTarget
+	}
+	if replyUserId == parent.UserId {
+		return nil
+	}
+	var count int64
+	if err := db.Model(&Comment{}).
+		Where("parent_id = ? AND user_id = ?", parentId, replyUserId).
+		Count(&count).Error; err != nil {
+		return err
+	}
+	if count == 0 {
+		return ErrCommentTarget
+	}
+	return nil
+}
+
+// 这条评论所在的主题是否开放评论: 读回复分页前校验, 私密文章下的回复同样不能被读到
+func IsCommentTopicOpen(db *gorm.DB, commentId int) (bool, error) {
+	var parent Comment
+	if err := db.Select("id", "topic_id", "type").First(&parent, commentId).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return false, nil
+		}
+		return false, err
+	}
+	return IsTopicOpen(db, parent.Type, parent.TopicId)
 }
 
 // 新增评论
