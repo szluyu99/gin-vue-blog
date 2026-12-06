@@ -1,17 +1,55 @@
 <script setup>
-import ForgotPasswordModal from '@/components/modal/ForgotPasswordModal.vue'
-import LoginModal from '@/components/modal/LoginModal.vue'
-import RegisterModal from '@/components/modal/RegisterModal.vue'
-import SearchModal from '@/components/modal/SearchModal.vue'
+import { defineAsyncComponent, onMounted, reactive, watchEffect } from 'vue'
+
+import { useAppStore } from '@/store'
+
+/*
+全局弹窗按需加载
+
+以前四个弹窗在入口里直接 import, 搜索弹窗又带着 DOMPurify (~70KB),
+首页什么都没点也要先下载解析这些代码。现在第一次打开时才挂载对应组件,
+挂上之后就一直留着, 关闭动画、Esc、焦点归还都和以前一样。
+空闲时预取一次 chunk, 真正点开时基本不用等网络。
+*/
+const loaders = {
+  search: () => import('@/components/modal/SearchModal.vue'),
+  login: () => import('@/components/modal/LoginModal.vue'),
+  register: () => import('@/components/modal/RegisterModal.vue'),
+  forgot: () => import('@/components/modal/ForgotPasswordModal.vue'),
+}
+
+const SearchModal = defineAsyncComponent(loaders.search)
+const LoginModal = defineAsyncComponent(loaders.login)
+const RegisterModal = defineAsyncComponent(loaders.register)
+const ForgotPasswordModal = defineAsyncComponent(loaders.forgot)
+
+const appStore = useAppStore()
+const mounted = reactive({ search: false, login: false, register: false, forgot: false })
+
+watchEffect(() => {
+  if (appStore.searchFlag)
+    mounted.search = true
+  if (appStore.loginFlag)
+    mounted.login = true
+  if (appStore.registerFlag)
+    mounted.register = true
+  if (appStore.forgotFlag)
+    mounted.forgot = true
+})
+
+onMounted(() => {
+  const idle = window.requestIdleCallback ?? (fn => setTimeout(fn, 2000))
+  idle(() => Object.values(loaders).forEach(load => load().catch(() => {})))
+})
 </script>
 
 <template>
   <!-- 搜索窗口 -->
-  <SearchModal />
+  <SearchModal v-if="mounted.search" />
   <!-- 登录窗口 -->
-  <LoginModal />
+  <LoginModal v-if="mounted.login" />
   <!-- 注册窗口 -->
-  <RegisterModal />
+  <RegisterModal v-if="mounted.register" />
   <!-- 找回密码窗口 -->
-  <ForgotPasswordModal />
+  <ForgotPasswordModal v-if="mounted.forgot" />
 </template>

@@ -25,6 +25,15 @@ afterEach(() => {
 })
 
 describe('前台弹窗', () => {
+  it('以打开状态挂载时也锁滚动并把焦点放进弹窗 (全局弹窗按需挂载)', async () => {
+    const wrapper = mountModal({ modelValue: true })
+    await new Promise(r => setTimeout(r))
+
+    expect(document.body.style.overflow).toBe('hidden')
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('用户名')
+    wrapper.unmount()
+  })
+
   it('关闭时对读屏隐藏, 打开后成为 modal dialog', async () => {
     const wrapper = mountModal()
     const overlay = dialog().closest('[aria-hidden="true"]')
