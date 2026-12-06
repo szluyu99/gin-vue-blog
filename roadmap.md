@@ -207,7 +207,7 @@ ReturnSuccess(c, list)
 - 镜像名过一遍 `tr 'A-Z' 'a-z'`：owner 带大写字母时 `docker push` 直接拒绝
 - 凭证用默认的 `GITHUB_TOKEN` + job 级 `permissions: packages: write`，不额外配 secret
 
-**compose 支持拉镜像（2026-12-05）**：`deploy/start/docker-compose.yml` 里 server 和 web 同时写了 `image:` 和 `build:`，`./bootstrap.sh pull` 直接拉 GHCR 镜像，源码模式仍然 `--build` 本地构建并打成同名镜像。另外打 `v*` tag 会发布 `v1.0.26` / `1.0.22` / `latest`。两个 package 已是 public，2026-12-06 用空 docker 配置匿名 `manifest inspect` 验证过，pull 前不再需要 `docker login ghcr.io`。
+**compose 支持拉镜像（2026-12-05）**：`deploy/start/docker-compose.yml` 里 server 和 web 同时写了 `image:` 和 `build:`，`./bootstrap.sh pull` 直接拉 GHCR 镜像，源码模式仍然 `--build` 本地构建并打成同名镜像。另外打 `v*` tag 会发布 `v1.0.27` / `1.0.22` / `latest`。两个 package 已是 public，2026-12-06 用空 docker 配置匿名 `manifest inspect` 验证过，pull 前不再需要 `docker login ghcr.io`。
 
 ### 可以考虑
 
@@ -288,7 +288,7 @@ ReturnSuccess(c, list)
 
 1. ~~依赖与发布~~ —— 2026-12-06 已完成：Actions 升到 v7、Vite 8.4.1 / vitest 5、
    `source-map-js` override、`golang.org/x/crypto` 0.60.0；`v1.0.0` 起持续发布到
-   `v1.0.26`，GHCR 镜像已 public，`./bootstrap.sh pull` 不用登录
+   `v1.0.27`，GHCR 镜像已 public，`./bootstrap.sh pull` 不用登录
 2. ~~前后台分域~~ —— 2026-12-05 已完成：`.env` 里设置 `ADMIN_SERVER_NAME` 即可给后台单独一个域名（或子域），
    该域名只提供后台页面与 `/api`，其余路径 404，CSP 比前台更严；不配置时后台照旧走主域名的 `/admin`。
    模板在 `deploy/build/web/admin.conf*.template`，run.sh 按 `ADMIN_SERVER_NAME` 是否非空决定生成或删除。
@@ -307,7 +307,7 @@ ReturnSuccess(c, list)
 
 ## 当前状态（2026-12-06）
 
-第二轮之后的增量优化已发布到 `v1.0.26`，`main` 的 PR CI 与每个 tag 的多架构镜像
+第二轮之后的增量优化已发布到 `v1.0.27`，`main` 的 PR CI 与每个 tag 的多架构镜像
 （Docker + Pull GHCR）都全绿。
 
 **测试**：后端 8 个包；前台 48 个文件 288 条；后台 28 个文件 184 条；
