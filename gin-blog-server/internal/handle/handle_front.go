@@ -7,6 +7,7 @@ import (
 	"gin-blog/internal/utils"
 	"html/template"
 	"log/slog"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -505,7 +506,7 @@ func decrLikeCount(rdb *redis.Client, key string, id int) {
 */
 
 // @Summary 前台文章列表
-// @Description 只返回公开且不在回收站的文章
+// @Description 只返回公开且不在回收站的文章; content 是去掉代码块后截断的开头部分, 只够做摘要
 // @Tags Front
 // @Produce json
 // @Param category_id query int false "分类 ID"
@@ -525,6 +526,11 @@ func (*Front) GetArticleList(c *gin.Context) {
 	if err != nil {
 		ReturnError(c, g.ErrDbOp, err)
 		return
+	}
+
+	// 列表卡片只显示两行摘要, 不用把整篇 Markdown 都传下去
+	for i := range list {
+		list[i].Content = listExcerpt(list[i].Content)
 	}
 
 	// 以前把 total 丢掉只返回当页数据, 前台拿不到总数也就做不了分页,
@@ -842,4 +848,22 @@ func substring(source string, start int, end int) string {
 		substring += string(unicodeStr[i])
 	}
 	return substring
+}
+
+// 列表摘要保留的字符数: 前台去掉 Markdown 记号后最多显示两三行, 留足余量
+const listExcerptRunes = 400
+
+var fencedCodeRe = regexp.MustCompile("(?s)```.*?```")
+
+// 文章列表用的正文开头: 先去掉代码块 (开头就是大段代码的文章也能摘出文字),
+// 剩下的 ``` 只可能是没闭合的代码块, 从它开始切掉; 最后按字符 (不是字节) 截断
+func listExcerpt(content string) string {
+	text := fencedCodeRe.ReplaceAllString(content, " ")
+	if i := strings.Index(text, "```"); i >= 0 {
+		text = text[:i]
+	}
+	if runes := []rune(text); len(runes) > listExcerptRunes {
+		text = string(runes[:listExcerptRunes])
+	}
+	return text
 }
