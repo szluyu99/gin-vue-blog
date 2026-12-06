@@ -138,7 +138,7 @@ cd gin-vue-blog/deploy
 ```bash
 cd gin-blog-server && go test ./...   # 后端: model / handle / middleware / global / utils / 路由注册, 8 个包
 cd gin-blog-front  && pnpm test       # 前台: vitest, 54 个文件 339 条
-cd gin-blog-admin  && pnpm test       # 后台: vitest, 31 个文件 219 条
+cd gin-blog-admin  && pnpm test       # 后台: vitest, 31 个文件 221 条
 ```
 
 浏览器冒烟测试在 [e2e/](./e2e)，需要先起整站（`./dev.sh` 或 `deploy/bootstrap.sh`），覆盖 13 条：首页 → 文章详情、文章 JSON-LD、爬虫 HTML 快照、前台登录 cookie、点赞只接受 POST、后台批量导出、后台登录、移动端顶栏与目录抽屉、前后台主题切换与刷新保持、安全响应头、sitemap / RSS / robots。
