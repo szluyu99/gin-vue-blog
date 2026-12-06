@@ -34,11 +34,24 @@ type Comment struct {
 	Article   *Article  `gorm:"foreignKey:TopicId" json:"article"`
 }
 
+// 前台评论项: 必须用 NewCommentVO 构造, 才会填上脱敏后的 user / reply_user
 type CommentVO struct {
 	Comment
 	LikeCount  int         `json:"like_count" gorm:"-"`
 	ReplyCount int         `json:"reply_count" gorm:"-"`
 	ReplyList  []CommentVO `json:"reply_list" gorm:"-"`
+
+	// 同名 json 字段盖掉内嵌 Comment 里完整的 UserAuth, 见 PublicUser
+	PublicUserView      *PublicUser `json:"user" gorm:"-"`
+	PublicReplyUserView *PublicUser `json:"reply_user" gorm:"-"`
+}
+
+func NewCommentVO(c Comment) CommentVO {
+	return CommentVO{
+		Comment:             c,
+		PublicUserView:      NewPublicUser(c.User),
+		PublicReplyUserView: NewPublicUser(c.ReplyUser),
+	}
 }
 
 // 评论是否存在: 点赞前校验, 避免拿任意 id 往 Redis 和备份表里写垃圾数据
@@ -254,7 +267,7 @@ func GetCommentVOList(db *gorm.DB, page, size, topic, typ int) (data []CommentVO
 
 	grouped := make(map[int][]CommentVO, len(ids))
 	for _, reply := range replies {
-		grouped[reply.ParentId] = append(grouped[reply.ParentId], CommentVO{Comment: reply})
+		grouped[reply.ParentId] = append(grouped[reply.ParentId], NewCommentVO(reply))
 	}
 
 	for _, v := range list {
@@ -262,11 +275,10 @@ func GetCommentVOList(db *gorm.DB, page, size, topic, typ int) (data []CommentVO
 		if replyList == nil {
 			replyList = make([]CommentVO, 0)
 		}
-		data = append(data, CommentVO{
-			Comment:    v,
-			ReplyCount: replyCount[v.ID],
-			ReplyList:  replyList,
-		})
+		vo := NewCommentVO(v)
+		vo.ReplyCount = replyCount[v.ID]
+		vo.ReplyList = replyList
+		data = append(data, vo)
 	}
 
 	// 标出博主: 前台没有账号体系之外的标识, 只能按「评论者是不是主题作者」判断
