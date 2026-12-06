@@ -109,7 +109,7 @@ func (*User) UpdateCurrent(c *gin.Context) {
 	}
 	// 个人网站会被拼成 <a href>, 只允许 http(s), 挡住 javascript: / data: 这类地址
 	if req.Website != "" && !utils.IsHTTPURL(req.Website) {
-		ReturnError(c, g.ErrRequest, errors.New("个人网站只支持 http:// 或 https:// 开头的地址"))
+		ReturnError(c, g.ErrRequest, userErr("个人网站只支持 http:// 或 https:// 开头的地址"))
 		return
 	}
 	err := model.UpdateUserInfo(GetDB(c), auth.UserInfoId, req.Nickname, req.Avatar, req.Intro, req.Website)

@@ -151,7 +151,7 @@ func (*Upload) Delete(c *gin.Context) {
 		return
 	}
 	if len(ids) == 0 {
-		ReturnError(c, g.ErrRequest, errors.New("请选择要删除的文件"))
+		ReturnError(c, g.ErrRequest, userErr("请选择要删除的文件"))
 		return
 	}
 
@@ -162,7 +162,7 @@ func (*Upload) Delete(c *gin.Context) {
 		return
 	}
 	if len(records) == 0 {
-		ReturnError(c, g.ErrRequest, errors.New("没有找到要删除的文件"))
+		ReturnError(c, g.ErrRequest, userErr("没有找到要删除的文件"))
 		return
 	}
 

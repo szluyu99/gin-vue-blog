@@ -172,6 +172,7 @@ const placeholderText = computed(() =>
         v-model="data.content"
         :placeholder="placeholderText"
         rows="5"
+        maxlength="400"
         class="w-full rounded bg-light-400 p-2 outline-none"
         @keydown.ctrl.enter.prevent="submitComment"
         @keydown.meta.enter.prevent="submitComment"

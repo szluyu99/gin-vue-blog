@@ -1,16 +1,17 @@
 package handle
 
 import (
-	"errors"
 	g "gin-blog/internal/global"
 	"gin-blog/internal/model"
 	"gin-blog/internal/utils"
 	"html/template"
 	"log/slog"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
 	"github.com/redis/go-redis/v9"
@@ -238,6 +239,12 @@ func (*Front) SaveMessage(c *gin.Context) {
 	}
 
 	req.Content = template.HTMLEscapeString(req.Content)
+	// 按库里的列宽校验 (转义后的长度): 超长时 MySQL 报「数据库错误」, SQLite 则不设上限。
+	// 昵称和头像取自登录用户, 不用前端传的, 这里只管内容
+	if msg := tooLong(map[string]fieldLimit{"留言": {req.Content, messageContentMax}}); msg != "" {
+		ReturnError(c, g.ErrRequest, userErr(msg))
+		return
+	}
 	auth, ok := MustCurrentUserAuth(c)
 	if !ok {
 		return
@@ -246,13 +253,13 @@ func (*Front) SaveMessage(c *gin.Context) {
 
 	// 轻量反垃圾: 链接太多直接拒绝; 同一昵称 5 分钟内重复内容不重复入库
 	if model.TooManyLinks(req.Content) {
-		ReturnError(c, g.ErrRequest, errors.New("留言里的链接太多，请精简后再发"))
+		ReturnError(c, g.ErrRequest, userErr("留言里的链接太多，请精简后再发"))
 		return
 	}
 	if dup, err := model.HasRecentDuplicateMessage(db, req.Nickname, req.Content); err != nil {
 		slog.Warn("检查重复留言失败", "err", err)
 	} else if dup {
-		ReturnError(c, g.ErrRequest, errors.New("刚刚已经发过相同的内容了"))
+		ReturnError(c, g.ErrRequest, userErr("刚刚已经发过相同的内容了"))
 		return
 	}
 
@@ -292,6 +299,10 @@ func (*Front) SaveComment(c *gin.Context) {
 
 	// 过滤评论内容，防止XSS攻击
 	req.Content = template.HTMLEscapeString(req.Content)
+	if msg := tooLong(map[string]fieldLimit{"评论": {req.Content, commentContentMax}}); msg != "" {
+		ReturnError(c, g.ErrRequest, userErr(msg))
+		return
+	}
 	auth, ok := MustCurrentUserAuth(c)
 	if !ok {
 		return
@@ -300,13 +311,13 @@ func (*Front) SaveComment(c *gin.Context) {
 
 	// 轻量反垃圾: 链接太多直接拒绝; 同一账号 5 分钟内重复内容不重复入库
 	if model.TooManyLinks(req.Content) {
-		ReturnError(c, g.ErrRequest, errors.New("评论里的链接太多，请精简后再发"))
+		ReturnError(c, g.ErrRequest, userErr("评论里的链接太多，请精简后再发"))
 		return
 	}
 	if dup, err := model.HasRecentDuplicateComment(db, auth.ID, req.Content); err != nil {
 		slog.Warn("检查重复评论失败", "err", err)
 	} else if dup {
-		ReturnError(c, g.ErrRequest, errors.New("刚刚已经发过相同的内容了"))
+		ReturnError(c, g.ErrRequest, userErr("刚刚已经发过相同的内容了"))
 		return
 	}
 
@@ -475,7 +486,7 @@ func (*Front) LikeComment(c *gin.Context) {
 		ReturnError(c, g.ErrDbOp, err)
 		return
 	} else if !ok {
-		ReturnError(c, g.ErrRequest, errors.New("评论不存在"))
+		ReturnError(c, g.ErrRequest, userErr("评论不存在"))
 		return
 	}
 
@@ -687,7 +698,7 @@ func (*Front) LikeArticle(c *gin.Context) {
 		ReturnError(c, g.ErrDbOp, err)
 		return
 	} else if !ok {
-		ReturnError(c, g.ErrRequest, errors.New("文章不存在"))
+		ReturnError(c, g.ErrRequest, userErr("文章不存在"))
 		return
 	}
 
@@ -866,4 +877,32 @@ func listExcerpt(content string) string {
 		text = string(runes[:listExcerptRunes])
 	}
 	return text
+}
+
+// 和 model 里的列宽一致: message.content varchar(255), comment.content varchar(500)。
+// 按字符数算 (MySQL utf8mb4 的 varchar(n) 是 n 个字符)
+const (
+	messageContentMax = 255
+	commentContentMax = 500
+)
+
+type fieldLimit struct {
+	value string
+	max   int
+}
+
+// 返回第一个超长字段的提示; 都不超长返回空串。
+// 内容已经 HTML 转义过, 引号、尖括号会变长, 所以提示里不写具体字数, 只说太长
+func tooLong(fields map[string]fieldLimit) string {
+	names := make([]string, 0, len(fields))
+	for name := range fields {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		if f := fields[name]; utf8.RuneCountInString(f.value) > f.max {
+			return name + "太长了，请精简后再发"
+		}
+	}
+	return ""
 }

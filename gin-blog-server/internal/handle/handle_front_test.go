@@ -772,3 +772,35 @@ func TestFrontSaveCommentValidatesInput(t *testing.T) {
 	assert.Nil(t, env.db.Model(&model.Comment{}).Count(&count).Error)
 	assert.Zero(t, count, "非法请求不应该写入任何评论")
 }
+
+// 超过列宽的内容给出明确提示, 而不是让 MySQL 报「数据库错误」(SQLite 则会照单全收)。
+// 按转义后的长度算: 200 个单引号转义后是 1000 个字符
+func TestFrontSaveTooLongContent(t *testing.T) {
+	env := newTestEnv(t)
+	env.loginAsFullUser(7, "tester", "测试昵称")
+	env.engine.POST("/front/comment", (&Front{}).SaveComment)
+	env.engine.POST("/front/message", (&Front{}).SaveMessage)
+	article := model.Article{Title: "文章", Status: model.STATUS_PUBLIC}
+	assert.Nil(t, env.db.Create(&article).Error)
+
+	resp := env.do(t, http.MethodPost, "/front/comment", map[string]any{
+		"topic_id": article.ID, "type": 1, "content": strings.Repeat("'", 200),
+	})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+	assert.Contains(t, resp.Message, "评论太长")
+
+	resp = env.do(t, http.MethodPost, "/front/comment", map[string]any{
+		"topic_id": article.ID, "type": 1, "content": strings.Repeat("字", 500),
+	})
+	assert.Equal(t, g.SUCCESS, resp.Code, "刚好 500 字可以")
+
+	resp = env.do(t, http.MethodPost, "/front/message", map[string]any{
+		"nickname": "x", "content": strings.Repeat("长", 256),
+	})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+	assert.Contains(t, resp.Message, "留言太长")
+
+	var count int64
+	assert.Nil(t, env.db.Model(&model.Message{}).Count(&count).Error)
+	assert.Zero(t, count)
+}

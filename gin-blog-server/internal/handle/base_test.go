@@ -3,6 +3,7 @@ package handle
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	g "gin-blog/internal/global"
 	"net/http"
 	"net/http/httptest"
@@ -54,6 +55,16 @@ func TestReturnErrorWithError(t *testing.T) {
 	assert.Equal(t, "参数解析失败", resp.Data)
 	// 出错时必须中断后续 handler
 	assert.True(t, c.IsAborted())
+}
+
+// 写给用户看的提示放进 message, 前后台拦截器弹的就是它
+func TestReturnErrorWithUserError(t *testing.T) {
+	c, w := newTestContext()
+	ReturnError(c, g.ErrRequest, fmt.Errorf("包一层也认: %w", userErr("评论太长了，请精简后再发")))
+
+	resp := parseBody(t, w)
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+	assert.Equal(t, "评论太长了，请精简后再发", resp.Message)
 }
 
 func TestReturnErrorWithString(t *testing.T) {
