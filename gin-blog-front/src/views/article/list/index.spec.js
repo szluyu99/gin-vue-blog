@@ -46,7 +46,7 @@ describe('前台文章列表', () => {
     api.getTags.mockReset()
   })
 
-  it('渲染文章卡片, 图片走 convertImgUrl', async () => {
+  it('渲染文章卡片, 本地封面走缩略图', async () => {
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.vm.articleList).toHaveLength(2))
 
@@ -55,7 +55,7 @@ describe('前台文章列表', () => {
     expect(wrapper.text()).toContain('小标题')
     expect(wrapper.text()).toContain('正文加粗')
     const imgs = wrapper.findAll('img')
-    expect(imgs[0].attributes('src')).toBe('/public/uploaded/a.png')
+    expect(imgs[0].attributes('src')).toBe('/api/thumb?name=a.png&w=640')
   })
 
   // 后端 category 是指针, 未分类的文章返回 null

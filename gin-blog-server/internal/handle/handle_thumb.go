@@ -1,0 +1,156 @@
+package handle
+
+import (
+	"errors"
+	"fmt"
+	"image"
+	"image/jpeg"
+	"image/png"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+
+	g "gin-blog/internal/global"
+
+	"github.com/gin-gonic/gin"
+	_ "golang.org/x/image/bmp"
+	"golang.org/x/image/draw"
+	_ "golang.org/x/image/webp"
+)
+
+/*
+本地图片缩略图
+
+文章卡片只显示 200~400px 宽的封面, 却要下载原图(可能几 MB)。这个接口按需把
+本地存储里的图片缩到指定宽度, 结果缓存在上传目录的 .thumbs/ 下, 第二次直接读缓存。
+
+只处理本地存储的图片: 外链和七牛云本身有 CDN / 图片处理能力, 前端会原样用原地址。
+name 必须是上传目录下的单个文件名(系统生成的 md5_时间戳), 不接受任何路径。
+*/
+
+const (
+	thumbDefaultWidth = 480
+	thumbMinWidth     = 64
+	thumbMaxWidth     = 1280
+	// 解码前先看尺寸, 防止 1 像素的压缩炸弹把内存打满
+	thumbMaxPixels = 40_000_000
+)
+
+// @Summary 本地图片缩略图
+// @Description 按宽度缩放本地存储的上传图片, 结果缓存在上传目录 .thumbs/ 下; 非本地上传的地址请直接用原地址
+// @Tags Upload
+// @Produce image/jpeg
+// @Param name query string true "上传目录下的文件名"
+// @Param w query int false "目标宽度(64-1280, 默认 480)"
+// @Success 200 {file} file "缩略图"
+// @Router /thumb [get]
+func (*Upload) Thumbnail(c *gin.Context) {
+	name := c.Query("name")
+	// 只接受单层文件名: 目录穿越、绝对路径、子目录都挡掉
+	if name == "" || name != filepath.Base(name) || name == "." || strings.ContainsAny(name, `/\`) {
+		c.Status(400)
+		return
+	}
+	if !allowedImageExt[strings.ToLower(filepath.Ext(name))] {
+		c.Status(404)
+		return
+	}
+
+	width := thumbDefaultWidth
+	if w, err := strconv.Atoi(c.Query("w")); err == nil {
+		width = min(max(w, thumbMinWidth), thumbMaxWidth)
+	}
+
+	storePath := g.GetConfig().Upload.StorePath
+	srcPath := filepath.Join(storePath, name)
+	if _, err := os.Stat(srcPath); err != nil {
+		c.Status(404)
+		return
+	}
+
+	thumbPath := filepath.Join(storePath, ".thumbs", thumbFileName(name, width))
+	if _, err := os.Stat(thumbPath); err != nil {
+		if err := makeThumbnail(srcPath, thumbPath, width); err != nil {
+			// 缩略图生成失败不能让文章卡片直接裂图, 退回原图
+			slog.Warn("生成缩略图失败, 退回原图", "err", err, "name", name)
+			c.Header("Cache-Control", "public, max-age=3600")
+			c.File(srcPath)
+			return
+		}
+	}
+
+	c.Header("Cache-Control", "public, max-age=604800")
+	c.File(thumbPath)
+}
+
+// 缩略图文件名: 宽度_原文件名.扩展名; png 保留透明, 其余统一 jpeg
+func thumbFileName(name string, width int) string {
+	ext := strings.ToLower(filepath.Ext(name))
+	outExt := ".jpg"
+	if ext == ".png" {
+		outExt = ".png"
+	}
+	return fmt.Sprintf("%d_%s%s", width, strings.TrimSuffix(name, filepath.Ext(name)), outExt)
+}
+
+func makeThumbnail(srcPath, dstPath string, width int) error {
+	src, err := os.Open(srcPath)
+	if err != nil {
+		return err
+	}
+	defer src.Close()
+
+	// 先读尺寸, 拒绝超大图
+	cfg, _, err := image.DecodeConfig(src)
+	if err != nil {
+		return err
+	}
+	if cfg.Width <= 0 || cfg.Height <= 0 || cfg.Width*cfg.Height > thumbMaxPixels {
+		return errors.New("图片尺寸过大")
+	}
+	if _, err := src.Seek(0, 0); err != nil {
+		return err
+	}
+
+	img, _, err := image.Decode(src)
+	if err != nil {
+		return err
+	}
+
+	// 只缩不放: 原图比目标还窄时按原宽输出
+	bounds := img.Bounds()
+	targetWidth := min(width, bounds.Dx())
+	targetHeight := bounds.Dy() * targetWidth / bounds.Dx()
+	if targetHeight < 1 {
+		targetHeight = 1
+	}
+
+	dst := image.NewRGBA(image.Rect(0, 0, targetWidth, targetHeight))
+	draw.CatmullRom.Scale(dst, dst.Bounds(), img, bounds, draw.Over, nil)
+
+	if err := os.MkdirAll(filepath.Dir(dstPath), os.ModePerm); err != nil {
+		return err
+	}
+	// 先写临时文件再改名: 并发请求不会读到写了一半的缩略图
+	tmp, err := os.CreateTemp(filepath.Dir(dstPath), ".tmp-*")
+	if err != nil {
+		return err
+	}
+	tmpName := tmp.Name()
+	defer os.Remove(tmpName)
+
+	if strings.EqualFold(filepath.Ext(dstPath), ".png") {
+		err = png.Encode(tmp, dst)
+	} else {
+		err = jpeg.Encode(tmp, dst, &jpeg.Options{Quality: 82})
+	}
+	if closeErr := tmp.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		return err
+	}
+	return os.Rename(tmpName, dstPath)
+}

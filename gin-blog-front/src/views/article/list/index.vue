@@ -6,7 +6,7 @@ import { useRoute } from 'vue-router'
 import api from '@/api'
 import BannerPage from '@/components/BannerPage.vue'
 import UPagination from '@/components/ui/UPagination.vue'
-import { convertImgUrl, stripMarkdown } from '@/utils'
+import { imageUrl, stripMarkdown } from '@/utils'
 import { setPageMeta } from '@/utils/meta'
 
 const route = useRoute()
@@ -106,7 +106,7 @@ onMounted(() => {
           <!-- 图片 -->
           <div class="overflow-hidden">
             <RouterLink :to="`/article/${article.id}`">
-              <img :src="convertImgUrl(article.img)" :alt="article.title" loading="lazy" class="h-[220px] w-full rounded-t-xl transition-600 hover:scale-110">
+              <img :src="imageUrl(article.img, 640)" :alt="article.title" loading="lazy" class="h-[220px] w-full rounded-t-xl transition-600 hover:scale-110">
             </RouterLink>
           </div>
           <!-- 内容 -->

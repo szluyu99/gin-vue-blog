@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { convertImgUrl, notificationTarget, stripMarkdown } from '@/utils'
+import { convertImgUrl, imageUrl, notificationTarget, stripMarkdown } from '@/utils'
 import { hasMath } from '@/utils/mathjax'
 
 describe('convertImgUrl', () => {
@@ -19,6 +19,18 @@ describe('convertImgUrl', () => {
     // 拼上 localhost 后从别的机器访问页面时图片会裂
     expect(convertImgUrl('public/uploaded/a.png')).toBe('/public/uploaded/a.png')
     expect(convertImgUrl('/public/uploaded/a.png')).toBe('/public/uploaded/a.png')
+  })
+})
+
+describe('imageUrl', () => {
+  it('本地上传的图片走缩略图接口', () => {
+    expect(imageUrl('public/uploaded/a.png', 640)).toBe('/api/thumb?name=a.png&w=640')
+    expect(imageUrl('/public/uploaded/a b.png', 320)).toBe('/api/thumb?name=a%20b.png&w=320')
+  })
+
+  it('外链和占位图原样返回', () => {
+    expect(imageUrl('https://cdn.example.com/a.png')).toBe('https://cdn.example.com/a.png')
+    expect(imageUrl('')).toBe(convertImgUrl(''))
   })
 })
 
