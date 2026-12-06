@@ -383,3 +383,25 @@ func TestBlogArticleListOrdersByPublishTime(t *testing.T) {
 	}
 	assert.Equal(t, []int{top.ID, recent.ID, imported.ID}, ids)
 }
+
+// 上一篇 / 下一篇按发布时间相邻: 导入的旧文 id 大但时间早
+func TestPrevNextByPublishTime(t *testing.T) {
+	db := newModelDB(t)
+	now := time.Now()
+	mid := seedArticle(t, db, Article{Model: Model{CreatedAt: now.AddDate(0, -1, 0)}, Title: "上月", Status: STATUS_PUBLIC})
+	newest := seedArticle(t, db, Article{Model: Model{CreatedAt: now}, Title: "本周", Status: STATUS_PUBLIC})
+	oldest := seedArticle(t, db, Article{Model: Model{CreatedAt: now.AddDate(-3, 0, 0)}, Title: "导入的旧文", Status: STATUS_PUBLIC})
+	seedArticle(t, db, Article{Model: Model{CreatedAt: now.AddDate(0, 0, -15)}, Title: "私密", Status: STATUS_SECRET})
+
+	last, err := GetLastArticle(db, mid.ID)
+	assert.Nil(t, err)
+	assert.Equal(t, oldest.ID, last.ID)
+	next, err := GetNextArticle(db, mid.ID)
+	assert.Nil(t, err)
+	assert.Equal(t, newest.ID, next.ID, "跳过中间的私密文章")
+
+	last, _ = GetLastArticle(db, oldest.ID)
+	assert.Zero(t, last.ID, "最早的一篇没有上一篇")
+	next, _ = GetNextArticle(db, newest.ID)
+	assert.Zero(t, next.ID, "最新的一篇没有下一篇")
+}
