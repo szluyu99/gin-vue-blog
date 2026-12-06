@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import api from '@/api'
 import { convertImgUrl } from '@/utils'
-import { DEFAULT_STYLE, isThemeStyle, withThemeTransition } from '@/utils/theme'
+import { DEFAULT_STYLE, isThemeStyle, syncThemeColor, withThemeTransition } from '@/utils/theme'
 
 const THEME_KEY = 'blog-theme'
 const STYLE_KEY = 'blog-style'
@@ -25,6 +25,7 @@ function initialStyle() {
 
 function applyTheme(theme) {
   document.documentElement.classList.toggle('dark', theme === 'dark')
+  syncThemeColor()
 }
 
 // 跟随系统时监听系统明暗变化; 切到手动模式就停止监听
@@ -149,6 +150,7 @@ export const useAppStore = defineStore('app', {
         this.style = isThemeStyle(style) ? style : DEFAULT_STYLE
         localStorage.setItem(STYLE_KEY, this.style)
         document.documentElement.dataset.style = this.style
+        syncThemeColor()
       }
       animate ? withThemeTransition(apply) : apply()
     },

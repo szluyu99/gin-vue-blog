@@ -143,6 +143,18 @@ describe('useAppStore', () => {
     expect(store.style).toBe('sky')
   })
 
+  it('切换风格 / 明暗时同步手机地址栏颜色 meta[name=theme-color]', () => {
+    const store = useAppStore()
+    store.initTheme()
+    const meta = () => document.querySelector('meta[name="theme-color"]')?.content
+    store.setTheme('light', { animate: false })
+    expect(meta()).toBe('#f4f8fd')
+    store.setStyle('aurora', { animate: false })
+    expect(meta()).toBe('#f1edff')
+    store.setTheme('dark', { animate: false })
+    expect(meta()).toBe('#0e0c1a')
+  })
+
   it('initTheme 读回存过的风格', () => {
     localStorage.setItem('blog-style', 'ink')
     const store = useAppStore()
