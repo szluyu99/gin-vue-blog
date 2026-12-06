@@ -75,4 +75,23 @@ describe('搜索页', () => {
     wrapper.vm.handleSubmit()
     expect(routerMock.push).toHaveBeenCalledTimes(1)
   })
+
+  it('翻页时慢回来的旧页不会盖掉新页', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(1))
+
+    let resolveOld
+    api.searchArticlesPage
+      .mockImplementationOnce(() => new Promise((r) => { resolveOld = r }))
+      .mockResolvedValueOnce({ code: 0, data: { page_data: [{ id: 3, title: '第三页', content: '' }], total: 30 } })
+
+    wrapper.vm.handlePageChange(2)
+    wrapper.vm.handlePageChange(3)
+    await vi.waitFor(() => expect(wrapper.vm.list[0]?.id).toBe(3))
+    expect(wrapper.vm.loading).toBe(false)
+
+    resolveOld({ code: 0, data: { page_data: [{ id: 2, title: '第二页', content: '' }], total: 30 } })
+    await new Promise(r => setTimeout(r))
+    expect(wrapper.vm.list[0].id).toBe(3)
+  })
 })
