@@ -1,0 +1,111 @@
+/*
+ * 后台外观: 只放 Naive 主题覆盖不到的部分 (布局底色、顶栏、标签栏、侧栏 logo)
+ * 颜色全部来自 setupThemeSync 写到 <html> 上的变量:
+ *   --primary-rgb (R G B 三元组) / --primary-color / --body-color / --card-color
+ */
+:root {
+  --app-line: rgb(15 23 42 / 0.07);
+  --app-shadow: 0 1px 2px rgb(15 23 42 / 0.04), 0 8px 24px -16px rgb(15 23 42 / 0.18);
+  --app-glass: rgb(255 255 255 / 0.78);
+}
+
+.dark {
+  --app-line: rgb(255 255 255 / 0.07);
+  --app-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px -16px rgb(0 0 0 / 0.6);
+  --app-glass: rgb(24 24 29 / 0.78);
+}
+
+/* 整体底色: 一层很淡的主色光晕, 换主色时跟着变 */
+.app-shell {
+  background:
+    radial-gradient(900px 480px at 100% -10%, rgb(var(--primary-rgb) / 0.1), transparent 60%),
+    radial-gradient(700px 420px at -10% 110%, rgb(var(--primary-rgb) / 0.06), transparent 60%),
+    var(--body-color, #f4f6fa) !important;
+}
+
+.app-header {
+  background: var(--app-glass);
+  border-bottom: 1px solid var(--app-line);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  backdrop-filter: blur(12px) saturate(140%);
+}
+
+.app-tags {
+  background: var(--app-glass);
+  border-bottom: 1px solid var(--app-line);
+}
+
+.app-sider {
+  border-right: 1px solid var(--app-line);
+}
+
+/* 顶栏右侧的圆形图标按钮 */
+.header-btn {
+  display: inline-flex;
+  width: 34px;
+  height: 34px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  color: inherit;
+  cursor: pointer;
+  font-size: 18px;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.header-btn:hover,
+.header-btn:focus-visible {
+  background: rgb(var(--primary-rgb) / 0.1);
+  color: var(--primary-color);
+  outline: none;
+}
+
+/* 卡片: 去掉 Naive 默认的硬描边, 用阴影分层 */
+.app-shell .n-card {
+  border-color: var(--app-line);
+  box-shadow: var(--app-shadow);
+}
+
+/* 主色渐变, 给 logo、仪表盘问候卡、登录页用 */
+.bg-brand {
+  background: linear-gradient(135deg, var(--primary-color), rgb(var(--primary-rgb) / 0.72));
+}
+
+/* 页面标题前的主色竖条 */
+.page-title::before {
+  display: inline-block;
+  width: 4px;
+  height: 1em;
+  margin-right: 10px;
+  border-radius: 4px;
+  background: var(--primary-color);
+  content: '';
+  vertical-align: -0.12em;
+}
+
+/* 仪表盘统计卡的图标底: 语义色 12% 透明 */
+.stat-primary { background: rgb(var(--primary-rgb) / 0.12); }
+.stat-success { background: color-mix(in srgb, var(--success-color) 12%, transparent); }
+.stat-info { background: color-mix(in srgb, var(--info-color) 12%, transparent); }
+.stat-warning { background: color-mix(in srgb, var(--warning-color) 14%, transparent); }
+
+.theme-card-hover {
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.theme-card-hover:hover {
+  transform: translateY(-2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-card-hover:hover {
+    transform: none;
+  }
+}
+
+/* 深色下主色是亮色, 白字压不住; 品牌色块改成主色压暗的渐变 */
+.dark .bg-brand {
+  background:
+    linear-gradient(135deg, rgb(var(--primary-rgb) / 0.42), rgb(var(--primary-rgb) / 0.14)),
+    var(--card-color, #18181d);
+}

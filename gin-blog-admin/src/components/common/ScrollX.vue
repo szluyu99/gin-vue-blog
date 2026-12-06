@@ -95,8 +95,8 @@ function handleScroll(x, width) {
  */
 function debounce(method, wait, immediate) {
   let timeout
-  return function (...args) {
-    const context = this
+  // 传进来的都是箭头函数, 不依赖 this, 直接调用即可
+  return (...args) => {
     if (timeout) {
       clearTimeout(timeout)
     }
@@ -112,16 +112,12 @@ function debounce(method, wait, immediate) {
         timeout = null
       }, wait)
       if (callNow)
-        method.apply(context, args)
+        method(...args)
     }
     else {
       // 如果immediate为false，则函数wait毫秒后执行
       timeout = setTimeout(() => {
-        /**
-         * args 是一个类数组对象，所以使用 fn.apply
-         * 也可写作 method.call(context, ...args)
-         */
-        method.apply(context, args)
+        method(...args)
       }, wait)
     }
   }
@@ -159,7 +155,8 @@ defineExpose({
 <style lang="scss" scoped>
 .wrapper {
   display: flex;
-  background-color: #fff;
+  /* 底色交给外层的 .app-tags, 跟着明暗走 */
+  background-color: transparent;
 
   z-index: 9;
   overflow: hidden;
@@ -177,7 +174,7 @@ defineExpose({
   }
   .left,
   .right {
-    background-color: #fff;
+    background-color: var(--card-color, #fff);
     position: absolute;
     top: 0;
     bottom: 0;
@@ -190,8 +187,8 @@ defineExpose({
     justify-content: center;
 
     font-size: 18px;
-    border: 1px solid #e0e0e6;
-    border-radius: 2px;
+    border: 1px solid var(--app-line, #e0e0e6);
+    border-radius: 6px;
 
     z-index: 2;
     cursor: pointer;

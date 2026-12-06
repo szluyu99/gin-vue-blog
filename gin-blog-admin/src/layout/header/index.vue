@@ -9,21 +9,21 @@ import Watermark from './components/Watermark.vue'
 </script>
 
 <template>
-  <div class="flex items-center space-x-3">
+  <div class="flex items-center gap-2">
     <!-- 侧边栏折叠按钮 -->
     <MenuCollapse />
     <!-- 面包屑导航 -->
-    <BreadCrumb class="mt-1.5" />
+    <BreadCrumb class="hidden sm:block" />
   </div>
-  <div class="ml-auto flex items-center space-x-5">
+  <div class="ml-auto flex items-center gap-1">
     <!-- Github 网址图标 -->
-    <GithubSite />
+    <GithubSite class="lt-sm:hidden" />
     <!-- 切换模式 -->
     <ThemeMode />
     <!-- 水印 -->
     <Watermark />
     <!-- 全屏按钮 -->
-    <FullScreen />
+    <FullScreen class="lt-sm:hidden" />
     <!-- 用户头像 -->
     <UserAvatar />
   </div>

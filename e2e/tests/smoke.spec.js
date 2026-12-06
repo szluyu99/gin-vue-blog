@@ -157,6 +157,16 @@ test('后台登录后进入仪表盘', async ({ page }) => {
   await expect(page).not.toHaveURL(/\/login/, { timeout: 15_000 })
   // 仪表盘上的固定模块, 比断言某个接口返回更能说明页面真的渲染了
   await expect(page.getByText('访问趋势')).toBeVisible()
+
+  // 顶栏主题面板: 换主色 + 深色, 刷新后保持
+  await page.getByRole('button', { name: '主题设置' }).click()
+  await page.getByRole('radio', { name: '极光' }).click()
+  await page.getByRole('radio', { name: '深色' }).click()
+  await page.reload()
+  await expect(page.getByText('访问趋势')).toBeVisible()
+  await expect(page.locator('html')).toHaveClass(/dark/)
+  const primary = await page.evaluate(() => document.documentElement.style.getPropertyValue('--primary-rgb'))
+  expect(primary).toBe('160 140 255')
   expect(csp, csp.join('\n')).toEqual([])
 })
 

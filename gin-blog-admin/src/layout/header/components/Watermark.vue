@@ -1,5 +1,5 @@
 <script setup>
-import { NIcon, NWatermark } from 'naive-ui'
+import { NWatermark } from 'naive-ui'
 import { useThemeStore, useUserStore } from '@/store'
 
 const userStore = useUserStore()
@@ -7,10 +7,13 @@ const themeStore = useThemeStore()
 </script>
 
 <template>
-  <NIcon size="18" class="cursor-pointer" @click="themeStore.switchWatermark">
+  <button
+    type="button" class="header-btn" aria-label="水印" title="水印"
+    :aria-pressed="themeStore.watermarked" @click="themeStore.switchWatermark"
+  >
     <i v-if="themeStore.watermarked" class="i-ic:baseline-branding-watermark" />
     <i v-else class="i-ic:outline-branding-watermark" />
-  </NIcon>
+  </button>
 
   <NWatermark
     v-if="themeStore.watermarked"

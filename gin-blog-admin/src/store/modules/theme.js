@@ -1,17 +1,40 @@
-import { useDark } from '@vueuse/core'
+import { usePreferredDark } from '@vueuse/core'
 import { defineStore } from 'pinia'
 
-const isDark = useDark()
+import { buildThemeOverrides, DEFAULT_PRESET, isPreset } from '@/utils/theme'
+
+// 系统偏好, 「跟随系统」时用; 模块级只建一次监听
+const preferredDark = usePreferredDark()
+
+// 旧版本用 vueuse 的 useDark, 选择存在 vueuse-color-scheme 里, 升级后沿用
+function legacyMode() {
+  try {
+    const v = localStorage.getItem('vueuse-color-scheme')
+    if (v === 'dark' || v === 'light') {
+      return v
+    }
+  }
+  catch {}
+  return 'system'
+}
+
 export const useThemeStore = defineStore('theme-store', {
   persist: {
     key: 'gvb_admin_theme',
-    pick: ['collapsed', 'watermarked'],
+    pick: ['collapsed', 'watermarked', 'mode', 'preset'],
   },
   state: () => ({
     collapsed: false, // 侧边栏折叠
     watermarked: false, // 水印
-    darkMode: isDark, // 黑暗模式
+    mode: legacyMode(), // light / dark / system
+    preset: DEFAULT_PRESET, // 主色预设
   }),
+  getters: {
+    darkMode: state => state.mode === 'system' ? preferredDark.value : state.mode === 'dark',
+    naiveThemeOverrides() {
+      return buildThemeOverrides(this.preset, this.darkMode)
+    },
+  },
   actions: {
     switchWatermark() {
       this.watermarked = !this.watermarked
@@ -19,8 +42,15 @@ export const useThemeStore = defineStore('theme-store', {
     switchCollapsed() {
       this.collapsed = !this.collapsed
     },
+    // 顶栏的快捷切换: 在浅 / 深之间来回, 不经过「跟随系统」
     switchDarkMode() {
-      this.darkMode = !this.darkMode
+      this.mode = this.darkMode ? 'light' : 'dark'
+    },
+    setMode(mode) {
+      this.mode = ['light', 'dark', 'system'].includes(mode) ? mode : 'system'
+    },
+    setPreset(key) {
+      this.preset = isPreset(key) ? key : DEFAULT_PRESET
     },
   },
 })

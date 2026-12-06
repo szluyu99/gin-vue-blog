@@ -17,7 +17,7 @@ defineProps({
     >
       <slot v-if="$slots.header" name="header" />
       <template v-else>
-        <h2 class="text-2xl text-[#333] font-normal dark:text-[#ccc]">
+        <h2 class="page-title text-xl font-semibold">
           {{ title || $route.meta?.title }}
         </h2>
         <div class="space-x-5">

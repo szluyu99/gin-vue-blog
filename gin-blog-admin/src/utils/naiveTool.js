@@ -1,7 +1,8 @@
 import * as NaiveUI from 'naive-ui'
-import { computed } from 'vue'
+import { computed, watchEffect } from 'vue'
 import themes from '@/assets/themes'
 import { useThemeStore } from '@/store'
+import { rgbTriplet } from '@/utils/theme'
 
 function setupMessage(NMessage) {
   class Message {
@@ -107,9 +108,8 @@ export function setupNaiveDiscreteApi() {
   const themeStore = useThemeStore()
   const configProviderProps = computed(() => ({
     theme: themeStore.darkMode ? NaiveUI.darkTheme : undefined,
-    // themes.js 导出的键名是 naiveThemeOverrides(App.vue 用的就是这个),
-    // 原来写 themes.themeOverrides 取到 undefined, 离散 API 全部回落到 naive 默认绿
-    themeOverrides: themes.naiveThemeOverrides,
+    // 和 App.vue 的 NConfigProvider 用同一份: 主色预设、明暗切换后弹出的消息/对话框也跟着变
+    themeOverrides: themeStore.naiveThemeOverrides,
   }))
   const { message, dialog, notification, loadingBar } = NaiveUI.createDiscreteApi(
     ['message', 'dialog', 'notification', 'loadingBar'],
@@ -142,13 +142,33 @@ export function setupNaiveUnocss() {
  * 命名对齐 uno.config.js: primaryColorHover -> --primary-color-hover;
  * naive 没有 Active 这一档, 用它的 Suppl 顶上。
  */
-export function setupThemeVars(el = document.documentElement) {
-  const common = themes.naiveThemeOverrides?.common ?? {}
+export function setupThemeVars(el = document.documentElement, common = themes.naiveThemeOverrides?.common ?? {}) {
   for (const [key, value] of Object.entries(common)) {
+    if (!key.endsWith('Color') && !/Color(?:Hover|Pressed|Suppl)$/.test(key)) {
+      continue
+    }
     const name = key
       .replace(/([a-z0-9])([A-Z])/g, '$1-$2')
       .toLowerCase()
       .replace(/-suppl$/, '-active')
     el.style.setProperty(`--${name}`, value)
   }
+  // UnoCSS 的 primary 是 rgb(var(--primary-rgb) / <alpha-value>), bg-primary/10 这类写法靠它
+  if (common.primaryColor) {
+    el.style.setProperty('--primary-rgb', rgbTriplet(common.primaryColor))
+  }
+}
+
+/**
+ * 主题跟着 store 走: <html> 的 dark 类 + 语义色 CSS 变量
+ *
+ * 主色预设、明暗模式、系统偏好任何一个变了都会重新写一遍。
+ */
+export function setupThemeSync(el = document.documentElement) {
+  const themeStore = useThemeStore()
+  watchEffect(() => {
+    el.classList.toggle('dark', themeStore.darkMode)
+    el.style.colorScheme = themeStore.darkMode ? 'dark' : 'light'
+    setupThemeVars(el, themeStore.naiveThemeOverrides.common)
+  })
 }

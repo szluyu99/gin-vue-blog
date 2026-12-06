@@ -1,7 +1,6 @@
 <script setup>
 import { darkTheme, dateZhCN, NConfigProvider, zhCN } from 'naive-ui'
 
-import themes from '@/assets/themes'
 import { useThemeStore } from '@/store'
 
 const themeStore = useThemeStore()
@@ -23,7 +22,7 @@ const themeStore = useThemeStore()
   <NConfigProvider
     class="h-full w-full"
     :theme="themeStore.darkMode ? darkTheme : undefined"
-    :theme-overrides="themes.naiveThemeOverrides"
+    :theme-overrides="themeStore.naiveThemeOverrides"
     :locale="zhCN"
     :date-locale="dateZhCN"
   >
