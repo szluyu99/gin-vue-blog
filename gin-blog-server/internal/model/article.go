@@ -116,8 +116,10 @@ func GetBlogArticleList(db *gorm.DB, page, size, categoryId, tagId int) (data []
 	}
 
 	db = db.Count(&total)
+	// 置顶优先, 其余按发布时间倒序: 原来按 id 排, WordPress 导入会保留原发布时间,
+	// 但导入的历史文章 id 更大, 首页上反而排在近期新写的文章前面
 	result := db.Preload("Tags").Preload("Category").
-		Order("is_top DESC, id DESC").
+		Order("is_top DESC, created_at DESC, id DESC").
 		Scopes(Paginate(page, size)).
 		Find(&data)
 
