@@ -38,7 +38,7 @@ function makeComment(id, replyCount = 0) {
   }
 }
 
-// 列表加载有 0.8s 的延时, 用假定时器推过去
+// 用假定时器把在途的 Promise 推完
 async function mountComment(comments) {
   api.getComments.mockResolvedValue({
     code: 0,
@@ -340,5 +340,31 @@ describe('前台评论列表', () => {
 
     expect(scrollIntoView).toHaveBeenCalled()
     expect(wrapper.find('#comment-33').classes()).toContain('ring-primary/40')
+  })
+
+  it('接口一回来就显示评论, 不再人为等 0.8s', async () => {
+    api.getComments.mockResolvedValue({ code: 0, data: { page_data: [makeComment(1)], total: 1 } })
+    const wrapper = mount(Comment, { props: { type: 1 } })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(wrapper.text()).toContain('评论 1')
+  })
+
+  it('「加载更多」在途时刷新列表, 旧的那页不会被追加进来', async () => {
+    const wrapper = await mountComment([makeComment(1)])
+
+    let resolveMore
+    api.getComments
+      .mockImplementationOnce(() => new Promise((r) => { resolveMore = r }))
+      .mockResolvedValueOnce({ code: 0, data: { page_data: [makeComment(5), makeComment(1)], total: 2 } })
+
+    wrapper.vm.getComments() // 加载第 2 页, 还没回来
+    wrapper.vm.reloadComments() // 提交评论后回到第一页
+    await vi.advanceTimersByTimeAsync(0)
+
+    resolveMore({ code: 0, data: { page_data: [makeComment(9)], total: 2 } })
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(wrapper.vm.commentList.map(c => c.id)).toEqual([5, 1])
+    expect(wrapper.vm.listLoading).toBe(false)
   })
 })
