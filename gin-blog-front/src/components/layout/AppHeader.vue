@@ -4,7 +4,7 @@ import { onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { useAppStore, useNotificationStore, useUserStore } from '@/store'
-import { convertImgUrl, notificationTarget } from '@/utils'
+import { avatarUrl, notificationTarget } from '@/utils'
 import MobileSideBar from './MobileSideBar.vue'
 
 const appStore = useAppStore()
@@ -243,7 +243,7 @@ async function logout() {
                   >
                     <div class="flex gap-2">
                       <img
-                        :src="convertImgUrl(item.from_avatar)" :alt="item.from_nickname"
+                        :src="avatarUrl(item.from_avatar)" :alt="item.from_nickname"
                         class="h-8 w-8 shrink-0 rounded-full bg-surface-soft object-cover"
                       >
                       <div class="min-w-0 flex-1">
@@ -280,7 +280,7 @@ async function logout() {
               </div>
             </button>
             <template v-else>
-              <img :src="convertImgUrl(userStore.avatar)" alt="当前用户头像" class="w-8 cursor-pointer rounded-full">
+              <img :src="avatarUrl(userStore.avatar)" alt="当前用户头像" class="w-8 cursor-pointer rounded-full">
               <ul class="menus-submenu">
                 <RouterLink to="/user">
                   <div class="flex items-center">

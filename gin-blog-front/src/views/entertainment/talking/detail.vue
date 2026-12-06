@@ -6,7 +6,7 @@ import { useRoute, useRouter } from 'vue-router'
 import api from '@/api'
 import BannerPage from '@/components/BannerPage.vue'
 import Comment from '@/components/comment/Comment.vue'
-import { convertImgUrl } from '@/utils'
+import { avatarUrl } from '@/utils'
 
 const route = useRoute()
 const router = useRouter()
@@ -37,7 +37,7 @@ onMounted(async () => {
     <template v-if="talk">
       <div class="flex items-center gap-2">
         <img
-          :src="convertImgUrl(talk.avatar)" :alt="talk.nickname"
+          :src="avatarUrl(talk.avatar)" :alt="talk.nickname"
           class="h-11 w-11 shrink-0 rounded-full bg-surface-soft object-cover"
         >
         <div class="min-w-0 flex-1">

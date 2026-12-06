@@ -5,7 +5,7 @@ import { storeToRefs } from 'pinia'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 
 import { useAppStore } from '@/store'
-import { convertImgUrl } from '@/utils'
+import { avatarUrl } from '@/utils'
 
 /*
 侧边信息卡
@@ -65,7 +65,7 @@ function addToFavorites() {
     <div class="relative flex items-center gap-3 lg:flex-col lg:text-center">
       <img
         class="h-16 w-16 shrink-0 border-4 border-[var(--c-surface)] rounded-full bg-surface-soft object-cover shadow-md duration-600 lg:h-[105px] lg:w-[105px] hover:rotate-360"
-        :src="convertImgUrl(blogConfig.website_avatar)" alt="博主头像"
+        :src="avatarUrl(blogConfig.website_avatar, 320)" alt="博主头像"
       >
       <div class="min-w-0">
         <p class="font-heading truncate text-xl font-bold lg:text-2xl">

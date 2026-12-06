@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 import UDrawer from '@/components/ui/UDrawer.vue'
 import { useAppStore, useNotificationStore, useUserStore } from '@/store'
+import { avatarUrl } from '@/utils'
 
 const { collapsed, blogConfig, articleCount, categoryCount, tagCount } = storeToRefs(useAppStore())
 
@@ -39,7 +40,7 @@ async function logout() {
     <div class="mx-5">
       <div class="pt-4 text-center space-y-3">
         <div class="flex justify-center">
-          <img :src="blogConfig.website_avatar" class="h-20 rounded-full" alt="作者头像">
+          <img :src="avatarUrl(blogConfig.website_avatar, 320)" class="h-20 rounded-full" alt="作者头像">
         </div>
         <!-- 头像和介绍 -->
         <div class="space-y-1">

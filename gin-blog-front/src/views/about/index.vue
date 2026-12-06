@@ -10,7 +10,7 @@ import api from '@/api'
 
 import BannerPage from '@/components/BannerPage.vue'
 import { useAppStore } from '@/store'
-import { convertImgUrl } from '@/utils'
+import { avatarUrl } from '@/utils'
 import { addCopyButtons } from '@/utils/code-block'
 import { typesetMath } from '@/utils/mathjax'
 import { setPageMeta } from '@/utils/meta'
@@ -58,7 +58,7 @@ onMounted(async () => {
          这里用的都是已有数据(站点配置 + 首页那个统计接口), 没有新增请求 -->
     <div class="flex flex-col items-center">
       <img
-        :src="convertImgUrl(appStore.blogConfig.website_avatar)"
+        :src="avatarUrl(appStore.blogConfig.website_avatar, 320)"
         class="ring-color-divider h-25 w-25 rounded-full bg-surface-soft object-cover ring-4 transition-600 hover:rotate-360 hover:ring-primary"
         alt="博主头像"
       >

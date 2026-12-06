@@ -1,5 +1,5 @@
 <script setup>
-import { convertImgUrl } from '@/utils'
+import { avatarUrl } from '@/utils'
 
 defineProps({
   linkList: {
@@ -31,7 +31,7 @@ defineProps({
         <!-- 头像: 必须同时写宽高。只写 w- 时图片没加载出来(图床挂了/网络不通)
              高度就是 0, 整行文字会跟着塌上去 —— 实测过 65x0 -->
         <img
-          :src="convertImgUrl(link.avatar)"
+          :src="avatarUrl(link.avatar, 320)"
           class="ring-color-divider h-[65px] w-[65px] shrink-0 rounded-full bg-surface object-cover ring-2 transition-600 group-hover:rotate-360 group-hover:ring-primary"
           loading="lazy" :alt="link.name"
         >
