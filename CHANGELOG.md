@@ -96,6 +96,7 @@
 - 搜索框在中文输入法组词时不抢方向键和回车
 - 前台构建工具 Vite 升到 8.4.1，并用 pnpm `overrides` 固定 `source-map-js` ≥1.2.2；`pnpm audit` 对前台不再报漏洞（admin 的 exceljs `uuid` / `glob` 两条 moderate 未在调用路径上，暂用 override 强升会破坏 archiver，保持现状）
 - `golang.org/x/crypto` 升到 0.60.0（连带 `x/net` / `x/sys` 等），`govulncheck` 不再有模块级提示
+- 站内通知、说说列表快速翻页（或通知请求在途时退出登录）时旧请求会盖掉新结果，同样改为只认最新一次请求
 
 ### 工程化
 
