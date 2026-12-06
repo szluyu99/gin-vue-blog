@@ -57,5 +57,16 @@ export default {
         keepAlive: true,
       },
     },
+    {
+      name: 'Media',
+      path: 'media',
+      component: () => import('./media/index.vue'),
+      meta: {
+        title: '媒体库',
+        icon: 'mdi:image-multiple-outline',
+        order: 5,
+        keepAlive: true,
+      },
+    },
   ],
 }

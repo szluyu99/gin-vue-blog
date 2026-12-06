@@ -1,0 +1,151 @@
+<script setup>
+import { useClipboard } from '@vueuse/core'
+import { NButton, NEmpty, NImage, NInput, NPagination, NPopconfirm } from 'naive-ui'
+import { onMounted, ref } from 'vue'
+
+import api from '@/api'
+import CommonPage from '@/components/common/CommonPage.vue'
+import { convertImgUrl, formatDate, IMG_PLACEHOLDER } from '@/utils'
+
+defineOptions({ name: '媒体库' })
+
+const { copy } = useClipboard()
+
+const list = ref([])
+const total = ref(0)
+const page = ref(1)
+const pageSize = 12
+const keyword = ref('')
+const loading = ref(false)
+
+async function fetchList() {
+  loading.value = true
+  try {
+    const resp = await api.getUploads({
+      keyword: keyword.value,
+      page_num: page.value,
+      page_size: pageSize,
+    })
+    list.value = resp.data?.page_data ?? []
+    total.value = resp.data?.total ?? 0
+  }
+  catch (err) {
+    console.error(err)
+  }
+  finally {
+    loading.value = false
+  }
+}
+
+function handleSearch() {
+  page.value = 1
+  fetchList()
+}
+
+function handlePageChange(value) {
+  page.value = value
+  fetchList()
+}
+
+async function handleDelete(id) {
+  try {
+    await api.deleteUploads([id])
+    window.$message?.success('已删除')
+    // 删掉当前页最后一条时回退一页, 否则会停在空页
+    if (list.value.length === 1 && page.value > 1) {
+      page.value--
+    }
+    fetchList()
+  }
+  catch (err) {
+    console.error(err)
+  }
+}
+
+function copyUrl(url) {
+  copy(url)
+  window.$message?.success('地址已复制')
+}
+
+function sizeText(bytes) {
+  if (!bytes) {
+    return '-'
+  }
+  if (bytes < 1024) {
+    return `${bytes} B`
+  }
+  if (bytes < 1024 * 1024) {
+    return `${(bytes / 1024).toFixed(0)} KB`
+  }
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`
+}
+
+onMounted(fetchList)
+</script>
+
+<template>
+  <CommonPage>
+    <div class="mb-4 flex flex-wrap items-center gap-3">
+      <NInput
+        v-model:value="keyword"
+        placeholder="按文件名 / 地址搜索"
+        clearable
+        class="max-w-80"
+        @keyup.enter="handleSearch"
+        @clear="handleSearch"
+      />
+      <NButton type="primary" @click="handleSearch">
+        搜索
+      </NButton>
+      <span class="text-sm text-gray-500">共 {{ total }} 个文件</span>
+    </div>
+
+    <NEmpty
+      v-if="!loading && !list.length"
+      description="还没有上传记录，新上传的图片会出现在这里"
+      class="py-10"
+    />
+
+    <div v-else class="grid grid-cols-1 gap-4 lg:grid-cols-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div
+        v-for="item in list"
+        :key="item.id"
+        class="border border-gray-200 rounded p-3 dark:border-gray-700"
+      >
+        <NImage
+          :src="convertImgUrl(item.url)"
+          :fallback-src="IMG_PLACEHOLDER"
+          :img-props="{ style: { width: '100%', height: '140px', objectFit: 'cover', borderRadius: '3px' } }"
+        />
+        <div class="mt-2 truncate" :title="item.name">
+          {{ item.name }}
+        </div>
+        <div class="text-xs text-gray-500">
+          {{ sizeText(item.size) }} · {{ formatDate(item.created_at, 'YYYY-MM-DD HH:mm') }}
+        </div>
+        <div class="mt-2 flex gap-2">
+          <NButton size="small" @click="copyUrl(item.url)">
+            复制地址
+          </NButton>
+          <NPopconfirm @positive-click="handleDelete(item.id)">
+            <template #trigger>
+              <NButton size="small" type="error" ghost>
+                删除
+              </NButton>
+            </template>
+            删除后已引用它的文章会显示裂图，确定要删除吗？
+          </NPopconfirm>
+        </div>
+      </div>
+    </div>
+
+    <div v-if="total > pageSize" class="mt-4 flex justify-center">
+      <NPagination
+        :page="page"
+        :page-size="pageSize"
+        :item-count="total"
+        @update:page="handlePageChange"
+      />
+    </div>
+  </CommonPage>
+</template>

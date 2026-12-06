@@ -631,6 +631,23 @@ definitions:
         description: 总条数
         type: integer
     type: object
+  handle.PageResult-model_Upload:
+    properties:
+      page_data:
+        description: 分页数据
+        items:
+          $ref: '#/definitions/model.Upload'
+        type: array
+      page_num:
+        description: 每页条数
+        type: integer
+      page_size:
+        description: 上次页数
+        type: integer
+      total:
+        description: 总条数
+        type: integer
+    type: object
   handle.PageResult-model_UserAuth:
     properties:
       page_data:
@@ -1131,6 +1148,19 @@ definitions:
       data:
         allOf:
         - $ref: '#/definitions/handle.PageResult-model_TalkVO'
+        description: 响应数据
+      message:
+        description: 响应消息
+        type: string
+    type: object
+  handle.Response-handle_PageResult-model_Upload:
+    properties:
+      code:
+        description: 业务状态码
+        type: integer
+      data:
+        allOf:
+        - $ref: '#/definitions/handle.PageResult-model_Upload'
         description: 响应数据
       message:
         description: 响应消息
@@ -2084,6 +2114,26 @@ definitions:
         allOf:
         - $ref: '#/definitions/model.UserAuth'
         description: Belongs To
+      user_id:
+        type: integer
+    type: object
+  model.Upload:
+    properties:
+      created_at:
+        type: string
+      id:
+        type: integer
+      name:
+        description: 原始文件名, 展示用
+        type: string
+      size:
+        description: 字节
+        type: integer
+      updated_at:
+        type: string
+      url:
+        description: 访问地址
+        type: string
       user_id:
         type: integer
     type: object
@@ -4298,6 +4348,31 @@ paths:
       tags:
       - Talk
   /upload:
+    delete:
+      consumes:
+      - application/json
+      description: 同时删除存储里的文件和上传记录; 文件已经被手动删掉时只清记录
+      parameters:
+      - description: 上传记录 ID 数组
+        in: body
+        name: ids
+        required: true
+        schema:
+          items:
+            type: integer
+          type: array
+      produces:
+      - application/json
+      responses:
+        "0":
+          description: ""
+          schema:
+            $ref: '#/definitions/handle.Response-int64'
+      security:
+      - ApiKeyAuth: []
+      summary: 删除媒体文件(批量)
+      tags:
+      - Upload
     post:
       consumes:
       - multipart/form-data
@@ -4318,6 +4393,34 @@ paths:
       security:
       - ApiKeyAuth: []
       summary: 上传文件
+      tags:
+      - Upload
+  /upload/list:
+    get:
+      description: 分页查询上传记录, 支持按文件名 / 地址搜索
+      parameters:
+      - description: 关键字
+        in: query
+        name: keyword
+        type: string
+      - description: 页码
+        in: query
+        name: page_num
+        type: integer
+      - description: 每页数量
+        in: query
+        name: page_size
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "0":
+          description: ""
+          schema:
+            $ref: '#/definitions/handle.Response-handle_PageResult-model_Upload'
+      security:
+      - ApiKeyAuth: []
+      summary: 媒体库列表
       tags:
       - Upload
   /user:

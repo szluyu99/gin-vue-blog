@@ -17,6 +17,7 @@ import {
   roles,
   tags,
   talks,
+  uploads,
   users,
 } from './data.js'
 
@@ -40,6 +41,7 @@ const state = {
   roles: roles.map(e => ({ ...e })),
   pages: pages.map(e => ({ ...e })),
   config: { ...config },
+  uploads: uploads.map(e => ({ ...e })),
   about,
   onlineUserIds: [1],
 }
@@ -429,6 +431,15 @@ const handlers = [
     state.about = body.content ?? body.about ?? state.about
     return ok()
   }],
+
+  // 媒体库
+  ['GET', /^\/upload\/list$/, (params) => {
+    const filtered = filterList(state.uploads, params, {
+      keyword: e => `${e.name} ${e.url}`,
+    })
+    return ok(paginate(filtered, params))
+  }],
+  ['DELETE', /^\/upload$/, (params, body) => removeByIds(state.uploads, body)],
 
   // 菜单
   ['GET', /^\/menu\/user\/list$/, () => ok(buildTree(state.menus, toMenu))],

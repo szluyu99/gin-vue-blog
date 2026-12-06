@@ -30,6 +30,7 @@ func MakeMigrate(db *gorm.DB) error {
 		&LoginLog{},     // 登录日志
 		&ErrorLog{},     // 前端错误日志
 		&Notification{}, // 站内通知
+		&Upload{},       // 上传记录(后台媒体库)
 		&UserInfo{},     // 用户信息
 
 		&CounterSnapshot{}, // Redis 计数的落库备份

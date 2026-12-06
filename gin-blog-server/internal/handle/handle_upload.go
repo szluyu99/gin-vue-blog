@@ -3,8 +3,10 @@ package handle
 import (
 	"errors"
 	g "gin-blog/internal/global"
+	"gin-blog/internal/model"
 	"gin-blog/internal/utils/upload"
 	"io"
+	"log/slog"
 	"mime/multipart"
 	"net/http"
 	"path"
@@ -56,7 +58,8 @@ var allowedImageMime = map[string]bool{
 func (*Upload) UploadFile(c *gin.Context) {
 	// 前台的 /front/upload 走 JWTAuth(false), 匿名请求也能到这里,
 	// 不自己拦一次的话任何人都能往服务器写文件
-	if _, ok := MustCurrentUserAuth(c); !ok {
+	auth, ok := MustCurrentUserAuth(c)
+	if !ok {
 		return
 	}
 
@@ -77,13 +80,106 @@ func (*Upload) UploadFile(c *gin.Context) {
 	}
 
 	oss := upload.NewOSS()
-	filePath, _, err := oss.UploadFile(fileHeader)
+	filePath, key, err := oss.UploadFile(fileHeader)
 	if err != nil {
 		ReturnError(c, g.ErrFileUpload, err)
 		return
 	}
 
+	// 记一行上传记录供后台媒体库管理; 写失败不影响上传本身
+	if err := model.AddUpload(GetDB(c), &model.Upload{
+		UserId: auth.ID,
+		Name:   fileHeader.Filename,
+		Key:    key,
+		Url:    filePath,
+		Size:   fileHeader.Size,
+	}); err != nil {
+		slog.Warn("写入上传记录失败", "err", err, "key", key)
+	}
+
 	ReturnSuccess(c, filePath)
+}
+
+type MediaQuery struct {
+	PageQuery
+	Keyword string `form:"keyword"`
+}
+
+// @Summary 媒体库列表
+// @Description 分页查询上传记录, 支持按文件名 / 地址搜索
+// @Tags Upload
+// @Produce json
+// @Param keyword query string false "关键字"
+// @Param page_num query int false "页码"
+// @Param page_size query int false "每页数量"
+// @Success 0 {object} Response[PageResult[model.Upload]]
+// @Security ApiKeyAuth
+// @Router /upload/list [get]
+func (*Upload) GetList(c *gin.Context) {
+	var query MediaQuery
+	if err := c.ShouldBindQuery(&query); err != nil {
+		ReturnError(c, g.ErrRequest, err)
+		return
+	}
+
+	list, total, err := model.GetUploadList(GetDB(c), query.Keyword, query.Page, query.Size)
+	if err != nil {
+		ReturnError(c, g.ErrDbOp, err)
+		return
+	}
+	ReturnSuccess(c, PageResult[model.Upload]{
+		List:  list,
+		Total: total,
+		Size:  query.Size,
+		Page:  query.Page,
+	})
+}
+
+// @Summary 删除媒体文件(批量)
+// @Description 同时删除存储里的文件和上传记录; 文件已经被手动删掉时只清记录
+// @Tags Upload
+// @Accept json
+// @Produce json
+// @Param ids body []int true "上传记录 ID 数组"
+// @Success 0 {object} Response[int64]
+// @Security ApiKeyAuth
+// @Router /upload [delete]
+func (*Upload) Delete(c *gin.Context) {
+	var ids []int
+	if err := c.ShouldBindJSON(&ids); err != nil {
+		ReturnError(c, g.ErrRequest, err)
+		return
+	}
+	if len(ids) == 0 {
+		ReturnError(c, g.ErrRequest, errors.New("请选择要删除的文件"))
+		return
+	}
+
+	db := GetDB(c)
+	records, err := model.GetUploadsByIDs(db, ids)
+	if err != nil {
+		ReturnError(c, g.ErrDbOp, err)
+		return
+	}
+	if len(records) == 0 {
+		ReturnError(c, g.ErrRequest, errors.New("没有找到要删除的文件"))
+		return
+	}
+
+	// 文件删除尽力而为: 存储里已经不存在(或换过 OSS 配置)时不该卡住记录清理
+	oss := upload.NewOSS()
+	for i := range records {
+		if err := oss.DeleteFile(records[i].Key); err != nil {
+			slog.Warn("删除存储文件失败", "err", err, "key", records[i].Key)
+		}
+	}
+
+	rows, err := model.DeleteUploads(db, ids)
+	if err != nil {
+		ReturnError(c, g.ErrDbOp, err)
+		return
+	}
+	ReturnSuccess(c, rows)
 }
 
 // 校验是不是图片: 后缀与文件内容都要对得上
