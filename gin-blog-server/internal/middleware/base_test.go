@@ -1,8 +1,8 @@
 package middleware
 
 import (
-	g "gin-blog/internal/global"
 	"fmt"
+	g "gin-blog/internal/global"
 	"net"
 	"net/http"
 	"net/http/httptest"
