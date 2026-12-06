@@ -24,8 +24,8 @@ type OperationLog struct {
 func GetOperationLogList(db *gorm.DB, num, size int, keyword string) (data []OperationLog, total int64, err error) {
 	db = db.Model(&OperationLog{})
 	if keyword != "" {
-		db = db.Where("opt_module LIKE ?", "%"+keyword+"%").
-			Or("opt_desc LIKE ?", "%"+keyword+"%")
+		db = db.Where("opt_module LIKE ? ESCAPE '!'", containsLike(keyword)).
+			Or("opt_desc LIKE ? ESCAPE '!'", containsLike(keyword))
 	}
 	db.Count(&total)
 	result := db.Order("created_at DESC").

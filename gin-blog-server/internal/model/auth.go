@@ -190,7 +190,7 @@ func GetMenuListByUserId(db *gorm.DB, id int) (menus []Menu, err error) {
 func GetMenuList(db *gorm.DB, keyword string) (list []Menu, total int64, err error) {
 	db = db.Model(&Menu{})
 	if keyword != "" {
-		db = db.Where("name like ?", "%"+keyword+"%")
+		db = db.Where("name like ? ESCAPE '!'", containsLike(keyword))
 	}
 	result := db.Count(&total).Find(&list)
 	return list, total, result.Error
@@ -234,7 +234,7 @@ func GetResourceIdsByRoleId(db *gorm.DB, roleId int) (ids []int, err error) {
 
 func GetResourceList(db *gorm.DB, keyword string) (list []Resource, err error) {
 	if keyword != "" {
-		db = db.Where("name like ?", "%"+keyword+"%")
+		db = db.Where("name like ? ESCAPE '!'", containsLike(keyword))
 	}
 
 	result := db.Find(&list)
@@ -277,7 +277,7 @@ func GetRoleOption(db *gorm.DB) (list []OptionVO, err error) {
 func GetRoleList(db *gorm.DB, num, size int, keyword string) (list []RoleVO, total int64, err error) {
 	db = db.Model(&Role{})
 	if keyword != "" {
-		db = db.Where("name like ?", "%"+keyword+"%")
+		db = db.Where("name like ? ESCAPE '!'", containsLike(keyword))
 	}
 	db.Count(&total)
 	result := db.Select("id", "name", "label", "created_at", "is_disable").

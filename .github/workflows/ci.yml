@@ -309,6 +309,9 @@ jobs:
           curl -sI http://127.0.0.1/admin/resource/loading.js | grep -qi '^Cache-Control: no-cache'
           asset=$(curl -s http://127.0.0.1/ | grep -oE '/assets/[^"]+\.js' | head -1)
           curl -sI "http://127.0.0.1$asset" | grep -qi '^Cache-Control: max-age=604800'
+          # LIKE 带 ESCAPE '!' 在 MySQL 上也要能跑: 搜 100% / a_b 返回成功而不是 SQL 报错
+          curl -s 'http://127.0.0.1/api/front/article/search?keyword=100%25' | grep -q '"code":0'
+          curl -s 'http://127.0.0.1/api/front/article/search/page?keyword=a_b&page_num=1&page_size=5' | grep -q '"code":0'
 
       # generate-data 是权限数据的唯一来源, 这里锁住它的结果:
       # admin 能改配置; 新注册的前台用户既不能改配置, 也不能读后台数据; 未登录更不能

@@ -19,7 +19,7 @@ func GetMessageList(db *gorm.DB, num, size int, nickname string, isReview *bool)
 	db = db.Model(&Message{})
 
 	if nickname != "" {
-		db = db.Where("nickname LIKE ?", "%"+nickname+"%")
+		db = db.Where("nickname LIKE ? ESCAPE '!'", containsLike(nickname))
 	}
 
 	if isReview != nil {
