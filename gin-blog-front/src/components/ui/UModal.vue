@@ -85,6 +85,8 @@ watch(
       focusBeforeOpen = null
     }
   },
+  // 全局弹窗是第一次打开时才挂载的, 挂上时 modelValue 已经是 true, 也要锁滚动、移焦点
+  { immediate: true },
 )
 
 function close() {
