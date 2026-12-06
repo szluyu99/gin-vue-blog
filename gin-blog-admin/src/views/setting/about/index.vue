@@ -7,6 +7,7 @@ import api from '@/api'
 
 import CommonPage from '@/components/common/CommonPage.vue'
 import { useThemeStore } from '@/store'
+import { uploadEditorImages } from '@/utils/editor-upload'
 import 'md-editor-v3/lib/style.css'
 
 defineOptions({ name: '关于我' })
@@ -54,8 +55,12 @@ async function handleSave() {
         保存
       </NButton>
     </div>
-    <!-- TODO: 文件上传封装 -->
-    <MdEditor v-model="aboutContent" :theme="themeStore.darkMode ? 'dark' : 'light'" style="height: calc(100vh - 245px)" />
+    <!-- 选图 / 粘贴图片直接上传, 和写文章页同一套 -->
+    <MdEditor
+      v-model="aboutContent"
+      :on-upload-img="uploadEditorImages" :theme="themeStore.darkMode ? 'dark' : 'light'"
+      style="height: calc(100vh - 245px)"
+    />
   </CommonPage>
 </template>
 

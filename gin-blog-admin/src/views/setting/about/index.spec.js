@@ -14,7 +14,7 @@ vi.mock('@/api', () => ({
 
 // md-editor-v3 在 jsdom 下初始化较重, 用桩替掉, 只关心 v-model 的值
 vi.mock('md-editor-v3', () => ({
-  MdEditor: { name: 'MdEditor', props: ['modelValue', 'theme'], template: '<div class="md-editor-stub" />' },
+  MdEditor: { name: 'MdEditor', props: ['modelValue', 'theme', 'onUploadImg'], template: '<div class="md-editor-stub" />' },
 }))
 vi.mock('md-editor-v3/lib/style.css', () => ({}))
 
@@ -90,5 +90,19 @@ describe('关于我', () => {
     store.setMode('light')
     await flushPromises()
     expect(editor.props('theme')).toBe('light')
+  })
+
+  it('编辑器能上传图片, 插入站内地址', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ json: () => Promise.resolve({ code: 0, data: '/public/uploaded/a.png' }) })
+    vi.stubGlobal('fetch', fetchMock)
+    const wrapper = mountPage()
+    await flushPromises()
+    const upload = wrapper.findComponent({ name: 'MdEditor' }).props('onUploadImg')
+    expect(typeof upload).toBe('function')
+    const callback = vi.fn()
+    await upload([new File(['x'], 'a.png', { type: 'image/png' })], callback)
+    expect(fetchMock).toHaveBeenCalledWith('/api/upload', expect.objectContaining({ method: 'POST', credentials: 'include' }))
+    expect(callback.mock.calls[0][0][0]).toContain('/public/uploaded/a.png')
+    vi.unstubAllGlobals()
   })
 })

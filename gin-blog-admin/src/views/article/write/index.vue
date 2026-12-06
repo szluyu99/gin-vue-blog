@@ -12,6 +12,7 @@ import CommonPage from '@/components/common/CommonPage.vue'
 import CrudModal from '@/components/crud/CrudModal.vue'
 import { useTagStore, useThemeStore } from '@/store'
 import { convertImgUrl, formatDate } from '@/utils'
+import { uploadEditorImages } from '@/utils/editor-upload'
 import 'md-editor-v3/lib/style.css'
 
 defineOptions({ name: '发布文章' })
@@ -236,31 +237,8 @@ const rules = {
 }
 
 // 编辑器里选图/粘贴图片: 上传到本站, 回调返回可插入 Markdown 的地址
-async function handleUploadImg(files, callback) {
-  try {
-    const urls = await Promise.all(files.map(async (file) => {
-      const formData = new FormData()
-      formData.append('file', file)
-      // 和封面上传一样走 /api/upload, 登录态在 HttpOnly cookie 里
-      const resp = await fetch('/api/upload', {
-        method: 'POST',
-        body: formData,
-        credentials: 'include',
-      })
-      const data = await resp.json()
-      if (data?.code !== 0) {
-        throw new Error(data?.message || '图片上传失败')
-      }
-      return convertImgUrl(data.data)
-    }))
-    callback(urls)
-  }
-  catch (err) {
-    console.error(err)
-    $message?.error(err.message || '图片上传失败')
-    callback([])
-  }
-}
+// 图片上传和「关于我」共用一份
+const handleUploadImg = uploadEditorImages
 
 // 渲染标签
 function renderTag(tag, index) {
