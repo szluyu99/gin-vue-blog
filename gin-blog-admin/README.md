@@ -69,7 +69,7 @@ pnpm test     # 单元测试 (vitest + @vue/test-utils, 覆盖 store / utils / C
 
 体积大的依赖都做了按需加载，改动时注意别把它们拉回首屏 chunk：
 
-- `exceljs`（gzip 约 250KB）在 `CrudTable.vue` 里用动态 `import()`，点击导出才加载
+- `exceljs`（gzip 约 300KB）在 `CrudTable.vue` 里用动态 `import()`，点击导出才加载
 - `md-editor-v3` + CodeMirror 只被文章编辑页和「关于」页引入
 - `highlight.js` 只有操作日志页的 `NCode` 需要，在该页引入后通过 `:hljs` 传入，不要挂到 `App.vue` 的 `NConfigProvider` 上
 

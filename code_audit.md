@@ -9,7 +9,7 @@
 当前进度：server 功能 BUG F1–F13 全部已修复；server 安全 S1、S2、S3、S4、S5、S8 已修复，
 S6、S7 暂缓（都只在启用邮件注册时才成立，当前 `Captcha.SendEmail: false`）；潜在问题 P1 已修复。
 admin 的 A1–A21 已全部修复。
-front 的 FE1–FE7 已修复。
+front 的 FE1–FE7 已修复。2026-12-06 的增量修复记在文末「第三轮增量」，不重复前两轮。
 
 ## 安全
 
@@ -1042,3 +1042,28 @@ IP 库和邮件模板写死 `../assets`。容器 WORKDIR 是 `/gvb`，实际解�
   非 root 进程会写不进去；要先改卷策略，单独一轮做。
 - **版本化数据库迁移（goose/atlas）**：现在依赖 AutoMigrate + generate-data 对账，
   对这个规模够用；换 MySQL 之外的结构变更再引入。
+
+## 第三轮增量（2026-12-06）
+
+第二轮之后按使用中的问题继续修，都是小口子，没有新的架构改动：
+
+- **后台批量导出的错误响应被当成 zip**：接口业务错误统一是 HTTP 200 + JSON，
+  前端只看 `resp.ok`，登录过期或选中文章都被删时浏览器会下载一个内容是报错的
+  `articles.zip`。改为校验 `Content-Type`，不是 `application/zip` 就按 JSON 提示。
+  测试：`views/article/list/index.spec.js` 的「导出接口返回 JSON 错误时不下载文件」。
+- **JSON-LD 与严格 CSP**：文章页的结构化数据是 JS 动态插入的 `application/ld+json`，
+  单测只能覆盖 DOM，覆盖不到 nginx 下发的 `script-src 'self'`。e2e 在真实栈里
+  解析 `#gvb-structured-data`，断言 `BlogPosting` / `BreadcrumbList` 都在且无 CSP 违规。
+- **前台遵循 `prefers-reduced-motion`**：CSS 动画 / 过渡压到 0.01ms，目录点击改
+  `behavior: 'auto'`；`matchMedia` 用可选链，jsdom 里没有也不炸。
+- **备份保留**：`backup.sh` 默认只保留最近 10 份（`KEEP_BACKUPS`），CI 造 3 份旧备份
+  验证清理；`restore.sh` 恢复前自动快照到 `backups/pre-restore/`。
+- **Caddy + 后台独立域名**：原来 Caddy 只监听主域名，后台域名拿不到证书；
+  `bootstrap.sh` 按 `ADMIN_SERVER_NAME` 生成 `Caddyfile.generated`，两个域名分别签。
+- **WordPress 特色图像**：WXR 1.1 / 1.2 都读 `_thumbnail_id` → 附件 `attachment_url`，
+  没设置的才用默认封面。
+- **依赖**：Vite 8.4.1 + `source-map-js` override（pnpm 11 的 `overrides` 要放
+  `pnpm-workspace.yaml`）、x/crypto 0.60.0；前台 `pnpm audit --prod` 清零，
+  `govulncheck` 模块级清零。后台 exceljs 两条 moderate 维持记录在案。
+
+已知遗留：issue #17 是视频教程（非代码）；后台两条 moderate 依赖告警保持现状。

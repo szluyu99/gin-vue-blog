@@ -10,7 +10,7 @@
 一般来说，直接运行 `bootstrap.sh` 即可，打包最新代码并构建/启动容器。第一次会比较耗时，但后面有缓存会快很多：
 - 只是想快速看效果、不想跑 MySQL：`./bootstrap.sh lite`
 - 只想部署、不想在服务器上编译：`./bootstrap.sh pull` 或 `./bootstrap.sh lite pull`
-- 想固定版本/回滚：在 `start/.env` 里把 `GVB_IMAGE_TAG` 改成 `v1.0.1` 或 `main-<sha>`
+- 想固定版本/回滚：在 `start/.env` 里把 `GVB_IMAGE_TAG` 改成 `v1.0.21` 或 `main-<sha>`
 
 > `bootstrap.sh` 会自动判断本机是 `docker compose`（插件，新版）还是 `docker-compose`（独立命令，旧版），不用手动区分。
 
@@ -166,7 +166,7 @@ EMAIL_SMTP_PASS=SMTP 授权码   # 不是邮箱登录密码
 | 本机打包 | 同默认，前端用本机 pnpm | MySQL | `./bootstrap.sh dev` |
 | 自动 HTTPS | 在上面基础上加 Caddy | 任意 | 追加 `caddy` |
 
-compose 里同时写了 `image:` 和 `build:`：`pull` 模式直接拉 `ghcr.io/szluyu99/gvb-web` 与 `gvb-server`，源码模式用 `--build` 本地构建并打成同名镜像。`GVB_IMAGE_TAG` 默认 `latest`，也可以固定到 `v1.0.1` 或 `main-<sha>` 回滚。镜像同时提供 `linux/amd64` 和 `linux/arm64`，ARM 服务器 / 树莓派不用本地编译。
+compose 里同时写了 `image:` 和 `build:`：`pull` 模式直接拉 `ghcr.io/szluyu99/gvb-web` 与 `gvb-server`，源码模式用 `--build` 本地构建并打成同名镜像。`GVB_IMAGE_TAG` 默认 `latest`，也可以固定到 `v1.0.21` 或 `main-<sha>` 回滚。镜像同时提供 `linux/amd64` 和 `linux/arm64`，ARM 服务器 / 树莓派不用本地编译。
 
 ### Caddy 自动 HTTPS（可选）
 
@@ -183,7 +183,7 @@ compose 里同时写了 `image:` 和 `build:`：`pull` 模式直接拉 `ghcr.io/
 
 配置了 `ADMIN_SERVER_NAME` 时，`bootstrap.sh` 会把它拼进一份 `start/Caddyfile.generated` 并挂给 Caddy，后台域名同样自动签证书；不配则挂原来的 `Caddyfile`。两个域名都要提前把 DNS 指到这台机器。
 
-> GHCR 上的 package 默认是 private，第一次 pull 前要先 `docker login ghcr.io`（用户名填 GitHub 用户名，密码用 Personal Access Token）；在 GitHub 网页把两个 package 设为 public 后就不需要登录了。
+> 本仓库发布的 `gvb-web` / `gvb-server` 已设为 public，`./bootstrap.sh pull` 直接拉取即可，不需要 `docker login`（2026-12-06 用空 docker 配置匿名验证过）。如果你 fork 后自己发布，package 默认是 private，第一次 pull 前要先 `docker login ghcr.io`（用户名填 GitHub 用户名，密码用 Personal Access Token），或在 GitHub 网页把 package 设为 public。
 
 服务之间按服务名互连（`gvb-server`、`gvb-redis`、`gvb-mysql`），不再固定 `172.12.0.0/24` 网段和每个容器的 IP。数据分别在：
 
