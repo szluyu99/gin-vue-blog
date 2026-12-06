@@ -16,6 +16,14 @@ const basicRoutes = [
     component: () => import('@/views/article/detail/index.vue'),
   },
   {
+    name: 'Search',
+    path: '/search',
+    component: () => import('@/views/search/index.vue'),
+    meta: {
+      title: '搜索',
+    },
+  },
+  {
     name: 'Archive',
     path: '/archives',
     component: () => import('@/views/discover/archive/index.vue'),

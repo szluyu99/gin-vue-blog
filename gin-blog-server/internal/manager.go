@@ -267,10 +267,11 @@ func registerBlogHandler(r *gin.Engine) {
 
 	article := base.Group("/article")
 	{
-		article.GET("/list", frontAPI.GetArticleList)    // 前台文章列表
-		article.GET("/:id", frontAPI.GetArticleInfo)     // 前台文章详情
-		article.GET("/archive", frontAPI.GetArchiveList) // 前台文章归档
-		article.GET("/search", frontAPI.SearchArticle)   // 前台文章搜索
+		article.GET("/list", frontAPI.GetArticleList)           // 前台文章列表
+		article.GET("/:id", frontAPI.GetArticleInfo)            // 前台文章详情
+		article.GET("/archive", frontAPI.GetArchiveList)        // 前台文章归档
+		article.GET("/search", frontAPI.SearchArticle)          // 前台文章搜索
+		article.GET("/search/page", frontAPI.SearchArticlePage) // 前台文章搜索(分页)
 	}
 	category := base.Group("/category")
 	{

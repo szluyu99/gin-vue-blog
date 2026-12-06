@@ -191,6 +191,21 @@ const handlers = [
       })))
   }],
 
+  ['GET', /^\/front\/article\/search\/page$/, (params) => {
+    const keyword = (params.keyword ?? '').trim()
+    if (!keyword) {
+      return ok(paginate([], params))
+    }
+    const list = state.articles
+      .filter(e => e.title.includes(keyword) || e.content.includes(keyword))
+      .map(e => ({
+        id: e.id,
+        title: highlight(e.title, keyword),
+        content: highlight(e.content, keyword),
+      }))
+    return ok(paginate(list, params))
+  }],
+
   ['GET', /^\/front\/article\/like\/(\d+)$/, (params, body, [id]) => {
     const article = state.articles.find(e => e.id === Number(id))
     if (!article) {
