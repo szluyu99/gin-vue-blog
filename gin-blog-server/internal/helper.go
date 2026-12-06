@@ -125,7 +125,12 @@ func InitDatabase(conf *g.Config) *gorm.DB {
 	if err != nil {
 		fatal("数据库连接失败", "err", err)
 	}
-	slog.Info("数据库连接成功", "type", dbtype, "dsn", dsn)
+	// MySQL 的 DSN 里带着明文密码, 以前原样打到启动日志 (docker logs 谁都能看), 这里抹掉
+	slog.Info("数据库连接成功", "type", dbtype, "dsn", redactDSN(dsn))
+
+	if dbtype == "mysql" {
+		configureMySQLPool(db)
+	}
 
 	if conf.Server.DbAutoMigrate {
 		if err := model.MakeMigrate(db); err != nil {
@@ -135,6 +140,38 @@ func InitDatabase(conf *g.Config) *gorm.DB {
 	}
 
 	return db
+}
+
+// redactDSN 把 "user:pass@tcp(...)" 里的密码换成 ***; 没有密码段 (如 SQLite 路径) 原样返回。
+// 密码里可能有 @ 或 :, 所以按最后一个 "@tcp(" / "@unix(" 之前、第一个 ":" 之后来切
+func redactDSN(dsn string) string {
+	at := strings.LastIndex(dsn, "@tcp(")
+	if at < 0 {
+		at = strings.LastIndex(dsn, "@unix(")
+	}
+	if at < 0 {
+		return dsn
+	}
+	colon := strings.Index(dsn[:at], ":")
+	if colon < 0 {
+		return dsn
+	}
+	return dsn[:colon+1] + "***" + dsn[at:]
+}
+
+// MySQL 连接池: database/sql 默认不限最大连接、空闲连接永不过期。
+// MySQL 会断开空闲超过 wait_timeout 的连接, 池里留着的死连接下一次拿出来用就是 "invalid connection";
+// 突发流量时不限上限也可能把 MySQL 的 max_connections (默认 151) 打满
+func configureMySQLPool(db *gorm.DB) {
+	sqlDB, err := db.DB()
+	if err != nil {
+		slog.Warn("取底层连接池失败, 使用默认设置", "err", err)
+		return
+	}
+	sqlDB.SetMaxOpenConns(50)
+	sqlDB.SetMaxIdleConns(10)
+	sqlDB.SetConnMaxLifetime(time.Hour)
+	sqlDB.SetConnMaxIdleTime(10 * time.Minute)
 }
 
 // 根据配置文件初始化 Redis
