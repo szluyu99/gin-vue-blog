@@ -179,4 +179,25 @@ describe('前台文章列表', () => {
     expect(api.getCategorys).not.toHaveBeenCalled()
     expect(document.title).toContain('Go')
   })
+
+  it('快速翻页时慢回来的旧页不会盖掉新页', async () => {
+    window.scrollTo = vi.fn()
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.articleList).toHaveLength(2))
+
+    let resolveOld
+    api.getArticles
+      .mockImplementationOnce(() => new Promise((r) => { resolveOld = r }))
+      .mockResolvedValueOnce({ code: 0, data: { page_data: [{ ...articles[0], id: 3, title: '第三页' }], total: 30 } })
+
+    wrapper.vm.current = 2
+    await wrapper.vm.$nextTick()
+    wrapper.vm.current = 3
+    await vi.waitFor(() => expect(wrapper.vm.articleList[0]?.id).toBe(3))
+
+    resolveOld({ code: 0, data: { page_data: [{ ...articles[0], id: 2, title: '第二页' }], total: 30 } })
+    await new Promise(r => setTimeout(r))
+    expect(wrapper.vm.articleList[0].id).toBe(3)
+    expect(wrapper.vm.loading).toBe(false)
+  })
 })

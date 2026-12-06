@@ -7,6 +7,7 @@ import api from '@/api'
 import BannerPage from '@/components/BannerPage.vue'
 import UPagination from '@/components/ui/UPagination.vue'
 import { imageUrl, stripMarkdown } from '@/utils'
+import { latestOnly } from '@/utils/latest'
 import { setPageMeta } from '@/utils/meta'
 
 const route = useRoute()
@@ -36,7 +37,11 @@ watch(current, () => {
   window.scrollTo({ behavior: 'smooth', top: 0 })
 })
 
+// 快速翻页时只认最后一次请求, 见 utils/latest.js
+const latest = latestOnly()
+
 async function getArticles() {
+  const isLatest = latest()
   loading.value = true
   // 失败时 loading 也要复位, 否则页面卡在加载态; data 为空也不能让列表变成 null
   try {
@@ -46,6 +51,9 @@ async function getArticles() {
       page_num: current.value,
       page_size: PAGE_SIZE,
     })
+    if (!isLatest()) {
+      return
+    }
     articleList.value = resp.data?.page_data ?? []
     total.value = resp.data?.total ?? 0
   }
@@ -53,7 +61,9 @@ async function getArticles() {
     console.error(err)
   }
   finally {
-    loading.value = false
+    if (isLatest()) {
+      loading.value = false
+    }
   }
 }
 

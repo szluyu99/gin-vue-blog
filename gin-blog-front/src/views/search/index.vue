@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 import api from '@/api'
 import UPagination from '@/components/ui/UPagination.vue'
+import { latestOnly } from '@/utils/latest'
 import { setPageMeta } from '@/utils/meta'
 import { sanitizeHtml } from '@/utils/sanitize'
 
@@ -19,11 +20,11 @@ const page = ref(1)
 const loading = ref(false)
 const pageCount = computed(() => Math.ceil(total.value / PAGE_SIZE))
 
-// 每次搜索编号: 快速翻页、前进后退换关键字时, 慢回来的旧请求不能盖掉新结果
-let searchSeq = 0
+// 快速翻页、前进后退换关键字时, 慢回来的旧请求不能盖掉新结果, 见 utils/latest.js
+const latest = latestOnly()
 
 async function search() {
-  const seq = ++searchSeq
+  const isLatest = latest()
   if (!keyword.value) {
     list.value = []
     total.value = 0
@@ -37,7 +38,7 @@ async function search() {
       page_num: page.value,
       page_size: PAGE_SIZE,
     })
-    if (seq !== searchSeq) {
+    if (!isLatest()) {
       return
     }
     list.value = resp.data?.page_data ?? []
@@ -48,7 +49,7 @@ async function search() {
   }
   finally {
     // 只有最新一次请求能结束 loading
-    if (seq === searchSeq) {
+    if (isLatest()) {
       loading.value = false
     }
   }
