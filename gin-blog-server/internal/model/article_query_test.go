@@ -201,6 +201,37 @@ func TestArticleNavigationAndRecommend(t *testing.T) {
 	}
 }
 
+// 推荐按共有标签数排序, 一样多时新文章在前
+func TestRecommendOrderedBySharedTags(t *testing.T) {
+	db := newModelDB(t)
+	goTag, _ := SaveOrUpdateTag(db, 0, "Go")
+	dbTag, _ := SaveOrUpdateTag(db, 0, "数据库")
+	cacheTag, _ := SaveOrUpdateTag(db, 0, "缓存")
+	other, _ := SaveOrUpdateTag(db, 0, "其他")
+
+	cur := seedArticle(t, db, Article{Title: "当前", Status: STATUS_PUBLIC, Tags: []*Tag{goTag, dbTag, cacheTag}})
+	three := seedArticle(t, db, Article{Title: "三个相同", Status: STATUS_PUBLIC, Tags: []*Tag{goTag, dbTag, cacheTag}})
+	oneOld := seedArticle(t, db, Article{Title: "一个相同(旧)", Status: STATUS_PUBLIC, Tags: []*Tag{goTag}})
+	two := seedArticle(t, db, Article{Title: "两个相同", Status: STATUS_PUBLIC, Tags: []*Tag{goTag, dbTag, other}})
+	oneNew := seedArticle(t, db, Article{Title: "一个相同(新)", Status: STATUS_PUBLIC, Tags: []*Tag{cacheTag}})
+	seedArticle(t, db, Article{Title: "无关", Status: STATUS_PUBLIC, Tags: []*Tag{other}})
+
+	recommend, err := GetRecommendList(db, cur.ID, 10)
+	assert.Nil(t, err)
+	ids := make([]int, 0, len(recommend))
+	for _, r := range recommend {
+		ids = append(ids, r.ID)
+	}
+	assert.Equal(t, []int{three.ID, two.ID, oneNew.ID, oneOld.ID}, ids)
+
+	// 条数限制在排序之后生效: 只要 2 篇时拿到最相关的两篇
+	top2, err := GetRecommendList(db, cur.ID, 2)
+	assert.Nil(t, err)
+	assert.Len(t, top2, 2)
+	assert.Equal(t, three.ID, top2[0].ID)
+	assert.Equal(t, two.ID, top2[1].ID)
+}
+
 // 草稿 / 私密文章不能出现在推荐和上下篇里: 它们会露出标题和封面
 func TestHiddenArticlesNotInPublicNavigation(t *testing.T) {
 	db := newModelDB(t)
