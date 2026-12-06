@@ -59,7 +59,7 @@ pnpm test     # 单元测试 (vitest + @vue/test-utils, 覆盖 store / utils / �
 ## 暗色模式
 
 主题状态在 `src/store/app.js`：首次访问读 `localStorage` 的 `blog-theme`，没有则跟随 `prefers-color-scheme`。
-`index.html` 里有一段内联脚本在渲染前给 `<html>` 加 `dark` 类，避免刷新闪屏。
+`index.html` 在渲染前加载外置的 `/js/theme.js` 给 `<html>` 加 `dark` 类，避免刷新闪屏；不放内联脚本是为了能用严格的 `script-src 'self'` CSP。
 
 颜色不要写死，用 `uno.config.js` 里的语义色（`primary` 主色 / `accent` 强调色 / `surface` / `surface-soft` / `main` / `muted` / `line` / `divider`），除主色和强调色外都指向 `src/styles/index.css` 中的 CSS 变量，`:root` 和 `html.dark` 各一套。
 

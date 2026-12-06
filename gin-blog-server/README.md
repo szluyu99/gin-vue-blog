@@ -42,6 +42,13 @@ sh create_superadmin.sh
 
 `config.yml` 中改 `DbType: "mysql"` 并填好连接信息，然后导入 `assets/gvb.sql`（已包含表结构和示例数据）。
 
+## 站点级输出
+
+`/sitemap.xml`、`/rss.xml`、`/robots.txt` 由后端按数据库里的公开内容直接生成（不是 SPA 页面），
+部署时由 nginx / Caddy 转发。`SITE_URL` 可以指定站点域名，不设置时按请求的
+`X-Forwarded-Proto` + `Host` 推断。sitemap 收录静态页、有公开文章的分类 / 标签页、公开文章与说说；
+RSS 输出最近 20 篇全文（`content:encoded`）并带分类，阅读器可识别订阅源地址。
+
 ## 需要注意的缓存
 
 `page`（页面封面）和 `config`（博客配置，含「关于我」）在 Redis 里是 10 分钟的读穿缓存。走后台接口改动会立即失效；直接改库或跑 `generate-data` 灌种子不会触发失效，等 TTL 到期即可，急的话手动删：

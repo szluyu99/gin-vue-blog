@@ -25,7 +25,7 @@
 
 同类学习项目常见的功能这里都有（见下面的「功能」），下面几条是不太常见的：
 
-- **有测试**：后端 8 个包，前台 284 条、后台 179 条组件与工具测试。回归测试都验证过「把修复回退后会变红」，而不是只验证当前实现
+- **有测试**：后端 8 个包，前台 288 条、后台 184 条组件与工具测试。回归测试都验证过「把修复回退后会变红」，而不是只验证当前实现
 - **CI 不止跑测试**：还会起完整的 Docker Compose 栈，校验权限种子数据的不变式（admin 能改配置、新注册用户不能读写后台、未登录被拦、重复灌种子不新增资源），并把镜像发布到 GHCR
 - **不启动后端也能跑**：两个前端内置 mock 模式，GitHub Pages 上有在线演示
 - **决策有记录**：[code_audit.md](./code_audit.md) 逐条记录审查出的问题、成因与修法，[roadmap.md](./roadmap.md) 记录做了什么、以及为什么不做某些事
@@ -54,7 +54,7 @@
 - 暗色模式：首次访问跟随系统偏好，可手动切换并记住选择，刷新无闪屏
 - 文章详情支持目录锚点、推荐文章
 - 说说：轻量短内容，支持置顶、公开/私密和评论，首页头部轮播展示最新说说
-- 阅读体验：顶部阅读进度条、代码块一键复制、超过 90 天的文章提示内容可能过时
+- 阅读体验：顶部阅读进度条、代码块一键复制、超过 90 天的文章提示内容可能过时；系统开启「减少动态效果」时关闭入场动画与平滑滚动
 - 文章列表分页（分类 / 标签下同样分页）；首页文章流滚动加载, 提前预取下一页
 - 归档按年月分组的时间轴；标签云字号按文章数映射
 - 评论 + 回复，留言弹幕墙
@@ -123,23 +123,23 @@ cd gin-vue-blog/deploy
 
 前台 [localhost](http://localhost/)，后台 [localhost/admin](http://localhost/admin)。管理员初始密码由 `bootstrap.sh` 生成，在 `deploy/start/.env.secrets` 的 `INITIAL_ADMIN_PASSWORD` 里（首次启动时自动写入数据库，登录后请立即修改）。
 
-不想多跑一个 MySQL 可以用三容器模式（SQLite）：`./bootstrap.sh lite`。服务器上不想编译前后端，直接拉 CI 构建好的镜像：`./bootstrap.sh pull`（MySQL）或 `./bootstrap.sh lite pull`（SQLite）；镜像 `ghcr.io/szluyu99/gvb-web`、`ghcr.io/szluyu99/gvb-server` 同时提供 `linux/amd64` 与 `linux/arm64`，每次 main 冒烟通过后更新，也可以用 `v1.0.1` 这类版本 tag 固定。不想手动放证书可以叠加 Caddy 自动 HTTPS：`./bootstrap.sh caddy`（可和 `lite` / `pull` 组合）。
+不想多跑一个 MySQL 可以用三容器模式（SQLite）：`./bootstrap.sh lite`。服务器上不想编译前后端，直接拉 CI 构建好的镜像：`./bootstrap.sh pull`（MySQL）或 `./bootstrap.sh lite pull`（SQLite）；镜像 `ghcr.io/szluyu99/gvb-web`、`ghcr.io/szluyu99/gvb-server` 是 public 的，不用登录即可拉取，同时提供 `linux/amd64` 与 `linux/arm64`，每次 main 冒烟通过后更新，也可以用 `v1.0.21` 这类版本 tag 固定。不想手动放证书可以叠加 Caddy 自动 HTTPS：`./bootstrap.sh caddy`（可和 `lite` / `pull` 组合）。
 
 详细部署文档见 [deploy/README.md](./deploy/README.md)。
 
 > Windows 下 clone 前建议执行 `git config --global core.autocrlf false`，本项目使用 lf 换行符，crlf 会导致 Docker 构建异常。
 >
-> Docker 部署若开启了邮箱验证注册（`Captcha.SendEmail: true`），需要把 `gin-blog-server/internal/utils/email.go` 中 `GetEmailVerifyURL` 的 localhost 换成自己的域名。
+> Docker 部署若开启了邮箱验证注册（`Captcha.SendEmail: true`），把 `SITE_URL` 设为站点域名即可，验证邮件里的链接按它拼接（不设置时按请求 Host 推断）。
 
 ## 测试与 CI
 
 ```bash
 cd gin-blog-server && go test ./...   # 后端: model / handle / middleware / global / utils / 路由注册, 8 个包
-cd gin-blog-front  && pnpm test       # 前台: vitest, 48 个文件 284 条
-cd gin-blog-admin  && pnpm test       # 后台: vitest, 28 个文件 179 条
+cd gin-blog-front  && pnpm test       # 前台: vitest, 48 个文件 288 条
+cd gin-blog-admin  && pnpm test       # 后台: vitest, 28 个文件 184 条
 ```
 
-浏览器冒烟测试在 [e2e/](./e2e)，需要先起整站（`./dev.sh` 或 `deploy/bootstrap.sh`），覆盖首页 → 文章详情、移动端顶栏、后台登录、sitemap / RSS / robots 四条路径。
+浏览器冒烟测试在 [e2e/](./e2e)，需要先起整站（`./dev.sh` 或 `deploy/bootstrap.sh`），覆盖 11 条：首页 → 文章详情、文章 JSON-LD、前台登录 cookie、点赞只接受 POST、后台批量导出、后台登录、移动端顶栏与目录抽屉、安全响应头、sitemap / RSS / robots。
 
 前端测试以回归为主：每条都验证过「把修复回退后会变红」，覆盖的具体缺陷见 [code_audit.md](./code_audit.md) 的「组件测试」一节。
 
