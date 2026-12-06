@@ -55,6 +55,14 @@ func ReturnError(c *gin.Context, r g.Result, data any) {
 	slog.Info("[Func-ReturnError] " + r.Msg())
 
 	var val string = r.Msg()
+	msg := r.Msg()
+
+	// 写给用户看的提示放进 message: 前后台的请求拦截器只弹 message,
+	// 以前「链接太多」「刚刚发过相同内容」这类提示都在 data 里, 用户只看到「请求参数格式错误」
+	var ue *userError
+	if err, ok := data.(error); ok && errors.As(err, &ue) {
+		msg = ue.msg
+	}
 
 	if data != nil {
 		switch v := data.(type) {
@@ -75,7 +83,7 @@ func ReturnError(c *gin.Context, r g.Result, data any) {
 		http.StatusOK,
 		Response[any]{
 			Code:    r.Code(),
-			Message: r.Msg(),
+			Message: msg,
 			Data:    val,
 		},
 	)
@@ -187,3 +195,11 @@ func clientIP(c *gin.Context) string {
 	}
 	return ipAddress
 }
+
+// userError 是可以直接展示给用户的错误提示, ReturnError 会把它放进 message
+type userError struct{ msg string }
+
+func (e *userError) Error() string { return e.msg }
+
+// userErr 构造一条给用户看的提示
+func userErr(msg string) error { return &userError{msg: msg} }

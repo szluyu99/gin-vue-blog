@@ -2,7 +2,6 @@ package handle
 
 import (
 	"archive/zip"
-	"errors"
 	"fmt"
 	g "gin-blog/internal/global"
 	"gin-blog/internal/model"
@@ -391,7 +390,7 @@ func (*Article) GetRevisions(c *gin.Context) {
 		return
 	}
 	if query.ArticleId <= 0 {
-		ReturnError(c, g.ErrRequest, errors.New("缺少文章 ID"))
+		ReturnError(c, g.ErrRequest, userErr("缺少文章 ID"))
 		return
 	}
 
@@ -421,7 +420,7 @@ func (*Article) GetRevision(c *gin.Context) {
 	revision, err := model.GetArticleRevisionById(GetDB(c), id)
 	if err != nil {
 		// 版本可能已经被清理(只留最近 10 个)
-		ReturnError(c, g.ErrRequest, errors.New("版本不存在，可能已经被清理"))
+		ReturnError(c, g.ErrRequest, userErr("版本不存在，可能已经被清理"))
 		return
 	}
 	ReturnSuccess(c, model.ArticleRevisionDetail{
@@ -453,7 +452,7 @@ func (*Article) RestoreRevision(c *gin.Context) {
 	db := GetDB(c)
 	revision, err := model.GetArticleRevisionById(db, req.Id)
 	if err != nil {
-		ReturnError(c, g.ErrRequest, errors.New("版本不存在，可能已经被清理"))
+		ReturnError(c, g.ErrRequest, userErr("版本不存在，可能已经被清理"))
 		return
 	}
 
@@ -480,7 +479,7 @@ func (*Article) Export(c *gin.Context) {
 		return
 	}
 	if len(ids) == 0 {
-		ReturnError(c, g.ErrRequest, errors.New("没有选择文章"))
+		ReturnError(c, g.ErrRequest, userErr("没有选择文章"))
 		return
 	}
 	if len(ids) > maxExportCount {
@@ -494,7 +493,7 @@ func (*Article) Export(c *gin.Context) {
 		return
 	}
 	if len(articles) == 0 {
-		ReturnError(c, g.ErrRequest, errors.New("没有找到可导出的文章"))
+		ReturnError(c, g.ErrRequest, userErr("没有找到可导出的文章"))
 		return
 	}
 
