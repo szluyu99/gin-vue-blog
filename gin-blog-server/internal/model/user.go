@@ -50,12 +50,12 @@ func GetUserList(db *gorm.DB, page, size int, loginType int8, nickname, username
 	}
 
 	if username != "" {
-		db = db.Where("username LIKE ?", "%"+username+"%")
+		db = db.Where("username LIKE ? ESCAPE '!'", containsLike(username))
 	}
 
 	result := db.Model(&UserAuth{}).
 		Joins("LEFT JOIN user_info ON user_info.id = user_auth.user_info_id").
-		Where("user_info.nickname LIKE ?", "%"+nickname+"%").
+		Where("user_info.nickname LIKE ? ESCAPE '!'", containsLike(nickname)).
 		Preload("UserInfo").
 		Preload("Roles").
 		Count(&total).

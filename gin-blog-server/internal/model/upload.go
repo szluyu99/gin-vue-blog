@@ -31,8 +31,8 @@ func GetUploadList(db *gorm.DB, keyword string, page, size int) (list []Upload, 
 	list = make([]Upload, 0)
 	query := db.Model(&Upload{})
 	if keyword = strings.TrimSpace(keyword); keyword != "" {
-		like := "%" + keyword + "%"
-		query = query.Where("name LIKE ? OR url LIKE ?", like, like)
+		like := containsLike(keyword)
+		query = query.Where("name LIKE ? ESCAPE '!' OR url LIKE ? ESCAPE '!'", like, like)
 	}
 
 	if err := query.Count(&total).Error; err != nil {

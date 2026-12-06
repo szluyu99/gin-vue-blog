@@ -15,9 +15,9 @@ type FriendLink struct {
 func GetLinkList(db *gorm.DB, num, size int, keyword string) (list []FriendLink, total int64, err error) {
 	db = db.Model(&FriendLink{})
 	if keyword != "" {
-		db = db.Where("name LIKE ?", "%"+keyword+"%")
-		db = db.Or("address LIKE ?", "%"+keyword+"%")
-		db = db.Or("intro LIKE ?", "%"+keyword+"%")
+		db = db.Where("name LIKE ? ESCAPE '!'", containsLike(keyword))
+		db = db.Or("address LIKE ? ESCAPE '!'", containsLike(keyword))
+		db = db.Or("intro LIKE ? ESCAPE '!'", containsLike(keyword))
 	}
 	db.Count(&total)
 	result := db.Order("created_at DESC").

@@ -423,6 +423,29 @@ func TestFrontSearchArticle(t *testing.T) {
 	assert.Empty(t, result)
 }
 
+// % 和 _ 按字面搜: 以前搜「100%」会命中所有文章, 搜「a_b」会命中 axb
+func TestFrontSearchArticleLiteralWildcards(t *testing.T) {
+	env := newTestEnv(t)
+	env.engine.GET("/front/article/search", (&Front{}).SearchArticle)
+
+	for _, a := range []model.Article{
+		{Title: "进度 100%", Content: "完成", Status: model.STATUS_PUBLIC},
+		{Title: "进度 1000", Content: "未完成", Status: model.STATUS_PUBLIC},
+		{Title: "snake_case 命名", Content: "", Status: model.STATUS_PUBLIC},
+		{Title: "snakexcase", Content: "", Status: model.STATUS_PUBLIC},
+		{Title: "感叹号!", Content: "", Status: model.STATUS_PUBLIC},
+	} {
+		assert.Nil(t, env.db.Create(&a).Error)
+	}
+
+	cases := map[string]int{"100%": 1, "%": 1, "snake_case": 1, "_": 1, "!": 1, "100": 2}
+	for kw, want := range cases {
+		var result []ArticleSearchVO
+		decodeData(t, env.do(t, http.MethodGet, "/front/article/search?keyword="+url.QueryEscape(kw), nil).Data, &result)
+		assert.Len(t, result, want, kw)
+	}
+}
+
 // 独立搜索页: 分页返回, 越界页为空但 total 仍是全部命中数
 func TestFrontSearchArticlePage(t *testing.T) {
 	env := newTestEnv(t)

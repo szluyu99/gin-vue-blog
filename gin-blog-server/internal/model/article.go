@@ -147,7 +147,7 @@ func GetArticleList(db *gorm.DB, page, size int, title string, isDelete *bool, s
 	db = db.Model(Article{})
 
 	if title != "" {
-		db = db.Where("title LIKE ?", "%"+title+"%")
+		db = db.Where("title LIKE ? ESCAPE '!'", containsLike(title))
 	}
 	if isDelete != nil {
 		db = db.Where("is_delete", isDelete)
@@ -255,10 +255,10 @@ func GetNewestList(db *gorm.DB, n int) (data []RecommendArticleVO, err error) {
 命中多少篇就把多少篇的完整正文全查回来, 只为截取关键字附近的一小段。
 */
 func SearchArticle(db *gorm.DB, keyword string, limit int) (list []Article, err error) {
-	like := "%" + keyword + "%"
+	like := containsLike(keyword)
 	result := db.Model(&Article{}).
 		Select("id", "title", "content").
-		Where("is_delete = ? AND status = ? AND (title LIKE ? OR content LIKE ?)",
+		Where("is_delete = ? AND status = ? AND (title LIKE ? ESCAPE '!' OR content LIKE ? ESCAPE '!')",
 			false, STATUS_PUBLIC, like, like).
 		Order("id DESC").
 		Limit(limit).
@@ -268,9 +268,9 @@ func SearchArticle(db *gorm.DB, keyword string, limit int) (list []Article, err 
 
 // SearchArticlePage 分页版搜索, 给独立搜索页用; 弹窗仍用上面的前 20 条
 func SearchArticlePage(db *gorm.DB, keyword string, page, size int) (list []Article, total int64, err error) {
-	like := "%" + keyword + "%"
+	like := containsLike(keyword)
 	query := db.Model(&Article{}).
-		Where("is_delete = ? AND status = ? AND (title LIKE ? OR content LIKE ?)",
+		Where("is_delete = ? AND status = ? AND (title LIKE ? ESCAPE '!' OR content LIKE ? ESCAPE '!')",
 			false, STATUS_PUBLIC, like, like)
 
 	if err := query.Count(&total).Error; err != nil {

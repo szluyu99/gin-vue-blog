@@ -109,8 +109,8 @@ func GetErrorLogList(db *gorm.DB, page, size int, keyword, source string) (list 
 
 	filter := func(d *gorm.DB) *gorm.DB {
 		if keyword != "" {
-			like := "%" + keyword + "%"
-			d = d.Where("message LIKE ? OR url LIKE ?", like, like)
+			like := containsLike(keyword)
+			d = d.Where("message LIKE ? ESCAPE '!' OR url LIKE ? ESCAPE '!'", like, like)
 		}
 		if source != "" {
 			d = d.Where("source = ?", source)

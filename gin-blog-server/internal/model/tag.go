@@ -45,7 +45,7 @@ func GetTagList(db *gorm.DB, page, size int, keyword, orderBy, order string) (li
 	// article_count 别名在 COUNT 查询里不存在, 放在一起会报 no such column
 	countDB := db.Table("tag t").Joins("LEFT JOIN article_tag at ON t.id = at.tag_id")
 	if keyword != "" {
-		countDB = countDB.Where("t.name LIKE ?", "%"+keyword+"%")
+		countDB = countDB.Where("t.name LIKE ? ESCAPE '!'", containsLike(keyword))
 	}
 	// 一个标签下多篇文章会让 join 出多行, 必须按标签去重, 否则总数被放大
 	if err = countDB.Distinct("t.id").Count(&total).Error; err != nil {
@@ -58,7 +58,7 @@ func GetTagList(db *gorm.DB, page, size int, keyword, orderBy, order string) (li
 		Joins("LEFT JOIN article a ON a.id = at.article_id AND a.is_delete = 0 AND a.status = ?", STATUS_PUBLIC).
 		Select("t.id", "t.name", "COUNT(a.id) AS article_count", "t.created_at", "t.updated_at")
 	if keyword != "" {
-		findDB = findDB.Where("t.name LIKE ?", "%"+keyword+"%")
+		findDB = findDB.Where("t.name LIKE ? ESCAPE '!'", containsLike(keyword))
 	}
 	err = findDB.
 		Group("t.id").Order(column + " " + direction).

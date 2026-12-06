@@ -43,7 +43,7 @@ func GetCategoryList(db *gorm.DB, num, size int, keyword, orderBy, order string)
 	countDB := db.Table("category c").
 		Joins("LEFT JOIN article a ON c.id = a.category_id AND a.is_delete = 0 AND a.status = ?", STATUS_PUBLIC)
 	if keyword != "" {
-		countDB = countDB.Where("c.name LIKE ?", "%"+keyword+"%")
+		countDB = countDB.Where("c.name LIKE ? ESCAPE '!'", containsLike(keyword))
 	}
 	if err := countDB.Distinct("c.id").Count(&total).Error; err != nil {
 		return nil, 0, err
@@ -53,7 +53,7 @@ func GetCategoryList(db *gorm.DB, num, size int, keyword, orderBy, order string)
 		Select("c.id", "c.name", "COUNT(a.id) AS article_count", "c.created_at", "c.updated_at").
 		Joins("LEFT JOIN article a ON c.id = a.category_id AND a.is_delete = 0 AND a.status = ?", STATUS_PUBLIC)
 	if keyword != "" {
-		findDB = findDB.Where("c.name LIKE ?", "%"+keyword+"%")
+		findDB = findDB.Where("c.name LIKE ? ESCAPE '!'", containsLike(keyword))
 	}
 
 	result := findDB.Group("c.id").

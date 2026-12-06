@@ -32,8 +32,8 @@ func AddLoginLog(db *gorm.DB, log *LoginLog) error {
 func GetLoginLogList(db *gorm.DB, num, size int, keyword string) (data []LoginLog, total int64, err error) {
 	db = db.Model(&LoginLog{})
 	if keyword != "" {
-		like := "%" + keyword + "%"
-		db = db.Where("username LIKE ? OR nickname LIKE ? OR ip_address LIKE ?", like, like, like)
+		like := containsLike(keyword)
+		db = db.Where("username LIKE ? ESCAPE '!' OR nickname LIKE ? ESCAPE '!' OR ip_address LIKE ? ESCAPE '!'", like, like, like)
 	}
 	db.Count(&total)
 	result := db.Order("created_at DESC").
