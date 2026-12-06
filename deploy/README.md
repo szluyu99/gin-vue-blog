@@ -128,6 +128,8 @@ cd deploy
 
 如果是线上部署，建议修改 start 中 .env 配置文件中的重要参数（数据库密码等）
 
+> 后台的操作日志、登录日志默认保留 180 天，每天清理一次更早的记录；想改就在 `.env` 里设 `LOG_RETENTION_DAYS`，`0` 表示永久保留。
+
 > 有独立域名时建议在 `.env` 里设置 `SITE_URL=https://你的域名`，`/sitemap.xml` 和 `/rss.xml` 里的链接会用这个地址。不设置也能用，会按请求的 `X-Forwarded-Proto` + `Host` 推断。
 
 ### 后台独立域名（可选）

@@ -16,6 +16,8 @@ type Config struct {
 		DbType        string // mysql | sqlite
 		DbAutoMigrate bool   // 是否自动迁移数据库表结构
 		DbLogMode     string // silent | error | warn | info
+		// 操作日志、登录日志保留天数, 每天清理一次更早的记录; 0 或不填表示永久保留
+		LogRetentionDays int
 		// 可信代理网段, 只有来自这些地址的请求才认 X-Forwarded-For / X-Real-IP。
 		// 留空时用内网网段兜底, 见 TrustedProxies()
 		TrustedProxies []string `mapstructure:"trusted-proxies"`
@@ -101,18 +103,20 @@ func GetConfig() *Config {
 // 工具常设), 整个 Email 段就会反序列化成零值, 表现为 SMTP 拨号 dial tcp :0。
 // 任何一段配置撞上同名环境变量都会被静默吃掉, 所以改成白名单。
 var envBindings = map[string]string{
-	"server.port":    "SERVER_PORT",
-	"server.dbtype":  "SERVER_DBTYPE",
-	"jwt.secret":     "JWT_SECRET",
-	"session.salt":   "SESSION_SALT",
-	"sqlite.dsn":     "SQLITE_DSN",
-	"mysql.host":     "MYSQL_HOST",
-	"mysql.port":     "MYSQL_PORT",
-	"mysql.dbname":   "MYSQL_DBNAME",
-	"mysql.username": "MYSQL_USERNAME",
-	"mysql.password": "MYSQL_PASSWORD",
-	"redis.addr":     "REDIS_ADDR",
-	"redis.password": "REDIS_PASSWORD",
+	"server.port":   "SERVER_PORT",
+	"server.dbtype": "SERVER_DBTYPE",
+	// 日志保留天数, 不想改镜像里的配置文件时用环境变量调整
+	"server.logretentiondays": "LOG_RETENTION_DAYS",
+	"jwt.secret":              "JWT_SECRET",
+	"session.salt":            "SESSION_SALT",
+	"sqlite.dsn":              "SQLITE_DSN",
+	"mysql.host":              "MYSQL_HOST",
+	"mysql.port":              "MYSQL_PORT",
+	"mysql.dbname":            "MYSQL_DBNAME",
+	"mysql.username":          "MYSQL_USERNAME",
+	"mysql.password":          "MYSQL_PASSWORD",
+	"redis.addr":              "REDIS_ADDR",
+	"redis.password":          "REDIS_PASSWORD",
 	// 找回密码 / 邮箱验证需要 SMTP; 允许部署时用环境变量配置, 不用改镜像里的配置文件
 	"email.host":     "EMAIL_HOST",
 	"email.port":     "EMAIL_PORT",
