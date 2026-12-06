@@ -518,6 +518,26 @@ func (e *testEnv) loginAsFullUser(id int, username, nickname string) *model.User
 }
 
 // 新增留言: 内容做 HTML 转义, 审核开关由博客配置决定
+// 去重按登录用户的昵称, 改请求里的 nickname 绕不过去; 异常的弹幕速度被夹到范围内
+func TestFrontSaveMessageDuplicateUsesRealNickname(t *testing.T) {
+	env := newTestEnv(t)
+	env.loginAsFullUser(7, "tester", "测试昵称")
+	env.engine.POST("/front/message", (&Front{}).SaveMessage)
+
+	resp := env.do(t, http.MethodPost, "/front/message", map[string]any{"content": "同一条", "speed": 99999})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	var message model.Message
+	decodeData(t, resp.Data, &message)
+	assert.Equal(t, messageSpeedMax, message.Speed)
+
+	resp = env.do(t, http.MethodPost, "/front/message", map[string]any{"nickname": "换个昵称", "content": "同一条"})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code, "换了请求里的昵称也要判重")
+
+	resp = env.do(t, http.MethodPost, "/front/message", map[string]any{"content": "负速度", "speed": -5})
+	decodeData(t, resp.Data, &message)
+	assert.Equal(t, 0, message.Speed)
+}
+
 func TestFrontSaveMessage(t *testing.T) {
 	env := newTestEnv(t)
 	env.loginAsFullUser(7, "tester", "测试昵称")

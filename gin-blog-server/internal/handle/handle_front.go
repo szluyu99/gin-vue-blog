@@ -120,8 +120,12 @@ func searchSnippet(content, keyword string) string {
 	return string(rs[from:to])
 }
 
+// 弹幕速度上限 (message.speed 是 tinyint)
+const messageSpeedMax = 100
+
+// nickname / avatar 实际取自登录用户, 前端传的只为兼容旧前端, 不再要求必填
 type FAddMessageReq struct {
-	Nickname string `json:"nickname" binding:"required"`
+	Nickname string `json:"nickname"`
 	Avatar   string `json:"avatar"`
 	Content  string `json:"content" binding:"required"`
 	Speed    int    `json:"speed"`
@@ -332,13 +336,17 @@ func (*Front) SaveMessage(c *gin.Context) {
 		return
 	}
 	db := GetDB(c)
+	info := auth.UserInfo
+	// 弹幕速度存在 tinyint 里, 超出范围 MySQL 直接报「数据库错误」; 前台不传, 只防异常值
+	req.Speed = min(max(req.Speed, 0), messageSpeedMax)
 
 	// 轻量反垃圾: 链接太多直接拒绝; 同一昵称 5 分钟内重复内容不重复入库
+	// 昵称要用登录用户的: 原来用请求里的 nickname, 随手改一下就能绕过去重
 	if model.TooManyLinks(req.Content) {
 		ReturnError(c, g.ErrRequest, userErr("留言里的链接太多，请精简后再发"))
 		return
 	}
-	if dup, err := model.HasRecentDuplicateMessage(db, req.Nickname, req.Content); err != nil {
+	if dup, err := model.HasRecentDuplicateMessage(db, info.Nickname, req.Content); err != nil {
 		slog.Warn("检查重复留言失败", "err", err)
 	} else if dup {
 		ReturnError(c, g.ErrRequest, userErr("刚刚已经发过相同的内容了"))
@@ -350,7 +358,6 @@ func (*Front) SaveMessage(c *gin.Context) {
 	// 留言要读留言自己的审核开关, 之前读的是评论的开关, 后台设置里的 is_message_review 根本没人用
 	isReview := model.GetConfigBool(db, g.CONFIG_IS_MESSAGE_REVIEW)
 
-	info := auth.UserInfo
 	message, err := model.SaveMessage(db, info.Nickname, info.Avatar, req.Content, ipAddress, ipSource, req.Speed, isReview)
 	if err != nil {
 		ReturnError(c, g.ErrDbOp, err)
