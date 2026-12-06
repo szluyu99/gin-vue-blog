@@ -214,14 +214,13 @@ func (*Front) GetCategoryList(c *gin.Context) {
 }
 
 // @Summary 前台留言列表
-// @Description 只返回审核通过的留言
+// @Description 只返回审核通过的最近 500 条留言, 不含发送者 IP 和属地
 // @Tags Front
 // @Produce json
-// @Success 0 {object} Response[[]model.Message]
+// @Success 0 {object} Response[[]model.PublicMessage]
 // @Router /front/message/list [get]
 func (*Front) GetMessageList(c *gin.Context) {
-	isReview := true
-	list, _, err := model.GetMessageList(GetDB(c), 1, model.PageSizeAll, "", &isReview)
+	list, err := model.GetPublicMessages(GetDB(c), model.PublicMessageLimit)
 	if err != nil {
 		ReturnError(c, g.ErrDbOp, err)
 		return
