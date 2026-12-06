@@ -12,9 +12,11 @@ vi.mock('@/api', () => ({
   },
 }))
 
+const routerMock = vi.hoisted(() => ({ replace: vi.fn() }))
 vi.mock('vue-router', async importOriginal => ({
   ...await importOriginal(),
   useRoute: () => ({ params: { id: '1' } }),
+  useRouter: () => routerMock,
 }))
 
 // MathJax 只在正文含公式时加载, 测试里不需要真的去加载
@@ -210,6 +212,20 @@ describe('文章详情', () => {
 
     expect(wrapper.vm.data.id).toBe(0)
     expect(wrapper.vm.data.tags).toEqual([])
+  })
+
+  it('文章不存在或私密时跳 404, 其他错误留在原页', async () => {
+    routerMock.replace.mockClear()
+    api.getArticleDetail.mockRejectedValue({ code: 6002, message: '文章不存在或已设为私密' })
+    let wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
+    expect(routerMock.replace).toHaveBeenCalledWith('/404')
+
+    routerMock.replace.mockClear()
+    api.getArticleDetail.mockRejectedValue({ code: 1211, message: '操作太频繁' })
+    wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
+    expect(routerMock.replace).not.toHaveBeenCalled()
   })
 
   it('后端返回空数据时不覆盖默认结构', async () => {

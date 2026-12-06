@@ -362,7 +362,7 @@ func TestFrontGetArticleInfo(t *testing.T) {
 	secret := model.Article{Title: "私密", Status: model.STATUS_SECRET}
 	assert.Nil(t, env.db.Create(&secret).Error)
 	resp = env.do(t, http.MethodGet, "/front/article/"+itoa(secret.ID), nil)
-	assert.Equal(t, g.ErrDbOp.Code(), resp.Code)
+	assert.Equal(t, g.ErrResourceNotExist.Code(), resp.Code)
 
 	// 非法 id
 	resp = env.do(t, http.MethodGet, "/front/article/abc", nil)
@@ -803,4 +803,31 @@ func TestFrontSaveTooLongContent(t *testing.T) {
 	var count int64
 	assert.Nil(t, env.db.Model(&model.Message{}).Count(&count).Error)
 	assert.Zero(t, count)
+}
+
+// 不存在 / 私密 / 回收站的文章和私密说说返回「资源不存在」, 前台据此跳 404;
+// 以前当成「数据库操作异常」, 访客看到一条红色报错和空白页
+func TestFrontDetailNotFound(t *testing.T) {
+	env := newTestEnv(t)
+	env.engine.GET("/front/article/:id", (&Front{}).GetArticleInfo)
+	env.engine.GET("/front/talk/:id", (&Front{}).GetTalk)
+
+	secret := model.Article{Title: "私密", Status: model.STATUS_SECRET}
+	trashed := model.Article{Title: "回收站", Status: model.STATUS_PUBLIC, IsDelete: true}
+	assert.Nil(t, env.db.Create(&secret).Error)
+	assert.Nil(t, env.db.Create(&trashed).Error)
+	privateTalk := model.Talk{Content: "私密说说", Status: model.STATUS_SECRET}
+	assert.Nil(t, env.db.Create(&privateTalk).Error)
+
+	for _, path := range []string{
+		"/front/article/99999",
+		"/front/article/" + itoa(secret.ID),
+		"/front/article/" + itoa(trashed.ID),
+		"/front/talk/" + itoa(privateTalk.ID),
+		"/front/talk/99999",
+	} {
+		resp := env.do(t, http.MethodGet, path, nil)
+		assert.Equal(t, g.ErrResourceNotExist.Code(), resp.Code, path)
+		assert.Contains(t, resp.Message, "不存在", path)
+	}
 }
