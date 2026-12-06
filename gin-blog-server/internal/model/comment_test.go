@@ -1,6 +1,7 @@
 package model
 
 import (
+	"strconv"
 	"testing"
 
 	"github.com/glebarez/sqlite"
@@ -132,6 +133,44 @@ func TestGetCommentVOList(t *testing.T) {
 }
 
 // 博主标记: 文章作者自己的评论和回复要标出来, 游客的不标
+// 回复很多时只带最新几条预览, 回复总数仍是真实数量; 未审核的回复不计入
+func TestGetCommentVOListReplyPreview(t *testing.T) {
+	db := newModelDB(t)
+	user := UserAuth{Username: "username", Password: "123456", UserInfo: &UserInfo{Nickname: "nickname"}}
+	assert.Nil(t, db.Create(&user).Error)
+	article := Article{Title: "title"}
+	assert.Nil(t, db.Create(&article).Error)
+
+	hot, err := AddComment(db, user.ID, TYPE_ARTICLE, article.ID, "热门", true)
+	assert.Nil(t, err)
+	quiet, err := AddComment(db, user.ID, TYPE_ARTICLE, article.ID, "冷门", true)
+	assert.Nil(t, err)
+	for i := 1; i <= 8; i++ {
+		_, err = ReplyComment(db, user.ID, user.ID, hot.ID, "热门回复"+strconv.Itoa(i), true)
+		assert.Nil(t, err)
+	}
+	_, err = ReplyComment(db, user.ID, user.ID, hot.ID, "待审核", false)
+	assert.Nil(t, err)
+	_, err = ReplyComment(db, user.ID, user.ID, quiet.ID, "冷门回复", true)
+	assert.Nil(t, err)
+
+	data, _, err := GetCommentVOList(db, 1, 10, article.ID, TYPE_ARTICLE)
+	assert.Nil(t, err)
+	assert.Len(t, data, 2)
+	byContent := map[string]CommentVO{data[0].Content: data[0], data[1].Content: data[1]}
+
+	h := byContent["热门"]
+	assert.Equal(t, 8, h.ReplyCount, "回复总数是全部已审核回复")
+	assert.Len(t, h.ReplyList, CommentReplyPreview)
+	assert.Equal(t, "热门回复8", h.ReplyList[0].Content, "预览是最新的几条")
+	assert.Equal(t, "热门回复6", h.ReplyList[2].Content)
+	assert.Equal(t, "nickname", h.ReplyList[0].User.UserInfo.Nickname, "预览也要预加载用户")
+
+	q := byContent["冷门"]
+	assert.Equal(t, 1, q.ReplyCount, "别的评论的回复不能挤占名额")
+	assert.Len(t, q.ReplyList, 1)
+}
+
 func TestGetCommentVOListMarksBlogger(t *testing.T) {
 	db := newModelDB(t)
 
