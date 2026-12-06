@@ -5,6 +5,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import api from '@/api'
 import BannerPage from '@/components/BannerPage.vue'
 import UPagination from '@/components/ui/UPagination.vue'
+import { latestOnly } from '@/utils/latest'
 
 const loading = ref(true)
 const total = ref(0)
@@ -20,7 +21,11 @@ watch(current, () => {
   window.scrollTo({ behavior: 'smooth', top: 0 })
 })
 
+// 快速翻页时只认最后一次请求, 见 utils/latest.js
+const latest = latestOnly()
+
 async function getArchives() {
+  const isLatest = latest()
   // 以前失败时 loading 永远停在 true, 页面卡在加载态;
   // resp.data 为空时直接取 .page_data 还会抛
   try {
@@ -28,6 +33,9 @@ async function getArchives() {
       page_num: current.value,
       page_size: PAGE_SIZE,
     })
+    if (!isLatest()) {
+      return
+    }
     archiveList.value = resp.data?.page_data ?? []
     total.value = resp.data?.total ?? 0
   }
@@ -35,7 +43,9 @@ async function getArchives() {
     console.error(err)
   }
   finally {
-    loading.value = false
+    if (isLatest()) {
+      loading.value = false
+    }
   }
 }
 
