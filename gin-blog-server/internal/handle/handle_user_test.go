@@ -5,6 +5,7 @@ import (
 	"gin-blog/internal/model"
 	"gin-blog/internal/utils"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -277,4 +278,54 @@ func TestUserUpdate(t *testing.T) {
 	// 用户不存在
 	resp = env.do(t, http.MethodPut, "/user", map[string]any{"id": 999, "nickname": "x"})
 	assert.Equal(t, g.ErrDbOp.Code(), resp.Code)
+}
+
+// 改昵称: 撞了别人的昵称要给出明确提示, 改回自己原来的不算; 全空格、超长都拒绝; 前后空格去掉
+func TestUserUpdateCurrentNicknameRules(t *testing.T) {
+	env := newTestEnv(t)
+	env.engine.PUT("/user/current", (&User{}).UpdateCurrent)
+
+	other := model.UserInfo{Nickname: "已被占用"}
+	assert.Nil(t, env.db.Create(&other).Error)
+	info := model.UserInfo{Nickname: "我的昵称"}
+	assert.Nil(t, env.db.Create(&info).Error)
+	user := model.UserAuth{Username: "tester", Password: "x", UserInfoId: info.ID}
+	assert.Nil(t, env.db.Create(&user).Error)
+	env.user = &model.UserAuth{Model: model.Model{ID: user.ID}, Username: "tester", UserInfoId: info.ID}
+
+	put := func(body map[string]any) Response[any] {
+		return env.do(t, http.MethodPut, "/user/current", body)
+	}
+
+	resp := put(map[string]any{"nickname": "已被占用"})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+	assert.Contains(t, resp.Message, "已经被别人用了")
+
+	assert.Equal(t, g.SUCCESS, put(map[string]any{"nickname": "我的昵称", "intro": "只改简介"}).Code, "保留自己的昵称")
+
+	assert.Equal(t, g.ErrRequest.Code(), put(map[string]any{"nickname": "   "}).Code)
+	assert.Equal(t, g.ErrRequest.Code(), put(map[string]any{"nickname": strings.Repeat("长", nicknameMax+1)}).Code)
+	assert.Equal(t, g.ErrRequest.Code(), put(map[string]any{"nickname": "我的昵称", "intro": strings.Repeat("字", userIntroMax+1)}).Code)
+	assert.Equal(t, g.ErrRequest.Code(), put(map[string]any{"nickname": "我的昵称", "avatar": "/" + strings.Repeat("a", userAvatarMax)}).Code)
+
+	assert.Equal(t, g.SUCCESS, put(map[string]any{"nickname": "  新名字  "}).Code)
+	got, _ := model.GetUserInfoById(env.db, info.ID)
+	assert.Equal(t, "新名字", got.Nickname)
+}
+
+// 后台改昵称同样不能撞别人的
+func TestUserUpdateRejectsTakenNickname(t *testing.T) {
+	env := newTestEnv(t)
+	env.engine.PUT("/user", (&User{}).Update)
+
+	a := model.UserAuth{Username: "a", Password: "x", UserInfo: &model.UserInfo{Nickname: "甲"}}
+	b := model.UserAuth{Username: "b", Password: "x", UserInfo: &model.UserInfo{Nickname: "乙"}}
+	assert.Nil(t, env.db.Create(&a).Error)
+	assert.Nil(t, env.db.Create(&b).Error)
+
+	resp := env.do(t, http.MethodPut, "/user", map[string]any{"id": b.ID, "nickname": "甲"})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+	assert.Contains(t, resp.Message, "已经被别人用了")
+
+	assert.Equal(t, g.SUCCESS, env.do(t, http.MethodPut, "/user", map[string]any{"id": b.ID, "nickname": "乙"}).Code)
 }

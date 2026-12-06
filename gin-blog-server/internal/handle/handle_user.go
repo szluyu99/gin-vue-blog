@@ -3,6 +3,7 @@ package handle
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	g "gin-blog/internal/global"
 	"gin-blog/internal/model"
 	"gin-blog/internal/utils"
@@ -11,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -24,6 +26,42 @@ type UpdateCurrentUserReq struct {
 	Intro    string `json:"intro"`
 	Website  string `json:"website"`
 	Email    string `json:"email"`
+}
+
+// 与 user_info 的列宽一致: 超长时 MySQL 报「数据库错误」, SQLite 则不设上限
+const (
+	nicknameMax    = 30
+	userIntroMax   = 255
+	userWebsiteMax = 255
+	userAvatarMax  = 1024
+)
+
+/*
+校验并清理昵称, 不合法时直接写回错误并返回 false
+
+昵称有唯一索引, 撞了以前只能看到「数据库错误」; 全是空格的昵称也能存进去,
+评论区就会出现没有名字的人。
+*/
+func checkNickname(c *gin.Context, db *gorm.DB, nickname string, exceptInfoId int) (string, bool) {
+	nickname = strings.TrimSpace(nickname)
+	if nickname == "" {
+		ReturnError(c, g.ErrRequest, userErr("昵称不能为空"))
+		return "", false
+	}
+	if utf8.RuneCountInString(nickname) > nicknameMax {
+		ReturnError(c, g.ErrRequest, userErr(fmt.Sprintf("昵称不能超过 %d 个字", nicknameMax)))
+		return "", false
+	}
+	taken, err := model.IsNicknameTaken(db, nickname, exceptInfoId)
+	if err != nil {
+		ReturnError(c, g.ErrDbOp, err)
+		return "", false
+	}
+	if taken {
+		ReturnError(c, g.ErrRequest, userErr("这个昵称已经被别人用了，换一个吧"))
+		return "", false
+	}
+	return nickname, true
 }
 
 type UpdateCurrentPasswordReq struct {
@@ -107,12 +145,25 @@ func (*User) UpdateCurrent(c *gin.Context) {
 	if !ok {
 		return
 	}
+	db := GetDB(c)
+	nickname, ok := checkNickname(c, db, req.Nickname, auth.UserInfoId)
+	if !ok {
+		return
+	}
+	if msg := tooLong(map[string]fieldLimit{
+		"简介":   {req.Intro, userIntroMax},
+		"个人网站": {req.Website, userWebsiteMax},
+		"头像地址": {req.Avatar, userAvatarMax},
+	}); msg != "" {
+		ReturnError(c, g.ErrRequest, userErr(msg))
+		return
+	}
 	// 个人网站会被拼成 <a href>, 只允许 http(s), 挡住 javascript: / data: 这类地址
 	if req.Website != "" && !utils.IsHTTPURL(req.Website) {
 		ReturnError(c, g.ErrRequest, userErr("个人网站只支持 http:// 或 https:// 开头的地址"))
 		return
 	}
-	err := model.UpdateUserInfo(GetDB(c), auth.UserInfoId, req.Nickname, req.Avatar, req.Intro, req.Website)
+	err := model.UpdateUserInfo(db, auth.UserInfoId, nickname, req.Avatar, req.Intro, req.Website)
 	if err != nil {
 		ReturnError(c, g.ErrDbOp, err)
 		return
@@ -137,7 +188,18 @@ func (*User) Update(c *gin.Context) {
 		return
 	}
 
-	if err := model.UpdateUserNicknameAndRole(GetDB(c), req.UserAuthId, req.Nickname, req.RoleIds); err != nil {
+	db := GetDB(c)
+	target, err := model.GetUserAuthInfoById(db, req.UserAuthId)
+	if err != nil {
+		ReturnError(c, g.ErrDbOp, err)
+		return
+	}
+	nickname, ok := checkNickname(c, db, req.Nickname, target.UserInfoId)
+	if !ok {
+		return
+	}
+
+	if err := model.UpdateUserNicknameAndRole(db, req.UserAuthId, nickname, req.RoleIds); err != nil {
 		ReturnError(c, g.ErrDbOp, err)
 		return
 	}
