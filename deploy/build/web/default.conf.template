@@ -115,6 +115,14 @@ server {
         try_files $uri $uri/ /admin/index.html;
         expires -1;
     }
+    # 首屏脚本 (/js/theme.js、后台 loading.js) 文件名不带哈希, 里面的主题色表要和新版本的 JS 包一致;
+    # 缓存 7 天会让老访客发版后首屏闪错配色。改成每次协商缓存 (ETag 命中只回 304)。^~ 让它先于下面的正则
+    location ^~ /js/ {
+        expires -1;
+    }
+    location ^~ /admin/resource/ {
+        expires -1;
+    }
     location ~ .*\.(js|json|css)$ {
         gzip on;
         gzip_static on; 
@@ -123,7 +131,7 @@ server {
         gzip_comp_level 9;
         gzip_types text/css application/javascript application/json;
         root /usr/share/nginx/html;
-        # Vite 产物名带内容哈希; 少数不带哈希的(theme.js / loading.js) 缓存 7 天也能接受
+        # Vite 产物名带内容哈希, 缓存 7 天; 不带哈希的首屏脚本走上面的 /js/、/admin/resource/
         expires 7d;
     }
     ######### 静态资源 end ########
