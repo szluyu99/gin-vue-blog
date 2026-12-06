@@ -183,21 +183,24 @@ func GetRecommendList(db *gorm.DB, id, n int) (list []RecommendArticleVO, err er
 	sub1 := db.Table("article_tag").
 		Select("tag_id").
 		Where("article_id", id)
-	// sub2: 查出这些标签对应的文章id列表 (去重, 且不包含当前文章)
-	// SELECT DISTINCT article_id FROM (sub1) t
-	// JOIN article_tag t1 ON t.tag_id = t1.tag_id
-	// WHERE `article_id` != ?
+	// sub2: 查出这些标签对应的文章, 以及和当前文章共有几个标签 (不包含当前文章)
+	// SELECT t.article_id, COUNT(*) AS shared FROM (sub1) t1
+	// JOIN article_tag t ON t.tag_id = t1.tag_id
+	// WHERE t.article_id != ? GROUP BY t.article_id
 	sub2 := db.Table("(?) t1", sub1).
-		Select("DISTINCT article_id").
+		Select("t.article_id, COUNT(*) AS shared").
 		Joins("JOIN article_tag t ON t.tag_id = t1.tag_id").
-		Where("article_id != ?", id)
+		Where("t.article_id != ?", id).
+		Group("t.article_id")
 	// 根据 文章id列表 查出文章信息 (前 n 个)
 	// status = 1: 推荐文章会露出标题和封面, 草稿/私密文章不能出现在这里
+	// 共有标签越多越相关排在前面, 一样多时新文章优先
+	// (原来按 is_top 升序排, 置顶文章反而垫底, 和相关度也无关)
 	result := db.Table("(?) t2", sub2).
-		Select("id, title, img, created_at").
+		Select("a.id, a.title, a.img, a.created_at").
 		Joins("JOIN article a ON t2.article_id = a.id").
 		Where("a.is_delete = 0 AND a.status = 1").
-		Order("is_top, id DESC").
+		Order("t2.shared DESC, a.id DESC").
 		Limit(n).
 		Find(&list)
 	return list, result.Error
@@ -223,6 +226,8 @@ func GetNextArticle(db *gorm.DB, id int) (data ArticlePaginationVO, err error) {
 	result := db.Model(&Article{}).
 		Select("id, title, img").
 		Where("is_delete = 0 AND status = 1 AND id > ?", id).
+		// 没有 ORDER BY 时 LIMIT 1 取哪一行由数据库决定, 不保证是紧挨着的下一篇
+		Order("id ASC").
 		Limit(1).
 		Find(&data)
 	return data, result.Error
