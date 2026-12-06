@@ -235,3 +235,24 @@ test('sitemap / RSS / robots.txt 可访问', async ({ request }) => {
     expect(await resp.text(), `${path} 内容不对`).toContain(marker)
   }
 })
+
+// 搜索引擎爬虫访问文章详情时, nginx 按 UA 转发到后端的 HTML 快照;
+// 手机 UA 里带 "CUBOT" 的也含 "bot", 不能被泛化的 bot 规则误伤。
+test('爬虫拿到文章 HTML 快照, 手机浏览器仍拿 SPA', async ({ request }) => {
+  const crawler = await request.get('/article/1', {
+    headers: { 'User-Agent': 'Mozilla/5.0 (compatible; Baiduspider/2.0; +http://www.baidu.com/search/spider.html)' },
+  })
+  expect(crawler.status()).toBe(200)
+  expect(crawler.headers()['content-type']).toContain('text/html')
+
+  const snapshot = await crawler.text()
+  expect(snapshot).toContain('<h1>')
+  expect(snapshot).toContain('rel="canonical"')
+  expect(snapshot).not.toContain('<div id="app">')
+
+  const phone = await request.get('/article/1', {
+    headers: { 'User-Agent': 'Mozilla/5.0 (Linux; Android 10; CUBOT X30) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36' },
+  })
+  expect(phone.status()).toBe(200)
+  expect(await phone.text()).toContain('<div id="app">')
+})

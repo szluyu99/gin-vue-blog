@@ -25,7 +25,7 @@
 
 同类学习项目常见的功能这里都有（见下面的「功能」），下面几条是不太常见的：
 
-- **有测试**：后端 8 个包，前台 288 条、后台 184 条组件与工具测试。回归测试都验证过「把修复回退后会变红」，而不是只验证当前实现
+- **有测试**：后端 8 个包，前台 292 条、后台 184 条组件与工具测试。回归测试都验证过「把修复回退后会变红」，而不是只验证当前实现
 - **CI 不止跑测试**：还会起完整的 Docker Compose 栈，校验权限种子数据的不变式（admin 能改配置、新注册用户不能读写后台、未登录被拦、重复灌种子不新增资源），并把镜像发布到 GHCR
 - **不启动后端也能跑**：两个前端内置 mock 模式，GitHub Pages 上有在线演示
 - **决策有记录**：[code_audit.md](./code_audit.md) 逐条记录审查出的问题、成因与修法，[roadmap.md](./roadmap.md) 记录做了什么、以及为什么不做某些事
@@ -61,7 +61,7 @@
 - 站内通知：评论被回复 / 自己的文章被评论时头部铃铛提醒，有独立通知页；点通知直接跳到文章里那条评论并高亮。可选的邮件提醒会在评论公开后发到接收者邮箱（后台开关，需先配置 SMTP）
 - 点赞与访客统计
 - 用户注册：默认直接建号，可开启邮箱验证码注册（`config.yml` 的 `Captcha.SendEmail`）
-- 分享与 SEO：文章页按数据写 description / og 标签和 `BlogPosting` + `BreadcrumbList` JSON-LD；`sitemap.xml` / `rss.xml` / `robots.txt` 由后端按数据库生成（站点地图收录有公开文章的分类页、标签页）
+- 分享与 SEO：文章页按数据写 description / og 标签和 `BlogPosting` + `BreadcrumbList` JSON-LD；`sitemap.xml` / `rss.xml` / `robots.txt` 由后端按数据库生成（站点地图收录有公开文章的分类页、标签页）；搜索引擎爬虫访问文章详情由 Nginx 按 UA 转发到后端的 HTML 快照，普通浏览器仍加载 SPA
 
 后台（`gin-blog-admin`）：
 
@@ -135,11 +135,11 @@ cd gin-vue-blog/deploy
 
 ```bash
 cd gin-blog-server && go test ./...   # 后端: model / handle / middleware / global / utils / 路由注册, 8 个包
-cd gin-blog-front  && pnpm test       # 前台: vitest, 48 个文件 288 条
+cd gin-blog-front  && pnpm test       # 前台: vitest, 49 个文件 292 条
 cd gin-blog-admin  && pnpm test       # 后台: vitest, 28 个文件 184 条
 ```
 
-浏览器冒烟测试在 [e2e/](./e2e)，需要先起整站（`./dev.sh` 或 `deploy/bootstrap.sh`），覆盖 11 条：首页 → 文章详情、文章 JSON-LD、前台登录 cookie、点赞只接受 POST、后台批量导出、后台登录、移动端顶栏与目录抽屉、安全响应头、sitemap / RSS / robots。
+浏览器冒烟测试在 [e2e/](./e2e)，需要先起整站（`./dev.sh` 或 `deploy/bootstrap.sh`），覆盖 12 条：首页 → 文章详情、文章 JSON-LD、爬虫 HTML 快照、前台登录 cookie、点赞只接受 POST、后台批量导出、后台登录、移动端顶栏与目录抽屉、安全响应头、sitemap / RSS / robots。
 
 前端测试以回归为主：每条都验证过「把修复回退后会变红」，覆盖的具体缺陷见 [code_audit.md](./code_audit.md) 的「组件测试」一节。
 

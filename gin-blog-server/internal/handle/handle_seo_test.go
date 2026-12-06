@@ -5,6 +5,8 @@ import (
 	"gin-blog/internal/model"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -162,4 +164,55 @@ func TestSEOSitemapExcludesDraft(t *testing.T) {
 
 	body := seoRequest(t, env, "/sitemap.xml").Body.String()
 	assert.NotContains(t, body, "/article/"+itoa(draft.ID))
+}
+
+// 爬虫访问文章详情时拿到的是后端拼的 HTML 快照: 标题/摘要/正文都要转义,
+// 草稿、私密、已删除文章一律 404, 不能让爬虫抓到不该公开的内容。
+func TestArticlePrerender(t *testing.T) {
+	t.Setenv("SITE_URL", "https://blog.example.com")
+	env := newTestEnv(t)
+	env.engine.GET("/prerender/article/:id", (&SEO{}).ArticlePrerender)
+
+	pub := &model.Article{
+		Title:   `标题 <script>alert(1)</script>`,
+		Desc:    "简介 & \"引号\"",
+		Content: "第一行\n第二行 <b>加粗</b>",
+		Status:  model.STATUS_PUBLIC,
+	}
+	assert.Nil(t, env.db.Create(pub).Error)
+	draft := &model.Article{Title: "草稿", Content: "x", Status: model.STATUS_DRAFT}
+	assert.Nil(t, env.db.Create(draft).Error)
+	deleted := &model.Article{Title: "已删除", Content: "x", Status: model.STATUS_PUBLIC, IsDelete: true}
+	assert.Nil(t, env.db.Create(deleted).Error)
+	env.db.Create(&model.Config{Key: "website_name", Value: "我的博客"})
+
+	w := seoRequest(t, env, fmt.Sprintf("/prerender/article/%d", pub.ID))
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Contains(t, w.Header().Get("Content-Type"), "text/html")
+	assert.Contains(t, w.Header().Get("Cache-Control"), "max-age=600")
+
+	body := w.Body.String()
+	assert.Contains(t, body, "<h1>标题 &lt;script&gt;alert(1)&lt;/script&gt;</h1>")
+	assert.NotContains(t, body, "<script>alert(1)</script>")
+	assert.Contains(t, body, "<title>标题 &lt;script&gt;alert(1)&lt;/script&gt; - 我的博客</title>")
+	assert.Contains(t, body, "<link rel=\"canonical\" href=\"https://blog.example.com/article/"+strconv.Itoa(pub.ID)+"\">")
+	assert.Contains(t, body, "<meta name=\"description\" content=\"简介 &amp; &#34;引号&#34;\">")
+	assert.Contains(t, body, "第一行\n第二行 &lt;b&gt;加粗&lt;/b&gt;")
+
+	for _, article := range []*model.Article{draft, deleted} {
+		assert.Equal(t, http.StatusNotFound, seoRequest(t, env, fmt.Sprintf("/prerender/article/%d", article.ID)).Code)
+	}
+	assert.Equal(t, http.StatusNotFound, seoRequest(t, env, "/prerender/article/abc").Code)
+	assert.Equal(t, http.StatusNotFound, seoRequest(t, env, "/prerender/article/9999").Code)
+}
+
+// 没填摘要时用正文压成一行做 description, 过长按字符截断而不是按字节
+func TestArticlePrerenderDescFallsBackToContent(t *testing.T) {
+	long := strings.Repeat("中文", 100)
+	article := &model.SitemapArticle{Content: "多行\n\n正文   " + long}
+	desc := articlePrerenderDesc(article)
+	assert.True(t, strings.HasPrefix(desc, "多行 正文 中文"))
+	assert.NotContains(t, desc, "\n")
+	assert.LessOrEqual(t, len([]rune(desc)), 161)
+	assert.True(t, strings.HasSuffix(desc, "…"))
 }

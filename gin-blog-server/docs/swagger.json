@@ -2738,6 +2738,41 @@
                 }
             }
         },
+        "/prerender/article/{id}": {
+            "get": {
+                "description": "SPA 首页对爬虫只有空壳, Nginx 按 UA 把搜索引擎爬虫转发到这里; 只输出公开文章, 正文经过 HTML 转义",
+                "produces": [
+                    "text/html"
+                ],
+                "tags": [
+                    "SEO"
+                ],
+                "summary": "文章 HTML 快照(爬虫)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "文章 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "文章 HTML 页面",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "404": {
+                        "description": "文章不存在",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
         "/register": {
             "post": {
                 "description": "校验邮箱是否已注册; Captcha.SendEmail 为 false 时直接创建用户, 为 true 时发送验证邮件, 待验证后才创建",

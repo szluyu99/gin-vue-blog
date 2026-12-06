@@ -5,6 +5,22 @@ map $http_x_forwarded_proto $gvb_forwarded_proto {
     ""      $scheme;
 }
 
+# 搜索引擎爬虫 UA 白名单。这里不用泛化的 "bot": 手机 UA 里的 "CUBOT" 也包含 bot,
+# 误判会让真实用户拿到纯文本快照而不是正常的 SPA。
+map $http_user_agent $gvb_search_crawler {
+    default 0;
+    ~*Googlebot 1;
+    ~*bingbot 1;
+    ~*Baiduspider 1;
+    ~*YandexBot 1;
+    ~*Sogou 1;
+    ~*360Spider 1;
+    ~*YisouSpider 1;
+    ~*Bytespider 1;
+    ~*DuckDuckBot 1;
+    ~*Applebot 1;
+}
+
 server {
     listen 80;
     server_name ${SERVER_NAME};
@@ -45,6 +61,23 @@ server {
     }
     location = /robots.txt {
         proxy_pass http://${BACKEND_HOST}:${SERVER_PORT};
+    }
+    # 文章详情: 搜索引擎爬虫拿后端生成的 HTML 快照, 普通浏览器仍然拿 SPA
+    location ~ ^/article/\d+$ {
+        if ($gvb_search_crawler) {
+            return 418;
+        }
+        try_files $uri /index.html;
+        expires -1;
+    }
+    error_page 418 = @article_prerender;
+    location @article_prerender {
+        # $uri 在内跳转后仍是原始地址(/article/123), 拼到后端的快照路径上
+        proxy_pass http://${BACKEND_HOST}:${SERVER_PORT}/prerender$uri;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $gvb_forwarded_proto;
     }
     # Gin 处理静态资源, Nginx 反向代理 Gin (本地文件上传才需要)
     location /public/uploaded {

@@ -4061,6 +4061,29 @@ paths:
       summary: 重置密码
       tags:
       - UserAuth
+  /prerender/article/{id}:
+    get:
+      description: SPA 首页对爬虫只有空壳, Nginx 按 UA 把搜索引擎爬虫转发到这里; 只输出公开文章, 正文经过 HTML 转义
+      parameters:
+      - description: 文章 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - text/html
+      responses:
+        "200":
+          description: 文章 HTML 页面
+          schema:
+            type: string
+        "404":
+          description: 文章不存在
+          schema:
+            type: string
+      summary: 文章 HTML 快照(爬虫)
+      tags:
+      - SEO
   /register:
     post:
       consumes:
