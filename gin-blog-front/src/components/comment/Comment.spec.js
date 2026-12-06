@@ -367,4 +367,22 @@ describe('前台评论列表', () => {
     expect(wrapper.vm.commentList.map(c => c.id)).toEqual([5, 1])
     expect(wrapper.vm.listLoading).toBe(false)
   })
+
+  it('连点回复页码时, 慢回来的旧页不会盖掉新页', async () => {
+    const wrapper = await mountComment([makeComment(1, 20)])
+    const comment = wrapper.vm.commentList[0]
+
+    let resolveOld
+    const reply = id => ({ ...makeComment(id), user_id: id })
+    api.getCommentReplies
+      .mockImplementationOnce(() => new Promise((r) => { resolveOld = r }))
+      .mockResolvedValueOnce({ code: 0, data: [reply(30)] })
+
+    const old = wrapper.vm.changeReplyCurrent(comment, 2)
+    await wrapper.vm.changeReplyCurrent(comment, 3)
+    resolveOld({ code: 0, data: [reply(20)] })
+    await old
+
+    expect(wrapper.vm.commentList[0].reply_list.map(r => r.id)).toEqual([30])
+  })
 })
