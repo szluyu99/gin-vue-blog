@@ -41,9 +41,10 @@ function handleSelect(key) {
 
 <template>
   <NDropdown :options="options" @select="handleSelect">
-    <div class="flex cursor-pointer items-center">
-      <img :src="userStore.avatar" class="mr-2 h-[35px] w-[35px] border-1 border-gray-300 rounded-full">
-      <span>{{ userStore.nickname }}</span>
-    </div>
+    <button type="button" class="flex items-center gap-2 rounded-full py-1 pl-1 pr-3 transition-colors hover:bg-primary/10">
+      <img :src="userStore.avatar" alt="" class="h-[32px] w-[32px] rounded-full object-cover ring-2 ring-primary/30">
+      <span class="max-w-[120px] truncate text-sm lt-sm:hidden">{{ userStore.nickname }}</span>
+      <span class="i-mdi:chevron-down op-50" />
+    </button>
   </NDropdown>
 </template>

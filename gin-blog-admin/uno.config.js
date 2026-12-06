@@ -48,7 +48,8 @@ export default defineConfig({
   ],
   theme: {
     colors: {
-      primary: 'var(--primary-color)',
+      // 三元组变量才能叠透明度: bg-primary/10、hover:bg-primary/8
+      primary: 'rgb(var(--primary-rgb) / <alpha-value>)',
       primary_hover: 'var(--primary-color-hover)',
       primary_pressed: 'var(--primary-color-pressed)',
       primary_active: 'var(--primary-color-active)',

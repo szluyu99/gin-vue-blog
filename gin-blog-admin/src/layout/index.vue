@@ -1,4 +1,5 @@
 <script setup>
+import { useMediaQuery } from '@vueuse/core'
 import { NLayout, NLayoutSider } from 'naive-ui'
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
@@ -14,6 +15,10 @@ const themeStore = useThemeStore()
 const tagStore = useTagStore()
 const router = useRouter()
 
+// 手机上 220px 的侧栏会把内容挤成一条, 窄屏固定收成图标栏 (不改用户在桌面上的选择)
+const isNarrow = useMediaQuery('(max-width: 767px)')
+const collapsed = computed(() => themeStore.collapsed || isNarrow.value)
+
 // 缓存的路由名
 // router.getRoutes() 不是响应式的, 单靠它这个 computed 会永久缓存首次结果,
 // 登录后动态添加的路由进不了 KeepAlive, 必须刷新页面才生效。
@@ -27,15 +32,15 @@ const keepAliveRouteNames = computed(() => {
 </script>
 
 <template>
-  <NLayout has-sider class="h-full w-full">
+  <NLayout has-sider class="app-shell h-full w-full">
     <!-- 左侧边栏 -->
     <NLayoutSider
-      bordered
+      class="app-sider"
       collapse-mode="width"
       :collapsed-width="64"
       :width="220"
       :native-scrollbar="false"
-      :collapsed="themeStore.collapsed"
+      :collapsed="collapsed"
     >
       <Sidebar />
     </NLayoutSider>
@@ -43,13 +48,13 @@ const keepAliveRouteNames = computed(() => {
     <article class="flex flex-1 flex-col overflow-hidden">
       <!-- 头部 -->
       <header
-        class="flex items-center border-b-1 border-gray-200 border-b-solid px-4"
+        class="app-header relative z-10 flex items-center px-4"
         :style="{ height: `${themes.header.height}px` }"
       >
         <AppHeader />
       </header>
       <!-- 标签栏 -->
-      <section v-if="themes.tags.visible" class="border-b border-gray-200 border-b-solid">
+      <section v-if="themes.tags.visible" class="app-tags">
         <AppTags :style="{ height: `${themes.tags.height}px` }" />
       </section>
       <!-- 主体内容 -->

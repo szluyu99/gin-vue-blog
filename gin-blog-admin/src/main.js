@@ -3,9 +3,11 @@ import App from './App.vue'
 
 import { setupRouter } from './router'
 import { setupStore } from './store'
-import { setupErrorReport, setupMock, setupNaiveDiscreteApi, setupNaiveUnocss, setupThemeVars } from './utils'
+import { setupErrorReport, setupMock, setupNaiveDiscreteApi, setupNaiveUnocss, setupThemeSync } from './utils'
 import { dropLegacyRememberedPassword, sanitizePersistedLogin } from './utils/legacy-storage'
 import '@unocss/reset/tailwind.css'
+// 放在 uno.css 前面: 组件类 (.header-btn 的 display) 要能被 lt-sm:hidden 这类工具类覆盖
+import './styles/theme.css'
 import 'uno.css'
 
 async function bootstrap() {
@@ -17,7 +19,7 @@ async function bootstrap() {
   const app = createApp(App)
   setupStore(app) // 优先级最高
   setupNaiveUnocss()
-  setupThemeVars() // 让 uno.config.js 里那几组语义色真的有值
+  setupThemeSync() // 主色预设 / 明暗写到 <html> 上, uno.config.js 的语义色跟着变
   setupNaiveDiscreteApi()
   await setupRouter(app)
   app.mount('#app')

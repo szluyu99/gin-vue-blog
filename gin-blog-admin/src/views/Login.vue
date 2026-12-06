@@ -106,54 +106,112 @@ async function handleLogin() {
 </script>
 
 <template>
-  <!-- FIXME: 使用 style="background-image: url(/image/login_bg.webp);" 不生效, 需要写到 style 里的 class 中 -->
-  <AppPage class="backgroundImg bg-cover">
-    <div style="transform: translateY(25px)" class="m-auto max-w-[700px] min-w-[345px] flex items-center justify-center rounded-2 bg-white bg-opacity-60 p-4 shadow">
-      <div class="hidden w-[380px] px-5 py-9 md:block">
-        <img src="/image/login_banner.webp" class="w-full" alt="login_banner">
+  <AppPage class="login-page relative overflow-hidden">
+    <!-- 背景: 主色渐变 + 两团模糊光斑, 换主色时一起变 -->
+    <div class="login-blob left-[-120px] top-[-120px]" aria-hidden="true" />
+    <div class="login-blob bottom-[-160px] right-[-100px] op-60 h-[420px]! w-[420px]!" aria-hidden="true" />
+
+    <div class="relative m-auto max-w-[860px] w-full flex overflow-hidden rounded-[20px] shadow-2xl">
+      <!-- 左侧品牌区, 窄屏隐藏 -->
+      <div class="bg-brand relative hidden w-[400px] flex-col justify-between p-9 text-white md:flex">
+        <div class="flex items-center gap-2.5">
+          <div class="h-[40px] w-[40px] flex items-center justify-center rounded-xl bg-white/20">
+            <img src="/image/logo.svg" alt="" class="h-[28px] w-[28px] brightness-0 invert">
+          </div>
+          <span class="text-lg font-bold tracking-wide">{{ title }}</span>
+        </div>
+        <img src="/image/login_banner.webp" class="mx-auto w-[86%] drop-shadow-xl" alt="">
+        <div>
+          <p class="text-xl font-semibold">
+            欢迎回来
+          </p>
+          <p class="mt-1 text-sm op-80">
+            文章、评论、用户和站点配置都在这里管理
+          </p>
+        </div>
       </div>
 
-      <div class="w-[320px] flex flex-col px-4 py-9 space-y-5.5">
-        <h5 class="flex items-center justify-center text-2xl text-gray font-normal">
-          <img src="/image/logo.svg" alt="logo" class="mr-2 h-[50px] w-[50px]">
-          <span> {{ title }} </span>
-        </h5>
+      <!-- 右侧表单 -->
+      <form class="login-card flex flex-1 flex-col justify-center px-8 py-10 space-y-5 sm:px-12" @submit.prevent="handleLogin">
+        <div class="md:hidden">
+          <div class="bg-brand mb-3 h-[44px] w-[44px] flex items-center justify-center rounded-xl">
+            <img src="/image/logo.svg" alt="" class="h-[30px] w-[30px] brightness-0 invert">
+          </div>
+        </div>
+        <div>
+          <h1 class="text-2xl font-bold">
+            登录 {{ title }}
+          </h1>
+          <p class="mt-1 text-sm op-60">
+            请输入管理员账号
+          </p>
+        </div>
         <NInput
           v-model:value="loginForm.username"
-          class="h-[50px] items-center pl-2"
+          size="large"
           autofocus
           placeholder="用户名"
           :maxlength="20"
-        />
+          :input-props="{ 'autocomplete': 'username', 'aria-label': '用户名' }"
+        >
+          <template #prefix>
+            <span class="i-mdi:account-outline op-50" />
+          </template>
+        </NInput>
         <NInput
           v-model:value="loginForm.password"
-          class="h-[50px] items-center pl-2"
+          size="large"
           type="password"
           show-password-on="mousedown"
           placeholder="密码"
           :maxlength="20"
+          :input-props="{ 'autocomplete': 'current-password', 'aria-label': '密码' }"
           @keydown.enter="handleLogin"
-        />
+        >
+          <template #prefix>
+            <span class="i-mdi:lock-outline op-50" />
+          </template>
+        </NInput>
         <NCheckbox
           :checked="isRemember"
           label="记住我"
           :on-update:checked="(val) => (isRemember = val)"
         />
         <NButton
-          class="h-[50px] w-full rounded-5"
+          class="h-[46px] w-full"
           type="primary"
+          size="large"
           :loading="loading"
           @click="handleLogin"
         >
           登录
         </NButton>
-      </div>
+      </form>
     </div>
   </AppPage>
 </template>
 
 <style scoped>
-.backgroundImg{
-  background-image: url(/image/login_bg.webp);
+.login-page {
+  background:
+    radial-gradient(1000px 600px at 0% 0%, rgb(var(--primary-rgb) / 0.22), transparent 60%),
+    radial-gradient(900px 600px at 100% 100%, rgb(var(--primary-rgb) / 0.16), transparent 60%),
+    var(--body-color, #f4f6fa);
+}
+
+.login-blob {
+  position: absolute;
+  width: 360px;
+  height: 360px;
+  border-radius: 999px;
+  background: rgb(var(--primary-rgb) / 0.35);
+  filter: blur(80px);
+  pointer-events: none;
+}
+
+.login-card {
+  background: var(--app-glass);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(140%);
 }
 </style>

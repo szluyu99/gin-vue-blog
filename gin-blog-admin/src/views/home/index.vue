@@ -4,7 +4,6 @@ import {
   NCard,
   NEmpty,
   NGi,
-  NGradientText,
   NGrid,
   NProgress,
   NSkeleton,
@@ -155,20 +154,25 @@ async function getOneSentence() {
   <AppPage>
     <div class="flex-1">
       <!-- 问候 -->
-      <NCard>
-        <div class="flex items-center">
-          <NAvatar round :size="60" :src="userStore.avatar" />
-          <div class="ml-5">
-            <p> Hello, {{ userStore.nickname }} </p>
-            <NGradientText class="mt-1 op-60" gradient="linear-gradient(90deg, red 0%, green 50%, blue 100%)">
+      <div class="bg-brand relative overflow-hidden rounded-[16px] p-6 text-white shadow-lg">
+        <!-- 右上角的装饰圆, 只是让色块不那么平 -->
+        <div class="absolute right-[-60px] top-[-80px] h-[220px] w-[220px] rounded-full bg-white/10" aria-hidden="true" />
+        <div class="absolute bottom-[-90px] right-[120px] h-[160px] w-[160px] rounded-full bg-white/8" aria-hidden="true" />
+        <div class="relative flex items-center">
+          <NAvatar round :size="64" :src="userStore.avatar" class="flex-shrink-0 ring-4 ring-white/30" />
+          <div class="ml-5 min-w-0">
+            <p class="text-xl font-semibold">
+              你好, {{ userStore.nickname }}
+            </p>
+            <p class="mt-1 truncate text-sm op-85">
               {{ sentence }}
-            </NGradientText>
+            </p>
           </div>
           <!-- 原来这里是两张 badgen.net 的徽章图片, 实测要 3.3s 才回来, 而且没写宽高,
                外网不通时高度塌成 0、整块跟着抖。改成一个普通链接, 不依赖外部服务 -->
-          <div class="ml-auto flex items-center">
+          <div class="ml-auto flex items-center lt-sm:hidden">
             <a
-              class="flex items-center gap-1 text-sm transition-300 hover:text-primary"
+              class="flex items-center gap-1 rounded-full bg-white/15 px-3 py-1.5 text-sm transition-300 hover:bg-white/25"
               href="https://github.com/szluyu99/gin-vue-blog"
               target="_blank" rel="noopener noreferrer"
             >
@@ -177,23 +181,27 @@ async function getOneSentence() {
             </a>
           </div>
         </div>
-      </NCard>
+      </div>
 
       <!-- 总量统计: 图标色改用语义色 token, 原来是四个硬编码 hex -->
       <NGrid class="mt-4" x-gap="12" y-gap="12" cols="2 s:4" responsive="screen">
         <NGi
           v-for="item of [
-            { icon: 'i-fa6-solid:users', color: 'text-primary', label: '访问量', key: 'view_count' },
-            { icon: 'i-heroicons:users-solid', color: 'text-success', label: '用户量', key: 'user_count' },
-            { icon: 'i-material-symbols:article', color: 'text-info', label: '文章量', key: 'article_count' },
-            { icon: 'i-bxs:comment-dots', color: 'text-warning', label: '留言量', key: 'message_count' },
+            { icon: 'i-fa6-solid:users', color: 'text-primary', bg: 'stat-primary', label: '访问量', key: 'view_count' },
+            { icon: 'i-heroicons:users-solid', color: 'text-success', bg: 'stat-success', label: '用户量', key: 'user_count' },
+            { icon: 'i-material-symbols:article', color: 'text-info', bg: 'stat-info', label: '文章量', key: 'article_count' },
+            { icon: 'i-bxs:comment-dots', color: 'text-warning', bg: 'stat-warning', label: '留言量', key: 'message_count' },
           ]" :key="item.key"
         >
-          <NCard>
-            <span class="text-[52px]" :class="[item.icon, item.color]" />
-            <NStatistic class="float-right" :label="item.label">
-              {{ homeInfo[item.key] ?? '-' }}
-            </NStatistic>
+          <NCard class="theme-card-hover">
+            <div class="flex items-center justify-between">
+              <NStatistic :label="item.label">
+                {{ homeInfo[item.key] ?? '-' }}
+              </NStatistic>
+              <span class="h-[52px] w-[52px] flex items-center justify-center rounded-2xl lt-sm:hidden" :class="item.bg">
+                <span class="text-[26px]" :class="[item.icon, item.color]" />
+              </span>
+            </div>
           </NCard>
         </NGi>
       </NGrid>

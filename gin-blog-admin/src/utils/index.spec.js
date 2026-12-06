@@ -69,6 +69,15 @@ describe('formatJson', () => {
 // 实测 --info-color / --success-color / --warning-color 全是空的,
 // 于是 text-info、bg-success 这类类名静默失效
 describe('setupThemeVars', () => {
+  it('写出 --primary-rgb 三元组, 非颜色字段 (圆角) 不写', () => {
+    const el = document.createElement('div')
+    setupThemeVars(el, { primaryColor: '#316C72', borderRadius: '8px', cardColor: '#ffffff' })
+
+    expect(el.style.getPropertyValue('--primary-rgb')).toBe('49 108 114')
+    expect(el.style.getPropertyValue('--card-color')).toBe('#ffffff')
+    expect(el.style.getPropertyValue('--border-radius')).toBe('')
+  })
+
   it('把 naiveThemeOverrides.common 写成 CSS 变量', () => {
     const el = document.createElement('div')
     setupThemeVars(el)
