@@ -301,6 +301,9 @@ jobs:
         run: |
           curl -sf http://127.0.0.1/ > /dev/null
           curl -sf http://127.0.0.1/admin/ > /dev/null
+          # 压缩在 http 级别打开: 入口 HTML、SVG 这类不在 js/css location 里的也要 gzip
+          curl -s -o /dev/null -D - -H 'Accept-Encoding: gzip' http://127.0.0.1/ | grep -qi '^Content-Encoding: gzip'
+          curl -s -o /dev/null -D - -H 'Accept-Encoding: gzip' http://127.0.0.1/favicon.svg | grep -qi '^Content-Encoding: gzip'
 
       # generate-data 是权限数据的唯一来源, 这里锁住它的结果:
       # admin 能改配置; 新注册的前台用户既不能改配置, 也不能读后台数据; 未登录更不能

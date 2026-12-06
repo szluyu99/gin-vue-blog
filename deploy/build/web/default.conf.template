@@ -21,6 +21,16 @@ map $http_user_agent $gvb_search_crawler {
     ~*Applebot 1;
 }
 
+# 压缩: http 级别打开, 两个 server(前台 / 后台独立域名) 都生效。
+# 原来只在 js/css 的 location 里开, 接口 JSON(文章正文)、RSS / sitemap、SVG 都是原样传输;
+# 只有前面挂 Caddy(encode zstd gzip) 时才会被压缩。text/html 是 nginx 默认就会压的类型。
+gzip on;
+gzip_vary on;
+gzip_proxied any;
+gzip_comp_level 5;
+gzip_min_length 1k;
+gzip_types text/css text/plain text/xml application/javascript application/json application/xml application/rss+xml application/atom+xml image/svg+xml;
+
 server {
     listen 80;
     server_name ${SERVER_NAME};
