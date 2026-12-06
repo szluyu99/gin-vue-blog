@@ -13,9 +13,10 @@ vi.mock('@/api', () => ({
   },
 }))
 
+// 和真实接口一致: 标题、正文已由后端转义并插好 <mark>
 const results = [
-  { id: 1, title: 'Go 并发模型', content: '<p>goroutine</p>' },
-  { id: 2, title: 'Go 内存模型', content: '<p>happens-before</p>' },
+  { id: 1, title: '<mark>Go</mark> 并发模型', content: '<p>goroutine</p>' },
+  { id: 2, title: '<mark>Go</mark> 内存 &amp; 模型', content: '<p>happens-before</p>' },
 ]
 
 async function mountModal() {
@@ -69,6 +70,16 @@ describe('搜索弹窗', () => {
     expect(mark.exists()).toBe(true)
     expect(mark.text()).toBe('Go')
     expect(wrapper.text()).toContain('goroutine')
+  })
+
+  it('后端已高亮的标题不再二次转义, 不会露出 <mark> 字面量', async () => {
+    const { wrapper } = await mountModal()
+    await search(wrapper)
+
+    expect(wrapper.findAll('mark')).toHaveLength(2)
+    expect(wrapper.text()).not.toContain('<mark>')
+    expect(wrapper.text()).not.toContain('&amp;')
+    expect(wrapper.text()).toContain('Go 内存 & 模型')
   })
 
   it('点摘要也能进文章, 进之前关掉弹窗', async () => {
