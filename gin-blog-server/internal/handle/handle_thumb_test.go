@@ -10,7 +10,9 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -102,4 +104,56 @@ func TestThumbnailRejectsBadNames(t *testing.T) {
 	for path, want := range cases {
 		assert.Equal(t, want, serveThumb(t, env, path).Code, path)
 	}
+}
+
+func writeTestPNG(t *testing.T, path string, w, h int) {
+	t.Helper()
+	var buf bytes.Buffer
+	assert.Nil(t, png.Encode(&buf, image.NewRGBA(image.Rect(0, 0, w, h))))
+	assert.Nil(t, os.WriteFile(path, buf.Bytes(), 0o600))
+}
+
+// 已生成的缩略图不计入限流: 评论区几十个头像、同一出口 IP 的多个访客都不能被挡成裂图
+func TestThumbnailCacheHitsAreNotRateLimited(t *testing.T) {
+	dir := withUploadConf(t, "local")
+	env := newTestEnv(t)
+	env.engine.GET("/thumb", (&Upload{}).Thumbnail)
+	writeTestPNG(t, filepath.Join(dir, "avatar.png"), 400, 400)
+
+	for i := 0; i < thumbGenLimit*2; i++ {
+		w := serveThumb(t, env, "/thumb?name=avatar.png&w=160")
+		assert.Equal(t, http.StatusOK, w.Code)
+		if !assert.Contains(t, w.Header().Get("Content-Type"), "image/png", "第 %d 次请求", i+1) {
+			return
+		}
+	}
+}
+
+// 现生成的配额用完时退回原图而不是返回 JSON 错误, 且不让浏览器长缓存这张原图
+func TestThumbnailGenerationQuotaFallsBackToOriginal(t *testing.T) {
+	dir := withUploadConf(t, "local")
+	env := newTestEnv(t)
+	env.engine.GET("/thumb", (&Upload{}).Thumbnail)
+	writeTestPNG(t, filepath.Join(dir, "big.png"), 400, 400)
+
+	// 把本 IP 这一分钟的生成配额用完 (httptest 的来源 IP 是 192.0.2.1)
+	key := fmt.Sprintf("%sthumb:%s:%d", rateLimitKeyPrefix, "192.0.2.1", time.Now().Unix()/60)
+	assert.Nil(t, env.mr.Set(key, strconv.Itoa(thumbGenLimit)))
+
+	w := serveThumb(t, env, "/thumb?name=big.png&w=160")
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Contains(t, w.Header().Get("Content-Type"), "image/png")
+	assert.Equal(t, "no-cache", w.Header().Get("Cache-Control"))
+	cfg, err := png.DecodeConfig(bytes.NewReader(w.Body.Bytes()))
+	assert.Nil(t, err)
+	assert.Equal(t, 400, cfg.Width, "给的是原图")
+	_, err = os.Stat(filepath.Join(dir, ".thumbs"))
+	assert.True(t, os.IsNotExist(err), "超配额时不生成缩略图")
+
+	// 下个窗口配额恢复, 正常生成
+	env.mr.FlushAll()
+	w = serveThumb(t, env, "/thumb?name=big.png&w=160")
+	cfg, err = png.DecodeConfig(bytes.NewReader(w.Body.Bytes()))
+	assert.Nil(t, err)
+	assert.Equal(t, 160, cfg.Width)
 }
