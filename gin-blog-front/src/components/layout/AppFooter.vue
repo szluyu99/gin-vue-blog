@@ -1,16 +1,29 @@
 <script setup>
 import { storeToRefs } from 'pinia'
+import { computed } from 'vue'
 import { useAppStore } from '@/store'
 
-const { blogInfo } = storeToRefs(useAppStore())
+const { blogInfo, blogConfig } = storeToRefs(useAppStore())
+
+// 以前写死成「2022 By 阵、雨」, 别人部署出来页脚还是原作者; 改为读站点配置
+const currentYear = new Date().getFullYear()
+const startYear = computed(() => {
+  const year = new Date(blogConfig.value.website_createtime).getFullYear()
+  return Number.isFinite(year) ? year : currentYear
+})
+const record = computed(() => blogInfo.value.blog_config?.website_record)
 </script>
 
 <template>
   <footer class="f-c-c">
     <div class="footer-wrap w-full px-5 py-10 text-center text-sm text-white/90 leading-8">
-      <p> &copy;{{ 2022 }} - {{ new Date().getFullYear() }} By 阵、雨</p>
-      <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">
-        {{ blogInfo.blog_config?.website_record }}
+      <p>
+        &copy; {{ startYear === currentYear ? currentYear : `${startYear} - ${currentYear}` }}
+        <span v-if="blogConfig.website_author"> By {{ blogConfig.website_author }}</span>
+      </p>
+      <!-- 没配备案号时不留一个空链接 -->
+      <a v-if="record" href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer" class="transition-opacity hover:opacity-80">
+        {{ record }}
       </a>
     </div>
   </footer>

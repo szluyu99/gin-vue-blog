@@ -1,10 +1,12 @@
 <script setup>
 import { useWindowScroll, watchThrottled } from '@vueuse/core'
 import { computed, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { useAppStore } from '@/store'
 import ThemePanel from './ThemePanel.vue'
 
 const appStore = useAppStore()
+const route = useRoute()
 
 const { y } = useWindowScroll()
 const styleVal = ref('')
@@ -14,11 +16,17 @@ watchThrottled(y, () => {
 
 const FONT_SIZE_LABELS = { s: '小', m: '中', l: '大' }
 
+/*
+手机上右侧叠 4 个悬浮按钮会压住卡片, 按需精简:
+- 主题 / 明暗: 手机顶栏的调色板里都有, 窄屏不再重复(desktopOnly)
+- 阅读字号: 只影响文章正文, 只在文章页出现
+*/
 const options = computed(() => [
   {
     icon: 'i-mdi:palette-outline',
     label: '主题设置',
     themeToggle: true,
+    desktopOnly: true,
     fn: () => appStore.setThemePanelFlag(!appStore.themePanelFlag),
   },
   {
@@ -26,9 +34,10 @@ const options = computed(() => [
     // (bi / fluent / ph 三个集合只为几个图标而引入不值得, 换成已加载的 mdi 里的近似图标)
     icon: appStore.isDark ? 'i-mdi:weather-sunny' : 'i-mdi:weather-night',
     label: appStore.isDark ? '切换浅色模式' : '切换深色模式',
+    desktopOnly: true,
     fn: () => appStore.toggleTheme(),
   },
-  {
+  route?.name === 'Article' && {
     icon: 'i-mdi:format-size',
     label: `切换阅读字号（当前${FONT_SIZE_LABELS[appStore.fontSize]}）`,
     fn: () => {
@@ -41,7 +50,7 @@ const options = computed(() => [
     label: '回到顶部',
     fn: () => window.scrollTo({ behavior: 'smooth', top: 0 }),
   },
-])
+].filter(Boolean))
 </script>
 
 <template>
@@ -49,8 +58,8 @@ const options = computed(() => [
     <button
       v-for="item of options" :key="item.label"
       type="button"
-      class="side-tool h-9 w-9 f-c-c cursor-pointer rounded-full border-none"
-      :class="item.themeToggle && appStore.themePanelFlag ? 'is-active' : ''"
+      class="side-tool h-9 w-9 cursor-pointer items-center justify-center rounded-full border-none"
+      :class="[item.desktopOnly ? 'hidden lg:flex' : 'flex', item.themeToggle && appStore.themePanelFlag ? 'is-active' : '']"
       :aria-label="item.label"
       :title="item.label"
       :aria-expanded="item.themeToggle ? appStore.themePanelFlag : undefined"
