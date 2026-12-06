@@ -15,6 +15,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
+	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
 )
 
@@ -382,6 +383,49 @@ func (*User) UpdatePassword(c *gin.Context) {
 	ReturnSuccess(c, nil)
 }
 
+// 每批 SCAN / MGET 的数量
+const onlineScanBatch = 200
+
+/*
+从 Redis 读出所有在线用户。
+
+原来用 KEYS 扫整个库 (Redis 单线程, key 多了会卡住所有请求), 再逐个 GET。
+在线标记 10 分钟过期, KEYS 和 GET 之间过期的 key 会读到空串,
+Unmarshal 失败被忽略, 列表里多出一行空用户, 而且它的 LastLoginTime 是 nil,
+排序时直接 panic。这里改成 SCAN + MGET, 读不到或解析失败的跳过。
+*/
+func scanOnlineUsers(rdb *redis.Client) ([]model.UserAuth, error) {
+	list := make([]model.UserAuth, 0)
+	var cursor uint64
+	for {
+		keys, next, err := rdb.Scan(rctx, cursor, g.ONLINE_USER+"*", onlineScanBatch).Result()
+		if err != nil {
+			return nil, err
+		}
+		if len(keys) > 0 {
+			vals, err := rdb.MGet(rctx, keys...).Result()
+			if err != nil {
+				return nil, err
+			}
+			for _, v := range vals {
+				str, ok := v.(string)
+				if !ok || str == "" {
+					continue // 刚好过期
+				}
+				var auth model.UserAuth
+				if err := json.Unmarshal([]byte(str), &auth); err != nil || auth.ID == 0 {
+					continue
+				}
+				list = append(list, auth)
+			}
+		}
+		cursor = next
+		if cursor == 0 {
+			return list, nil
+		}
+	}
+}
+
 // @Summary 获取在线用户列表
 // @Description 从 Redis 中读取在线用户, 按上次登录时间倒序
 // @Tags User
@@ -395,26 +439,33 @@ func (*User) GetOnlineList(c *gin.Context) {
 
 	rdb := GetRDB(c)
 
-	onlineList := make([]model.UserAuth, 0)
-	keys := rdb.Keys(rctx, g.ONLINE_USER+"*").Val()
-
-	for _, key := range keys {
-		var auth model.UserAuth
-		val := rdb.Get(rctx, key).Val()
-		json.Unmarshal([]byte(val), &auth)
-
-		if keyword != "" &&
-			!strings.Contains(auth.Username, keyword) &&
-			!strings.Contains(auth.UserInfo.Nickname, keyword) {
-			continue
-		}
-
-		onlineList = append(onlineList, auth)
+	onlineList, err := scanOnlineUsers(rdb)
+	if err != nil {
+		ReturnError(c, g.ErrRedisOp, err)
+		return
 	}
 
-	// 根据上次登录时间进行排序
-	sort.Slice(onlineList, func(i, j int) bool {
-		return onlineList[i].LastLoginTime.Unix() > onlineList[j].LastLoginTime.Unix()
+	if keyword != "" {
+		filtered := onlineList[:0]
+		for _, auth := range onlineList {
+			nickname := ""
+			if auth.UserInfo != nil {
+				nickname = auth.UserInfo.Nickname
+			}
+			if strings.Contains(auth.Username, keyword) || strings.Contains(nickname, keyword) {
+				filtered = append(filtered, auth)
+			}
+		}
+		onlineList = filtered
+	}
+
+	// 根据上次登录时间倒序, 没有登录时间的排最后
+	sort.SliceStable(onlineList, func(i, j int) bool {
+		a, b := onlineList[i].LastLoginTime, onlineList[j].LastLoginTime
+		if a == nil || b == nil {
+			return a != nil && b == nil
+		}
+		return a.After(*b)
 	})
 
 	ReturnSuccess(c, onlineList)
