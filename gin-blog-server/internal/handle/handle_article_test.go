@@ -202,7 +202,7 @@ func TestArticleList(t *testing.T) {
 	tag := model.Tag{Name: "Go"}
 	env.db.Create(&tag)
 
-	public := model.Article{Title: "公开", Status: model.STATUS_PUBLIC, Type: model.TYPE_ORIGINAL, CategoryId: cate.ID}
+	public := model.Article{Title: "公开", Content: "很长的正文", Status: model.STATUS_PUBLIC, Type: model.TYPE_ORIGINAL, CategoryId: cate.ID}
 	secret := model.Article{Title: "私密", Status: model.STATUS_SECRET, Type: model.TYPE_REPRINT}
 	deleted := model.Article{Title: "回收站", Status: model.STATUS_PUBLIC, Type: model.TYPE_ORIGINAL, IsDelete: true}
 	env.db.Create(&public)
@@ -223,6 +223,8 @@ func TestArticleList(t *testing.T) {
 
 	// 第一条是 id 最大的(未置顶时按 id 倒序), 逐个找出公开文章校验计数
 	for _, vo := range page.List {
+		// 列表不带正文, 编辑时再取详情
+		assert.Empty(t, vo.Content)
 		if vo.ID == public.ID {
 			assert.Equal(t, 7, vo.LikeCount)
 			assert.Equal(t, 3, vo.ViewCount)

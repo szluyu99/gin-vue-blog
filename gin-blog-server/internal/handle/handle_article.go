@@ -301,6 +301,8 @@ func (*Article) GetList(c *gin.Context) {
 
 	data := make([]ArticleVO, 0)
 	for _, article := range list {
+		// 列表页用不到正文, 编辑时会单独请求详情; 不清空的话每页要带上几十篇完整 Markdown
+		article.Content = ""
 		data = append(data, ArticleVO{
 			Article:   article,
 			LikeCount: likeCountMap[article.ID],
