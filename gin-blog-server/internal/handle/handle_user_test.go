@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -346,4 +347,56 @@ func TestUserNicknameReservedGuestPattern(t *testing.T) {
 	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
 	assert.Contains(t, resp.Message, "系统默认昵称")
 	assert.Equal(t, g.SUCCESS, env.do(t, http.MethodPut, "/user/current", map[string]any{"nickname": "游客小明"}).Code, "只保留纯数字后缀")
+}
+
+// 在线列表: 过期 / 损坏的 key 不能变成空行, 没有登录时间的不能让排序 panic, 超过一批也要读全
+func TestUserOnlineListSkipsBrokenEntries(t *testing.T) {
+	env := newTestEnv(t)
+	api := User{}
+	env.engine.GET("/user/online", api.GetOnlineList)
+
+	admin := createUser(t, env, "admin", "管理员", "123456")
+	env.user = admin
+
+	older := time.Now().Add(-time.Hour)
+	newer := time.Now()
+	a := createUser(t, env, "alice", "爱丽丝", "123456")
+	a.LastLoginTime = &older
+	b := createUser(t, env, "bob", "鲍勃", "123456")
+	b.LastLoginTime = &newer
+	c := createUser(t, env, "carol", "卡罗尔", "123456") // 没有登录时间
+
+	env.rdb.Set(rctx, g.ONLINE_USER+itoa(a.ID), a, 0)
+	env.rdb.Set(rctx, g.ONLINE_USER+itoa(b.ID), b, 0)
+	env.rdb.Set(rctx, g.ONLINE_USER+itoa(c.ID), c, 0)
+	// 读的那一刻刚好过期 / 内容损坏
+	env.rdb.Set(rctx, g.ONLINE_USER+"998", "", 0)
+	env.rdb.Set(rctx, g.ONLINE_USER+"999", "not-json", 0)
+
+	resp := env.do(t, http.MethodGet, "/user/online", nil)
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	var list []model.UserAuth
+	decodeData(t, resp.Data, &list)
+	names := make([]string, 0, len(list))
+	for _, u := range list {
+		names = append(names, u.Username)
+	}
+	assert.Equal(t, []string{"bob", "alice", "carol"}, names)
+
+	// 关键字按昵称过滤
+	resp = env.do(t, http.MethodGet, "/user/online?keyword=鲍", nil)
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	decodeData(t, resp.Data, &list)
+	assert.Len(t, list, 1)
+	assert.Equal(t, "bob", list[0].Username)
+
+	// 超过一批 SCAN 的数量也要全部读出来
+	for i := 0; i < onlineScanBatch*2; i++ {
+		u := model.UserAuth{Model: model.Model{ID: 10000 + i}, Username: "bulk" + itoa(i), LastLoginTime: &older}
+		env.rdb.Set(rctx, g.ONLINE_USER+itoa(u.ID), &u, 0)
+	}
+	resp = env.do(t, http.MethodGet, "/user/online", nil)
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	decodeData(t, resp.Data, &list)
+	assert.Len(t, list, onlineScanBatch*2+3)
 }
