@@ -880,20 +880,6 @@ definitions:
         description: 响应消息
         type: string
     type: object
-  handle.Response-array_model_Message:
-    properties:
-      code:
-        description: 业务状态码
-        type: integer
-      data:
-        description: 响应数据
-        items:
-          $ref: '#/definitions/model.Message'
-        type: array
-      message:
-        description: 响应消息
-        type: string
-    type: object
   handle.Response-array_model_OptionVO:
     properties:
       code:
@@ -917,6 +903,20 @@ definitions:
         description: 响应数据
         items:
           $ref: '#/definitions/model.Page'
+        type: array
+      message:
+        description: 响应消息
+        type: string
+    type: object
+  handle.Response-array_model_PublicMessage:
+    properties:
+      code:
+        description: 业务状态码
+        type: integer
+      data:
+        description: 响应数据
+        items:
+          $ref: '#/definitions/model.PublicMessage'
         type: array
       message:
         description: 响应消息
@@ -2084,6 +2084,21 @@ definitions:
         type: string
       updated_at:
         type: string
+    type: object
+  model.PublicMessage:
+    properties:
+      avatar:
+        type: string
+      content:
+        type: string
+      created_at:
+        type: string
+      id:
+        type: integer
+      nickname:
+        type: string
+      speed:
+        type: integer
     type: object
   model.PublicUser:
     properties:
@@ -3284,14 +3299,14 @@ paths:
       - Front
   /front/message/list:
     get:
-      description: 只返回审核通过的留言
+      description: 只返回审核通过的最近 500 条留言, 不含发送者 IP 和属地
       produces:
       - application/json
       responses:
         "0":
           description: ""
           schema:
-            $ref: '#/definitions/handle.Response-array_model_Message'
+            $ref: '#/definitions/handle.Response-array_model_PublicMessage'
       summary: 前台留言列表
       tags:
       - Front

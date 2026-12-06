@@ -1,6 +1,8 @@
 package model
 
 import (
+	"time"
+
 	"gorm.io/gorm"
 )
 
@@ -13,6 +15,35 @@ type Message struct {
 	IpSource  string `gorm:"type:varchar(255);comment:IP 来源" json:"ip_source"`
 	Speed     int    `gorm:"type:tinyint(1);comment:弹幕速度" json:"speed"`
 	IsReview  bool   `json:"is_review"`
+}
+
+// 前台弹幕墙最多展示最近多少条留言
+const PublicMessageLimit = 500
+
+/*
+前台弹幕墙用的留言: 不带 IP 和属地
+
+原来前台接口直接返回 Message 全部字段, 任何访客都能拿到每条留言 (可以匿名发) 的
+发送者 IP 与属地; 而且不分页, 留言越多一次下发越多。只查展示要用的列, 并限制条数。
+*/
+type PublicMessage struct {
+	ID        int       `json:"id"`
+	CreatedAt time.Time `json:"created_at"`
+	Nickname  string    `json:"nickname"`
+	Avatar    string    `json:"avatar"`
+	Content   string    `json:"content"`
+	Speed     int       `json:"speed"`
+}
+
+func GetPublicMessages(db *gorm.DB, limit int) ([]PublicMessage, error) {
+	list := make([]PublicMessage, 0)
+	err := db.Model(&Message{}).
+		Select("id", "created_at", "nickname", "avatar", "content", "speed").
+		Where("is_review = ?", true).
+		Order("created_at DESC, id DESC").
+		Limit(limit).
+		Find(&list).Error
+	return list, err
 }
 
 func GetMessageList(db *gorm.DB, num, size int, nickname string, isReview *bool) (list []Message, total int64, err error) {

@@ -1474,7 +1474,7 @@ const docTemplate = `{
         },
         "/front/message/list": {
             "get": {
-                "description": "只返回审核通过的留言",
+                "description": "只返回审核通过的最近 500 条留言, 不含发送者 IP 和属地",
                 "produces": [
                     "application/json"
                 ],
@@ -1486,7 +1486,7 @@ const docTemplate = `{
                     "0": {
                         "description": "",
                         "schema": {
-                            "$ref": "#/definitions/handle.Response-array_model_Message"
+                            "$ref": "#/definitions/handle.Response-array_model_PublicMessage"
                         }
                     }
                 }
@@ -5433,26 +5433,6 @@ const docTemplate = `{
                 }
             }
         },
-        "handle.Response-array_model_Message": {
-            "type": "object",
-            "properties": {
-                "code": {
-                    "description": "业务状态码",
-                    "type": "integer"
-                },
-                "data": {
-                    "description": "响应数据",
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/model.Message"
-                    }
-                },
-                "message": {
-                    "description": "响应消息",
-                    "type": "string"
-                }
-            }
-        },
         "handle.Response-array_model_OptionVO": {
             "type": "object",
             "properties": {
@@ -5485,6 +5465,26 @@ const docTemplate = `{
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/model.Page"
+                    }
+                },
+                "message": {
+                    "description": "响应消息",
+                    "type": "string"
+                }
+            }
+        },
+        "handle.Response-array_model_PublicMessage": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "description": "业务状态码",
+                    "type": "integer"
+                },
+                "data": {
+                    "description": "响应数据",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/model.PublicMessage"
                     }
                 },
                 "message": {
@@ -7284,6 +7284,29 @@ const docTemplate = `{
                 },
                 "updated_at": {
                     "type": "string"
+                }
+            }
+        },
+        "model.PublicMessage": {
+            "type": "object",
+            "properties": {
+                "avatar": {
+                    "type": "string"
+                },
+                "content": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "nickname": {
+                    "type": "string"
+                },
+                "speed": {
+                    "type": "integer"
                 }
             }
         },
