@@ -25,7 +25,15 @@ const menuOptions = [
   { text: '留言', icon: 'i-mdi:forum', path: '/message' },
 ]
 
+// 手机上登录框和侧边栏同时开着, 关掉登录框后侧边栏还留在原地;
+// 点登录先把侧边栏收起来, 登录完整页回到内容
+function openLogin() {
+  appStore.setCollapsed(false)
+  appStore.setLoginFlag(true)
+}
+
 async function logout() {
+  appStore.setCollapsed(false)
   await userStore.logout()
   if (route.name === 'User') { // 如果在个人信息页登出则回到首页
     router.push('/')
@@ -79,7 +87,7 @@ async function logout() {
       <div>
         <template v-if="!userStore.userId">
           <div class="m-2">
-            <button type="button" class="w-full flex items-center p-1 text-left" @click="appStore.setLoginFlag(true)">
+            <button type="button" class="w-full flex items-center p-1 text-left" @click="openLogin">
               <span class="i-mdi:account text-lg" />
               <span class="ml-5"> 登录 </span>
             </button>

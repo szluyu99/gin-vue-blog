@@ -75,6 +75,16 @@ describe('站内通知页', () => {
     expect(wrapper.text()).toContain('来自《某篇文章》')
   })
 
+  // 手机上日期原来会从中间的连字符断开, 变成「2024-01-」换行「05 18:00」
+  it('通知时间不拆行', async () => {
+    login()
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(2))
+
+    const date = wrapper.findAll('span').find(s => /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(s.text()))
+    expect(date.classes()).toContain('whitespace-nowrap')
+  })
+
   it('点未读通知先标已读再跳文章', async () => {
     login()
     const wrapper = mountPage()

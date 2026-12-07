@@ -1,0 +1,70 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import api from '@/api'
+import { useAppStore, useUserStore } from '@/store'
+import MobileSideBar from './MobileSideBar.vue'
+
+vi.mock('@/api', () => ({
+  default: {
+    logout: vi.fn(),
+    getUser: vi.fn(),
+    getUnreadNotificationCount: vi.fn(),
+  },
+}))
+
+const push = vi.fn()
+vi.mock('vue-router', () => ({
+  useRoute: () => ({ name: 'Home' }),
+  useRouter: () => ({ push }),
+}))
+
+function mountBar() {
+  return mount(MobileSideBar, {
+    global: {
+      stubs: {
+        UDrawer: { props: ['modelValue'], template: '<div><slot /></div>' },
+        RouterLink: { props: ['to'], template: '<a><slot /></a>' },
+      },
+    },
+  })
+}
+
+describe('手机端侧边栏', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    push.mockReset()
+    api.logout.mockReset().mockResolvedValue({ code: 0 })
+    window.$notify = { success: vi.fn() }
+  })
+
+  // 回归: 原来只打开登录框, 侧边栏留在后面, 登录完还占着半屏
+  it('点登录先收起侧边栏', async () => {
+    const appStore = useAppStore()
+    appStore.setCollapsed(true)
+    const wrapper = mountBar()
+
+    await wrapper.findAll('button').find(b => b.text() === '登录').trigger('click')
+
+    expect(appStore.collapsed).toBe(false)
+    expect(appStore.loginFlag).toBe(true)
+  })
+
+  // 退出后侧边栏还开着, 底下已经是未登录的入口, 看起来像没退成功
+  it('退出登录先收起侧边栏', async () => {
+    const appStore = useAppStore()
+    const userStore = useUserStore()
+    userStore.userInfo = { ...userStore.userInfo, id: 1 }
+    userStore.setLoggedIn()
+    appStore.setCollapsed(true)
+    const wrapper = mountBar()
+
+    await wrapper.findAll('button').find(b => b.text() === '退出登录').trigger('click')
+    await flushPromises()
+
+    expect(appStore.collapsed).toBe(false)
+    expect(userStore.loggedIn).toBe(false)
+    expect(window.$notify.success).toHaveBeenCalled()
+  })
+})
