@@ -38,6 +38,13 @@ type AddOrEditResourceReq struct {
 	ParentId int    `json:"parent_id"`
 }
 
+// 资源各字段的列宽, 超长时 MySQL 报「数据库错误」
+const (
+	resourceNameMax   = 50
+	resourceURLMax    = 255
+	resourceMethodMax = 10
+)
+
 type EditAnonymousReq struct {
 	ID        int  `json:"id" binding:"required"`
 	Anonymous bool `json:"is_anonymous"`
@@ -113,6 +120,16 @@ func (*Resource) SaveOrUpdate(c *gin.Context) {
 	var req AddOrEditResourceReq
 	if err := c.ShouldBindJSON(&req); err != nil {
 		ReturnError(c, g.ErrRequest, err)
+		return
+	}
+
+	// 资源名 / 接口地址 / 请求方法都有列宽, 超长时 MySQL 报「数据库错误」
+	if msg := tooLong(map[string]fieldLimit{
+		"资源名":  {req.Name, resourceNameMax},
+		"接口地址": {req.Url, resourceURLMax},
+		"请求方法": {req.Method, resourceMethodMax},
+	}); msg != "" {
+		ReturnError(c, g.ErrRequest, userErr(msg))
 		return
 	}
 

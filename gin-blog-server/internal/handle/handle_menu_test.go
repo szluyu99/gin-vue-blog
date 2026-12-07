@@ -4,6 +4,7 @@ import (
 	g "gin-blog/internal/global"
 	"gin-blog/internal/model"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -33,6 +34,16 @@ func TestMenuAPI(t *testing.T) {
 		"parent_id": parent.ID, "order_num": 1,
 	})
 	assert.Equal(t, g.SUCCESS, resp.Code)
+
+	// 超过列宽 (名称 20、其余 50) 要返回可读提示
+	resp = env.do(t, http.MethodPost, "/menu", map[string]any{
+		"name": strings.Repeat("菜", menuNameMax+1), "path": "/x",
+	})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+	resp = env.do(t, http.MethodPost, "/menu", map[string]any{
+		"name": "超长路由", "path": "/" + strings.Repeat("p", menuTextMax),
+	})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
 
 	// 树形列表
 	resp = env.do(t, http.MethodGet, "/menu/list", nil)

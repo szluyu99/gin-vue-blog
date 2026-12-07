@@ -5,6 +5,7 @@ import (
 	g "gin-blog/internal/global"
 	"gin-blog/internal/model"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -31,6 +32,14 @@ func TestPageAPICache(t *testing.T) {
 		"name": "home", "label": "首页", "cover": "cover.png",
 	})
 	assert.Equal(t, g.SUCCESS, resp.Code)
+
+	// 超过列宽 (页面名 20、显示名 30、封面 255) 要返回可读提示
+	resp = env.do(t, http.MethodPost, "/page", map[string]any{"name": strings.Repeat("p", pageNameMax+1)})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+	resp = env.do(t, http.MethodPost, "/page", map[string]any{"name": "x", "label": strings.Repeat("标", pageLabelMax+1)})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+	resp = env.do(t, http.MethodPost, "/page", map[string]any{"name": "y", "cover": strings.Repeat("c", pageCoverMax+1)})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
 
 	// 写操作后缓存应被清除
 	assert.False(t, env.mr.Exists(g.PAGE))
