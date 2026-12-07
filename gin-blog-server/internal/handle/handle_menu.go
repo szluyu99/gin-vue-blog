@@ -13,6 +13,12 @@ import (
 
 type Menu struct{}
 
+// 菜单各字段的列宽, 超长时 MySQL 报「数据库错误」
+const (
+	menuNameMax = 20
+	menuTextMax = 50
+)
+
 type MenuTreeVO struct {
 	model.Menu
 	Children []MenuTreeVO `json:"children"`
@@ -82,6 +88,18 @@ func (*Menu) SaveOrUpdate(c *gin.Context) {
 	var req model.Menu
 	if err := c.ShouldBindJSON(&req); err != nil {
 		ReturnError(c, g.ErrRequest, err)
+		return
+	}
+
+	// 菜单各字段都有列宽, 超长时 MySQL 报「数据库错误」
+	if msg := tooLong(map[string]fieldLimit{
+		"菜单名称": {req.Name, menuNameMax},
+		"路由地址": {req.Path, menuTextMax},
+		"组件路径": {req.Component, menuTextMax},
+		"图标":   {req.Icon, menuTextMax},
+		"重定向":  {req.Redirect, menuTextMax},
+	}); msg != "" {
+		ReturnError(c, g.ErrRequest, userErr(msg))
 		return
 	}
 

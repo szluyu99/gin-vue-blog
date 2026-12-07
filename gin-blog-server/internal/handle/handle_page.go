@@ -11,6 +11,13 @@ import (
 
 type Page struct{}
 
+// 页面各字段的列宽, 超长时 MySQL 报「数据库错误」
+const (
+	pageNameMax  = 20
+	pageLabelMax = 30
+	pageCoverMax = 255
+)
+
 // @Summary 获取页面列表
 // @Description 获取页面列表, 优先读 Redis 缓存
 // @Tags Page
@@ -67,6 +74,16 @@ func (*Page) SaveOrUpdate(c *gin.Context) {
 	var req model.Page
 	if err := c.ShouldBindJSON(&req); err != nil {
 		ReturnError(c, g.ErrRequest, err)
+		return
+	}
+
+	// 页面名 / 标签 / 封面都有列宽, 超长时 MySQL 报「数据库错误」
+	if msg := tooLong(map[string]fieldLimit{
+		"页面名": {req.Name, pageNameMax},
+		"显示名": {req.Label, pageLabelMax},
+		"封面":  {req.Cover, pageCoverMax},
+	}); msg != "" {
+		ReturnError(c, g.ErrRequest, userErr(msg))
 		return
 	}
 

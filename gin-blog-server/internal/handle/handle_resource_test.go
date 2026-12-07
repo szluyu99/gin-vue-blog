@@ -4,6 +4,7 @@ import (
 	g "gin-blog/internal/global"
 	"gin-blog/internal/model"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -30,6 +31,20 @@ func TestResourceAPI(t *testing.T) {
 		"name": "文章列表", "url": "/article/list", "request_method": "GET", "parent_id": module.ID,
 	})
 	assert.Equal(t, g.SUCCESS, resp.Code)
+
+	// 超过列宽 (名称 50、地址 255、方法 10) 要返回可读提示
+	resp = env.do(t, http.MethodPost, "/resource", map[string]any{
+		"name": strings.Repeat("资", resourceNameMax+1),
+	})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+	resp = env.do(t, http.MethodPost, "/resource", map[string]any{
+		"name": "超长地址", "url": "/" + strings.Repeat("u", resourceURLMax),
+	})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+	resp = env.do(t, http.MethodPost, "/resource", map[string]any{
+		"name": "超长方法", "url": "/x", "request_method": strings.Repeat("G", resourceMethodMax+1),
+	})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
 
 	// 树形列表: 模块下带一个子资源
 	resp = env.do(t, http.MethodGet, "/resource/list", nil)
