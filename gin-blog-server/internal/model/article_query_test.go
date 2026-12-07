@@ -324,6 +324,17 @@ func TestDeleteArticleRemovesComments(t *testing.T) {
 	linkComment, err := AddComment(db, 1, TYPE_LINK, 0, "友链留言", true)
 	assert.Nil(t, err)
 
+	// 指向被删文章的通知一起清; 别的文章、联动的通知不动
+	assert.Nil(t, AddNotification(db, &Notification{
+		UserId: 1, Type: NOTIFY_ARTICLE_COMMENT, ArticleId: gone.ID, CommentId: comment.ID, Content: "文章通知",
+	}))
+	assert.Nil(t, AddNotification(db, &Notification{
+		UserId: 2, Type: NOTIFY_COMMENT_REPLY, ArticleId: kept.ID, CommentId: keptComment.ID, Content: "别的文章",
+	}))
+	assert.Nil(t, AddNotification(db, &Notification{
+		UserId: 1, Type: NOTIFY_TALK_COMMENT, ArticleId: gone.ID, CommentId: 0, Content: "同 id 的说说通知",
+	}))
+
 	rows, commentIds, err := DeleteArticle(db, []int{gone.ID})
 	assert.Nil(t, err)
 	assert.Equal(t, int64(1), rows)
@@ -333,6 +344,12 @@ func TestDeleteArticleRemovesComments(t *testing.T) {
 	assert.Nil(t, db.Model(&Comment{}).Pluck("id", &ids).Error)
 	assert.ElementsMatch(t, []int{keptComment.ID, linkComment.ID}, ids,
 		"其他文章的评论和友链留言不受影响")
+
+	var left []Notification
+	assert.Nil(t, db.Order("id").Find(&left).Error)
+	assert.Len(t, left, 2, "只留下别的文章的通知和同 id 的说说通知")
+	assert.Equal(t, NOTIFY_COMMENT_REPLY, left[0].Type)
+	assert.Equal(t, NOTIFY_TALK_COMMENT, left[1].Type)
 }
 
 // 迁移要真的把热点查询的索引建出来, 漏掉就是全表扫描
