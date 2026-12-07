@@ -184,6 +184,9 @@ func (*Upload) Delete(c *gin.Context) {
 		if err := oss.DeleteFile(records[i].Key); err != nil {
 			slog.Warn("删除存储文件失败", "err", err, "key", records[i].Key)
 		}
+		if g.GetConfig().Upload.OssType == "local" {
+			removeThumbnails(records[i].Key)
+		}
 	}
 
 	rows, err := model.DeleteUploads(db, ids)

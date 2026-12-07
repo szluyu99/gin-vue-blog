@@ -213,3 +213,40 @@ func TestFrontUploadDailyQuotaPerUser(t *testing.T) {
 	env.loginAs(8, "other")
 	assert.Equal(t, g.SUCCESS, env.upload(t, "/api/front/upload", "a.png", pngContent).Code, "别的账号不受影响")
 }
+
+// 删除媒体文件时连同缩略图一起删: .thumbs/ 也在静态目录里, 留着就还能按固定地址打开
+func TestUploadDeleteRemovesThumbnails(t *testing.T) {
+	dir := withUploadConf(t, "local")
+	env := newUploadEnv(t)
+	env.engine.GET("/upload/list", (&Upload{}).GetList)
+	env.engine.DELETE("/upload", (&Upload{}).Delete)
+
+	assert.Equal(t, g.SUCCESS, env.upload(t, "/upload", "a.png", pngContent).Code)
+	assert.Equal(t, g.SUCCESS, env.upload(t, "/upload", "b.png", pngContent+"b").Code)
+
+	var uploads []model.Upload
+	assert.Nil(t, env.db.Order("id").Find(&uploads).Error)
+	assert.Len(t, uploads, 2)
+
+	thumbs := filepath.Join(dir, ".thumbs")
+	assert.Nil(t, os.MkdirAll(thumbs, 0o755))
+	write := func(name string) string {
+		p := filepath.Join(thumbs, name)
+		assert.Nil(t, os.WriteFile(p, []byte("x"), 0o644))
+		return p
+	}
+	var deleted []string
+	for _, w := range []int{160, 320, 1280} {
+		deleted = append(deleted, write(thumbFileName(uploads[0].Key, w)))
+	}
+	kept := write(thumbFileName(uploads[1].Key, 320))
+
+	assert.Equal(t, g.SUCCESS, env.do(t, http.MethodDelete, "/upload", []int{uploads[0].ID}).Code)
+
+	for _, p := range deleted {
+		_, err := os.Stat(p)
+		assert.True(t, os.IsNotExist(err), "缩略图没删: "+p)
+	}
+	_, err := os.Stat(kept)
+	assert.Nil(t, err, "别的图片的缩略图不能被删")
+}
