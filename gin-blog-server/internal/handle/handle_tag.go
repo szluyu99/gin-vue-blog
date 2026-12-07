@@ -70,6 +70,12 @@ func (*Tag) SaveOrUpdate(c *gin.Context) {
 		return
 	}
 
+	// 标签名存 varchar(20), 超长时 MySQL 报「数据库错误」
+	if msg := tooLong(map[string]fieldLimit{"标签名称": {form.Name, tagNameMax}}); msg != "" {
+		ReturnError(c, g.ErrRequest, userErr(msg))
+		return
+	}
+
 	tag, err := model.SaveOrUpdateTag(GetDB(c), form.ID, form.Name)
 	if err != nil {
 		ReturnError(c, g.ErrDbOp, err)
