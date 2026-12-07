@@ -202,7 +202,9 @@ async function logout() {
                 type="button"
                 class="menu-btn relative flex items-center"
                 title="站内通知"
-                aria-label="站内通知"
+                :aria-label="notificationStore.unreadCount
+                  ? `站内通知，${notificationStore.unreadCount > 99 ? '99+' : notificationStore.unreadCount} 条未读`
+                  : '站内通知'"
                 aria-haspopup="true"
                 @focus="onBellEnter"
                 @click="router.push('/notifications')"
@@ -235,10 +237,7 @@ async function logout() {
                   还没有通知
                 </li>
                 <template v-else>
-                  <li
-                    v-for="item of notificationStore.list" :key="item.id"
-                    :class="item.is_read ? 'op-60' : ''"
-                  >
+                  <li v-for="item of notificationStore.list" :key="item.id">
                     <RouterLink
                       :to="notificationTarget(item) || '/notifications'"
                       class="cursor-pointer"
