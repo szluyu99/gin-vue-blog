@@ -77,7 +77,7 @@ func JWTAuth(requireLogin bool) gin.HandlerFunc {
 
 		// 凭证必须有效, 坏掉的 token 直接报错而不是降级成匿名,
 		// 否则前端无法区分"没登录"和"登录过期"
-		claims, err := jwt.ParseToken(g.Conf.JWT.Secret, tokenString)
+		claims, err := jwt.ParseToken(g.Conf.JWT.Secret, g.Conf.JWT.Issuer, tokenString)
 		if err != nil {
 			handle.ReturnError(c, g.ErrTokenWrong, err)
 			return
