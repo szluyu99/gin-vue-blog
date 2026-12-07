@@ -74,7 +74,7 @@ func TestDeleteTalksRemovesComments(t *testing.T) {
 	other, err := SaveOrUpdateTalk(db, 0, user.ID, "留下的", STATUS_PUBLIC, false)
 	assert.Nil(t, err)
 
-	_, err = AddComment(db, user.ID, TYPE_TALK, talk.ID, "说说评论", true)
+	gone, err := AddComment(db, user.ID, TYPE_TALK, talk.ID, "说说评论", true)
 	assert.Nil(t, err)
 	keep, err := AddComment(db, user.ID, TYPE_TALK, other.ID, "别人的评论", true)
 	assert.Nil(t, err)
@@ -82,9 +82,10 @@ func TestDeleteTalksRemovesComments(t *testing.T) {
 	article, err := AddComment(db, user.ID, TYPE_ARTICLE, talk.ID, "文章评论", true)
 	assert.Nil(t, err)
 
-	rows, err := DeleteTalks(db, []int{talk.ID})
+	rows, commentIds, err := DeleteTalks(db, []int{talk.ID})
 	assert.Nil(t, err)
 	assert.Equal(t, int64(1), rows)
+	assert.ElementsMatch(t, []int{gone.ID}, commentIds, "要把被删评论的 ID 交出来给调用方清计数")
 
 	var count int64
 	assert.Nil(t, db.Model(&Comment{}).Where("id = ?", keep.ID).Count(&count).Error)
