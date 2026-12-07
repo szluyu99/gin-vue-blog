@@ -225,6 +225,12 @@ func TestLinkAPI(t *testing.T) {
 	})
 	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
 
+	// 前台会直接把地址拼进 <a href>, 只允许 http(s)
+	resp = env.do(t, http.MethodPost, "/link", map[string]any{
+		"name": "坏链", "address": "javascript:alert(1)",
+	})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+
 	resp = env.do(t, http.MethodDelete, "/link", []int{created.ID})
 	assert.Equal(t, g.SUCCESS, resp.Code)
 	assert.Equal(t, float64(1), resp.Data)

@@ -34,6 +34,23 @@ describe('友链列表', () => {
     expect(a.attributes('rel')).toContain('noopener')
   })
 
+  // 后台误填 / 老数据里的危险地址不能渲染成可点的外链
+  it('非法地址只展示卡片, 不生成可点击的外链', () => {
+    const wrapper = mountList([
+      { id: 3, name: '坏链接', avatar: '', address: 'javascript:alert(1)', intro: '' },
+      { id: 4, name: '正常', avatar: '', address: 'https://example.com', intro: '' },
+    ])
+
+    expect(wrapper.findAll('a')).toHaveLength(1)
+    expect(wrapper.find('a').attributes('href')).toBe('https://example.com')
+
+    const cards = wrapper.findAll('.theme-card')
+    expect(cards).toHaveLength(2)
+    expect(cards[0].element.tagName).not.toBe('A')
+    expect(cards[0].html()).not.toContain('javascript:')
+    expect(wrapper.text()).toContain('坏链接')
+  })
+
   // 头像原来只写了 w-[65px], 图床挂掉或网络不通时高度是 0(实测 65x0),
   // 整行文字会跟着塌上去
   it('头像同时指定宽高, 不会因为加载失败塌成 0 高', () => {

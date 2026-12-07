@@ -3,6 +3,7 @@ package handle
 import (
 	g "gin-blog/internal/global"
 	"gin-blog/internal/model"
+	"gin-blog/internal/utils"
 
 	"github.com/gin-gonic/gin"
 )
@@ -78,6 +79,12 @@ func (*Link) SaveOrUpdate(c *gin.Context) {
 		"简介":   {req.Intro, linkTextMax},
 	}); msg != "" {
 		ReturnError(c, g.ErrRequest, userErr(msg))
+		return
+	}
+
+	// 前台直接把地址拼进 <a href>, 只允许 http(s), 挡住 javascript: / data: 这类地址
+	if !utils.IsHTTPURL(req.Address) {
+		ReturnError(c, g.ErrRequest, userErr("友链地址只支持 http:// 或 https:// 开头的地址"))
 		return
 	}
 
