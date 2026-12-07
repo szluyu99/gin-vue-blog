@@ -26,7 +26,8 @@ func GetFrontStatistics(db *gorm.DB) (data FrontHomeVO, err error) {
 		return data, result.Error
 	}
 
-	result = db.Model(&Message{}).Count(&data.MessageCount)
+	// 只数审核通过的: 和留言墙展示的一致, 也不对外暴露待审核 (常是垃圾) 留言的数量
+	result = db.Model(&Message{}).Where("is_review = ?", true).Count(&data.MessageCount)
 	if result.Error != nil {
 		return data, result.Error
 	}
