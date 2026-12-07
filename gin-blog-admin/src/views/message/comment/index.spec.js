@@ -73,7 +73,9 @@ describe('评论管理', () => {
   // 连点「通过」不能发两次请求
   it('审核请求在途时重复点击只发一次', async () => {
     let resolveReview
-    api.updateCommentReview.mockReturnValue(new Promise((resolve) => { resolveReview = resolve }))
+    api.updateCommentReview.mockReturnValue(new Promise((resolve) => {
+      resolveReview = resolve
+    }))
     const wrapper = mountPage()
 
     const first = wrapper.vm.handleUpdateReview([1], true)
