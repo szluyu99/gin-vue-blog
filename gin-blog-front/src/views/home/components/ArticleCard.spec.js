@@ -51,9 +51,14 @@ describe('首页文章卡片', () => {
     expect(img.attributes('loading')).toBe('lazy')
   })
 
-  // 奇偶下标决定封面图在左还是在右
-  it('按下标交替封面图位置', () => {
-    expect(mountCard({ idx: 0 }).html()).toContain('md:order-0')
-    expect(mountCard({ idx: 1 }).html()).toContain('md:order-1')
+  // 首篇是 hero, 其余是编辑式列表行
+  it('首篇做大图 hero, 其余是带分隔线的列表行', () => {
+    const first = mountCard({ idx: 0 })
+    expect(first.find('[data-hero="true"]').exists()).toBe(true)
+    expect(first.html()).not.toContain('border-b')
+
+    const rest = mountCard({ idx: 1 })
+    expect(rest.find('[data-hero="true"]').exists()).toBe(false)
+    expect(rest.html()).toContain('border-b')
   })
 })
