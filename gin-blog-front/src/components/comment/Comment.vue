@@ -431,7 +431,7 @@ const isLike = computed(() => id => userStore.commentLikeSet.includes(id))
       </div>
     </div>
     <!-- 没有评论的提示 -->
-    <div v-else class="mb-10 mt-30 text-center text-zinc">
+    <div v-else class="mb-10 mt-30 text-center color-muted">
       暂无评论，来发评论吧~
     </div>
   </div>

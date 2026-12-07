@@ -104,7 +104,7 @@ function backTop() {
               </span>
             </template>
             <template #complete>
-              <span class="flex gap-2 text-gray">
+              <span class="flex gap-2 color-muted">
                 没有更多文章啦!
                 <button class="flex items-center" @click="backTop">
                   点击回到顶部 <span class="i-mdi:arrow-up-bold-box ml-1 inline-block text-xl" />
