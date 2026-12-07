@@ -139,4 +139,17 @@ describe('留言板', () => {
     await vi.waitFor(() => expect(push).toHaveBeenCalledTimes(1))
     expect(wrapper.vm.content).toBe('')
   })
+
+  it('需要审核时只提示审核后可见, 不弹到屏幕上', async () => {
+    api.saveMessage.mockResolvedValue({ code: 0, data: { id: 5, is_review: false } })
+    const wrapper = mountPage()
+    await wrapper.find('input[placeholder="说点什么吧？"]').setValue('等审核的留言')
+
+    await wrapper.find('input[placeholder="说点什么吧？"]').trigger('keyup', { key: 'Enter' })
+
+    await vi.waitFor(() => expect(api.saveMessage).toHaveBeenCalledTimes(1))
+    expect(window.$message.info).toHaveBeenCalledWith('留言已提交，审核通过后可见')
+    expect(push).not.toHaveBeenCalled()
+    expect(wrapper.vm.content).toBe('')
+  })
 })

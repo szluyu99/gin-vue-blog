@@ -118,12 +118,15 @@ async function submitComment() {
   // 调用接口
   submitting.value = true
   try {
-    await api.saveComment(data)
-    window.$message?.info('评论成功')
+    const resp = await api.saveComment(data)
+    // 需要审核时内容不会立刻公开, 不能只说「评论成功」让用户以为已经显示出来了
+    const created = resp?.data
+    const visible = !created || created.is_review !== false
+    window.$message?.info(visible ? '评论成功' : '评论已提交，审核通过后可见')
     data.content = ''
 
     // 先通知父组件刷新, 再让它关掉回复框 (关掉会卸载本组件)
-    emit('afterSubmit')
+    emit('afterSubmit', created)
     isReply.value && emit('cancel')
   }
   catch (err) {

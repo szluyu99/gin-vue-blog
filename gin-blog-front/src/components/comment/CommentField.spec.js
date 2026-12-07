@@ -101,6 +101,20 @@ describe('评论提交', () => {
     wrapper.unmount()
   })
 
+  // 需要审核时不显示「评论成功」: 内容其实还没公开
+  it('需要审核时提示审核后可见, 并把结果带给父组件', async () => {
+    api.saveComment.mockReset().mockResolvedValue({ code: 0, data: { id: 9, is_review: false } })
+    useUserStore().userInfo = { id: 1, nickname: '我' }
+
+    const wrapper = mountField()
+    await wrapper.find('textarea').setValue('等审核的评论')
+    await wrapper.findAll('button').find(b => /提交/.test(b.text())).trigger('click')
+
+    await vi.waitFor(() => expect(window.$message.info).toHaveBeenCalledWith('评论已提交，审核通过后可见'))
+    expect(wrapper.emitted('afterSubmit')[0][0]).toMatchObject({ id: 9, is_review: false })
+    wrapper.unmount()
+  })
+
   it('失败后可以重新提交', async () => {
     api.saveComment.mockReset().mockRejectedValueOnce(new Error('network')).mockResolvedValue({ code: 0 })
     useUserStore().userInfo = { id: 1, nickname: '我' }
