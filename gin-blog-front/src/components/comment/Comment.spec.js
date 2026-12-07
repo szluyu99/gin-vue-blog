@@ -66,6 +66,15 @@ describe('前台评论列表', () => {
 
   // 回归: 原来按 v-for 下标取模板 ref 数组, Vue 不保证顺序与源数组一致,
   // 点第二条评论的「回复」可能打开别人的回复框
+  // 长链接 / 长单词没有空格, 评论正文的 flex 列要允许收缩, 否则整页横向滚动
+  it('评论正文所在列允许收缩, 长链接不会撑破页面', async () => {
+    const wrapper = await mountComment([{ ...makeComment(1), content: `https://example.com/${'a'.repeat(200)}` }])
+
+    const content = wrapper.find('[id="comment-1"] .my-1')
+    expect(content.exists()).toBe(true)
+    expect(content.element.closest('.min-w-0')).not.toBeNull()
+  })
+
   it('点击回复只打开这条评论的回复框, 并带上正确的父评论', async () => {
     const wrapper = await mountComment([makeComment(1), makeComment(2)])
 

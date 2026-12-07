@@ -294,7 +294,7 @@ const isLike = computed(() => id => userStore.commentLikeSet.includes(id))
         :class="highlightId === comment.id ? 'bg-primary/8 ring-2 ring-primary/40' : ''"
       >
         <img :src="avatarUrl(comment.user?.info?.avatar)" :alt="`${comment.user?.info?.nickname ?? '用户'}的头像`" class="h-[40px] w-[40px] shrink-0 rounded-full bg-surface-soft object-cover duration-600 hover:rotate-360" loading="lazy">
-        <div class="ml-3 flex flex-1 flex-col">
+        <div class="ml-3 min-w-0 flex flex-1 flex-col">
           <!-- 评论人名称: 根据是否有 website 显示不同效果 -->
           <div>
             <span v-if="!safeUrl(comment.user?.info?.website)" class="text-sm">
@@ -336,7 +336,7 @@ const isLike = computed(() => id => userStore.commentLikeSet.includes(id))
             :class="highlightId === reply.id ? 'bg-primary/8 ring-2 ring-primary/40' : ''"
           >
             <img :src="avatarUrl(reply.user?.info?.avatar)" :alt="`${reply.user?.info?.nickname ?? '用户'}的头像`" class="h-[40px] w-[40px] shrink-0 rounded-full bg-surface-soft object-cover duration-600 hover:rotate-360" loading="lazy">
-            <div class="ml-2 flex flex-1 flex-col">
+            <div class="ml-2 min-w-0 flex flex-1 flex-col">
               <!-- 回复人名称 -->
               <div>
                 <!-- 根据是否有 website 显示不同效果 -->
