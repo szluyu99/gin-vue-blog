@@ -24,6 +24,7 @@ import { sanitizeHtml } from '@/utils/sanitize'
 import BannerInfo from './components/BannerInfo.vue'
 import Catalogue from './components/Catalogue.vue'
 import Copyright from './components/Copyright.vue'
+import Favorite from './components/Favorite.vue'
 import Forward from './components/Forward.vue'
 import LastNext from './components/LastNext.vue'
 
@@ -51,6 +52,7 @@ const data = ref({
   created_at: '',
   updated_at: '',
   like_count: 0,
+  is_favorite: false,
   view_count: 0,
   comment_count: 0,
   img: '',
@@ -294,12 +296,14 @@ const styleVal = computed(() =>
         <Copyright class="my-5 lg:mx-5" />
         <!-- 标签、转发 -->
         <Forward :tag-list="data.tags" class="mb-12 lg:mx-5" />
-        <!-- 点赞、打赏 -->
-        <Reward
-          :article-id="data.id"
-          :like-count="data.like_count"
-          class="mb-10"
-        />
+        <!-- 点赞、打赏、收藏 -->
+        <div class="mb-10 flex flex-wrap items-center justify-center gap-3">
+          <Reward
+            :article-id="data.id"
+            :like-count="data.like_count"
+          />
+          <Favorite :article-id="data.id" :is-favorite="data.is_favorite" />
+        </div>
         <!-- 上一篇、下一篇 -->
         <LastNext
           :last-article="data.last_article"

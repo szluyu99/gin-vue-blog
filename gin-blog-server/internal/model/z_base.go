@@ -22,6 +22,7 @@ func MakeMigrate(db *gorm.DB) error {
 		&Category{},        // 分类
 		&Tag{},             // 标签
 		&ArticleTag{},      // 文章-标签 关联 (表由 many2many 建好, 这里补 article_id 索引)
+		&ArticleFavorite{}, // 文章收藏 (用户 × 文章)
 		&Comment{},         // 评论
 		&Talk{},            // 说说
 		&Message{},         // 消息

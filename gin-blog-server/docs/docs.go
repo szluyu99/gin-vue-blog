@@ -1179,6 +1179,62 @@ const docTemplate = `{
                 }
             }
         },
+        "/front/article/{id}/favorite": {
+            "post": {
+                "description": "重复收藏不报错",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Front"
+                ],
+                "summary": "收藏文章",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "文章 id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "0": {
+                        "description": "",
+                        "schema": {
+                            "$ref": "#/definitions/handle.Response-any"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "description": "没收藏过也返回成功",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Front"
+                ],
+                "summary": "取消收藏",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "文章 id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "0": {
+                        "description": "",
+                        "schema": {
+                            "$ref": "#/definitions/handle.Response-any"
+                        }
+                    }
+                }
+            }
+        },
         "/front/category/list": {
             "get": {
                 "description": "获取全部分类",
@@ -1388,6 +1444,40 @@ const docTemplate = `{
                         "description": "",
                         "schema": {
                             "$ref": "#/definitions/handle.Response-any"
+                        }
+                    }
+                }
+            }
+        },
+        "/front/favorite/list": {
+            "get": {
+                "description": "按收藏时间倒序, 只包含公开的文章",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Front"
+                ],
+                "summary": "我收藏的文章",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "页码",
+                        "name": "page_num",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "每页数量",
+                        "name": "page_size",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "0": {
+                        "description": "",
+                        "schema": {
+                            "$ref": "#/definitions/handle.Response-handle_PageResult-handle_Article"
                         }
                     }
                 }
@@ -4369,6 +4459,9 @@ const docTemplate = `{
                 }
             }
         },
+        "handle.Article": {
+            "type": "object"
+        },
         "handle.ArticleSearchVO": {
             "type": "object",
             "properties": {
@@ -4697,6 +4790,30 @@ const docTemplate = `{
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/handle.ArchiveVO"
+                    }
+                },
+                "page_num": {
+                    "description": "每页条数",
+                    "type": "integer"
+                },
+                "page_size": {
+                    "description": "上次页数",
+                    "type": "integer"
+                },
+                "total": {
+                    "description": "总条数",
+                    "type": "integer"
+                }
+            }
+        },
+        "handle.PageResult-handle_Article": {
+            "type": "object",
+            "properties": {
+                "page_data": {
+                    "description": "分页数据",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/handle.Article"
                     }
                 },
                 "page_num": {
@@ -5586,6 +5703,27 @@ const docTemplate = `{
                     "allOf": [
                         {
                             "$ref": "#/definitions/handle.PageResult-handle_ArchiveVO"
+                        }
+                    ]
+                },
+                "message": {
+                    "description": "响应消息",
+                    "type": "string"
+                }
+            }
+        },
+        "handle.Response-handle_PageResult-handle_Article": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "description": "业务状态码",
+                    "type": "integer"
+                },
+                "data": {
+                    "description": "响应数据",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/handle.PageResult-handle_Article"
                         }
                     ]
                 },
@@ -6670,6 +6808,10 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "is_delete": {
+                    "type": "boolean"
+                },
+                "is_favorite": {
+                    "description": "当前登录用户是否已收藏",
                     "type": "boolean"
                 },
                 "is_top": {

@@ -164,6 +164,8 @@ export const currentUser = {
   email: 'mock@example.com',
   article_like_set: [],
   comment_like_set: [],
+  // 收藏的文章 id, 按收藏时间倒序 (最新的在前)
+  favorite_ids: [],
 }
 
 // 评论: type 1-文章 2-友链 3-说说

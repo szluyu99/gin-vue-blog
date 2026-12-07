@@ -59,9 +59,10 @@ type ArticleTag struct {
 type BlogArticleVO struct {
 	Article
 
-	CommentCount int64 `json:"comment_count"` // 评论数量
-	LikeCount    int64 `json:"like_count"`    // 点赞数量
-	ViewCount    int64 `json:"view_count"`    // 访问数量
+	CommentCount int64 `json:"comment_count"`        // 评论数量
+	IsFavorite   bool  `gorm:"-" json:"is_favorite"` // 当前登录用户是否已收藏
+	LikeCount    int64 `json:"like_count"`           // 点赞数量
+	ViewCount    int64 `json:"view_count"`           // 访问数量
 
 	LastArticle       ArticlePaginationVO  `gorm:"-" json:"last_article"`       // 上一篇
 	NextArticle       ArticlePaginationVO  `gorm:"-" json:"next_article"`       // 下一篇

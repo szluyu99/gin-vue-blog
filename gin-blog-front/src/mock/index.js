@@ -233,7 +233,31 @@ const handlers = [
       next_article: toBrief(state.articles[idx - 1]),
       recommend_articles: state.articles.filter(e => e.id !== article.id).slice(0, 3).map(e => toBrief(e, true)),
       newest_articles: state.articles.slice(0, 5).map(e => toBrief(e, true)),
+      is_favorite: state.user.favorite_ids.includes(article.id),
     })
+  }],
+
+  ['POST', /^\/front\/article\/(\d+)\/favorite$/, (params, body, [id]) => {
+    const articleId = Number(id)
+    const ids = state.user.favorite_ids
+    if (!ids.includes(articleId)) {
+      ids.unshift(articleId)
+    }
+    return ok(null)
+  }],
+
+  ['DELETE', /^\/front\/article\/(\d+)\/favorite$/, (params, body, [id]) => {
+    const articleId = Number(id)
+    state.user.favorite_ids = state.user.favorite_ids.filter(e => e !== articleId)
+    return ok(null)
+  }],
+
+  ['GET', /^\/front\/favorite\/list$/, (params) => {
+    const list = state.user.favorite_ids
+      .map(id => state.articles.find(e => e.id === id))
+      .filter(Boolean)
+      .map(e => toListItem(e))
+    return ok(paginate(list, params))
   }],
 
   ['GET', /^\/front\/category\/list$/, () => ok(categories.map(c => ({

@@ -1,0 +1,64 @@
+package model
+
+import (
+	"gorm.io/gorm"
+)
+
+/*
+文章收藏 (稍后读)
+
+(user_id, article_id) 唯一: 同一个人重复收藏只留一行, 并发点两次也不会多出来。
+关系统表, 不做软删除 —— 取消收藏就是把行删掉, 再收藏时重新插一条,
+收藏时间以最后这次为准。
+*/
+type ArticleFavorite struct {
+	Model
+	UserId    int `gorm:"not null;uniqueIndex:uk_favorite_user_article" json:"user_id"`
+	ArticleId int `gorm:"not null;uniqueIndex:uk_favorite_user_article;index" json:"article_id"`
+}
+
+// 收藏: 已经收藏过就当成成功, 前端重复点击不会报错
+func AddArticleFavorite(db *gorm.DB, userId, articleId int) error {
+	return db.Where("user_id = ? AND article_id = ?", userId, articleId).
+		FirstOrCreate(&ArticleFavorite{UserId: userId, ArticleId: articleId}).Error
+}
+
+// 取消收藏: 没收藏过也算成功 (幂等)
+func RemoveArticleFavorite(db *gorm.DB, userId, articleId int) error {
+	return db.Where("user_id = ? AND article_id = ?", userId, articleId).
+		Delete(&ArticleFavorite{}).Error
+}
+
+func IsArticleFavorite(db *gorm.DB, userId, articleId int) (bool, error) {
+	var count int64
+	err := db.Model(&ArticleFavorite{}).
+		Where("user_id = ? AND article_id = ?", userId, articleId).
+		Count(&count).Error
+	return count > 0, err
+}
+
+/*
+某个用户收藏的文章, 按收藏时间倒序。
+
+只返回公开的文章: 作者把文章转私密或删掉之后, 收藏列表里不该再出现它,
+但收藏关系保留, 以后恢复公开还能看到。
+*/
+func GetFavoriteArticleList(db *gorm.DB, userId, pageNum, pageSize int) ([]Article, int64, error) {
+	base := db.Model(&Article{}).
+		Joins("JOIN article_favorite ON article_favorite.article_id = article.id").
+		Where("article_favorite.user_id = ? AND article.status = ? AND article.is_delete = ?", userId, 1, 0)
+
+	var total int64
+	if err := base.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+
+	list := make([]Article, 0)
+	err := base.Select("article.*").
+		Order("article_favorite.created_at DESC, article_favorite.id DESC").
+		Offset((pageNum - 1) * pageSize).
+		Limit(pageSize).
+		Find(&list).Error
+
+	return list, total, err
+}
