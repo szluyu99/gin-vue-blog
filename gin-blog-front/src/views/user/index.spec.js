@@ -165,4 +165,27 @@ describe('个人中心', () => {
     await vi.waitFor(() => expect(api.getFavorites).toHaveBeenCalled())
     expect(wrapper.text()).toContain('还没有收藏的文章')
   })
+
+  it('收藏超过一页时可以加载更多', async () => {
+    api.getUser.mockResolvedValue({ code: 0, data: userData })
+    useUserStore().setLoggedIn()
+    api.getFavorites.mockReset()
+    api.getFavorites
+      .mockResolvedValueOnce({ code: 0, data: { total: 3, page_data: [
+        { id: 1, title: '第一篇收藏', favorited_at: '2026-03-01T00:00:00Z' },
+        { id: 2, title: '第二篇收藏', favorited_at: '2026-02-01T00:00:00Z' },
+      ] } })
+      .mockResolvedValueOnce({ code: 0, data: { total: 3, page_data: [
+        { id: 3, title: '第三篇收藏', favorited_at: '2026-01-01T00:00:00Z' },
+      ] } })
+
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.text()).toContain('第一篇收藏'))
+    expect(wrapper.text()).toContain('还有 1 篇')
+
+    await wrapper.findAll('button').find(b => b.text().includes('加载更多')).trigger('click')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('第三篇收藏'))
+    expect(api.getFavorites).toHaveBeenLastCalledWith({ page_num: 2, page_size: 20 })
+    expect(wrapper.text()).not.toContain('加载更多')
+  })
 })

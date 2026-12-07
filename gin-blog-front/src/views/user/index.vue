@@ -1,6 +1,6 @@
 <script setup>
 import dayjs from 'dayjs'
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import api from '@/api'
@@ -23,15 +23,25 @@ const form = reactive({
   email: userStore.email,
 })
 
-// 我的收藏: 按收藏时间倒序, 只含公开文章
+// 我的收藏: 按收藏时间倒序, 只含公开文章; 一次 20 条, 多了用「加载更多」
+const FAV_PAGE_SIZE = 20
 const favorites = ref([])
+const favTotal = ref(0)
+const favPage = ref(0)
 const favLoading = ref(false)
+const hasMoreFavorites = computed(() => favorites.value.length < favTotal.value)
 
-async function loadFavorites() {
+async function loadFavorites(append = false) {
+  if (favLoading.value)
+    return
   favLoading.value = true
+  const page = append ? favPage.value + 1 : 1
   try {
-    const resp = await api.getFavorites({ page_num: 1, page_size: 20 })
-    favorites.value = resp.data?.page_data ?? []
+    const resp = await api.getFavorites({ page_num: page, page_size: FAV_PAGE_SIZE })
+    const list = resp.data?.page_data ?? []
+    favPage.value = page
+    favTotal.value = resp.data?.total ?? list.length
+    favorites.value = append ? [...favorites.value, ...list] : list
   }
   catch (err) {
     console.error(err)
@@ -194,7 +204,7 @@ async function updatePassword() {
       <p v-else-if="!favorites.length" class="text-sm color-muted">
         还没有收藏的文章。在文章页点「收藏」，之后就能在这里找到。
       </p>
-      <ul v-else class="divide-y divide-line">
+      <ul v-if="favorites.length" class="divide-y divide-line">
         <li v-for="item in favorites" :key="item.id" class="py-3">
           <RouterLink :to="`/article/${item.id}`" class="group flex items-baseline gap-3">
             <span class="shrink-0 text-xs color-muted tabular-nums">
@@ -207,6 +217,11 @@ async function updatePassword() {
           </RouterLink>
         </li>
       </ul>
+      <div v-if="hasMoreFavorites" class="mt-4 text-center">
+        <button type="button" class="text-sm text-primary hover:underline" :disabled="favLoading" @click="loadFavorites(true)">
+          {{ favLoading ? '加载中…' : `加载更多（还有 ${favTotal - favorites.length} 篇）` }}
+        </button>
+      </div>
     </div>
   </BannerPage>
 </template>
