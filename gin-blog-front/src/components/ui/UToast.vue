@@ -63,6 +63,8 @@ defineExpose({
   <Teleport to="body">
     <div
       v-show="flux.events.length"
+      role="status"
+      aria-live="polite"
       class="pointer-events-none fixed w-4/5 sm:w-[400px]"
       :class="{
         'left-1/2 -translate-x-1/2': align === 'center',
@@ -116,6 +118,8 @@ defineExpose({
                 </div>
                 <button
                   v-if="closeable"
+                  type="button"
+                  aria-label="关闭提示"
                   class="i-mdi:close h-5 w-5 flex items-center justify-center rounded-full rounded-full p-1 text-muted font-bold hover:text-main"
                   @click="flux.remove(event)"
                 />
