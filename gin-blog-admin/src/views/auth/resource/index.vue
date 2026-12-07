@@ -102,11 +102,12 @@ const columns = [
       return row.children
         ? '-'
         : h(NSwitch, {
-            size: 'small',
-            rubberBand: false,
-            value: row.is_anonymous,
-            loading: !!row.publishing, // 修改 ing 动画
-            onUpdateValue: () => handleUpdateAnonymous(row),
+            'size': 'small',
+            'rubberBand': false,
+            'value': row.is_anonymous,
+            'loading': !!row.publishing, // 修改 ing 动画
+            'aria-label': `匿名访问 ${row.name}`,
+            'onUpdateValue': () => handleUpdateAnonymous(row),
           })
     },
   },

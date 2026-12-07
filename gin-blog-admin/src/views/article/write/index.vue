@@ -1,5 +1,6 @@
 <script setup>
-import { MdEditor } from 'md-editor-v3'
+import { EditorView } from '@codemirror/view'
+import { config, MdEditor } from 'md-editor-v3'
 import { NButton, NDrawer, NDrawerContent, NDynamicTags, NForm, NFormItem, NInput, NPopconfirm, NRadio, NRadioGroup, NSelect, NSpace, NSwitch, NTag } from 'naive-ui'
 import { computed, h, nextTick, onActivated, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -23,6 +24,17 @@ const themeStore = useThemeStore()
 const route = useRoute()
 const router = useRouter()
 const tagStore = useTagStore()
+
+// 正文编辑区是 contenteditable 的 textbox, md-editor 默认不给名称,
+// 读屏停在正文上只念「编辑框」; 通过它的扩展钩子补一个
+function codeMirrorExtensions(extensions) {
+  return [
+    ...extensions,
+    EditorView.contentAttributes.of({ 'aria-label': '文章内容' }),
+  ]
+}
+
+config({ codeMirrorExtensions })
 
 const categoryOptions = ref([]) // 分类选项
 const tagOptions = ref([]) // 标签选项

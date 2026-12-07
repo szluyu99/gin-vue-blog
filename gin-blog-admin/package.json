@@ -12,6 +12,7 @@
     "up": "taze major -I"
   },
   "dependencies": {
+    "@codemirror/view": "^6.44.2",
     "@iconify/vue": "^5.0.5",
     "@vueuse/core": "^14.4.0",
     "axios": "^1.22.0",
