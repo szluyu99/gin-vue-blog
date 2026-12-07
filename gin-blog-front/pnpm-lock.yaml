@@ -59,12 +59,12 @@ importers:
       vue:
         specifier: ^3.5.47
         version: 3.5.47(typescript@6.0.3)
+      vue-danmaku:
+        specifier: ^2.0.5
+        version: 2.0.5(vue@3.5.47(typescript@6.0.3))
       vue-router:
         specifier: ^5.6.1
         version: 5.6.1(@vue/compiler-sfc@3.5.47)(pinia@4.1.0(@vue/devtools-api@8.2.1)(typescript@6.0.3)(vue@3.5.47(typescript@6.0.3)))(rolldown@1.3.4)(rollup@4.63.1)(vite@8.4.1(jiti@2.7.0)(sass@1.108.2)(yaml@2.9.0))(vue@3.5.47(typescript@6.0.3))
-      vue3-danmaku:
-        specifier: ^1.6.7
-        version: 1.6.7(vue@3.5.47(typescript@6.0.3))
     devDependencies:
       '@antfu/eslint-config':
         specifier: ^9.3.0
@@ -3634,9 +3634,8 @@ packages:
       vite:
         optional: true
 
-  vue3-danmaku@1.6.7:
-    resolution: {integrity: sha512-1tHJXVkC4T642qejIYfe4aOyAfTiv3OtYbE0HE6UbP4Q/+uUJxPvgx6J/vLe1aCHLrYbxfoEhFCuiw54ijw/hw==}
-    engines: {node: '>=12.0.0'}
+  vue-danmaku@2.0.5:
+    resolution: {integrity: sha512-crLTHXmkB+1/Fix7ciJnCo/KAhlUPoR4F/2DVpAi9PdN5XJcs7hS4nsm1xrSahBIOdWm+QltiUWSwSkWmqXN2A==}
     peerDependencies:
       vue: ^3.0.0
 
@@ -7369,7 +7368,7 @@ snapshots:
       - unloader
       - webpack
 
-  vue3-danmaku@1.6.7(vue@3.5.47(typescript@6.0.3)):
+  vue-danmaku@2.0.5(vue@3.5.47(typescript@6.0.3)):
     dependencies:
       vue: 3.5.47(typescript@6.0.3)
 

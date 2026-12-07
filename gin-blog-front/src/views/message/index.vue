@@ -1,7 +1,7 @@
 <script setup>
 import { storeToRefs } from 'pinia'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import vueDanmaku from 'vue3-danmaku'
+import vueDanmaku from 'vue-danmaku'
 
 import api from '@/api'
 import { useAppStore, useUserStore } from '@/store'
@@ -71,7 +71,7 @@ async function send() {
     window?.$message?.info('留言已提交，审核通过后可见')
   }
   else {
-    dmRef.value?.push(data)
+    dmRef.value?.addDanmu(data)
   }
   content.value = ''
 }
@@ -147,16 +147,15 @@ const coverStyle = computed(() => {
         ref="dmRef"
         v-model:danmus="danmus"
         class="h-full w-full"
-        use-slot
         :loop="isLoop"
         :speeds="200"
         :channels="0"
         :top="5"
         :is-suspend="true"
       >
-        <template #dm="{ danmu }">
+        <template #danmu="{ danmu }">
           <div class="flex items-center rounded-3xl bg-#00000060 px-2 py-1 text-white lg:px-4 lg:py-2">
-            <img class="h-[28px] rounded-full" :src="avatarUrl(danmu.avatar)" alt="avatar" loading="lazy">
+            <img class="h-[28px] rounded-full" :src="avatarUrl(danmu.avatar)" alt="" loading="lazy">
             <span class="ml-2 text-sm"> {{ `${danmu.nickname} : ${decodeHtml(danmu.content)}` }}</span>
           </div>
         </template>

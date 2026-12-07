@@ -13,14 +13,14 @@ vi.mock('@/api', () => ({
   },
 }))
 
-// 弹幕组件依赖真实 DOM 尺寸, 用桩替掉并暴露 push
-const push = vi.fn()
-vi.mock('vue3-danmaku', () => ({
+// 弹幕组件依赖真实 DOM 尺寸, 用桩替掉并暴露 addDanmu
+const addDanmu = vi.fn()
+vi.mock('vue-danmaku', () => ({
   default: {
     name: 'VueDanmaku',
     props: ['danmus'],
     setup(_props, { expose }) {
-      expose({ push, hide: vi.fn(), show: vi.fn() })
+      expose({ addDanmu, hide: vi.fn(), show: vi.fn() })
       return () => null
     },
   },
@@ -39,7 +39,7 @@ function mountPage() {
 describe('留言板', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
-    push.mockClear()
+    addDanmu.mockClear()
     api.getMessages.mockReset().mockResolvedValue({ code: 0, data: messages })
     api.saveMessage.mockReset().mockResolvedValue({ code: 0 })
     window.$message = { success: vi.fn(), error: vi.fn(), info: vi.fn() }
@@ -81,7 +81,7 @@ describe('留言板', () => {
     await wrapper.vm.send()
 
     expect(api.saveMessage).toHaveBeenCalledWith(expect.objectContaining({ content: '新留言' }))
-    expect(push).toHaveBeenCalled()
+    expect(addDanmu).toHaveBeenCalled()
     expect(wrapper.vm.content).toBe('')
   })
 
@@ -94,7 +94,7 @@ describe('留言板', () => {
     wrapper.vm.content = '发不出去的留言'
     await wrapper.vm.send()
 
-    expect(push).not.toHaveBeenCalled()
+    expect(addDanmu).not.toHaveBeenCalled()
     expect(wrapper.vm.content).toBe('发不出去的留言')
   })
 
@@ -136,7 +136,7 @@ describe('留言板', () => {
     expect(api.saveMessage).toHaveBeenCalledTimes(1)
 
     resolve({ code: 0 })
-    await vi.waitFor(() => expect(push).toHaveBeenCalledTimes(1))
+    await vi.waitFor(() => expect(addDanmu).toHaveBeenCalledTimes(1))
     expect(wrapper.vm.content).toBe('')
   })
 
@@ -149,7 +149,7 @@ describe('留言板', () => {
 
     await vi.waitFor(() => expect(api.saveMessage).toHaveBeenCalledTimes(1))
     expect(window.$message.info).toHaveBeenCalledWith('留言已提交，审核通过后可见')
-    expect(push).not.toHaveBeenCalled()
+    expect(addDanmu).not.toHaveBeenCalled()
     expect(wrapper.vm.content).toBe('')
   })
 })
