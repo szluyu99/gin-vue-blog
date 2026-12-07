@@ -77,6 +77,19 @@ func (*Category) SaveOrUpdate(c *gin.Context) {
 		return
 	}
 
+	// 名称有唯一索引: 重复时以前只看到「数据库操作异常」, 这里先查一次给个明确的提示
+	var dup int64
+	if err := GetDB(c).Model(&model.Category{}).
+		Where("name = ? AND id <> ?", req.Name, req.ID).
+		Count(&dup).Error; err != nil {
+		ReturnError(c, g.ErrDbOp, err)
+		return
+	}
+	if dup > 0 {
+		ReturnError(c, g.ErrRequest, userErr("分类名称已存在"))
+		return
+	}
+
 	category, err := model.SaveOrUpdateCategory(GetDB(c), req.ID, req.Name)
 	if err != nil {
 		ReturnError(c, g.ErrDbOp, err)

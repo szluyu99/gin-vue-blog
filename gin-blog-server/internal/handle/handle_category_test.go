@@ -27,6 +27,13 @@ func TestCategoryAPI(t *testing.T) {
 	assert.Equal(t, "后端", created.Name)
 	assert.NotZero(t, created.ID)
 
+	// 重名要给出明确提示, 而不是「数据库操作异常」
+	resp = env.do(t, http.MethodPost, "/category", map[string]any{"name": "后端"})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+	// 编辑自己时保持原名不算重名
+	resp = env.do(t, http.MethodPost, "/category", map[string]any{"id": created.ID, "name": "后端"})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+
 	// 列表
 	resp = env.do(t, http.MethodGet, "/category/list?page_num=1&page_size=10", nil)
 	assert.Equal(t, g.SUCCESS, resp.Code)
@@ -80,6 +87,12 @@ func TestTagAPI(t *testing.T) {
 	var created model.Tag
 	decodeData(t, resp.Data, &created)
 	assert.Equal(t, "Go", created.Name)
+
+	// 重名要给出明确提示; 编辑自己时保持原名不算重名
+	resp = env.do(t, http.MethodPost, "/tag", map[string]any{"name": "Go"})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+	resp = env.do(t, http.MethodPost, "/tag", map[string]any{"id": created.ID, "name": "Go"})
+	assert.Equal(t, g.SUCCESS, resp.Code)
 
 	resp = env.do(t, http.MethodGet, "/tag/list?page_num=1&page_size=10", nil)
 	var page PageResult[model.TagVO]
