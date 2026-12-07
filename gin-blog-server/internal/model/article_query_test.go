@@ -1,6 +1,7 @@
 package model
 
 import (
+	"strings"
 	"time"
 
 	"testing"
@@ -411,6 +412,16 @@ func TestImportArticle(t *testing.T) {
 	assert.Zero(t, count)
 	assert.Nil(t, db.Model(&Tag{}).Count(&count).Error)
 	assert.Zero(t, count)
+
+	// 文件名可能超过 varchar(100), 导入要按 rune 截断而不是直接报数据库错误
+	longTitle := strings.Repeat("长", articleTitleLen+20)
+	long, err := ImportArticle(db, user.UserInfo.ID, longTitle, "内容", "")
+	assert.Nil(t, err)
+	assert.Equal(t, string([]rune(longTitle)[:articleTitleLen]), long.Title)
+
+	var saved Article
+	assert.Nil(t, db.First(&saved, long.ID).Error)
+	assert.Equal(t, long.Title, saved.Title)
 }
 
 // 前台列表按发布时间倒序 (置顶仍在最前): 后导入的历史文章 id 大但时间早, 不能排到新文章前面
