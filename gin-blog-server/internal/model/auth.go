@@ -382,6 +382,8 @@ func replaceRoleRelations(tx *gorm.DB, roleId int, resourceIds, menuIds []int) e
 	if err := tx.Delete(&RoleResource{}, "role_id = ?", roleId).Error; err != nil {
 		return err
 	}
+	// 去重: 前端树形选择理论上不会重复, 但重复 id 会撞 role_resource 的联合主键
+	resourceIds = dedupeIds(resourceIds)
 	if len(resourceIds) > 0 {
 		rows := make([]RoleResource, 0, len(resourceIds))
 		for _, rid := range resourceIds {
@@ -395,6 +397,7 @@ func replaceRoleRelations(tx *gorm.DB, roleId int, resourceIds, menuIds []int) e
 	if err := tx.Delete(&RoleMenu{}, "role_id = ?", roleId).Error; err != nil {
 		return err
 	}
+	menuIds = dedupeIds(menuIds)
 	if len(menuIds) > 0 {
 		rows := make([]RoleMenu, 0, len(menuIds))
 		for _, mid := range menuIds {
@@ -405,6 +408,23 @@ func replaceRoleRelations(tx *gorm.DB, roleId int, resourceIds, menuIds []int) e
 		}
 	}
 	return nil
+}
+
+// 去掉重复的 id, 保持原顺序
+func dedupeIds(ids []int) []int {
+	if len(ids) < 2 {
+		return ids
+	}
+	seen := make(map[int]bool, len(ids))
+	out := make([]int, 0, len(ids))
+	for _, id := range ids {
+		if seen[id] {
+			continue
+		}
+		seen[id] = true
+		out = append(out, id)
+	}
+	return out
 }
 
 // 删除角色: 事务删除 role, role_resource, role_menu, user_auth_role

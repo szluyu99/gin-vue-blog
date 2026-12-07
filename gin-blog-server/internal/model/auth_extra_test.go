@@ -332,6 +332,34 @@ func TestUpdateUserNicknameAndRole(t *testing.T) {
 	roleIds, err := GetRoleIdsByUserId(db, user.ID)
 	assert.Nil(t, err)
 	assert.Equal(t, []int{role2.ID}, roleIds, "旧角色应该被清掉")
+
+	// 重复的角色 id 要先去掉, 否则撞 user_auth_role 的联合主键
+	assert.Nil(t, UpdateUserNicknameAndRole(db, user.ID, "新昵称", []int{role1.ID, role1.ID}))
+	roleIds, err = GetRoleIdsByUserId(db, user.ID)
+	assert.Nil(t, err)
+	assert.Equal(t, []int{role1.ID}, roleIds)
+}
+
+// 角色的资源 / 菜单关联里有重复 id 时不能撞联合主键
+func TestRoleRelationsDedupeIds(t *testing.T) {
+	db := newModelDB(t)
+	res, err := AddResource(db, "api_dup", "/api_dup", "GET", false)
+	assert.Nil(t, err)
+	menu := seedMenu(t, db, "重复菜单", "/menu_dup", 0)
+
+	role, err := AddRoleWithResources(db, "dup", "重复", []int{res.ID, res.ID})
+	assert.Nil(t, err)
+
+	var count int64
+	assert.Nil(t, db.Model(&RoleResource{}).Where("role_id = ?", role.ID).Count(&count).Error)
+	assert.Equal(t, int64(1), count)
+
+	assert.Nil(t, UpdateRole(db, role.ID, "dup", "重复", false,
+		[]int{res.ID, res.ID}, []int{menu.ID, menu.ID}))
+	assert.Nil(t, db.Model(&RoleResource{}).Where("role_id = ?", role.ID).Count(&count).Error)
+	assert.Equal(t, int64(1), count)
+	assert.Nil(t, db.Model(&RoleMenu{}).Where("role_id = ?", role.ID).Count(&count).Error)
+	assert.Equal(t, int64(1), count)
 }
 
 func TestUserAuthMarshalBinary(t *testing.T) {

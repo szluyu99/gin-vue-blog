@@ -128,7 +128,8 @@ func UpdateUserNicknameAndRole(db *gorm.DB, authId int, nickname string, roleIds
 	}
 
 	var userRoles []UserAuthRole
-	for _, id := range roleIds {
+	// 去重: 重复的角色 id 会撞 user_auth_role 的联合主键
+	for _, id := range dedupeIds(roleIds) {
 		userRoles = append(userRoles, UserAuthRole{
 			RoleId:     id,
 			UserAuthId: userAuth.ID,
