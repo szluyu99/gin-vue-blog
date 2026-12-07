@@ -1,5 +1,5 @@
 <script setup>
-import { NButton, NDataTable, NSpace } from 'naive-ui'
+import { NAlert, NButton, NDataTable, NSpace } from 'naive-ui'
 import { nextTick, reactive, ref } from 'vue'
 import { latestOnly } from '@/utils/latest'
 
@@ -39,6 +39,8 @@ const props = defineProps({
 const emit = defineEmits(['update:queryItems', 'checked', 'dataChange', 'sorterChange'])
 
 const loading = ref(false) // 加载
+// 接口失败时表格清空, 但不能再显示成「共 0 条」: 留一个错误条和重试入口
+const loadError = ref(false)
 const selections = ref([]) // 多选的 rowKey
 const tableData = ref([]) // 表格数据
 const initQuery = { ...props.queryItems }
@@ -67,6 +69,7 @@ const latest = latestOnly()
 async function handleQuery() {
   const isLatest = latest()
   selections.value = [] // 重置选中
+  loadError.value = false
 
   try {
     loading.value = true
@@ -106,6 +109,7 @@ async function handleQuery() {
     }
     console.error(err)
     window.$message?.error('数据加载失败, 请重试')
+    loadError.value = true
     tableData.value = []
     pagination.itemCount = 0
   }
@@ -218,6 +222,14 @@ defineExpose({
       <!-- TODO: 添加额外的插槽，让用户可以自定义按钮 -->
     </div>
   </div>
+  <NAlert v-if="loadError" type="error" class="mb-4" title="数据加载失败">
+    <div class="flex items-center justify-between gap-4">
+      <span>请检查网络或服务状态后重试。</span>
+      <NButton size="small" @click="handleQuery">
+        重新加载
+      </NButton>
+    </div>
+  </NAlert>
   <NDataTable
     :remote="remote"
     :loading="loading"

@@ -48,6 +48,15 @@ describe('crudTable', () => {
     const wrapper = mountTable(getData)
     await wrapper.vm.handleQuery()
     expect(wrapper.vm.tableData).toEqual([])
+    expect(wrapper.vm.pagination.itemCount).toBe(0)
+    // 不能只剩一个「共 0 条」的空表格, 要给错误条和重试入口
+    expect(wrapper.vm.loadError).toBe(true)
+    expect(wrapper.text()).toContain('数据加载失败')
+
+    getData.mockResolvedValue({ code: 0, data: { page_data: [{ id: 1, title: 'a' }], total: 1 } })
+    await wrapper.vm.handleQuery()
+    expect(wrapper.vm.loadError).toBe(false)
+    expect(wrapper.vm.tableData).toHaveLength(1)
   })
 
   // 曾经的 bug: data 为 null 时 `data?.total ?? data.length` 抛 TypeError,
