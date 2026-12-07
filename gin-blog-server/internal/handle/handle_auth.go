@@ -8,9 +8,11 @@ import (
 	"gin-blog/internal/utils/jwt"
 	"log/slog"
 	"net/http"
+	"net/mail"
 	"strconv"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-gonic/gin"
@@ -19,6 +21,9 @@ import (
 )
 
 type UserAuth struct{}
+
+// username 列宽; 注册时用来当邮箱, 超长时 MySQL 直接报「数据库错误」
+const usernameMax = 50
 
 type LoginReq struct {
 	Username string `json:"username" binding:"required"`
@@ -301,6 +306,23 @@ func (*UserAuth) Register(c *gin.Context) {
 	}
 	// 格式化用户名
 	regreq.Username = utils.Format(regreq.Username)
+	if regreq.Username == "" {
+		ReturnError(c, g.ErrRequest, userErr("请输入邮箱"))
+		return
+	}
+	// username 存在 varchar(50): 超长时 MySQL 报「数据库错误」, 前端也可能根本没校验长度
+	if utf8.RuneCountInString(regreq.Username) > usernameMax {
+		ReturnError(c, g.ErrRequest, userErr("邮箱太长了"))
+		return
+	}
+	// 走邮箱验证时必须真的是个邮箱地址, 否则验证邮件发不出去, 用户卡在注册页
+	if g.GetConfig().Captcha.SendEmail {
+		addr, err := mail.ParseAddress(regreq.Username)
+		if err != nil || addr.Address != regreq.Username {
+			ReturnError(c, g.ErrRequest, userErr("邮箱格式不正确"))
+			return
+		}
+	}
 
 	// 检查用户名是否存在，避免重复注册
 	auth, err := model.GetUserAuthInfoByName(GetDB(c), regreq.Username)

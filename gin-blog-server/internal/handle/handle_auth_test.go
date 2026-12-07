@@ -281,6 +281,29 @@ func TestAuthRegisterInvalid(t *testing.T) {
 	assert.Equal(t, g.ErrUserExist.Code(), resp.Code)
 }
 
+// 注册入口: 邮箱超长 / 格式不对要在建用户之前挡掉
+func TestAuthRegisterValidatesEmail(t *testing.T) {
+	env := newTestEnv(t)
+	env.engine.POST("/register", (&UserAuth{}).Register)
+	env.db.Create(&model.Role{Name: model.FrontUserRoleName, Label: "普通用户"})
+
+	resp := env.do(t, http.MethodPost, "/register", map[string]any{
+		"email": strings.Repeat("a", usernameMax+1), "password": "123456",
+	})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+
+	// 开启邮箱验证时, 不是邮箱地址的直接拒绝: 验证邮件根本发不出去
+	g.GetConfig().Captcha.SendEmail = true
+	resp = env.do(t, http.MethodPost, "/register", map[string]any{
+		"email": "not-an-email", "password": "123456",
+	})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+
+	var count int64
+	assert.Nil(t, env.db.Model(&model.UserAuth{}).Count(&count).Error)
+	assert.Zero(t, count, "校验失败的注册不能建用户")
+}
+
 // Captcha.SendEmail 为 false 时不发邮件, 注册请求直接把用户建出来
 func TestAuthRegisterWithoutEmail(t *testing.T) {
 	env := newTestEnv(t)
