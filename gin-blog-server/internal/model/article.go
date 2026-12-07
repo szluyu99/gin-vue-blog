@@ -20,6 +20,9 @@ const (
 	TYPE_TRANSLATE            // 翻译
 )
 
+// article.title 的列宽; 导入时文件名当标题, 需要按它截断
+const articleTitleLen = 100
+
 // belongTo: 一个文章 属于 一个分类
 // belongTo: 一个文章 属于 一个用户
 // many2many: 一个文章 可以拥有 多个标签, 多个文章 可以使用 一个标签
@@ -445,6 +448,11 @@ func UpdateArticleTop(db *gorm.DB, id int, isTop bool) error {
 // 等于每次导入都可能给博客凭空多两条分类标签。导入本来就是草稿,
 // 分类和标签留空, 由用户在后台编辑时自己补。
 func ImportArticle(db *gorm.DB, userId int, title, content, img string) (*Article, error) {
+	// 标题直接取文件名, 可以很长; article.title 是 varchar(100),
+	// 超长时 MySQL 直接报「Data too long」, 整个导入失败。按 rune 截断, 别切半个汉字
+	if runes := []rune(title); len(runes) > articleTitleLen {
+		title = string(runes[:articleTitleLen])
+	}
 	article := Article{
 		Title:   title,
 		Content: content,
