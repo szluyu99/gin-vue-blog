@@ -29,6 +29,10 @@ async function rotate(force = false) {
   }
 }
 
+// 首屏接口还没回来就切走的话, onUnmounted 已经跑过, 这时再建定时器就永远没人清,
+// 每 5 秒空转一次、组件也回收不了。用 disposed 拦住这之后的创建工作
+let disposed = false
+
 onMounted(async () => {
   try {
     const resp = await api.getTalks({ page_num: 1, page_size: 5 })
@@ -37,12 +41,21 @@ onMounted(async () => {
   catch (err) {
     console.error(err)
   }
+  if (disposed) {
+    return
+  }
 
   await rotate(true)
+  if (disposed) {
+    return
+  }
   timer = setInterval(rotate, 5000)
 })
 
-onUnmounted(() => clearInterval(timer))
+onUnmounted(() => {
+  disposed = true
+  clearInterval(timer)
+})
 </script>
 
 <template>
