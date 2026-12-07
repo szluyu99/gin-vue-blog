@@ -64,6 +64,38 @@ func TestGetCommentList(t *testing.T) {
 	assert.Equal(t, "", v1.Article.Content)                     // 列表不查正文
 }
 
+// 后台按昵称过滤评论: 昵称是模糊匹配, 同名/近似昵称的多个账号的评论都要出来;
+// 输入里的 % _ 是普通字符, 不能当通配符
+func TestGetCommentListFilterByNickname(t *testing.T) {
+	db := newModelDB(t)
+
+	alice := UserAuth{Username: "alice", Password: "x", UserInfo: &UserInfo{Nickname: "小明"}}
+	bob := UserAuth{Username: "bob", Password: "x", UserInfo: &UserInfo{Nickname: "小明明"}}
+	carol := UserAuth{Username: "carol", Password: "x", UserInfo: &UserInfo{Nickname: "100%好评"}}
+	dave := UserAuth{Username: "dave", Password: "x", UserInfo: &UserInfo{Nickname: "dave"}}
+	for _, u := range []*UserAuth{&alice, &bob, &carol, &dave} {
+		assert.Nil(t, db.Create(u).Error)
+	}
+
+	article := Article{Title: "文章"}
+	assert.Nil(t, db.Create(&article).Error)
+	for _, uid := range []int{alice.ID, bob.ID, carol.ID, dave.ID} {
+		_, err := AddComment(db, uid, TYPE_ARTICLE, article.ID, "评论", true)
+		assert.Nil(t, err)
+	}
+
+	// 子串匹配, 两个「小明」都要
+	data, total, err := GetCommentList(db, 1, 10, 0, nil, "小明")
+	assert.Nil(t, err)
+	assert.Equal(t, 2, int(total))
+	assert.Len(t, data, 2)
+
+	// % 是普通字符: 只命中昵称里真的带「100%」的那个
+	_, total, err = GetCommentList(db, 1, 10, 0, nil, "100%")
+	assert.Nil(t, err)
+	assert.Equal(t, 1, int(total))
+}
+
 // 说说评论的 topic_id 是说说 id, 不能被挂上同 id 的文章
 func TestGetCommentListTalkHasNoArticle(t *testing.T) {
 	db := newModelDB(t)
