@@ -53,9 +53,12 @@ describe('留言板', () => {
     expect(wrapper.vm.danmus[1].nickname).toBe('路人甲')
   })
 
-  it('留言输入框有可访问名称', () => {
+  it('留言输入框有可访问名称, 手机键盘显示「发送」', () => {
     const wrapper = mountPage()
-    expect(wrapper.find('input[placeholder="说点什么吧？"]').attributes('aria-label')).toBe('留言内容')
+    const input = wrapper.find('input[placeholder="说点什么吧？"]')
+    expect(input.attributes('aria-label')).toBe('留言内容')
+    expect(input.attributes('autocomplete')).toBe('off')
+    expect(input.attributes('enterkeyhint')).toBe('send')
   })
 
   it('接口返回空数据时只保留默认弹幕', async () => {

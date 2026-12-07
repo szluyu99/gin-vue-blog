@@ -175,6 +175,7 @@ function handleKeydown(e) {
             aria-label="搜索文章标题或内容"
             role="combobox"
             aria-autocomplete="list"
+            autocomplete="off"
             aria-controls="article-search-results"
             :aria-expanded="articleList.length > 0"
             :aria-activedescendant="activeIndex >= 0 ? `article-search-option-${activeIndex}` : undefined"

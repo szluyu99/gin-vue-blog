@@ -101,6 +101,8 @@ const coverStyle = computed(() => {
           class="w-3/4 border-1 rounded-2xl bg-transparent px-4 text-sm text-#eee outline-none"
           placeholder="说点什么吧？"
           aria-label="留言内容"
+          autocomplete="off"
+          enterkeyhint="send"
           @click.stop="showBtn = true"
           @keyup.enter="send"
         >
