@@ -23,6 +23,8 @@ const keyword = ref('')
 const articleList = ref([])
 // 请求进行中: 防抖的 300ms 加上网络时间, 不能先闪一下「找不到」
 const searching = ref(false)
+// 搜索失败要和「找不到」分开, 也不能把上一次的结果留在新关键词下面
+const searchError = ref(false)
 
 // 键盘选中的结果序号, -1 表示没有选中
 const activeIndex = ref(-1)
@@ -72,6 +74,7 @@ debouncedWatch(
       searchSeq++
       articleList.value = []
       searching.value = false
+      searchError.value = false
     }
   },
   { debounce: 300 },
@@ -80,6 +83,7 @@ debouncedWatch(
 async function handleSearch() {
   const seq = ++searchSeq
   searching.value = true
+  searchError.value = false
   try {
     const resp = await api.searchArticles({ keyword: keyword.value })
     if (seq !== searchSeq) {
@@ -90,6 +94,10 @@ async function handleSearch() {
   catch (err) {
     // 清空输入框时在途的请求可能被取消, 不当作错误
     console.error(err)
+    if (seq === searchSeq) {
+      searchError.value = true
+      articleList.value = []
+    }
   }
   finally {
     // 只有最新一次请求能结束 loading, 旧请求回来时新请求可能还在跑
@@ -205,6 +213,12 @@ function handleKeydown(e) {
           </ul>
           <div v-else-if="searching" role="status" class="text-sm color-muted">
             搜索中…
+          </div>
+          <div v-else-if="searchError" role="status" class="text-sm color-muted">
+            搜索失败，请稍后重试
+            <button type="button" class="ml-1 text-primary" @click="handleSearch">
+              重试
+            </button>
           </div>
           <div v-else-if="keyword" role="status">
             找不到您查询的内容：{{ keyword }}
