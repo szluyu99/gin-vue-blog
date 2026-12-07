@@ -135,7 +135,6 @@ watch(() => userStore.userId, (id) => {
         <div
           v-for="item of list" :key="item.id"
           class="theme-card theme-card-hover flex cursor-pointer items-start gap-3 p-3"
-          :class="item.is_read ? 'op-70' : ''"
           @click="open(item)"
         >
           <img

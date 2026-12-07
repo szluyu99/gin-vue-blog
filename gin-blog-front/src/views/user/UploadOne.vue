@@ -81,7 +81,7 @@ function handleDrop(e) {
 </script>
 
 <template>
-  <main class="flex items-center justify-center bg-surface-soft font-sans">
+  <div class="flex items-center justify-center bg-surface-soft font-sans">
     <label
       for="dropzone-file"
       class="mx-auto max-w-[300px] w-full cursor-pointer items-center border-2 border-primary/50 rounded-xl bg-surface p-2 text-center"
@@ -93,7 +93,7 @@ function handleDrop(e) {
     >
       <template v-if="previewImg">
         <div class="group relative">
-          <img class="h-[160px] w-[160px] object-cover" :src="imgUrl" alt="user avatar">
+          <img class="h-[160px] w-[160px] object-cover" :src="imgUrl" alt="用户头像">
           <div class="absolute bottom-0 left-0 right-0 top-0 f-c-c cursor-pointer">
             <button class="i-mdi:upload pointer-events-none inline-block text-[50px] text-white opacity-35 duration-200 group-hover:opacity-80" />
           </div>
@@ -116,5 +116,5 @@ function handleDrop(e) {
         @change="handleFileChange"
       >
     </label>
-  </main>
+  </div>
 </template>

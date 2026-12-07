@@ -93,6 +93,13 @@ describe.each(combos)('主题 %s (深色: %s)', (style, dark) => {
     expect(contrast(color('--c-text-muted'), surface)).toBeGreaterThanOrEqual(4.5)
   })
 
+  // 次要文字也常落在浅底卡片上 (目录、通知列表、表单 placeholder),
+  // 之前只按 surface 算, 晴空 / 樱花 / 森林的 muted 在 surface-soft 上只有 4.3~4.5
+  it('次要文字在浅底卡片上 >= 4.5:1', () => {
+    const soft = parseColor(v['--c-surface-soft'], surface)
+    expect(contrast(parseColor(v['--c-text-muted'], soft), soft)).toBeGreaterThanOrEqual(4.5)
+  })
+
   it('主色 / 强调色在卡片上 >= 3:1', () => {
     expect(contrast(color('--c-primary'), surface)).toBeGreaterThanOrEqual(3)
     expect(contrast(color('--c-accent'), surface)).toBeGreaterThanOrEqual(3)
