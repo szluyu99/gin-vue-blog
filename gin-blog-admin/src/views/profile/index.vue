@@ -1,5 +1,5 @@
 <script setup>
-import { NButton, NForm, NFormItem, NInput, NTabPane, NTabs } from 'naive-ui'
+import { NAlert, NButton, NForm, NFormItem, NInput, NTabPane, NTabs } from 'naive-ui'
 import { onMounted, ref } from 'vue'
 
 import api from '@/api'
@@ -22,15 +22,28 @@ const infoForm = ref({
   website: userStore.website,
 })
 
-onMounted(async () => {
-  await userStore.getUserInfo()
+// 资料没拉下来时不能渲染一份空表单, 更不能把失败当成"没登录"
+const profileError = ref(false)
+
+async function loadProfile() {
+  profileError.value = false
+  try {
+    await userStore.getUserInfo()
+  }
+  catch (err) {
+    console.error(err)
+    profileError.value = true
+    return
+  }
   infoForm.value = {
     avatar: userStore.userInfo.avatar,
     nickname: userStore.nickname,
     intro: userStore.intro,
     website: userStore.website,
   }
-})
+}
+
+onMounted(loadProfile)
 
 // 两个提交按钮都要带 loading 并在请求期间禁用:
 // 改密码接口慢时连点两次, 第二次会带着已经失效的旧密码请求
@@ -138,7 +151,15 @@ function validatePasswordSame(rule, value) {
 
 <template>
   <CommonPage :show-header="false">
-    <NTabs type="line" animated>
+    <NAlert v-if="profileError" type="error" class="mb-4" title="个人信息没加载出来">
+      <div class="flex items-center justify-between gap-4">
+        <span>请检查网络或服务状态后重试。</span>
+        <NButton size="small" @click="loadProfile">
+          重新加载
+        </NButton>
+      </div>
+    </NAlert>
+    <NTabs v-else type="line" animated>
       <NTabPane name="website" tab="修改信息">
         <div class="m-7 flex items-center">
           <div class="mr-7 w-50">

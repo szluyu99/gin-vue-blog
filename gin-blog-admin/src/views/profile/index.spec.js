@@ -51,6 +51,24 @@ describe('个人中心', () => {
     expect(wrapper.vm.infoForm.website).toBe('https://a.com')
   })
 
+  // 资料拉不下来时不能显示一份空表单, 让人以为资料被清空了
+  it('接口失败时显示错误提示, 不渲染空表单', async () => {
+    api.getUserInfo.mockRejectedValue(new Error('boom'))
+
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.profileError).toBe(true))
+
+    expect(wrapper.text()).toContain('个人信息没加载出来')
+    expect(wrapper.text()).not.toContain('修改密码')
+
+    // 修好之后点「重新加载」能把表单带回来
+    api.getUserInfo.mockResolvedValue({ code: 0, data: { ...remoteUser } })
+    const retry = wrapper.findAll('button').find(b => b.text().includes('重新加载'))
+    await retry.trigger('click')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('修改密码'))
+    expect(wrapper.vm.profileError).toBe(false)
+  })
+
   // 回归 A12: 表单里的 avatar 必须是库里的原始值, 不能是跑过 convertImgUrl 的展示地址,
   // 否则提交时会把展示用地址(空头像时是占位图)写回库
   it('表单里的头像是原始相对路径, 不是展示用地址', async () => {
