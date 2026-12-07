@@ -70,7 +70,8 @@ function openLogin() {
       <div class="mb-4 text-xl font-bold">
         注册
       </div>
-      <div class="my-7 space-y-4">
+      <!-- 和登录框一样用 form: 填完密码按回车就能注册 -->
+      <form class="my-7 space-y-4" novalidate @submit.prevent="handleRegister">
         <label class="flex items-center">
           <span class="mr-4 inline-block w-16 text-right"> 邮箱 </span>
           <input
@@ -85,17 +86,20 @@ function openLogin() {
             class="block w-full border-0 rounded-md p-2 text-main shadow-sm outline-none ring-1 ring-line ring-inset placeholder:text-muted focus:ring-2 focus:ring-emerald"
           >
         </label>
-      </div>
+        <div class="my-2 text-center">
+          <button
+            type="submit"
+            class="w-full rounded bg-accent py-2 text-on-accent disabled:cursor-not-allowed disabled:opacity-60 hover:brightness-105"
+            :disabled="registering"
+          >
+            {{ registering ? '注册中…' : '注册' }}
+          </button>
+        </div>
+      </form>
       <div class="my-2 text-center">
-        <button
-          class="w-full rounded bg-accent py-2 text-on-accent disabled:cursor-not-allowed disabled:opacity-60 hover:brightness-105"
-          :disabled="registering" @click="handleRegister"
-        >
-          {{ registering ? '注册中…' : '注册' }}
-        </button>
         <div class="mb-2 mt-6 text-left">
           已有账号？
-          <button class="duration-300 hover:text-emerald" @click="openLogin">
+          <button type="button" class="duration-300 hover:text-emerald" @click="openLogin">
             登录
           </button>
         </div>

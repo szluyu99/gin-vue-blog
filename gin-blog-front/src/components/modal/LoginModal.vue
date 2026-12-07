@@ -99,7 +99,9 @@ function openForget() {
       <div class="mb-4 text-xl font-bold">
         登录
       </div>
-      <div class="my-7 space-y-4">
+      <!-- 用 form 包住输入框和按钮: 在密码框里按回车就能登录,
+           浏览器的密码管理器也能把整组当一次登录提交 -->
+      <form class="my-7 space-y-4" novalidate @submit.prevent="handleLogin">
         <label class="flex items-center">
           <span class="mr-4 inline-block w-16 text-right"> 用户名 </span>
           <input
@@ -114,19 +116,22 @@ function openForget() {
             class="block w-full border-0 rounded-md p-2 text-main shadow-sm outline-none ring-1 ring-line ring-inset placeholder:text-muted focus:ring-2 focus:ring-emerald"
           >
         </label>
-      </div>
+        <div class="my-2 text-center">
+          <button
+            type="submit"
+            class="w-full rounded-lg bg-primary py-2 text-on-primary disabled:cursor-not-allowed disabled:opacity-60 hover:brightness-95"
+            :disabled="loggingIn"
+          >
+            {{ loggingIn ? '登录中…' : '登录' }}
+          </button>
+        </div>
+      </form>
       <div class="my-2 text-center">
-        <button
-          class="w-full rounded-lg bg-primary py-2 text-on-primary disabled:cursor-not-allowed disabled:opacity-60 hover:brightness-95"
-          :disabled="loggingIn" @click="handleLogin"
-        >
-          {{ loggingIn ? '登录中…' : '登录' }}
-        </button>
         <div class="mt-4 flex justify-between">
-          <button @click="openRegister">
+          <button type="button" @click="openRegister">
             立即注册
           </button>
-          <button @click="openForget">
+          <button type="button" @click="openForget">
             忘记密码？
           </button>
         </div>
