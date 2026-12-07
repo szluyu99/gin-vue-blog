@@ -19,12 +19,12 @@ describe('页脚', () => {
     expect(wrapper.text()).not.toContain('阵、雨')
   })
 
-  it('没有备案号时不渲染空链接, 建站时间无效时只显示今年', () => {
+  it('没有备案号时不渲染备案链接, 建站时间无效时只显示今年', () => {
     const store = useAppStore()
     store.blog_config = { ...store.blog_config, website_createtime: '' }
     const wrapper = mount(AppFooter)
 
-    expect(wrapper.find('a').exists()).toBe(false)
+    expect(wrapper.find('a[href="https://beian.miit.gov.cn/"]').exists()).toBe(false)
     expect(wrapper.text()).toContain(String(new Date().getFullYear()))
     expect(wrapper.text()).not.toContain(' - ')
   })
@@ -34,6 +34,16 @@ describe('页脚', () => {
     store.blogInfo = { ...store.blogInfo, blog_config: { website_record: '粤ICP备123号' } }
     const wrapper = mount(AppFooter)
 
-    expect(wrapper.find('a').text()).toBe('粤ICP备123号')
+    expect(wrapper.find('a[href="https://beian.miit.gov.cn/"]').text()).toBe('粤ICP备123号')
+  })
+
+  // /rss.xml 由后端生成, 页脚给一个入口, 顺带补 index.html 之外的显式发现
+  it('页脚有 RSS 订阅入口', () => {
+    const wrapper = mount(AppFooter)
+    const feed = wrapper.find('a[href="/rss.xml"]')
+
+    expect(feed.exists()).toBe(true)
+    expect(feed.text()).toContain('RSS 订阅')
+    expect(feed.attributes('aria-label')).toBe('RSS 订阅')
   })
 })
