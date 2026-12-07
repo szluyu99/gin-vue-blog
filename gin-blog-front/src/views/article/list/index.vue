@@ -5,6 +5,7 @@ import { useRoute } from 'vue-router'
 
 import api from '@/api'
 import BannerPage from '@/components/BannerPage.vue'
+import LoadFailed from '@/components/ui/LoadFailed.vue'
 import UPagination from '@/components/ui/UPagination.vue'
 import { imageUrl, stripMarkdown } from '@/utils'
 import { latestOnly } from '@/utils/latest'
@@ -19,6 +20,8 @@ function excerpt(content) {
 
 const loading = ref(true)
 const articleList = ref([])
+// 接口失败和「真的没有文章」要分开: 以前失败也显示「这里还没有文章」
+const loadError = ref(false)
 const name = ref(route.query.name) // 标题上显示的 标签/分类 名称
 
 // 分页: 以前只取第一页, 分类/标签下超过一页的文章没有任何入口能看到
@@ -43,6 +46,7 @@ const latest = latestOnly()
 async function getArticles() {
   const isLatest = latest()
   loading.value = true
+  loadError.value = false
   // 失败时 loading 也要复位, 否则页面卡在加载态; data 为空也不能让列表变成 null
   try {
     const resp = await api.getArticles({
@@ -59,6 +63,9 @@ async function getArticles() {
   }
   catch (err) {
     console.error(err)
+    if (isLatest()) {
+      loadError.value = true
+    }
   }
   finally {
     if (isLatest()) {
@@ -133,7 +140,7 @@ onMounted(() => {
             </RouterLink>
           </div>
           <RouterLink :to="`/article/${article.id}`">
-            <h2 class="font-heading text-xl font-bold leading-snug transition-300 group-hover:text-primary md:text-2xl">
+            <h2 class="font-heading text-xl font-bold leading-snug transition-300 md:text-2xl group-hover:text-primary">
               {{ article.title }}
             </h2>
           </RouterLink>
@@ -150,8 +157,10 @@ onMounted(() => {
     <div v-if="pageCount > 1" class="mt-8 flex justify-center">
       <UPagination v-model:page="current" :page-count="pageCount" />
     </div>
+    <!-- 加载失败: 和「真的没有文章」分开, 给一个重试入口 -->
+    <LoadFailed v-if="loadError && !articleList.length" @retry="getArticles" />
     <!-- 空列表提示: 以前没有数据时页面是一片空白 -->
-    <div v-if="!loading && !articleList.length" class="py-20 text-center color-muted">
+    <div v-else-if="!loading && !articleList.length" class="py-20 text-center color-muted">
       这里还没有文章
     </div>
   </BannerPage>

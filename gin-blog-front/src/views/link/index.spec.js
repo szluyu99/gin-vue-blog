@@ -46,6 +46,9 @@ describe('友情链接', () => {
     await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
 
     expect(wrapper.vm.linkList).toEqual([])
+    expect(wrapper.vm.loadError).toBe(true)
+    expect(wrapper.text()).toContain('友链没加载出来')
+    expect(wrapper.text()).not.toContain('暂无友情链接')
   })
 
   // LinkList 里直接取 linkList.length, 传 null 会抛

@@ -4,30 +4,40 @@ import { onMounted, ref } from 'vue'
 import api from '@/api'
 import BannerPage from '@/components/BannerPage.vue'
 import Comment from '@/components/comment/Comment.vue'
+import LoadFailed from '@/components/ui/LoadFailed.vue'
 import AddLink from './components/AddLink.vue'
 import LinkList from './components/LinkList.vue'
 
 const loading = ref(true)
+const loadError = ref(false)
 const linkList = ref([])
 
-onMounted(() => {
+async function getLinks() {
+  loadError.value = false
   // 补 catch: 以前失败会留下未捕获的 rejection
   // data 为空也不能给 LinkList 传 null, 它里面直接取 linkList.length
-  api.getLinks().then((res) => {
+  try {
+    const res = await api.getLinks()
     linkList.value = res.data ?? []
-  }).catch((err) => {
+  }
+  catch (err) {
     console.error(err)
-  }).finally(() => {
+    loadError.value = true
+  }
+  finally {
     loading.value = false
-  })
-})
+  }
+}
+
+onMounted(getLinks)
 </script>
 
 <template>
   <BannerPage label="link" title="友情链接" card :loading="loading">
     <div class="space-y-5">
       <!-- 友链列表 -->
-      <LinkList :link-list="linkList" />
+      <LinkList v-if="!loadError" :link-list="linkList" />
+      <LoadFailed v-else title="友链没加载出来" @retry="getLinks" />
       <!-- 添加友链 -->
       <AddLink />
       <!-- 评论 -->

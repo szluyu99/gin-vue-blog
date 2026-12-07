@@ -5,6 +5,7 @@ import { useRouter } from 'vue-router'
 
 import api from '@/api'
 import BannerPage from '@/components/BannerPage.vue'
+import LoadFailed from '@/components/ui/LoadFailed.vue'
 
 import { useAppStore, useUserStore } from '@/store'
 import UploadOne from './UploadOne.vue'
@@ -42,12 +43,17 @@ const favorites = ref([])
 const favTotal = ref(0)
 const favPage = ref(0)
 const favLoading = ref(false)
+// 收藏接口失败不能显示成「还没有收藏」
+const favError = ref(false)
 const hasMoreFavorites = computed(() => favorites.value.length < favTotal.value)
 
 async function loadFavorites(append = false) {
   if (favLoading.value)
     return
   favLoading.value = true
+  if (!append) {
+    favError.value = false
+  }
   const page = append ? favPage.value + 1 : 1
   try {
     const resp = await api.getFavorites({ page_num: page, page_size: FAV_PAGE_SIZE })
@@ -58,6 +64,7 @@ async function loadFavorites(append = false) {
   }
   catch (err) {
     console.error(err)
+    favError.value = true
   }
   finally {
     favLoading.value = false
@@ -252,6 +259,10 @@ async function updatePassword() {
       <p v-if="favLoading" class="text-sm color-muted">
         加载中…
       </p>
+      <LoadFailed
+        v-else-if="favError && !favorites.length" class="text-left"
+        title="收藏没加载出来" @retry="loadFavorites()"
+      />
       <p v-else-if="!favorites.length" class="text-sm color-muted">
         还没有收藏的文章。在文章页点「收藏」，之后就能在这里找到。
       </p>

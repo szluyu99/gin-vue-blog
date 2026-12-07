@@ -4,6 +4,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 
 import api from '@/api'
 import BannerPage from '@/components/BannerPage.vue'
+import LoadFailed from '@/components/ui/LoadFailed.vue'
 import UPagination from '@/components/ui/UPagination.vue'
 import { avatarUrl } from '@/utils'
 import { latestOnly } from '@/utils/latest'
@@ -11,6 +12,7 @@ import { latestOnly } from '@/utils/latest'
 const PAGE_SIZE = 10
 
 const loading = ref(true)
+const loadError = ref(false)
 const list = ref([])
 const total = ref(0)
 const current = ref(1)
@@ -27,6 +29,7 @@ const latest = latestOnly()
 async function getTalks() {
   const isLatest = latest()
   loading.value = true
+  loadError.value = false
   try {
     const resp = await api.getTalks({ page_num: current.value, page_size: PAGE_SIZE })
     if (!isLatest()) {
@@ -37,6 +40,9 @@ async function getTalks() {
   }
   catch (err) {
     console.error(err)
+    if (isLatest()) {
+      loadError.value = true
+    }
   }
   finally {
     if (isLatest()) {
@@ -50,50 +56,53 @@ onMounted(getTalks)
 
 <template>
   <BannerPage label="talk" title="说说" card :loading="loading && !list.length">
-    <p class="pb-4 text-lg">
-      共 {{ total }} 条说说
-    </p>
+    <LoadFailed v-if="loadError && !list.length" @retry="getTalks" />
+    <template v-else>
+      <p class="pb-4 text-lg">
+        共 {{ total }} 条说说
+      </p>
 
-    <div v-if="list.length" class="space-y-4">
-      <RouterLink
-        v-for="(talk, idx) of list" :key="talk.id"
-        :to="`/talk/${talk.id}`"
-        class="card-enter theme-card theme-card-hover block p-4"
-        :style="{ '--i': idx }"
-      >
-        <div class="flex items-center gap-2">
-          <img
-            :src="avatarUrl(talk.avatar)" :alt="talk.nickname"
-            class="h-9 w-9 shrink-0 rounded-full bg-surface object-cover" loading="lazy"
-          >
-          <div class="min-w-0 flex-1">
-            <p class="flex items-center gap-2 text-sm">
-              <span class="font-bold"> {{ talk.nickname || '博主' }} </span>
-              <span v-if="talk.is_top" class="rounded bg-accent px-1.5 py-0.5 text-xs text-on-accent">置顶</span>
-            </p>
-            <p class="text-xs color-muted">
-              {{ dayjs(talk.created_at).format('YYYY-MM-DD HH:mm') }}
-            </p>
+      <div v-if="list.length" class="space-y-4">
+        <RouterLink
+          v-for="(talk, idx) of list" :key="talk.id"
+          :to="`/talk/${talk.id}`"
+          class="card-enter theme-card theme-card-hover block p-4"
+          :style="{ '--i': idx }"
+        >
+          <div class="flex items-center gap-2">
+            <img
+              :src="avatarUrl(talk.avatar)" :alt="talk.nickname"
+              class="h-9 w-9 shrink-0 rounded-full bg-surface object-cover" loading="lazy"
+            >
+            <div class="min-w-0 flex-1">
+              <p class="flex items-center gap-2 text-sm">
+                <span class="font-bold"> {{ talk.nickname || '博主' }} </span>
+                <span v-if="talk.is_top" class="rounded bg-accent px-1.5 py-0.5 text-xs text-on-accent">置顶</span>
+              </p>
+              <p class="text-xs color-muted">
+                {{ dayjs(talk.created_at).format('YYYY-MM-DD HH:mm') }}
+              </p>
+            </div>
           </div>
-        </div>
 
-        <!-- 说说是纯文本, 列表页最多显示 4 行 -->
-        <p class="line-clamp-4 mt-3 whitespace-pre-wrap text-sm">
-          {{ talk.content }}
-        </p>
+          <!-- 说说是纯文本, 列表页最多显示 4 行 -->
+          <p class="line-clamp-4 mt-3 whitespace-pre-wrap text-sm">
+            {{ talk.content }}
+          </p>
 
-        <p class="mt-3 flex items-center gap-1 text-xs color-muted">
-          <span class="i-mdi:comment-outline" />
-          {{ talk.comment_count || 0 }} 条评论
-        </p>
-      </RouterLink>
-    </div>
-    <div v-else-if="!loading" class="py-10 text-center color-muted">
-      还没有说说
-    </div>
+          <p class="mt-3 flex items-center gap-1 text-xs color-muted">
+            <span class="i-mdi:comment-outline" />
+            {{ talk.comment_count || 0 }} 条评论
+          </p>
+        </RouterLink>
+      </div>
+      <div v-else-if="!loading" class="py-10 text-center color-muted">
+        还没有说说
+      </div>
 
-    <div v-if="pageCount > 1" class="mt-8 flex justify-center">
-      <UPagination v-model:page="current" :page-count="pageCount" />
-    </div>
+      <div v-if="pageCount > 1" class="mt-8 flex justify-center">
+        <UPagination v-model:page="current" :page-count="pageCount" />
+      </div>
+    </template>
   </BannerPage>
 </template>

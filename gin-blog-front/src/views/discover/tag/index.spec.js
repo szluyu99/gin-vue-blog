@@ -98,4 +98,15 @@ describe('标签列表', () => {
     // 按 id 取模, 色板长度 8
     expect(wrapper.vm.color({ id: 8 })).toBe(wrapper.vm.color({ id: 0 }))
   })
+
+  // 回归: 接口失败原来也显示「还没有标签」
+  it('接口失败显示加载失败而不是空列表', async () => {
+    api.getTags.mockRejectedValue(new Error('boom'))
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
+
+    expect(wrapper.vm.loadError).toBe(true)
+    expect(wrapper.text()).toContain('加载失败')
+    expect(wrapper.text()).not.toContain('还没有标签')
+  })
 })

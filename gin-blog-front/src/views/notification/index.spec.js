@@ -154,6 +154,9 @@ describe('站内通知页', () => {
     await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
 
     expect(wrapper.vm.list).toEqual([])
+    expect(wrapper.vm.loadError).toBe(true)
+    expect(wrapper.text()).toContain('加载失败')
+    expect(wrapper.text()).not.toContain('还没有通知')
   })
 
   it('删除一条未读通知: 调接口、更新列表和未读数', async () => {

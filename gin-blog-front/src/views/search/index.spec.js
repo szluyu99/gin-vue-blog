@@ -94,4 +94,14 @@ describe('搜索页', () => {
     await new Promise(r => setTimeout(r))
     expect(wrapper.vm.list[0].id).toBe(3)
   })
+
+  // 回归: 搜索失败原来显示「没有找到相关文章」, 看起来像真的没结果
+  it('搜索失败显示加载失败而不是无结果', async () => {
+    api.searchArticlesPage.mockReset().mockRejectedValue(new Error('boom'))
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(true))
+
+    expect(wrapper.text()).toContain('加载失败')
+    expect(wrapper.text()).not.toContain('没有找到相关文章')
+  })
 })

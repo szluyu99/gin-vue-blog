@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import api from '@/api'
+import LoadFailed from '@/components/ui/LoadFailed.vue'
 import UPagination from '@/components/ui/UPagination.vue'
 import { latestOnly } from '@/utils/latest'
 import { setPageMeta } from '@/utils/meta'
@@ -18,6 +19,7 @@ const list = ref([])
 const total = ref(0)
 const page = ref(1)
 const loading = ref(false)
+const loadError = ref(false)
 const pageCount = computed(() => Math.ceil(total.value / PAGE_SIZE))
 
 // 快速翻页、前进后退换关键字时, 慢回来的旧请求不能盖掉新结果, 见 utils/latest.js
@@ -29,9 +31,11 @@ async function search() {
     list.value = []
     total.value = 0
     loading.value = false
+    loadError.value = false
     return
   }
   loading.value = true
+  loadError.value = false
   try {
     const resp = await api.searchArticlesPage({
       keyword: keyword.value,
@@ -46,6 +50,9 @@ async function search() {
   }
   catch (err) {
     console.error(err)
+    if (isLatest()) {
+      loadError.value = true
+    }
   }
   finally {
     // 只有最新一次请求能结束 loading
@@ -108,13 +115,14 @@ watch(() => route.query.keyword, (value) => {
       </button>
     </form>
 
-    <div v-if="keyword" class="mb-4 text-sm color-muted">
+    <div v-if="keyword && !loadError" class="mb-4 text-sm color-muted">
       共找到 {{ total }} 篇与「{{ keyword }}」相关的文章
     </div>
 
     <div v-if="loading" class="py-12 text-center color-muted">
       搜索中…
     </div>
+    <LoadFailed v-else-if="loadError" @retry="search" />
     <ul v-else-if="list.length" class="space-y-4">
       <li
         v-for="item in list"
