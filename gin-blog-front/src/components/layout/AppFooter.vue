@@ -12,6 +12,10 @@ const startYear = computed(() => {
   return Number.isFinite(year) ? year : currentYear
 })
 const record = computed(() => blogInfo.value.blog_config?.website_record)
+
+// RSS 由后端按数据库生成, 只有真部署才有; mock 构建托管在 GitHub Pages,
+// 点过去是 404, 干脆不显示
+const showFeed = import.meta.env.VITE_USE_MOCK !== 'true'
 </script>
 
 <template>
@@ -21,10 +25,21 @@ const record = computed(() => blogInfo.value.blog_config?.website_record)
         &copy; {{ startYear === currentYear ? currentYear : `${startYear} - ${currentYear}` }}
         <span v-if="blogConfig.website_author"> By {{ blogConfig.website_author }}</span>
       </p>
-      <!-- 没配备案号时不留一个空链接 -->
-      <a v-if="record" href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer" class="transition-opacity hover:opacity-80">
-        {{ record }}
-      </a>
+      <!-- 备案号和订阅入口: 没配置的不留空链接 -->
+      <p class="flex flex-wrap items-center justify-center gap-x-4">
+        <a v-if="record" href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer" class="transition-opacity hover:opacity-80">
+          {{ record }}
+        </a>
+        <a
+          v-if="showFeed"
+          href="/rss.xml" type="application/rss+xml"
+          class="inline-flex items-center gap-1 transition-opacity hover:opacity-80"
+          aria-label="RSS 订阅"
+        >
+          <span class="i-mdi:rss" aria-hidden="true" />
+          RSS 订阅
+        </a>
+      </p>
     </div>
   </footer>
 </template>
