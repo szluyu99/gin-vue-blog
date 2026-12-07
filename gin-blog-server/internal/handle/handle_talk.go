@@ -131,11 +131,14 @@ func (*Talk) Delete(c *gin.Context) {
 		return
 	}
 
-	rows, err := model.DeleteTalks(GetDB(c), ids)
+	rows, commentIds, err := model.DeleteTalks(GetDB(c), ids)
 	if err != nil {
 		ReturnError(c, g.ErrDbOp, err)
 		return
 	}
+
+	// 和删评论/删文章保持一致: 说说的评论一起删了, 它们的点赞计数也要清掉
+	cleanCommentCounters(GetRDB(c), commentIds)
 
 	ReturnSuccess(c, rows)
 }

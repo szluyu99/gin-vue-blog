@@ -86,8 +86,12 @@ func TestTalkDelete(t *testing.T) {
 
 	talk, err := model.SaveOrUpdateTalk(env.db, 0, 9, "要删的", model.STATUS_PUBLIC, false)
 	assert.Nil(t, err)
-	_, err = model.AddComment(env.db, 9, model.TYPE_TALK, talk.ID, "评论", true)
+	comment, err := model.AddComment(env.db, 9, model.TYPE_TALK, talk.ID, "评论", true)
 	assert.Nil(t, err)
+	// 评论被人点过赞: 删说说后这俩 Redis 记录都得清掉, 否则新评论复用 id 会继承旧数据
+	env.rdb.HSet(rctx, g.COMMENT_LIKE_COUNT, itoa(comment.ID), 3)
+	likeKey := g.COMMENT_USER_LIKE_SET + "9"
+	env.rdb.SAdd(rctx, likeKey, itoa(comment.ID))
 
 	resp := env.do(t, http.MethodDelete, "/talk", []int{talk.ID})
 	assert.Equal(t, g.SUCCESS, resp.Code)
@@ -96,6 +100,8 @@ func TestTalkDelete(t *testing.T) {
 	assert.Nil(t, env.db.Model(&model.Comment{}).
 		Where("type = ? AND topic_id = ?", model.TYPE_TALK, talk.ID).Count(&count).Error)
 	assert.Zero(t, count, "说说下的评论要一起删掉")
+	assert.False(t, env.rdb.HExists(rctx, g.COMMENT_LIKE_COUNT, itoa(comment.ID)).Val(), "点赞计数要清掉")
+	assert.False(t, env.rdb.SIsMember(rctx, likeKey, itoa(comment.ID)).Val(), "用户点赞记录要清掉")
 }
 
 // 前台: 只给公开的, 带评论数; 私密的详情当作不存在

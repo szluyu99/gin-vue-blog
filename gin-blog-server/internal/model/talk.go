@@ -87,9 +87,11 @@ func SaveOrUpdateTalk(db *gorm.DB, id, userId int, content string, status int, i
 	return &talk, result.Error
 }
 
-func DeleteTalks(db *gorm.DB, ids []int) (rows int64, err error) {
+// 返回删掉的说说条数和被删评论的 ID, 后者给调用方清 Redis 点赞计数用,
+// 否则新评论复用 id 会继承旧数据
+func DeleteTalks(db *gorm.DB, ids []int) (rows int64, commentIds []int, err error) {
 	if len(ids) == 0 {
-		return 0, nil
+		return 0, nil, nil
 	}
 
 	// 说说下面的评论一起删, 否则会变成孤儿数据: 评论还在, 主题已经没了
@@ -100,10 +102,16 @@ func DeleteTalks(db *gorm.DB, ids []int) (rows int64, err error) {
 		}
 		rows = result.RowsAffected
 
+		if err := tx.Model(&Comment{}).
+			Where("type = ? AND topic_id IN ?", TYPE_TALK, ids).
+			Pluck("id", &commentIds).Error; err != nil {
+			return err
+		}
+
 		return tx.Where("type = ? AND topic_id IN ?", TYPE_TALK, ids).Delete(&Comment{}).Error
 	})
 
-	return rows, err
+	return rows, commentIds, err
 }
 
 // 前台说说列表: 只有公开的, 置顶排前面, 带上昵称头像和评论数
