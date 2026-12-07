@@ -71,7 +71,15 @@ export function buildThemeOverrides(presetKey, dark) {
       ...(dark
         ? { bodyColor: '#101014', cardColor: '#18181d', modalColor: '#1d1d23', popoverColor: '#1f1f25' }
         // 浅色也要写全: CSS 变量是逐个 setProperty 的, 不写会残留深色时的值
-        : { bodyColor: '#f4f6fa', cardColor: '#ffffff', modalColor: '#ffffff', popoverColor: '#ffffff' }),
+        : {
+            bodyColor: '#f4f6fa',
+            cardColor: '#ffffff',
+            modalColor: '#ffffff',
+            popoverColor: '#ffffff',
+            // Naive 默认的 textColor3 (#767c82) 在白底上只有 4.22:1,
+            // 仪表盘的统计标签就是用它, 14px 小字太浅; 压深到 5.78:1
+            textColor3: '#5f6673',
+          }),
     },
     Card: {
       borderRadius: '14px',
@@ -82,6 +90,13 @@ export function buildThemeOverrides(presetKey, dark) {
     },
     Tag: {
       borderRadius: '999px',
+      // 浅色下成功 / 警告标签的文字原来是 #18a058 / #f0a020,
+      // 压在各自的淡色底上只有 3.4 / 3.3:1; 只改文字, 底色保持 Naive 的淡色。
+      // 深色的成功色来自基础配置里的 #18a058 (不是 Naive 深色主题的亮绿),
+      // 在深色底上只有 4.25:1, 也换亮一档
+      ...(dark
+        ? { textColorSuccess: '#4ADE80' }
+        : { textColorSuccess: '#0A6B3A', textColorWarning: '#8A5A00' }),
     },
     Button: {
       borderRadiusMedium: '8px',

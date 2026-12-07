@@ -115,3 +115,15 @@
 .md-editor-dark {
   --md-bk-color: var(--card-color, #18181d);
 }
+
+/* 次要文字
+ * 原来在仪表盘、登录页用 op-60 / op-50 把正文压暗: 60% 的灰在白底上只有 3.6:1,
+ * 12px 的小字更糟 (2.8:1)。改成直接给一个过 4.5:1 的灰, 深浅两套。
+ */
+.text-subtle {
+  color: #5b6270;
+}
+
+.dark .text-subtle {
+  color: #a6acb6;
+}

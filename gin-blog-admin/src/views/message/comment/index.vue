@@ -86,7 +86,7 @@ const columns = [
           row.article.title,
         )
       }
-      return h('span', { class: 'op-50' }, topicText(row))
+      return h('span', { class: 'text-subtle' }, topicText(row))
     },
   },
   {

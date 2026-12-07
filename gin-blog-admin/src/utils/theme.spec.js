@@ -57,6 +57,25 @@ describe('后台主题预设', () => {
     expect(luminance(c.primaryColorPressed)).toBeLessThan(luminance(c.primaryColor))
   })
 
+  // Naive 默认 textColor3 = #767c82, 白底只有 4.22:1; 仪表盘统计标签用的就是它
+  // 成功 / 警告标签的文字压在各自的淡色底上, 默认只有 3.4 / 3.3:1
+  it('浅色次要文字和状态标签 >= 4.5:1', () => {
+    const light = buildThemeOverrides('teal', false)
+    expect(contrast(light.common.textColor3, '#ffffff')).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(light.common.textColor3, '#f4f6fa')).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(light.Tag.textColorSuccess, '#e3f4eb')).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(light.Tag.textColorWarning, '#fdf1de')).toBeGreaterThanOrEqual(4.5)
+  })
+
+  // 深色下 Naive 的标签底色是成功色叠在深色卡片上, 文字要亮一档
+  // (基础配置里成功色固定成浅色主题的 #18a058, 直接用只有 4.25:1)
+  it('深色成功标签 >= 4.5:1', () => {
+    const dark = buildThemeOverrides('teal', true)
+    expect(dark.common.textColor3).toBeUndefined()
+    expect(dark.Tag.textColorWarning).toBeUndefined()
+    expect(contrast(dark.Tag.textColorSuccess, '#182e26')).toBeGreaterThanOrEqual(4.5)
+  })
+
   it('mix / rgbTriplet', () => {
     expect(mix('#000000', '#FFFFFF', 0.5)).toBe('#808080')
     expect(rgbTriplet('#316C72')).toBe('49 108 114')

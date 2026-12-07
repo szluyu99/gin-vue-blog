@@ -194,11 +194,13 @@ const columns = [
     fixed: 'left',
     render(row) {
       return h(NSwitch, {
-        size: 'small',
-        rubberBand: false,
-        value: row.is_top,
-        loading: !!row.publishing,
-        onUpdateValue: () => handleUpdateTop(row),
+        'size': 'small',
+        'rubberBand': false,
+        'value': row.is_top,
+        'loading': !!row.publishing,
+        // 表格里只有一个开关, 读屏要知道它是给哪篇文章用的
+        'aria-label': `置顶《${row.title}》`,
+        'onUpdateValue': () => handleUpdateTop(row),
       })
     },
   },

@@ -111,7 +111,7 @@ async function handleLogin() {
     <div class="login-blob left-[-120px] top-[-120px]" aria-hidden="true" />
     <div class="login-blob bottom-[-160px] right-[-100px] op-60 h-[420px]! w-[420px]!" aria-hidden="true" />
 
-    <div class="relative m-auto max-w-[860px] w-full flex overflow-hidden rounded-[20px] shadow-2xl">
+    <main class="relative m-auto max-w-[860px] w-full flex overflow-hidden rounded-[20px] shadow-2xl">
       <!-- 左侧品牌区, 窄屏隐藏 -->
       <div class="bg-brand relative hidden w-[400px] flex-col justify-between p-9 text-white md:flex">
         <div class="flex items-center gap-2.5">
@@ -142,7 +142,7 @@ async function handleLogin() {
           <h1 class="text-2xl font-bold">
             登录 {{ title }}
           </h1>
-          <p class="mt-1 text-sm op-60">
+          <p class="text-subtle mt-1 text-sm">
             请输入管理员账号
           </p>
         </div>
@@ -187,7 +187,7 @@ async function handleLogin() {
           登录
         </NButton>
       </form>
-    </div>
+    </main>
   </AppPage>
 </template>
 

@@ -163,7 +163,11 @@ async function getOneSentence() {
         <div class="absolute right-[-60px] top-[-80px] h-[220px] w-[220px] rounded-full bg-white/10" aria-hidden="true" />
         <div class="absolute bottom-[-90px] right-[120px] h-[160px] w-[160px] rounded-full bg-white/8" aria-hidden="true" />
         <div class="relative flex items-center">
-          <NAvatar round :size="64" :src="userStore.avatar" class="flex-shrink-0 ring-4 ring-white/30" />
+          <NAvatar
+            round :size="64" :src="userStore.avatar"
+            :img-props="{ alt: '当前用户头像' }"
+            class="flex-shrink-0 ring-4 ring-white/30"
+          />
           <div class="ml-5 min-w-0">
             <p class="text-xl font-semibold">
               你好, {{ userStore.nickname }}
@@ -214,7 +218,7 @@ async function getOneSentence() {
       <!-- 访问趋势: 数据源是 Redis 里按天的计数, 只保留 30 天 -->
       <NCard class="mt-4" size="small" title="访问趋势">
         <template #header-extra>
-          <span class="text-sm op-60">近 {{ viewTrend.length }} 天共 {{ trendTotal }} 次</span>
+          <span class="text-subtle text-sm">近 {{ viewTrend.length }} 天共 {{ trendTotal }} 次</span>
         </template>
         <NEmpty v-if="!trendTotal" class="py-6" description="最近还没有访问记录" />
         <!-- items-end: 柱子从底部往上长 -->
@@ -224,13 +228,13 @@ async function getOneSentence() {
             class="h-full flex flex-1 flex-col items-center justify-end gap-1"
             :title="`${day.date} · ${day.count} 次`"
           >
-            <span class="text-xs op-60">{{ day.count || '' }}</span>
+            <span class="text-subtle text-xs">{{ day.count || '' }}</span>
             <!-- 0 的那天也留一条 2% 的底, 否则横轴上会缺一格, 看着像日期断了 -->
             <div
               class="w-full rounded-t bg-primary transition-300 hover:bg-primary/80"
               :style="{ height: `${Math.max(2, Math.round((day.count ?? 0) / maxTrendCount * 100))}%` }"
             />
-            <span class="whitespace-nowrap text-xs op-50">{{ day.date.slice(5) }}</span>
+            <span class="text-subtle whitespace-nowrap text-xs">{{ day.date.slice(5) }}</span>
           </div>
         </div>
       </NCard>
@@ -262,7 +266,7 @@ async function getOneSentence() {
         <NGi :span="16">
           <NCard title="最新文章" size="small" class="h-full">
             <template #header-extra>
-              <span class="cursor-pointer text-sm op-60 hover:text-primary" @click="router.push('/article/list')">
+              <span class="text-subtle cursor-pointer text-sm hover:text-primary" @click="router.push('/article/list')">
                 全部
               </span>
             </template>
@@ -281,7 +285,7 @@ async function getOneSentence() {
                 <NTag size="small" :bordered="false" :type="(STATUS_MAP[article.status] || {}).type">
                   {{ (STATUS_MAP[article.status] || {}).text || '未知' }}
                 </NTag>
-                <span class="w-[80px] text-right text-xs op-60">
+                <span class="text-subtle w-[80px] text-right text-xs">
                   {{ formatDate(article.created_at) }}
                 </span>
               </div>
@@ -295,7 +299,7 @@ async function getOneSentence() {
         <NGi>
           <NCard title="分类分布" size="small" class="h-full">
             <template #header-extra>
-              <span class="cursor-pointer text-sm op-60 hover:text-primary" @click="router.push('/article/category')">
+              <span class="text-subtle cursor-pointer text-sm hover:text-primary" @click="router.push('/article/category')">
                 全部
               </span>
             </template>
@@ -305,13 +309,14 @@ async function getOneSentence() {
               <div v-for="c of categoryStat" :key="c.id">
                 <div class="mb-1 flex justify-between text-sm">
                   <span class="truncate">{{ c.name }}</span>
-                  <span class="op-60">{{ c.article_count ?? 0 }} 篇</span>
+                  <span class="text-subtle">{{ c.article_count ?? 0 }} 篇</span>
                 </div>
                 <!-- 按最大值归一化, 不是按总数: 分类多的时候按总数算每条都是细线 -->
                 <NProgress
                   type="line" :height="6" :border-radius="3"
                   :percentage="Math.round((c.article_count ?? 0) / maxCategoryCount * 100)"
                   :show-indicator="false"
+                  :aria-label="`${c.name} 文章数占比`"
                 />
               </div>
             </div>
@@ -321,7 +326,7 @@ async function getOneSentence() {
         <NGi>
           <NCard title="访客地域" size="small" class="h-full">
             <template #header-extra>
-              <span class="text-sm op-60">按独立访客数</span>
+              <span class="text-subtle text-sm">按独立访客数</span>
             </template>
             <NSkeleton v-if="loading" :repeat="4" text class="my-2" />
             <!-- 取不到 IP 归属时会记成「未知」, 一条都没有说明还没人访问过 -->
@@ -330,12 +335,13 @@ async function getOneSentence() {
               <div v-for="item of visitorArea" :key="item.area">
                 <div class="mb-1 flex justify-between text-sm">
                   <span class="truncate">{{ item.area }}</span>
-                  <span class="op-60">{{ item.count }} 人</span>
+                  <span class="text-subtle">{{ item.count }} 人</span>
                 </div>
                 <NProgress
                   type="line" :height="6" :border-radius="3"
                   :percentage="Math.round((item.count ?? 0) / maxAreaCount * 100)"
                   :show-indicator="false"
+                  :aria-label="`${item.area} 访问占比`"
                 />
               </div>
             </div>
@@ -345,7 +351,7 @@ async function getOneSentence() {
         <NGi>
           <NCard title="最近登录" size="small" class="h-full">
             <template #header-extra>
-              <span class="cursor-pointer text-sm op-60 hover:text-primary" @click="router.push('/log/login')">
+              <span class="text-subtle cursor-pointer text-sm hover:text-primary" @click="router.push('/log/login')">
                 全部
               </span>
             </template>
@@ -357,11 +363,11 @@ async function getOneSentence() {
                 class="flex items-center gap-2 px-2 py-1.5 text-sm"
               >
                 <span class="w-[70px] truncate">{{ log.nickname || log.username || '未知' }}</span>
-                <span class="flex-1 truncate text-xs op-60">{{ log.ip_address }} · {{ log.ip_source || '未知' }}</span>
+                <span class="text-subtle flex-1 truncate text-xs">{{ log.ip_address }} · {{ log.ip_source || '未知' }}</span>
                 <NTag size="small" :bordered="false" :type="log.status === 1 ? 'success' : 'error'">
                   {{ log.status === 1 ? '成功' : '失败' }}
                 </NTag>
-                <span class="w-[125px] text-right text-xs op-60">
+                <span class="text-subtle w-[125px] text-right text-xs">
                   {{ formatDate(log.created_at, 'MM-DD HH:mm:ss') }}
                 </span>
               </div>

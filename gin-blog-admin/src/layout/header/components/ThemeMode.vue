@@ -25,7 +25,7 @@ function swatch(preset) {
     </template>
 
     <div class="w-[260px]" role="group" aria-label="主题设置">
-      <p class="mb-2 text-xs op-60">
+      <p class="text-subtle mb-2 text-xs">
         明暗
       </p>
       <div role="radiogroup" aria-label="明暗模式" class="grid grid-cols-3 mb-4 gap-1 rounded-full bg-primary/8 p-1">
@@ -42,7 +42,7 @@ function swatch(preset) {
         </button>
       </div>
 
-      <p class="mb-2 text-xs op-60">
+      <p class="text-subtle mb-2 text-xs">
         主色
       </p>
       <div role="radiogroup" aria-label="主色" class="grid grid-cols-5 gap-2">
