@@ -77,6 +77,17 @@ describe('网站管理', () => {
     expect(wrapper.vm.form.is_email_notify).toBe('false')
   })
 
+  // 老库里还没有 is_desk_pet 这一行: 不能因为整体替换把默认值弄丢, 单选一个都不选中
+  it('库里缺少新开关时保留默认值, 桌宠默认开启', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.form.website_name).toBe('线上的站名'))
+    expect(wrapper.vm.form.is_desk_pet).toBe('true')
+
+    api.getConfig.mockResolvedValue({ code: 0, data: { ...remoteConfig, is_desk_pet: 'false' } })
+    const closed = mountPage()
+    await vi.waitFor(() => expect(closed.vm.form.is_desk_pet).toBe('false'))
+  })
+
   it('保存提交当前表单并提示成功', async () => {
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.vm.form.website_name).toBe('线上的站名'))

@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue'
 
 import AppHeader from '@/components/layout/AppHeader.vue'
 import GlobalModal from '@/components/modal/index.vue'
+import DeskPet from '@/components/pet/DeskPet.vue'
 import SideTools from '@/components/SideTools.vue'
 import UToast from '@/components/ui/UToast.vue'
 
@@ -48,6 +49,8 @@ onMounted(() => {
   </div>
   <!-- 右下角悬浮工具条: 主题切换 / 回到顶部 -->
   <SideTools />
+  <!-- 左下角桌宠: 后台可关, 访客可隐藏 -->
+  <DeskPet />
   <!-- 全局弹窗 -->
   <GlobalModal />
 </template>

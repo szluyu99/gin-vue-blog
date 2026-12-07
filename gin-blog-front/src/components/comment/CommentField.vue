@@ -4,6 +4,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import api from '@/api'
 import { useAppStore, useUserStore } from '@/store'
 import { avatarUrl } from '@/utils'
+import { petEmit } from '@/utils/pet'
 
 const props = defineProps({
   // 评论类型 1-文章 2-友链
@@ -124,6 +125,7 @@ async function submitComment() {
     const visible = !created || created.is_review !== false
     window.$message?.info(visible ? '评论成功' : '评论已提交，审核通过后可见')
     data.content = ''
+    petEmit('comment')
 
     // 先通知父组件刷新, 再让它关掉回复框 (关掉会卸载本组件)
     emit('afterSubmit', created)
