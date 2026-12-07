@@ -1,6 +1,6 @@
 <script setup>
 import { NButton, NDatePicker, NForm, NFormItem, NInput, NRadio, NRadioGroup, NSwitch, NTabPane, NTabs } from 'naive-ui'
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 
 import api from '@/api'
 import UploadOne from '@/components//UploadOne.vue'
@@ -53,6 +53,21 @@ const form = ref({
   // wechat_qrcode: 'https://dummyimage.com/100x100',
   // alipay_ode: 'https://dummyimage.com/100x100',
 })
+
+// Live2D 模型必须是站内路径: 前台 CSP 只放行同源请求, 写 http(s):// 外链只会加载失败,
+// 然后悄悄退回看板娘, 站长会以为是素材没放对
+const live2dModel = computed(() => String(form.value.live2d_model ?? '').trim())
+const live2dInvalid = computed(() => live2dModel.value !== '' && !live2dModel.value.startsWith('/'))
+const live2dFeedback = computed(() => {
+  if (live2dInvalid.value)
+    return '要填站内路径（以 / 开头），比如 /live2d/hiyori/Hiyori.model3.json；外链会被浏览器的 CSP 拦掉'
+  if (live2dModel.value === '')
+    return '留空或加载失败时，前台自动退回看板娘。运行时和模型需要自己放到服务器的 live2d 目录（授权原因不随项目分发），步骤见 deploy/README.md'
+  return '运行时和模型需要自己放到服务器的 live2d 目录（授权原因不随项目分发），步骤见 deploy/README.md'
+})
+
+// 台词按行算, 和前台 parseLines 的口径一致: 空行不算
+const lineCount = computed(() => String(form.value.desk_pet_lines ?? '').split(/\r?\n/).filter(line => line.trim()).length)
 
 onMounted(async () => {
   fetchData()
@@ -278,10 +293,15 @@ function handleSave(formInst) {
               </NRadio>
             </NRadioGroup>
           </NFormItem>
-          <NFormItem v-if="form.desk_pet_skin === 'live2d'" label="Live2D 模型" path="live2d_model">
+          <NFormItem
+            v-if="form.desk_pet_skin === 'live2d'"
+            label="Live2D 模型"
+            path="live2d_model"
+            :validation-status="live2dInvalid ? 'error' : undefined"
+          >
             <NInput v-model:value="form.live2d_model" placeholder="/live2d/hiyori/Hiyori.model3.json" />
             <template #feedback>
-              运行时和模型需要自己放到服务器的 live2d 目录（授权原因不随项目分发），步骤见 deploy/README.md；加载失败或留空时前台自动退回看板娘
+              {{ live2dFeedback }}
             </template>
           </NFormItem>
           <NFormItem label="大小" path="desk_pet_size">
@@ -331,7 +351,7 @@ function handleSave(formInst) {
               placeholder="一行一句，点桌宠时随机说一句；留空用内置台词"
             />
             <template #feedback>
-              最多 50 句，每句超过 60 字会截断
+              已填 {{ lineCount }} 句；最多 50 句，每句超过 60 字会截断
             </template>
           </NFormItem>
           <NFormItem label="偶尔说一言" path="desk_pet_hitokoto">
