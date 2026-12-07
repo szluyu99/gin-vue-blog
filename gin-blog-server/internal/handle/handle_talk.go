@@ -11,6 +11,9 @@ import (
 
 type Talk struct{}
 
+// 说说内容的列宽 (varchar(1000)), 和评论 / 留言一样在入口按列宽校验
+const talkContentMax = 1000
+
 type AddOrEditTalkReq struct {
 	ID      int    `json:"id"`
 	Content string `json:"content" binding:"required"`
@@ -92,6 +95,12 @@ func (*Talk) SaveOrUpdate(c *gin.Context) {
 	var req AddOrEditTalkReq
 	if err := c.ShouldBindJSON(&req); err != nil {
 		ReturnError(c, g.ErrRequest, err)
+		return
+	}
+
+	// 内容存在 varchar(1000) 里, 和评论 / 留言一样按列宽校验: 超长时 MySQL 报「数据库错误」
+	if msg := tooLong(map[string]fieldLimit{"说说": {req.Content, talkContentMax}}); msg != "" {
+		ReturnError(c, g.ErrRequest, userErr(msg))
 		return
 	}
 
