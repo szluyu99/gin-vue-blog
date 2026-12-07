@@ -1477,7 +1477,7 @@ const docTemplate = `{
                     "0": {
                         "description": "",
                         "schema": {
-                            "$ref": "#/definitions/handle.Response-handle_PageResult-handle_Article"
+                            "$ref": "#/definitions/handle.Response-handle_PageResult-model_FavoriteArticleVO"
                         }
                     }
                 }
@@ -4459,9 +4459,6 @@ const docTemplate = `{
                 }
             }
         },
-        "handle.Article": {
-            "type": "object"
-        },
         "handle.ArticleSearchVO": {
             "type": "object",
             "properties": {
@@ -4806,30 +4803,6 @@ const docTemplate = `{
                 }
             }
         },
-        "handle.PageResult-handle_Article": {
-            "type": "object",
-            "properties": {
-                "page_data": {
-                    "description": "分页数据",
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/handle.Article"
-                    }
-                },
-                "page_num": {
-                    "description": "每页条数",
-                    "type": "integer"
-                },
-                "page_size": {
-                    "description": "上次页数",
-                    "type": "integer"
-                },
-                "total": {
-                    "description": "总条数",
-                    "type": "integer"
-                }
-            }
-        },
         "handle.PageResult-handle_ArticleSearchVO": {
             "type": "object",
             "properties": {
@@ -4982,6 +4955,30 @@ const docTemplate = `{
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/model.ErrorLog"
+                    }
+                },
+                "page_num": {
+                    "description": "每页条数",
+                    "type": "integer"
+                },
+                "page_size": {
+                    "description": "上次页数",
+                    "type": "integer"
+                },
+                "total": {
+                    "description": "总条数",
+                    "type": "integer"
+                }
+            }
+        },
+        "handle.PageResult-model_FavoriteArticleVO": {
+            "type": "object",
+            "properties": {
+                "page_data": {
+                    "description": "分页数据",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/model.FavoriteArticleVO"
                     }
                 },
                 "page_num": {
@@ -5712,27 +5709,6 @@ const docTemplate = `{
                 }
             }
         },
-        "handle.Response-handle_PageResult-handle_Article": {
-            "type": "object",
-            "properties": {
-                "code": {
-                    "description": "业务状态码",
-                    "type": "integer"
-                },
-                "data": {
-                    "description": "响应数据",
-                    "allOf": [
-                        {
-                            "$ref": "#/definitions/handle.PageResult-handle_Article"
-                        }
-                    ]
-                },
-                "message": {
-                    "description": "响应消息",
-                    "type": "string"
-                }
-            }
-        },
         "handle.Response-handle_PageResult-handle_ArticleSearchVO": {
             "type": "object",
             "properties": {
@@ -5871,6 +5847,27 @@ const docTemplate = `{
                     "allOf": [
                         {
                             "$ref": "#/definitions/handle.PageResult-model_ErrorLog"
+                        }
+                    ]
+                },
+                "message": {
+                    "description": "响应消息",
+                    "type": "string"
+                }
+            }
+        },
+        "handle.Response-handle_PageResult-model_FavoriteArticleVO": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "description": "业务状态码",
+                    "type": "integer"
+                },
+                "data": {
+                    "description": "响应数据",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/handle.PageResult-model_FavoriteArticleVO"
                         }
                     ]
                 },
@@ -7098,6 +7095,67 @@ const docTemplate = `{
                 },
                 "user_id": {
                     "type": "integer"
+                }
+            }
+        },
+        "model.FavoriteArticleVO": {
+            "type": "object",
+            "properties": {
+                "category": {
+                    "$ref": "#/definitions/model.Category"
+                },
+                "category_id": {
+                    "type": "integer"
+                },
+                "content": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "desc": {
+                    "type": "string"
+                },
+                "favorited_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "img": {
+                    "type": "string"
+                },
+                "is_delete": {
+                    "type": "boolean"
+                },
+                "is_top": {
+                    "type": "boolean"
+                },
+                "original_url": {
+                    "type": "string"
+                },
+                "status": {
+                    "description": "1-公开 2-私密",
+                    "type": "integer"
+                },
+                "tags": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/model.Tag"
+                    }
+                },
+                "title": {
+                    "type": "string"
+                },
+                "type": {
+                    "description": "1-原创 2-转载 3-翻译",
+                    "type": "integer"
+                },
+                "updated_at": {
+                    "type": "string"
+                },
+                "user": {
+                    "$ref": "#/definitions/model.UserAuth"
                 }
             }
         },

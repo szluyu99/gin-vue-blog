@@ -145,14 +145,16 @@ describe('个人中心', () => {
     useUserStore().setLoggedIn()
     api.getFavorites.mockResolvedValue({
       code: 0,
-      data: { page_data: [{ id: 3, title: '收藏的文章', created_at: '2026-02-01T00:00:00Z' }] },
+      data: { page_data: [{ id: 3, title: '收藏的文章', created_at: '2024-01-01T00:00:00Z', favorited_at: '2026-02-01T00:00:00Z' }] },
     })
     const wrapper = mountPage()
     await vi.waitFor(() => expect(api.getFavorites).toHaveBeenCalled())
 
     expect(wrapper.text()).toContain('我的收藏')
     expect(wrapper.text()).toContain('收藏的文章')
+    // 显示的是收藏时间, 不是文章发布时间
     expect(wrapper.text()).toContain('2026-02-01')
+    expect(wrapper.text()).not.toContain('2024-01-01')
   })
 
   it('没有收藏时给出提示, 不是一片空白', async () => {
