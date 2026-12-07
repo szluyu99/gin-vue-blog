@@ -4,6 +4,7 @@ import (
 	g "gin-blog/internal/global"
 	"gin-blog/internal/model"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -50,6 +51,10 @@ func TestCategoryAPI(t *testing.T) {
 	resp = env.do(t, http.MethodPost, "/category", map[string]any{})
 	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
 
+	// 超过列宽 (varchar(20)) 要返回可读提示
+	resp = env.do(t, http.MethodPost, "/category", map[string]any{"name": strings.Repeat("类", categoryNameMax+1)})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+
 	// 分类下有文章时不允许删除
 	env.db.Create(&model.Article{Title: "文章", CategoryId: created.ID})
 	resp = env.do(t, http.MethodDelete, "/category", []int{created.ID})
@@ -83,6 +88,10 @@ func TestTagAPI(t *testing.T) {
 
 	resp = env.do(t, http.MethodDelete, "/tag", []int{created.ID})
 	assert.Equal(t, g.SUCCESS, resp.Code)
+
+	// 超过列宽 (varchar(20)) 要返回可读提示, 不能等到 MySQL 报错
+	resp = env.do(t, http.MethodPost, "/tag", map[string]any{"name": strings.Repeat("签", tagNameMax+1)})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
 
 	resp = env.do(t, http.MethodGet, "/tag/list", nil)
 	decodeData(t, resp.Data, &page)

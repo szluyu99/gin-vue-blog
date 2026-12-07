@@ -71,6 +71,12 @@ func (*Category) SaveOrUpdate(c *gin.Context) {
 		return
 	}
 
+	// 分类名存 varchar(20), 超长时 MySQL 报「数据库错误」
+	if msg := tooLong(map[string]fieldLimit{"分类名称": {req.Name, categoryNameMax}}); msg != "" {
+		ReturnError(c, g.ErrRequest, userErr(msg))
+		return
+	}
+
 	category, err := model.SaveOrUpdateCategory(GetDB(c), req.ID, req.Name)
 	if err != nil {
 		ReturnError(c, g.ErrDbOp, err)
