@@ -109,6 +109,12 @@ describe('个人中心', () => {
     const emailInput = wrapper.findAll('label input').find(i => i.attributes('aria-describedby') === 'user-email-hint')
     expect(emailInput).toBeTruthy()
     expect(wrapper.find('#user-email-hint').text()).toContain('暂不支持修改')
+
+    // 浏览器的密码管理器按 autocomplete 区分「当前密码 / 新密码」
+    expect(wrapper.find('input[autocomplete="nickname"]').exists()).toBe(true)
+    expect(wrapper.find('input[autocomplete="email"]').exists()).toBe(true)
+    expect(wrapper.find('input[autocomplete="current-password"]').exists()).toBe(true)
+    expect(wrapper.findAll('input[autocomplete="new-password"]')).toHaveLength(2)
   })
 
   it('未登录时跳回首页', async () => {

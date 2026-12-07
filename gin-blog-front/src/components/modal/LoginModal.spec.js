@@ -79,6 +79,15 @@ describe('登录框的用户名回填', () => {
     }
   })
 
+  it('用户名 / 密码带 autocomplete, 浏览器的密码管理器能认出来', async () => {
+    const wrapper = mount(LoginModal, { attachTo: document.body })
+    await openModal(wrapper, appStore)
+
+    const [username, password] = inputs()
+    expect(username.getAttribute('autocomplete')).toBe('username')
+    expect(password.getAttribute('autocomplete')).toBe('current-password')
+  })
+
   it('登录成功后记住用户名, 下次打开自动填上但密码留空', async () => {
     const wrapper = mount(LoginModal, { attachTo: document.body })
     appStore.setLoginFlag(true)

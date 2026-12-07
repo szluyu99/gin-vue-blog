@@ -13,6 +13,19 @@ const appStore = useAppStore()
 const userStore = useUserStore()
 const router = useRouter()
 
+// 让浏览器的密码管理器 / 自动填充知道每个框是干什么的
+const PROFILE_AUTOCOMPLETE = {
+  nickname: 'nickname',
+  website: 'url',
+  intro: 'off',
+  email: 'email',
+}
+const PASSWORD_AUTOCOMPLETE = {
+  old_password: 'current-password',
+  new_password: 'new-password',
+  confirm: 'new-password',
+}
+
 const form = reactive({
   // 取原始值而不是 avatar getter: getter 在没有头像时会退回默认图,
   // 保存表单就把默认头像的地址写进库里了
@@ -150,6 +163,7 @@ async function updatePassword() {
             <input
               v-model="form[item.key]" required :placeholder="`请输入${item.label}`"
               :readonly="item.key === 'email'"
+              :autocomplete="PROFILE_AUTOCOMPLETE[item.key]"
               :aria-describedby="item.key === 'email' ? 'user-email-hint' : undefined"
               class="block w-full border-0 rounded-md p-2 text-main shadow-sm outline-none ring-1 ring-line ring-inset read-only:bg-surface-soft placeholder:text-muted read-only:text-muted focus:ring-2 focus:ring-emerald"
             >
@@ -182,7 +196,7 @@ async function updatePassword() {
             {{ item.label }}
           </span>
           <input
-            v-model="pwd[item.key]" type="password" required autocomplete="new-password"
+            v-model="pwd[item.key]" type="password" required :autocomplete="PASSWORD_AUTOCOMPLETE[item.key]"
             :placeholder="`请输入${item.label}`"
             class="block w-full border-0 rounded-md p-2 text-main shadow-sm outline-none ring-1 ring-line ring-inset placeholder:text-muted focus:ring-2 focus:ring-emerald"
           >

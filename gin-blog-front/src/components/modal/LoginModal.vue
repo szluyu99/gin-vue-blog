@@ -91,14 +91,14 @@ function openForget() {
         <label class="flex items-center">
           <span class="mr-4 inline-block w-16 text-right"> 用户名 </span>
           <input
-            v-model="form.username" required placeholder="用户名"
+            v-model="form.username" required placeholder="用户名" autocomplete="username"
             class="block w-full border-0 rounded-md p-2 text-main shadow-sm outline-none ring-1 ring-line ring-inset placeholder:text-muted focus:ring-2 focus:ring-emerald"
           >
         </label>
         <label class="flex items-center">
           <span class="mr-4 inline-block w-16 text-right"> 密码 </span>
           <input
-            v-model="form.password" type="password" placeholder="密码"
+            v-model="form.password" type="password" placeholder="密码" autocomplete="current-password"
             class="block w-full border-0 rounded-md p-2 text-main shadow-sm outline-none ring-1 ring-line ring-inset placeholder:text-muted focus:ring-2 focus:ring-emerald"
           >
         </label>
