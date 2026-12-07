@@ -110,6 +110,22 @@ describe('归档', () => {
     await vi.waitFor(() => expect(api.getArchives).toHaveBeenCalledWith({ page_num: 2, page_size: 50 }))
   })
 
+  it('翻页失败时显示失败提示, 隐藏上一页内容和分页', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.pageCount).toBe(2))
+    expect(wrapper.find('nav[aria-label="分页"]').exists()).toBe(true)
+
+    api.getArchives.mockRejectedValue(new Error('boom'))
+    wrapper.vm.current = 2
+    await wrapper.vm.getArchives()
+    await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(true))
+
+    expect(wrapper.text()).toContain('加载失败')
+    expect(wrapper.text()).not.toContain('第一篇')
+    expect(wrapper.text()).not.toContain('目前共计')
+    expect(wrapper.find('nav[aria-label="分页"]').exists()).toBe(false)
+  })
+
   // 回归: 以前 loading 只在成功路径复位, 失败就一直停在加载态
   it('接口失败时 loading 复位并给出重试入口', async () => {
     api.getArchives.mockRejectedValue(new Error('boom'))
