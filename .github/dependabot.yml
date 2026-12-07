@@ -32,6 +32,13 @@ updates:
     groups:
       front-minor-patch:
         update-types: [minor, patch]
+    ignore:
+      # Live2D 桌宠用的 pixi-live2d-display 0.4.0 只支持 PIXI v6（peerDependencies 全是 ^6），
+      # 升到 v7 / v8 会让模型加载失败、桌宠退回看板娘。等上游支持新版本再一起升
+      - dependency-name: pixi.js
+        update-types: [version-update:semver-major]
+      - dependency-name: "@pixi/unsafe-eval"
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: npm
     directory: /gin-blog-admin
