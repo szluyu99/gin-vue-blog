@@ -2,6 +2,7 @@ import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import api from '@/api'
 import { useUserStore } from '@/store'
 import CommentField from './CommentField.vue'
 
@@ -73,6 +74,47 @@ describe('评论表情框', () => {
     await textarea.trigger('keydown', { key: 'Enter', ctrlKey: true })
     await vi.waitFor(() => expect(wrapper.emitted('afterSubmit')).toBeTruthy())
     expect(textarea.element.value).toBe('')
+    wrapper.unmount()
+  })
+})
+
+describe('评论提交', () => {
+  it('请求还没回来时再点提交不会重复发', async () => {
+    let resolve
+    api.saveComment.mockReset().mockImplementation(() => new Promise((r) => {
+      resolve = r
+    }))
+    useUserStore().userInfo = { id: 1, nickname: '我' }
+
+    const wrapper = mountField()
+    await wrapper.find('textarea').setValue('第一条评论')
+    const submit = wrapper.findAll('button').find(b => b.text() === '提交')
+
+    await submit.trigger('click')
+    await wrapper.find('textarea').trigger('keydown', { key: 'Enter', ctrlKey: true })
+    await submit.trigger('click')
+    expect(api.saveComment).toHaveBeenCalledTimes(1)
+    expect(submit.attributes('disabled')).toBeDefined()
+
+    resolve({ code: 0 })
+    await vi.waitFor(() => expect(submit.attributes('disabled')).toBeUndefined())
+    wrapper.unmount()
+  })
+
+  it('失败后可以重新提交', async () => {
+    api.saveComment.mockReset().mockRejectedValueOnce(new Error('network')).mockResolvedValue({ code: 0 })
+    useUserStore().userInfo = { id: 1, nickname: '我' }
+
+    const wrapper = mountField()
+    await wrapper.find('textarea').setValue('再试一次')
+    const submit = () => wrapper.findAll('button').find(b => /提交/.test(b.text()))
+
+    await submit().trigger('click')
+    await vi.waitFor(() => expect(submit().attributes('disabled')).toBeUndefined())
+    expect(wrapper.find('textarea').element.value).toBe('再试一次')
+
+    await submit().trigger('click')
+    await vi.waitFor(() => expect(api.saveComment).toHaveBeenCalledTimes(2))
     wrapper.unmount()
   })
 })
