@@ -140,7 +140,7 @@ const columns = [
             clearable
             type="text"
             placeholder="用户名 / 昵称 / IP"
-            @keydown.enter="$table?.handleSearch()"
+            @keydown.enter="$table?.handleSearch($event)"
           />
         </QueryItem>
       </template>

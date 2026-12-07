@@ -1,6 +1,7 @@
 <script setup>
 import { NAlert, NButton, NDataTable, NSpace } from 'naive-ui'
 import { nextTick, reactive, ref } from 'vue'
+import { isImeComposing } from '@/utils/ime'
 import { latestOnly } from '@/utils/latest'
 
 const props = defineProps({
@@ -121,7 +122,11 @@ async function handleQuery() {
   }
 }
 
-function handleSearch() {
+function handleSearch(event) {
+  // 中文输入法组词时按回车是在选词, 不能顺手把表格刷一遍
+  if (isImeComposing(event)) {
+    return
+  }
   pagination.page = 1 // 回到第 1 页
   handleQuery()
 }

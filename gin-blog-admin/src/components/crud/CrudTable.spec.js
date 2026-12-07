@@ -36,6 +36,23 @@ describe('crudTable', () => {
     expect(getData.mock.calls[1][0]).toMatchObject({ page_num: 2, page_size: 10 })
   })
 
+  // 中文输入法组词时按回车是在选词, 不能顺手把表格刷一遍
+  it('中文输入法组词回车不触发搜索', async () => {
+    const getData = makeGetData()
+    const wrapper = mountTable(getData)
+    await wrapper.vm.handleQuery()
+    expect(getData).toHaveBeenCalledTimes(1)
+
+    wrapper.vm.handleSearch({ isComposing: true })
+    wrapper.vm.handleSearch({ keyCode: 229 })
+    await wrapper.vm.$nextTick()
+    expect(getData).toHaveBeenCalledTimes(1)
+
+    wrapper.vm.handleSearch({})
+    await wrapper.vm.$nextTick()
+    expect(getData).toHaveBeenCalledTimes(2)
+  })
+
   it('pagination 上不再挂 onChange', async () => {
     // onChange 和 @update:page 同时存在就是双请求的根源
     const wrapper = mountTable(makeGetData())

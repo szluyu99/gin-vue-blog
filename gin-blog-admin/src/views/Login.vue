@@ -10,6 +10,7 @@ import AppPage from '@/components/common/AppPage.vue'
 import { addDynamicRoutes } from '@/router'
 import { useAuthStore, useUserStore } from '@/store'
 import { getLocal, removeLocal, setLocal } from '@/utils'
+import { isImeComposing } from '@/utils/ime'
 
 const title = import.meta.env.VITE_TITLE // 环境变量中读取
 
@@ -50,7 +51,11 @@ function initLoginInfo() {
 const isRemember = useStorage('isRemember', false)
 const loading = ref(false)
 
-async function handleLogin() {
+async function handleLogin(event) {
+  // 用户名框里用中文输入法时, 组词回车不能直接提交登录
+  if (isImeComposing(event)) {
+    return
+  }
   const { username, password } = loginForm
   if (!username || !password) {
     $message.warning('请输入用户名和密码')

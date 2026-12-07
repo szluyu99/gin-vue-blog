@@ -105,4 +105,15 @@ describe('登录页', () => {
     expect(wrapper.vm.loginForm.password).toBe('')
     expect(getLocal('loginInfo')).toEqual({ username: 'admin' })
   })
+
+  it('中文输入法组词回车不提交登录', async () => {
+    const wrapper = mountPage()
+    wrapper.vm.loginForm.username = 'admin'
+    wrapper.vm.loginForm.password = '123456'
+
+    await wrapper.vm.handleLogin({ isComposing: true })
+    await wrapper.vm.handleLogin({ keyCode: 229 })
+
+    expect(api.login).not.toHaveBeenCalled()
+  })
 })

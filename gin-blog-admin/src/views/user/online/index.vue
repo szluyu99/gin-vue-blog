@@ -153,7 +153,7 @@ async function handleForceOffline(row) {
             clearable
             type="text"
             placeholder="搜索关键字"
-            @keydown.enter="$table?.handleSearch()"
+            @keydown.enter="$table?.handleSearch($event)"
           />
         </QueryItem>
       </template>

@@ -39,7 +39,11 @@ onMounted(async () => {
 // 发送中: 连按回车 / 连点「发送」以前会发出重复留言
 const sending = ref(false)
 
-async function send() {
+async function send(event) {
+  // 中文输入法组词时按回车是在选词, 这时 v-model 还没更新, 发出去的是半截内容或空串
+  if (event?.isComposing || event?.keyCode === 229) {
+    return
+  }
   if (sending.value) {
     return
   }

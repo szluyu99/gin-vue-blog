@@ -303,7 +303,7 @@ function handleClickAdd() {
             clearable
             type="text"
             placeholder="请输入菜单名"
-            @keydown.enter="$table?.handleSearch()"
+            @keydown.enter="$table?.handleSearch($event)"
           />
         </QueryItem>
       </template>

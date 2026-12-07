@@ -178,7 +178,7 @@ function copyFormatCode(code) {
             clearable
             type="text"
             placeholder="请输入模块名或描述"
-            @keydown.enter="$table?.handleSearch()"
+            @keydown.enter="$table?.handleSearch($event)"
           />
         </QueryItem>
       </template>

@@ -508,7 +508,7 @@ function afterUpload({ event }) {
             clearable
             type="text"
             placeholder="请输入标题"
-            @keydown.enter="$table?.handleSearch()"
+            @keydown.enter="$table?.handleSearch($event)"
           />
         </QueryItem>
         <QueryItem label="类型" :label-width="40" :content-width="160">
