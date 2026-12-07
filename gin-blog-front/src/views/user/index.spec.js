@@ -74,6 +74,22 @@ describe('个人中心', () => {
     )
   })
 
+  // 邮箱是登录账号, 后端不支持修改: 输入框只读, 提交时也不带它
+  it('邮箱只读, 保存资料时不提交邮箱', async () => {
+    api.getUser.mockResolvedValue({ code: 0, data: userData })
+    const store = useUserStore()
+    store.setLoggedIn()
+
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.form.nickname).toBe('阵雨'))
+    await wrapper.vm.updateUserInfo()
+
+    const emailInput = wrapper.findAll('input').find(i => i.element.value === 'a@b.com')
+    expect(emailInput).toBeTruthy()
+    expect(emailInput.attributes('readonly')).toBeDefined()
+    expect(api.updateUser.mock.calls[0][0]).not.toHaveProperty('email')
+  })
+
   it('未登录时跳回首页', async () => {
     api.getUser.mockResolvedValue({ code: 0, data: { ...userData, id: '' } })
     useUserStore().setLoggedIn()
