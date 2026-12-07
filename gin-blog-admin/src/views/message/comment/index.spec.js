@@ -70,6 +70,25 @@ describe('评论管理', () => {
     expect(api.getComments).not.toHaveBeenCalled()
   })
 
+  // 连点「通过」不能发两次请求
+  it('审核请求在途时重复点击只发一次', async () => {
+    let resolveReview
+    api.updateCommentReview.mockReturnValue(new Promise((resolve) => {
+      resolveReview = resolve
+    }))
+    const wrapper = mountPage()
+
+    const first = wrapper.vm.handleUpdateReview([1], true)
+    const second = wrapper.vm.handleUpdateReview([1], true)
+    expect(api.updateCommentReview).toHaveBeenCalledTimes(1)
+    expect(wrapper.vm.reviewing.has(1)).toBe(true)
+
+    resolveReview({ code: 0 })
+    await first
+    await second
+    expect(wrapper.vm.reviewing.has(1)).toBe(false)
+  })
+
   it('所属列: 文章评论显示标题并能跳到写作页, 说说 / 友链评论不挂文章', () => {
     const wrapper = mountPage()
     const column = wrapper.vm.columns.find(e => e.title === '所属')

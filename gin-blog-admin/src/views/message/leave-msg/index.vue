@@ -1,6 +1,6 @@
 <script setup>
 import { NButton, NImage, NInput, NPopconfirm, NTabPane, NTabs, NTag } from 'naive-ui'
-import { h, onMounted, ref } from 'vue'
+import { h, onMounted, reactive, ref } from 'vue'
 
 import api from '@/api'
 import CommonPage from '@/components/common/CommonPage.vue'
@@ -29,6 +29,9 @@ const { handleDelete } = useCRUD({
   doDelete: api.deleteMessages,
   refresh: () => $table.value?.handleSearch(),
 })
+
+// 审核中的行: 连点「通过 / 撤下」或批量按钮时只发一次请求
+const reviewing = reactive(new Set())
 
 const columns = [
   { type: 'selection', width: 15, fixed: 'left' },
@@ -125,6 +128,8 @@ const columns = [
               {
                 size: 'small',
                 type: 'warning',
+                loading: reviewing.has(row.id),
+                disabled: reviewing.has(row.id),
                 onClick: () => handleUpdateReview([row.id], false),
               },
               {
@@ -138,6 +143,8 @@ const columns = [
                 size: 'small',
                 type: 'success',
                 style: 'margin-left: 15px;',
+                loading: reviewing.has(row.id),
+                disabled: reviewing.has(row.id),
                 onClick: () => handleUpdateReview([row.id], true),
               },
               {
@@ -169,6 +176,10 @@ async function handleUpdateReview(ids, is_review) {
     $message.info('请选择要审核的数据')
     return
   }
+  if (ids.some(id => reviewing.has(id))) {
+    return
+  }
+  ids.forEach(id => reviewing.add(id))
 
   // 失败时拦截器已经弹过提示, 这里只要别让成功提示和列表刷新误报
   try {
@@ -177,6 +188,9 @@ async function handleUpdateReview(ids, is_review) {
   catch (err) {
     console.error(err)
     return
+  }
+  finally {
+    ids.forEach(id => reviewing.delete(id))
   }
   $message?.success(is_review ? '审核成功' : '撤下成功')
   $table.value?.handleSearch()
@@ -214,7 +228,8 @@ function handleChangeTab(value) {
       </NButton>
       <NButton
         type="success"
-        :disabled="!$table?.selections.length"
+        :loading="reviewing.size > 0"
+        :disabled="!$table?.selections.length || reviewing.size > 0"
         @click="handleUpdateReview($table.selections, true)"
       >
         <template #icon>
