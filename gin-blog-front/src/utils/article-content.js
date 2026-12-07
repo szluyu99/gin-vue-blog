@@ -26,3 +26,23 @@ export function lazyLoadImages(root) {
   })
   return count
 }
+
+/**
+ * 在 HTML 字符串里给图片补上 loading="lazy", 必须在交给 v-html 之前做。
+ *
+ * 以前是 v-html 渲染完、nextTick 之后再对 DOM 调 lazyLoadImages:
+ * 元素一插进文档浏览器就开始下载, 这时再补 loading 已经晚了, 长文的图照样一次全下完。
+ * <template> 里的内容是惰性的, 解析时不会发起任何请求。
+ *
+ * @param {string} html 已消毒的正文 HTML
+ * @returns {string} 补好属性的 HTML
+ */
+export function lazyLoadImagesInHtml(html) {
+  if (!html || !html.includes('<img')) {
+    return html ?? ''
+  }
+  const tpl = document.createElement('template')
+  tpl.innerHTML = html
+  lazyLoadImages(tpl.content)
+  return tpl.innerHTML
+}

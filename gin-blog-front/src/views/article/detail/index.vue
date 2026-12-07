@@ -15,7 +15,7 @@ import AppFooter from '@/components/layout/AppFooter.vue'
 import UDrawer from '@/components/ui/UDrawer.vue'
 import { useAppStore } from '@/store'
 import { convertImgUrl, coverUrl } from '@/utils'
-import { lazyLoadImages } from '@/utils/article-content'
+import { lazyLoadImagesInHtml } from '@/utils/article-content'
 import { addCopyButtons } from '@/utils/code-block'
 import { typesetMath } from '@/utils/mathjax'
 import { absoluteUrl, setPageMeta } from '@/utils/meta'
@@ -164,7 +164,8 @@ onMounted(async () => {
       next_article: resp.data.next_article ?? {},
       // marked 解析 markdown 文本, 正文为空时不能直接丢给 marked
       // 解析结果必须消毒: markdown 里可以直接写 HTML, marked 不做任何过滤
-      content: sanitizeHtml(await marked.parse(resp.data.content ?? '', { async: true })),
+      // 图片懒加载要在交给 v-html 之前补上, 插进文档后再补就晚了
+      content: lazyLoadImagesInHtml(sanitizeHtml(await marked.parse(resp.data.content ?? '', { async: true }))),
     }
     // 分享到微信/Twitter 和搜索引擎的结果: 纯前端只能运行时写 meta
     applyArticleMeta()
@@ -173,8 +174,6 @@ onMounted(async () => {
     document.querySelectorAll('pre code').forEach(el => hljs.highlightElement(el))
     // 代码块加「复制」按钮
     addCopyButtons(previewRef.value)
-    // 长文里的图片延迟加载, 别让首屏为看不见的图等带宽
-    lazyLoadImages(previewRef.value)
     // 正文里有公式才加载 MathJax
     await typesetMath(data.value.content)
   }
