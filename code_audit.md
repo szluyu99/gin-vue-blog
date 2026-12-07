@@ -7,7 +7,7 @@
 状态说明：`待处理` / `已修复` / `暂缓`（明确决定先不做）/ `潜在`（当前代码路径打不到）。
 
 当前进度：server 功能 BUG F1–F13 全部已修复；server 安全 S1、S2、S3、S4、S5、S8 已修复，
-S6、S7 暂缓（都只在启用邮件注册时才成立，当前 `Captcha.SendEmail: false`）；潜在问题 P1 已修复。
+S6、S7 后续也已修复（v1.0.58 / v1.0.60，见下文）；潜在问题 P1 已修复。
 admin 的 A1–A21 已全部修复。
 front 的 FE1–FE7 已修复。2026-12-06 的增量修复记在文末「第三轮增量」，不重复前两轮。
 
@@ -139,7 +139,7 @@ debug 下示例值/空值被替换成随机值、真实密钥保持不动）。�
 `request_param` 是 `{"new_password":"******","old_password":"******"}`，
 同期的 `/api/talk`、`/api/setting/about` 两条记录内容完整未受影响。
 
-### S6 注册链接携带明文密码，且该串直接作为 Redis key — 暂缓
+### S6 注册链接携带明文密码，且该串直接作为 Redis key — 已修复
 
 `internal/utils/email.go:56` `Encode(email + "|" + password + "|" + code)` 仅 base64（可逆），
 `:86` 拼进验证 URL 发邮件，`internal/handle/cache.go:130` 又把这个 blob 当 Redis 键名。
@@ -148,10 +148,22 @@ debug 下示例值/空值被替换成随机值、真实密钥保持不动）。�
 另外 `ParseEmailVerificationInfo`（`email.go:74`）只取 `str[0]`、`str[1]`，
 拼进去的随机 `code` 取出来没被使用，只起了让 blob 唯一的作用。
 
-### S7 邮件模块两处 — 暂缓（邮件功能当前不启用）
+已改为（v1.0.60，PR #194）：
 
-- `internal/utils/email.go:129` `slog.Info("User:" + User + "  Pass:" + Pass + ...)` 把 SMTP 密码打进日志
-- `internal/utils/email.go:160` `d.TLSConfig = &tls.Config{InsecureSkipVerify: true}`，SMTP 凭证可被中间人截获
+- 链接只带 `utils.GetCode()` 的随机 token，Redis `register_verify:<token>` 存
+  `{邮箱, bcrypt 哈希}`，15 分钟 TTL；`CreateNewUserWithHash` 直接用哈希建用户
+- 删掉 `Encode` / `Decode` / `GenEmailVerificationInfo` / `ParseEmailVerificationInfo` / `*MailInfo`
+- 顺带修好密码里带 `|` 永远注册不上的问题
+- 测试 `TestAuthRegisterLinkHasNoPassword`：链接、链接参数、Redis 所有 key / value
+  （原文、URL 解码、四种 base64 解码）都不含密码；旧代码上 Redis key 解码为
+  `new@qq.com|s3cret|pass|...`
+
+### S7 邮件模块两处 — 已修复
+
+- `internal/utils/email.go` 的发送日志不再打 SMTP 账号密码，只记 host / port（debug 级别）
+- `d.TLSConfig` 默认校验服务器证书（v1.0.58，PR #188）；自签证书的自建服务器可设
+  `EMAIL_INSECURE_SKIP_VERIFY=true` 显式跳过。测试 `TestSMTPDialerVerifiesCertByDefault`
+  起一个自签证书的假 SMTPS 服务器，默认连接失败；旧行为（始终跳过）下该测试失败
 
 ### S8 登录查用户用 `LIKE` 而非 `=` — 已修复
 
