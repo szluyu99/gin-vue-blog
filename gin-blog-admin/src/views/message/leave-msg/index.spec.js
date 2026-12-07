@@ -56,6 +56,23 @@ describe('留言管理', () => {
     await vi.waitFor(() => expect(api.getMessages).toHaveBeenCalled())
   })
 
+  // 连点「通过」不能发两次请求
+  it('审核请求在途时重复点击只发一次', async () => {
+    let resolveReview
+    api.updateMessageReview.mockReturnValue(new Promise((resolve) => { resolveReview = resolve }))
+    const wrapper = mountPage()
+
+    const first = wrapper.vm.handleUpdateReview([5], true)
+    const second = wrapper.vm.handleUpdateReview([5], true)
+    expect(api.updateMessageReview).toHaveBeenCalledTimes(1)
+    expect(wrapper.vm.reviewing.has(5)).toBe(true)
+
+    resolveReview({ code: 0 })
+    await first
+    await second
+    expect(wrapper.vm.reviewing.has(5)).toBe(false)
+  })
+
   // 与评论页 A16 同类: 失败不能提示成功, 也不该刷新列表
   it('审核失败不提示成功也不刷新列表', async () => {
     api.updateMessageReview.mockRejectedValue(new Error('boom'))
