@@ -52,6 +52,8 @@ export default defineConfig({
       'accent': 'rgb(var(--c-accent) / <alpha-value>)',
       // 主色底上的文字色: 大多数风格是白, 纸墨风格主色是近黑/近白, 文字要反过来
       'on-primary': 'var(--c-on-primary)',
+      // 强调色底上的文字色: 浅色橙 / 粉底用近黑, 纸墨 / 印刷的深红底用白
+      'on-accent': 'var(--c-on-accent)',
       'surface': 'var(--c-surface)',
       'surface-soft': 'var(--c-surface-soft)',
       'main': 'var(--c-text)',

@@ -87,6 +87,10 @@ watch(() => route.query.keyword, (value) => {
 
 <template>
   <div class="mx-auto max-w-4xl px-4 py-8">
+    <!-- 搜索页只有输入框, 没有标题; 读屏的标题大纲从前面的 h2 开始 -->
+    <h1 class="sr-only">
+      搜索文章
+    </h1>
     <form class="mb-6 flex gap-2" role="search" @submit.prevent="handleSubmit">
       <input
         v-model="input"

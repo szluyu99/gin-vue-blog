@@ -211,7 +211,7 @@ async function logout() {
                 <!-- 未读红点: 数字超过 99 就显示 99+, 否则会把导航栏撑开 -->
                 <span
                   v-if="notificationStore.unreadCount"
-                  class="absolute h-4 min-w-4 flex items-center justify-center rounded-full bg-accent px-1 text-[10px] text-on-primary -right-2 -top-1"
+                  class="absolute h-4 min-w-4 flex items-center justify-center rounded-full bg-accent px-1 text-[10px] text-on-accent -right-2 -top-1"
                 >
                   {{ notificationStore.unreadCount > 99 ? '99+' : notificationStore.unreadCount }}
                 </span>

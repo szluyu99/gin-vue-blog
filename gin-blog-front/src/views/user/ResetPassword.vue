@@ -49,9 +49,9 @@ async function submit() {
 <template>
   <div class="mx-auto mt-20 max-w-[480px] px-4">
     <div class="theme-card p-6">
-      <div class="mb-2 text-xl font-bold">
+      <h1 class="mb-2 text-xl font-bold">
         重置密码
-      </div>
+      </h1>
 
       <template v-if="!code">
         <p class="my-6 text-muted">

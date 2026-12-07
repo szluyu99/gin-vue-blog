@@ -116,6 +116,12 @@ describe.each(combos)('主题 %s (深色: %s)', (style, dark) => {
     expect(contrast(onPrimary, color('--c-accent'))).toBeGreaterThanOrEqual(3)
   })
 
+  // 强调色底上都是 10~12px 的小字 (置顶 / 博主 / 未读数), 白字在浅色橙 / 粉底上只有 3~3.2:1;
+  // 各风格的 on-accent 是近黑或白, 都要过小字线
+  it('强调色底上的小字 >= 4.5:1', () => {
+    expect(contrast(color('--c-on-accent'), color('--c-accent'))).toBeGreaterThanOrEqual(4.5)
+  })
+
   // 标签云最小字号 15px, 按正文小字算; 原来几套随机浅色在白底上只有 3~4.2:1
   it('标签云八色在卡片上 >= 4.5:1', () => {
     for (let i = 1; i <= 8; i++) {
