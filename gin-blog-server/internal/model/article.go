@@ -349,6 +349,11 @@ func DeleteArticle(db *gorm.DB, ids []int) (rows int64, commentIds []int, err er
 			return err
 		}
 
+		// 修订历史也一起删, 否则正文快照永远留在库里
+		if err := tx.Where("article_id IN ?", ids).Delete(&ArticleRevision{}).Error; err != nil {
+			return err
+		}
+
 		// 删除 [文章]
 		result := tx.Where("id IN ?", ids).Delete(&Article{})
 		if result.Error != nil {

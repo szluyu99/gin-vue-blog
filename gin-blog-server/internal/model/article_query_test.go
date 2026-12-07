@@ -335,6 +335,12 @@ func TestDeleteArticleRemovesComments(t *testing.T) {
 		UserId: 1, Type: NOTIFY_TALK_COMMENT, ArticleId: gone.ID, CommentId: 0, Content: "同 id 的说说通知",
 	}))
 
+	// 修订历史也要跟着删, 否则正文快照永远留在库里
+	assert.Nil(t, AddArticleRevision(db, gone, 1))
+	var revCount int64
+	assert.Nil(t, db.Model(&ArticleRevision{}).Where("article_id = ?", gone.ID).Count(&revCount).Error)
+	assert.Equal(t, int64(1), revCount)
+
 	rows, commentIds, err := DeleteArticle(db, []int{gone.ID})
 	assert.Nil(t, err)
 	assert.Equal(t, int64(1), rows)
@@ -350,6 +356,9 @@ func TestDeleteArticleRemovesComments(t *testing.T) {
 	assert.Len(t, left, 2, "只留下别的文章的通知和同 id 的说说通知")
 	assert.Equal(t, NOTIFY_COMMENT_REPLY, left[0].Type)
 	assert.Equal(t, NOTIFY_TALK_COMMENT, left[1].Type)
+
+	assert.Nil(t, db.Model(&ArticleRevision{}).Where("article_id = ?", gone.ID).Count(&revCount).Error)
+	assert.Zero(t, revCount, "修订历史要一起删掉")
 }
 
 // 迁移要真的把热点查询的索引建出来, 漏掉就是全表扫描
