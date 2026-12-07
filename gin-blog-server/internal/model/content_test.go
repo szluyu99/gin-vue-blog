@@ -244,7 +244,7 @@ func TestGetOperationLogList(t *testing.T) {
 	assert.Equal(t, int64(1), total)
 }
 
-// 前台首页统计: 只算已发布未删除的文章
+// 前台首页统计: 只算已发布未删除的文章、审核通过的留言
 func TestGetFrontStatistics(t *testing.T) {
 	db := newModelDB(t)
 	assert.Nil(t, db.Create(&Article{Title: "已发布", Status: 1}).Error)
@@ -252,6 +252,7 @@ func TestGetFrontStatistics(t *testing.T) {
 	_, _ = SaveOrUpdateCategory(db, 0, "后端")
 	_, _ = SaveOrUpdateTag(db, 0, "Go")
 	_, _ = SaveMessage(db, "张三", "", "留言", "", "", 10, true)
+	_, _ = SaveMessage(db, "李四", "", "待审核的留言", "", "", 10, false)
 	assert.Nil(t, db.Create(&UserAuth{Username: "test", Password: "x"}).Error)
 
 	data, err := GetFrontStatistics(db)
