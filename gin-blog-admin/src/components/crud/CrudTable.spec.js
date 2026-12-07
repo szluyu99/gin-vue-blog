@@ -92,4 +92,32 @@ describe('crudTable', () => {
     expect(wrapper.vm.pagination.itemCount).toBe(1)
     expect(wrapper.vm.loading).toBe(false)
   })
+
+  // 删掉当前页最后一条后不再停在空页: 自动退一页
+  it('当前页为空但总数不为 0 时退回上一页', async () => {
+    const getData = vi.fn()
+      .mockResolvedValueOnce({ code: 0, data: { page_data: [], total: 11 } })
+      .mockResolvedValueOnce({ code: 0, data: { page_data: [{ id: 1, title: 'a' }], total: 11 } })
+    const wrapper = mountTable(getData)
+
+    wrapper.vm.pagination.page = 2
+    await wrapper.vm.handleQuery()
+
+    expect(getData).toHaveBeenCalledTimes(2)
+    expect(getData.mock.calls[1][0]).toMatchObject({ page_num: 1 })
+    expect(wrapper.vm.pagination.page).toBe(1)
+    expect(wrapper.vm.tableData).toHaveLength(1)
+  })
+
+  // 筛选后确实没有数据时不能乱翻页
+  it('总数也是 0 时停在当前页', async () => {
+    const getData = vi.fn().mockResolvedValue({ code: 0, data: { page_data: [], total: 0 } })
+    const wrapper = mountTable(getData)
+
+    wrapper.vm.pagination.page = 3
+    await wrapper.vm.handleQuery()
+
+    expect(getData).toHaveBeenCalledTimes(1)
+    expect(wrapper.vm.pagination.page).toBe(3)
+  })
 })

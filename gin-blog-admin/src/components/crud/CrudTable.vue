@@ -91,6 +91,14 @@ async function handleQuery() {
     const list = data?.page_data ?? data ?? []
     tableData.value = Array.isArray(list) ? list : []
     pagination.itemCount = data?.total ?? tableData.value.length
+
+    // 删掉当前页最后一条后停在空页: 退一页重新查。
+    // 有数据说明是页码超出 (不是筛选后确实为空), 退到第一页还空就停, 不会死循环
+    if (props.isPagination && props.remote && !tableData.value.length
+      && pagination.page > 1 && pagination.itemCount > 0) {
+      pagination.page -= 1
+      handleQuery()
+    }
   }
   catch (err) {
     if (!isLatest()) {
