@@ -31,37 +31,34 @@ async function copyLink() {
 </script>
 
 <template>
-  <!-- 框底是主色淡底, 次要灰字压上去只有 4.2~4.4:1, 链接改用正文色 -->
-  <div class="relative overflow-hidden border-l-4 border-primary rounded-r-xl bg-primary/4 px-4 py-3 leading-7">
-    <div class="relative">
-      <span class="i-mdi:copyright absolute right-0 top-0 text-2xl text-primary/30" aria-hidden="true" />
-      <span class="text-primary font-bold"> 文章作者： </span>
-      <RouterLink to="/" class="text-main !underline">
+  <!-- 脚注样式: 一条细线 + 小字, 不再用一个带主色边的色块把正文切断 -->
+  <div class="copyright-note mt-10 border-t border-line pt-4 text-sm color-muted leading-7">
+    <div>
+      <span class="font-medium text-main">作者</span>
+      <RouterLink to="/" class="mx-1 text-main underline decoration-line underline-offset-4 hover:text-primary">
         {{ blogConfig.website_author }}
       </RouterLink>
     </div>
-    <div>
-      <span class="text-primary font-bold"> 文章链接： </span>
-      <a :href="articleHref" class="break-all text-main !underline">
+    <div class="break-all">
+      <span class="font-medium text-main">链接</span>
+      <a :href="articleHref" class="mx-1 text-main underline decoration-line underline-offset-4 hover:text-primary">
         {{ articleHref }}
       </a>
-      <button class="ml-2 inline-flex items-center color-muted hover:text-primary" aria-label="复制文章链接" @click="copyLink">
+      <button class="inline-flex items-center align-middle hover:text-primary" aria-label="复制文章链接" title="复制文章链接" @click="copyLink">
         <span class="i-mdi:content-copy" aria-hidden="true" />
       </button>
     </div>
     <div>
-      <span class="text-primary font-bold"> 版权声明： </span>
-      <span>
-        本博客所有文章除特别声明外，均采用
-        <a
-          href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank"
-          rel="noopener noreferrer"
-          class="text-main !underline"
-        >
-          CC BY-NC-SA 4.0
-        </a>
-        许可协议。转载请注明文章出处。
-      </span>
+      <span class="font-medium text-main">版权</span>
+      本文除特别声明外采用
+      <a
+        href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank"
+        rel="noopener noreferrer"
+        class="mx-1 text-main underline decoration-line underline-offset-4 hover:text-primary"
+      >
+        CC BY-NC-SA 4.0
+      </a>
+      许可协议，转载请注明出处。
     </div>
   </div>
 </template>
