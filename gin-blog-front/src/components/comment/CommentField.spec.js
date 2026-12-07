@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -74,6 +76,21 @@ describe('评论表情框', () => {
     await textarea.trigger('keydown', { key: 'Enter', ctrlKey: true })
     await vi.waitFor(() => expect(wrapper.emitted('afterSubmit')).toBeTruthy())
     expect(textarea.element.value).toBe('')
+    wrapper.unmount()
+  })
+
+  // 回归: 输入框原来写死 ghostwhite 底色, 深色模式下浅色文字压上去几乎看不见
+  it('输入框底色和文字色跟主题变量走', () => {
+    const wrapper = mountField()
+    const textarea = wrapper.find('textarea')
+    const classes = textarea.classes()
+
+    expect(classes).toContain('bg-surface-soft')
+    expect(classes).toContain('text-main')
+    expect(classes).not.toContain('bg-light-400')
+    // scoped 样式里也不能再写死浅色底
+    const source = readFileSync(resolve(__dirname, 'CommentField.vue'), 'utf-8')
+    expect(source).not.toContain('ghostwhite')
     wrapper.unmount()
   })
 })
