@@ -113,9 +113,13 @@ const coverStyle = computed(() => {
         </button>
       </div>
       <ul class="ml-5 text-left text-white space-y-3">
-        <li class="mt-6 flex items-center">
-          循环播放：
-          <input v-model="isLoop" type="checkbox">
+        <!-- 用 <label> 包住文字和勾选框: 原来只有一行裸文字, 读屏不知道勾选框是干什么的,
+             点文字也勾不上 -->
+        <li class="mt-6">
+          <label class="flex cursor-pointer items-center">
+            循环播放：
+            <input v-model="isLoop" type="checkbox">
+          </label>
         </li>
         <li class="space-x-3">
           操作弹幕：
@@ -129,9 +133,11 @@ const coverStyle = computed(() => {
             停止
           </button>
         </li>
-        <li class="flex items-center">
-          隐藏弹幕：
-          <input v-model="isHide" type="checkbox">
+        <li>
+          <label class="flex cursor-pointer items-center">
+            隐藏弹幕：
+            <input v-model="isHide" type="checkbox">
+          </label>
         </li>
       </ul>
     </div>

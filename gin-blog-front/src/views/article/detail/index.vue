@@ -264,8 +264,8 @@ const styleVal = computed(() =>
   <div :style="styleVal" class="banner-overlay banner-fade-down absolute inset-x-0 top-0 h-[360px] f-c-c lg:h-[400px]">
     <BannerInfo v-if="!loading" :article="data" />
   </div>
-  <!-- 主体内容 -->
-  <main class="flex-1">
+  <!-- 主体内容: 地标 role 由 App.vue 外层统一提供, 这里不能再套 <main> -->
+  <div class="flex-1">
     <div class="card-fade-up grid grid-cols-12 mx-auto mb-3 mt-[380px] gap-4 px-1 lg:mt-[440px] lg:max-w-[1200px]">
       <!-- 文章主体 -->
       <div class="card-view col-span-12 mx-2 pt-7 lg:col-span-9 lg:mx-0">
@@ -336,7 +336,7 @@ const styleVal = computed(() =>
         </div>
       </div>
     </div>
-  </main>
+  </div>
   <!-- 底部 -->
   <footer>
     <AppFooter />

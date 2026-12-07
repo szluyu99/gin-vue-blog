@@ -123,15 +123,15 @@ function addToFavorites() {
     <div class="hidden items-center justify-center gap-4 text-xl lg:flex">
       <a
         :href="`http://wpa.qq.com/msgrd?v=3&uin=${blogConfig.qq}&site=qq&menu=yes`"
-        target="_blank" rel="noopener noreferrer" title="QQ"
+        target="_blank" rel="noopener noreferrer" aria-label="通过 QQ 联系" title="QQ"
       >
-        <span class="i-ant-design:qq-circle-filled inline-block transition-300 hover:text-primary" />
+        <span class="i-ant-design:qq-circle-filled inline-block transition-300 hover:text-primary" aria-hidden="true" />
       </a>
-      <a :href="blogConfig.github" target="_blank" rel="noopener noreferrer" title="GitHub">
-        <span class="i-mdi:github inline-block transition-300 hover:text-primary" />
+      <a :href="blogConfig.github" target="_blank" rel="noopener noreferrer" aria-label="GitHub 主页" title="GitHub">
+        <span class="i-mdi:github inline-block transition-300 hover:text-primary" aria-hidden="true" />
       </a>
-      <a :href="blogConfig.gitee" target="_blank" rel="noopener noreferrer" title="Gitee">
-        <span class="i-simple-icons:gitee inline-block transition-300 hover:text-primary" />
+      <a :href="blogConfig.gitee" target="_blank" rel="noopener noreferrer" aria-label="Gitee 主页" title="Gitee">
+        <span class="i-simple-icons:gitee inline-block transition-300 hover:text-primary" aria-hidden="true" />
       </a>
     </div>
 

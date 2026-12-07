@@ -115,6 +115,15 @@ describe.each(combos)('主题 %s (深色: %s)', (style, dark) => {
     expect(contrast(onPrimary, color('--c-primary'))).toBeGreaterThanOrEqual(3)
     expect(contrast(onPrimary, color('--c-accent'))).toBeGreaterThanOrEqual(3)
   })
+
+  // 标签云最小字号 15px, 按正文小字算; 原来几套随机浅色在白底上只有 3~4.2:1
+  it('标签云八色在卡片上 >= 4.5:1', () => {
+    for (let i = 1; i <= 8; i++) {
+      const value = v[`--tag-${i}`]
+      expect(value, `--tag-${i} 未定义`).toBeTruthy()
+      expect(contrast(parseColor(value, surface), surface), `--tag-${i} = ${value}`).toBeGreaterThanOrEqual(4.5)
+    }
+  })
 })
 
 // 主题面板里的色块是 utils/theme.js 手写的, 改了 themes.css 容易忘了同步

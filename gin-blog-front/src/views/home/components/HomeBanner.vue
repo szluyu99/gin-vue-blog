@@ -70,16 +70,17 @@ const coverStyle = computed(() => {
           <span class="animate-pulse"> | </span>
         </p>
       </div>
-      <!-- 社交信息（移动端专用） -->
+      <!-- 社交信息（移动端专用）: 图标本身没有文字, 必须给链接起名字,
+           否则读屏只会念「链接」 -->
       <div class="text-2xl lg:hidden space-x-5">
-        <a :href="`http://wpa.qq.com/msgrd?v=3&uin=${blogConfig.qq}&site=qq&menu=yes`" target="_blank">
-          <span class="i-ant-design:qq-circle-filled inline-block" />
+        <a :href="`http://wpa.qq.com/msgrd?v=3&uin=${blogConfig.qq}&site=qq&menu=yes`" target="_blank" rel="noopener noreferrer" aria-label="通过 QQ 联系" title="QQ">
+          <span class="i-ant-design:qq-circle-filled inline-block" aria-hidden="true" />
         </a>
-        <a :href="blogConfig.github" target="_blank">
-          <span class="i-mdi:github inline-block" />
+        <a :href="blogConfig.github" target="_blank" rel="noopener noreferrer" aria-label="GitHub 主页" title="GitHub">
+          <span class="i-mdi:github inline-block" aria-hidden="true" />
         </a>
-        <a :href="blogConfig.gitee" target="_blank">
-          <span class="i-simple-icons:gitee inline-block" />
+        <a :href="blogConfig.gitee" target="_blank" rel="noopener noreferrer" aria-label="Gitee 主页" title="Gitee">
+          <span class="i-simple-icons:gitee inline-block" aria-hidden="true" />
         </a>
       </div>
     </div>

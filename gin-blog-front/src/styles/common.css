@@ -1,3 +1,25 @@
+/* 跳转链接: 平时移出视口, 键盘第一次 Tab 时滑进来。
+   z-index 要高过顶栏和桌宠, 焦点落到 #main-content 后浏览器会直接滚到正文 */
+.skip-link {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 9999;
+  padding: 8px 14px;
+  border: 1px solid var(--c-border);
+  border-radius: 9999px;
+  background: var(--c-surface);
+  color: var(--c-text);
+  font-size: 0.875rem;
+  box-shadow: 0 8px 24px -12px rgb(0 0 0 / 0.35);
+  transform: translateY(-200%);
+  transition: transform 0.15s ease;
+}
+
+.skip-link:focus-visible {
+  transform: none;
+}
+
 /* 通用按钮: 颜色跟主题走, 悬停换强调色 */
 .the-button {
   @apply px-4 py-1.5 rounded-full inline-block bg-primary text-on-primary cursor-pointer duration-200 shadow-sm;

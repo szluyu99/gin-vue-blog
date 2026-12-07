@@ -82,9 +82,11 @@ const DRESS_D = '#6bbca7'
       <path d="M128 52 c-3-5 -10-2 -6 3 l6 6 6-6 c4-5 -3-8 -6-3z" />
       <path d="M30 60 c-2-3.5 -7-1.5 -4.2 2 l4.2 4.2 4.2-4.2 c2.8-3.5 -2.2-5.5 -4.2-2z" opacity=".8" />
     </g>
-    <g v-else-if="mood === 'sleepy'" class="pet-float" fill="#8a7cc0" font-family="Arial, sans-serif" font-weight="bold">
-      <text x="118" y="50" font-size="16">Z</text>
-      <text x="132" y="36" font-size="11">z</text>
+    <!-- 睡眠的 Z 画成实心路径而不是 <text>: 屏幕阅读器会把 SVG 里的文字
+         算成按钮的可见文本, 和 aria-label 对不上 (axe 的 label-content-name-mismatch) -->
+    <g v-else-if="mood === 'sleepy'" class="pet-float" fill="#8a7cc0">
+      <path d="M118 39h10v2h-6.8l6.8 7v2h-10v-2h6.8l-6.8-7z" />
+      <path d="M132.5 27h6v1.6h-4l4 4.4v1.6h-6v-1.6h4l-4-4.4z" />
     </g>
   </svg>
 </template>

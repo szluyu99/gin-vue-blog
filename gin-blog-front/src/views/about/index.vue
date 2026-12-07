@@ -74,15 +74,15 @@ onMounted(async () => {
       <div class="mt-4 flex items-center gap-5 text-2xl">
         <a
           :href="`http://wpa.qq.com/msgrd?v=3&uin=${appStore.blogConfig.qq}&site=qq&menu=yes`"
-          target="_blank" rel="noopener noreferrer" title="QQ"
+          target="_blank" rel="noopener noreferrer" aria-label="通过 QQ 联系" title="QQ"
         >
-          <span class="i-ant-design:qq-circle-filled block transition-300 hover:text-accent" />
+          <span class="i-ant-design:qq-circle-filled block transition-300 hover:text-accent" aria-hidden="true" />
         </a>
-        <a :href="appStore.blogConfig.github" target="_blank" rel="noopener noreferrer" title="GitHub">
-          <span class="i-mdi:github block transition-300 hover:text-accent" />
+        <a :href="appStore.blogConfig.github" target="_blank" rel="noopener noreferrer" aria-label="GitHub 主页" title="GitHub">
+          <span class="i-mdi:github block transition-300 hover:text-accent" aria-hidden="true" />
         </a>
-        <a :href="appStore.blogConfig.gitee" target="_blank" rel="noopener noreferrer" title="Gitee">
-          <span class="i-simple-icons:gitee block transition-300 hover:text-accent" />
+        <a :href="appStore.blogConfig.gitee" target="_blank" rel="noopener noreferrer" aria-label="Gitee 主页" title="Gitee">
+          <span class="i-simple-icons:gitee block transition-300 hover:text-accent" aria-hidden="true" />
         </a>
       </div>
 

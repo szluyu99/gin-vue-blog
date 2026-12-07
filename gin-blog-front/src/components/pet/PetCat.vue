@@ -86,9 +86,11 @@ const INNER = '#f7c9d0'
       <path d="M30 52 c-3-5 -10-2 -6 3 l6 6 6-6 c4-5 -3-8 -6-3z" />
       <path d="M126 46 c-2-3.5 -7-1.5 -4.2 2 l4.2 4.2 4.2-4.2 c2.8-3.5 -2.2-5.5 -4.2-2z" opacity=".8" />
     </g>
-    <g v-else-if="mood === 'sleepy'" class="pet-float" fill="#c08a52" font-family="Arial, sans-serif" font-weight="bold">
-      <text x="116" y="48" font-size="16">Z</text>
-      <text x="130" y="34" font-size="11">z</text>
+    <!-- 睡眠的 Z 画成实心路径而不是 <text>: 屏幕阅读器会把 SVG 里的文字
+         算成按钮的可见文本, 和 aria-label 对不上 (axe 的 label-content-name-mismatch) -->
+    <g v-else-if="mood === 'sleepy'" class="pet-float" fill="#c08a52">
+      <path d="M116 37h10v2h-6.8l6.8 7v2h-10v-2h6.8l-6.8-7z" />
+      <path d="M130.5 25h6v1.6h-4l4 4.4v1.6h-6v-1.6h4l-4-4.4z" />
     </g>
   </svg>
 </template>
