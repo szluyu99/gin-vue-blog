@@ -407,7 +407,7 @@ func replaceRoleRelations(tx *gorm.DB, roleId int, resourceIds, menuIds []int) e
 	return nil
 }
 
-// 删除角色: 事务删除 role, role_resource, role_menu
+// 删除角色: 事务删除 role, role_resource, role_menu, user_auth_role
 func DeleteRoles(db *gorm.DB, ids []int) error {
 	return db.Transaction(func(tx *gorm.DB) error {
 
@@ -422,6 +422,13 @@ func DeleteRoles(db *gorm.DB, ids []int) error {
 		}
 
 		result = tx.Delete(&RoleMenu{}, "role_id in ?", ids)
+		if result.Error != nil {
+			return result.Error
+		}
+
+		// 用户-角色关联也要清: 留着孤儿行, 以后 id 被复用 (SQLite 会) 时
+		// 新角色会凭空挂到老用户身上
+		result = tx.Delete(&UserAuthRole{}, "role_id in ?", ids)
 		if result.Error != nil {
 			return result.Error
 		}

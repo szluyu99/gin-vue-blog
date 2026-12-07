@@ -187,12 +187,20 @@ func TestUpdateRoleWithResourceAndMenu(t *testing.T) {
 	assert.Nil(t, err)
 	assert.Equal(t, []int{menu.ID}, menuIds)
 
+	// 角色已经分配给用户, 删除后用户-角色关联不能留孤儿行
+	user := UserAuth{Username: "role-user", Password: "x", UserInfo: &UserInfo{Nickname: "角色用户"}}
+	assert.Nil(t, db.Create(&user).Error)
+	assert.Nil(t, db.Create(&UserAuthRole{UserAuthId: user.ID, RoleId: role.ID}).Error)
+
 	// 删除角色会一并清掉关联
 	assert.Nil(t, DeleteRoles(db, []int{role.ID}))
 	resourceIds, _ = GetResourceIdsByRoleId(db, role.ID)
 	assert.Empty(t, resourceIds)
 	menuIds, _ = GetMenuIdsByRoleId(db, role.ID)
 	assert.Empty(t, menuIds)
+	var linkCount int64
+	assert.Nil(t, db.Model(&UserAuthRole{}).Where("role_id = ?", role.ID).Count(&linkCount).Error)
+	assert.Zero(t, linkCount, "用户-角色关联要一起删掉")
 }
 
 func TestCreateNewUser(t *testing.T) {
