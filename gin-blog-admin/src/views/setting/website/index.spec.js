@@ -117,3 +117,40 @@ describe('网站管理', () => {
     expect(window.$message.success).not.toHaveBeenCalled()
   })
 })
+
+describe('桌宠配置项', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    api.getConfig.mockReset().mockResolvedValue({ code: 0, data: { ...remoteConfig } })
+    api.updateConfig.mockReset().mockResolvedValue({ code: 0 })
+    window.$message = { success: vi.fn(), error: vi.fn(), info: vi.fn() }
+    window.$loadingBar = { start: vi.fn(), finish: vi.fn(), error: vi.fn() }
+  })
+
+  it('填外链会被 CSP 拦: Live2D 模型只收站内路径', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.form.website_name).toBe('线上的站名'))
+
+    expect(wrapper.vm.live2dInvalid).toBe(false) // 默认留空不算错
+    wrapper.vm.form.live2d_model = '/live2d/a/a.model3.json'
+    expect(wrapper.vm.live2dInvalid).toBe(false)
+
+    wrapper.vm.form.live2d_model = 'https://cdn.example.com/a.model3.json'
+    expect(wrapper.vm.live2dInvalid).toBe(true)
+    expect(wrapper.vm.live2dFeedback).toContain('站内路径')
+
+    wrapper.vm.form.live2d_model = '  '
+    expect(wrapper.vm.live2dInvalid).toBe(false)
+  })
+
+  it('自定义台词按非空行计数, 和前台口径一致', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.form.website_name).toBe('线上的站名'))
+
+    expect(wrapper.vm.lineCount).toBe(0)
+    wrapper.vm.form.desk_pet_lines = '第一句\n\n  第二句  \r\n第三句'
+    expect(wrapper.vm.lineCount).toBe(3)
+    wrapper.vm.form.desk_pet_lines = '   \n\n'
+    expect(wrapper.vm.lineCount).toBe(0)
+  })
+})
