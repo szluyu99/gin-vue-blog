@@ -121,6 +121,54 @@ describe('站内通知页', () => {
     expect(wrapper.vm.list.every(e => e.is_read)).toBe(true)
   })
 
+  // 标记接口失败时不要把条目说成已读; 跳转不受影响
+  it('标记已读失败时保持未读并照常跳转', async () => {
+    login()
+    api.readNotifications.mockRejectedValue(new Error('boom'))
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(2))
+
+    await wrapper.vm.open(wrapper.vm.list[0])
+
+    expect(wrapper.vm.list[0].is_read).toBe(false)
+    expect(push).toHaveBeenCalledWith('/article/3')
+  })
+
+  it('全部已读失败时本页条目保持未读', async () => {
+    login()
+    api.readNotifications.mockRejectedValue(new Error('boom'))
+    const notificationStore = useNotificationStore()
+    notificationStore.unreadCount = 1
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(2))
+
+    await wrapper.vm.readAll()
+
+    expect(wrapper.vm.list.every(e => e.is_read)).toBe(false)
+  })
+
+  // 翻页失败时不能停在上一页, 也不能留着旧的「共 N 条」和分页
+  it('翻页失败时显示失败提示, 隐藏旧内容和计数', async () => {
+    login()
+    api.getNotifications.mockResolvedValue({
+      code: 0,
+      data: { page_data: items.map(e => ({ ...e })), total: 25 },
+    })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.pageCount).toBe(3))
+    expect(wrapper.text()).toContain('共 25 条通知')
+    expect(wrapper.find('nav[aria-label="分页"]').exists()).toBe(true)
+
+    api.getNotifications.mockRejectedValue(new Error('boom'))
+    wrapper.vm.current = 2
+    await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(true))
+
+    expect(wrapper.text()).toContain('加载失败')
+    expect(wrapper.text()).not.toContain('共 25 条通知')
+    expect(wrapper.text()).not.toContain('回复内容')
+    expect(wrapper.find('nav[aria-label="分页"]').exists()).toBe(false)
+  })
+
   it('翻页带上新页码重新请求', async () => {
     login()
     api.getNotifications.mockResolvedValue({
