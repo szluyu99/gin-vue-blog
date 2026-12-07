@@ -16,7 +16,7 @@ type Config struct {
 		DbType        string // mysql | sqlite
 		DbAutoMigrate bool   // 是否自动迁移数据库表结构
 		DbLogMode     string // silent | error | warn | info
-		// 操作日志、登录日志保留天数, 每天清理一次更早的记录; 0 或不填表示永久保留
+		// 操作日志、登录日志、前端错误日志保留天数, 每天清理一次更早的记录; 0 或不填表示永久保留
 		LogRetentionDays int
 		// 可信代理网段, 只有来自这些地址的请求才认 X-Forwarded-For / X-Real-IP。
 		// 留空时用内网网段兜底, 见 TrustedProxies()
