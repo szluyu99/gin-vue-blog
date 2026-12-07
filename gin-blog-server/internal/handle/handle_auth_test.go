@@ -55,7 +55,7 @@ func TestAuthLogin(t *testing.T) {
 	assert.Equal(t, []string{"3"}, vo.CommentLikeSet)
 
 	// token 可以被解析回用户 ID
-	claims, err := jwt.ParseToken("test-secret", vo.Token)
+	claims, err := jwt.ParseToken("test-secret", "test-issuer", vo.Token)
 	assert.Nil(t, err)
 	assert.Equal(t, user.ID, claims.UserId)
 

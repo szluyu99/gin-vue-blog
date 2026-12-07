@@ -40,11 +40,25 @@ func GenToken(secret, issuer string, expireHour, userId int, roleIds []int, toke
 	return token.SignedString([]byte(secret))
 }
 
-func ParseToken(secret, token string) (*MyClaims, error) {
+/*
+解析并校验 token。
+
+签发只用 HS256, 这里也只认 HS256 (以前 keyfunc 不看算法, 同一密钥签的 HS384/512 也收);
+必须带过期时间 (以前缺 exp 的 token 永不过期); issuer 非空时要和配置一致,
+多个站点误用同一个密钥时, 一个站点的 token 拿不到另一个站点用。
+*/
+func ParseToken(secret, issuer, token string) (*MyClaims, error) {
+	opts := []jwt.ParserOption{
+		jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}),
+		jwt.WithExpirationRequired(),
+	}
+	if issuer != "" {
+		opts = append(opts, jwt.WithIssuer(issuer))
+	}
 	jwtToken, err := jwt.ParseWithClaims(token, &MyClaims{},
 		func(token *jwt.Token) (interface{}, error) {
 			return []byte(secret), nil
-		})
+		}, opts...)
 
 	if err != nil {
 		switch {
