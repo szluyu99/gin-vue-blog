@@ -433,3 +433,89 @@ describe('桌宠细节打磨', () => {
     expect(wrapper.find('.pet-bubble').text()).toContain('留言')
   })
 })
+
+describe('键盘和无障碍', () => {
+  let wrapper
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    localStorage.clear()
+    window.innerWidth = 1280
+    window.innerHeight = 768
+    routeState.name = 'Home'
+    routeState.path = '/'
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(2026, 11, 7, 10, 0, 0))
+  })
+  afterEach(() => {
+    wrapper?.unmount()
+    vi.useRealTimers()
+  })
+
+  it('方向键挪动桌宠并记住位置, 不会让页面跟着滚', async () => {
+    wrapper = mountPet()
+    expect(wrapper.vm.pos).toEqual({ x: 16, y: 16 })
+    expect(wrapper.find('button[aria-label="回到原位"]').exists()).toBe(false)
+
+    const body = wrapper.find('.pet-body')
+    const press = async (key) => {
+      const ev = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
+      body.element.dispatchEvent(ev)
+      await nextTick()
+      return ev
+    }
+
+    const ev = await press('ArrowRight')
+    expect(ev.defaultPrevented).toBe(true)
+    expect(wrapper.vm.pos).toEqual({ x: 32, y: 16 })
+    await press('ArrowUp')
+    expect(wrapper.vm.pos).toEqual({ x: 32, y: 32 })
+    expect(JSON.parse(localStorage.getItem(PET_POS_KEY))).toEqual({ x: 32, y: 32 })
+
+    // 挪到边界不会跑出去
+    for (let i = 0; i < 10; i++)
+      await press('ArrowDown')
+    expect(wrapper.vm.pos.y).toBe(0)
+    expect(wrapper.find('button[aria-label="回到原位"]').exists()).toBe(true)
+
+    // 别的键不拦, 页面该怎么滚怎么滚
+    expect((await press('a')).defaultPrevented).toBe(false)
+  })
+
+  it('按 Home 键或点「回到原位」按钮都回到后台配的默认位置, 并清掉记住的位置', async () => {
+    wrapper = mountPet({ desk_pet_side: 'right' })
+    const home = { x: 1280 - 112 - 72, y: 16 }
+    expect(wrapper.vm.pos).toEqual(home)
+
+    const body = wrapper.find('.pet-body')
+    body.element.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }))
+    await nextTick()
+    expect(wrapper.vm.pos.x).toBe(home.x - 16)
+
+    body.element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true }))
+    await nextTick()
+    expect(wrapper.vm.pos).toEqual(home)
+    expect(localStorage.getItem(PET_POS_KEY)).toBeNull()
+    expect(wrapper.find('.pet-bubble').text()).toContain('老地方')
+    expect(wrapper.find('button[aria-label="回到原位"]').exists()).toBe(false)
+
+    // 按钮也能用: 拖走再点
+    const fire = async (type, clientX = 0, clientY = 0) => {
+      body.element.dispatchEvent(new MouseEvent(type, { clientX, clientY, button: 0, bubbles: true }))
+      await nextTick()
+    }
+    await fire('pointerdown', 100, 500)
+    await fire('pointermove', 60, 460)
+    await fire('pointerup')
+    expect(wrapper.vm.pos.x).toBe(home.x - 40)
+
+    await wrapper.find('button[aria-label="回到原位"]').trigger('click')
+    expect(wrapper.vm.pos).toEqual(home)
+    expect(localStorage.getItem(PET_POS_KEY)).toBeNull()
+  })
+
+  it('上次拖过的位置, 这次一进来就有「回到原位」', () => {
+    localStorage.setItem(PET_POS_KEY, JSON.stringify({ x: 300, y: 40 }))
+    wrapper = mountPet()
+    expect(wrapper.find('button[aria-label="回到原位"]').exists()).toBe(true)
+  })
+})

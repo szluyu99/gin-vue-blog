@@ -196,6 +196,14 @@ export function loadPos() {
   }
 }
 
+// 回到默认位置时把存的位置删掉, 之后改后台的默认位置也能生效
+export function clearPos() {
+  try {
+    localStorage.removeItem(PET_POS_KEY)
+  }
+  catch {}
+}
+
 // 访客的偏好(隐藏 / 形象 / 静音)一起读, 存储不可用时返回空对象
 export function loadSettings() {
   const out = {}
