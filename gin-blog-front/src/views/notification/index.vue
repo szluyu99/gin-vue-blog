@@ -66,8 +66,11 @@ async function getNotifications() {
 // 点一条: 先标已读再跳到文章里的那条评论
 async function open(item) {
   if (!item.is_read) {
-    await notificationStore.read([item.id])
-    item.is_read = true
+    // 标记失败就别把本地条目改成已读, 否则下次刷新又变回未读
+    const ok = await notificationStore.read([item.id])
+    if (ok) {
+      item.is_read = true
+    }
   }
   const target = notificationTarget(item)
   if (target) {
@@ -76,7 +79,10 @@ async function open(item) {
 }
 
 async function readAll() {
-  await notificationStore.read()
+  const ok = await notificationStore.read()
+  if (!ok) {
+    return
+  }
   for (const item of list.value) {
     item.is_read = true
   }
@@ -135,7 +141,7 @@ watch(() => userStore.userId, (id) => {
       </div>
     </template>
     <template v-else>
-      <div class="flex items-center justify-between pb-4">
+      <div v-if="!loadError" class="flex items-center justify-between pb-4">
         <p class="text-lg">
           共 {{ total }} 条通知
         </p>
@@ -148,7 +154,7 @@ watch(() => userStore.userId, (id) => {
         </button>
       </div>
 
-      <LoadFailed v-if="loadError && !list.length" @retry="getNotifications" />
+      <LoadFailed v-if="loadError" @retry="getNotifications" />
       <div v-else-if="list.length" class="space-y-2">
         <div
           v-for="item of list" :key="item.id"

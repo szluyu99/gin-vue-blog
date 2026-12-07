@@ -52,10 +52,11 @@ export const useNotificationStore = defineStore('notification', {
       }
     },
     // ids 为空表示全部已读, 与后端一致
+    // 返回是否真的成功: 页面据此决定要不要把本地条目置为已读, 失败不能假装已读
     async read(ids = []) {
       const key = ids.length ? [...ids].sort((a, b) => a - b).join(',') : 'all'
       if (readingKeys.has(key)) {
-        return
+        return false
       }
       readingKeys.add(key)
       if (key === 'all') {
@@ -70,9 +71,11 @@ export const useNotificationStore = defineStore('notification', {
         }
         // 未读数从后端重新取, 而不是本地减: 别的标签页也可能已经读过了
         await this.fetchUnreadCount()
+        return true
       }
       catch (err) {
         console.error(err)
+        return false
       }
       finally {
         readingKeys.delete(key)

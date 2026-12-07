@@ -88,6 +88,19 @@ describe('useNotificationStore', () => {
     expect(store.unreadCount).toBe(0)
   })
 
+  // 标记失败不能返回成功: 页面据此决定要不要把条目在本地说成已读
+  it('标记失败返回 false 且不改本地状态', async () => {
+    const store = useNotificationStore()
+    await store.fetchList()
+
+    api.readNotifications.mockRejectedValue(new Error('boom'))
+    const ok = await store.read([1])
+
+    expect(ok).toBe(false)
+    expect(store.list[0].is_read).toBe(false)
+    expect(store.reading).toBe(false)
+  })
+
   // 退出登录要连列表一起清掉, 否则下一个人登录会先看到上一个人的通知
   it('reset 清空未读数与列表', async () => {
     const store = useNotificationStore()
