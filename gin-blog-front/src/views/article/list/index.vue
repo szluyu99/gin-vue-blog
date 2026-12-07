@@ -114,7 +114,7 @@ onMounted(() => {
     :title="`${route.meta?.title} - ${name}`" label="article_list"
   >
     <!-- 和首页一致的编辑式列表: 左侧日期、中间标题摘要、右侧小图, 分隔线代替卡片 -->
-    <div class="divide-y divide-line">
+    <div v-if="!loadError" class="divide-y divide-line">
       <article
         v-for="(article, idx) of articleList"
         :key="article.id"
@@ -154,11 +154,11 @@ onMounted(() => {
       </article>
     </div>
     <!-- 分页 -->
-    <div v-if="pageCount > 1" class="mt-8 flex justify-center">
+    <div v-if="!loadError && pageCount > 1" class="mt-8 flex justify-center">
       <UPagination v-model:page="current" :page-count="pageCount" />
     </div>
     <!-- 加载失败: 和「真的没有文章」分开, 给一个重试入口 -->
-    <LoadFailed v-if="loadError && !articleList.length" @retry="getArticles" />
+    <LoadFailed v-if="loadError" @retry="getArticles" />
     <!-- 空列表提示: 以前没有数据时页面是一片空白 -->
     <div v-else-if="!loading && !articleList.length" class="py-20 text-center color-muted">
       这里还没有文章

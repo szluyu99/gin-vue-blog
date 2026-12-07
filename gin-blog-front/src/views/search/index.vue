@@ -146,7 +146,7 @@ watch(() => route.query.keyword, (value) => {
       输入关键字开始搜索
     </div>
 
-    <div v-if="pageCount > 1" class="mt-8 flex justify-center">
+    <div v-if="!loadError && pageCount > 1" class="mt-8 flex justify-center">
       <UPagination :page="page" :page-count="pageCount" @update:page="handlePageChange" />
     </div>
   </div>

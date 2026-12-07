@@ -156,6 +156,23 @@ describe('前台文章列表', () => {
     expect(wrapper.text()).toContain('这里还没有文章')
   })
 
+  // 翻页失败时不能停在上一页的内容上, 也不能还留着可点的分页
+  it('翻页失败时显示失败提示, 隐藏上一页内容和分页', async () => {
+    api.getArticles.mockResolvedValue({ code: 0, data: { page_data: articles, total: 30 } })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.pageCount).toBe(4))
+    expect(wrapper.find('nav[aria-label="分页"]').exists()).toBe(true)
+
+    api.getArticles.mockRejectedValue(new Error('boom'))
+    wrapper.vm.current = 2
+    await wrapper.vm.getArticles()
+    await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(true))
+
+    expect(wrapper.text()).toContain('加载失败')
+    expect(wrapper.text()).not.toContain('第一篇')
+    expect(wrapper.find('nav[aria-label="分页"]').exists()).toBe(false)
+  })
+
   // 回归: 接口失败原来也显示「这里还没有文章」
   it('接口失败显示加载失败而不是空列表, 重试后恢复', async () => {
     api.getArticles.mockReset().mockRejectedValue(new Error('boom'))

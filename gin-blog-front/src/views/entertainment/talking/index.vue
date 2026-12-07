@@ -56,7 +56,7 @@ onMounted(getTalks)
 
 <template>
   <BannerPage label="talk" title="说说" card :loading="loading && !list.length">
-    <LoadFailed v-if="loadError && !list.length" @retry="getTalks" />
+    <LoadFailed v-if="loadError" @retry="getTalks" />
     <template v-else>
       <p class="pb-4 text-lg">
         共 {{ total }} 条说说
@@ -100,7 +100,7 @@ onMounted(getTalks)
         还没有说说
       </div>
 
-      <div v-if="pageCount > 1" class="mt-8 flex justify-center">
+      <div v-if="!loadError && pageCount > 1" class="mt-8 flex justify-center">
         <UPagination v-model:page="current" :page-count="pageCount" />
       </div>
     </template>

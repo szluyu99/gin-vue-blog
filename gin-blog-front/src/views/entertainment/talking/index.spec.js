@@ -55,6 +55,23 @@ describe('说说列表页', () => {
     expect(links[1].attributes('href')).toBe('/talk/2')
   })
 
+  it('翻页失败时显示失败提示, 隐藏上一页内容和分页', async () => {
+    api.getTalks.mockResolvedValue({ code: 0, data: { page_data: talks.map(e => ({ ...e })), total: 12 } })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.pageCount).toBe(2))
+    expect(wrapper.find('nav[aria-label="分页"]').exists()).toBe(true)
+
+    api.getTalks.mockRejectedValue(new Error('boom'))
+    wrapper.vm.current = 2
+    await wrapper.vm.getTalks()
+    await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(true))
+
+    expect(wrapper.text()).toContain('加载失败')
+    expect(wrapper.text()).not.toContain('普通说说')
+    expect(wrapper.text()).not.toContain('共 12 条说说')
+    expect(wrapper.find('nav[aria-label="分页"]').exists()).toBe(false)
+  })
+
   it('接口失败时 loading 复位并显示加载失败', async () => {
     api.getTalks.mockRejectedValue(new Error('boom'))
     const wrapper = mountPage()
