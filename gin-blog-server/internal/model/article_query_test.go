@@ -232,6 +232,26 @@ func TestRecommendOrderedBySharedTags(t *testing.T) {
 	assert.Equal(t, two.ID, top2[1].ID)
 }
 
+// 推荐里「一样多时新文章优先」按发布时间, 不按 id: 导入的旧文 id 大但时间早
+func TestRecommendTieBreakByPublishTime(t *testing.T) {
+	db := newModelDB(t)
+	tag, _ := SaveOrUpdateTag(db, 0, "Go")
+
+	cur := seedArticle(t, db, Article{Title: "当前", Status: STATUS_PUBLIC, Tags: []*Tag{tag}})
+	newer := seedArticle(t, db, Article{Title: "新的", Status: STATUS_PUBLIC, Tags: []*Tag{tag}})
+	imported := seedArticle(t, db, Article{Title: "导入的旧文", Status: STATUS_PUBLIC, Tags: []*Tag{tag}})
+
+	now := time.Now()
+	assert.Nil(t, db.Model(&Article{}).Where("id = ?", newer.ID).UpdateColumn("created_at", now).Error)
+	assert.Nil(t, db.Model(&Article{}).Where("id = ?", imported.ID).UpdateColumn("created_at", now.AddDate(-2, 0, 0)).Error)
+
+	recommend, err := GetRecommendList(db, cur.ID, 10)
+	assert.Nil(t, err)
+	assert.Len(t, recommend, 2)
+	assert.Equal(t, newer.ID, recommend[0].ID, "同样相关时按发布时间, 不是 id")
+	assert.Equal(t, imported.ID, recommend[1].ID)
+}
+
 // 草稿 / 私密文章不能出现在推荐和上下篇里: 它们会露出标题和封面
 func TestHiddenArticlesNotInPublicNavigation(t *testing.T) {
 	db := newModelDB(t)
