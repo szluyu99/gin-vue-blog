@@ -256,4 +256,13 @@ describe('文章详情', () => {
     expect(crumb.itemListElement[1].item).toBe(`${window.location.origin}/categories/1`)
     expect(crumb.itemListElement[2].position).toBe(3)
   })
+
+  // 必须在交给 v-html 之前就带上: 插进文档后浏览器已经开始下载, 再补 loading 没用
+  it('正文图片在渲染前就带 loading="lazy"', async () => {
+    api.getArticleDetail.mockResolvedValue({ code: 0, data: { ...article, content: '![图](/public/uploaded/big.png)' } })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
+    expect(wrapper.vm.data.content).toContain('loading="lazy"')
+    expect(wrapper.html()).toContain('loading="lazy"')
+  })
 })
