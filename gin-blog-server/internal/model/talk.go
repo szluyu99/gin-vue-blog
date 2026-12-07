@@ -108,6 +108,13 @@ func DeleteTalks(db *gorm.DB, ids []int) (rows int64, commentIds []int, err erro
 			return err
 		}
 
+		// 说说删除是永久的, 指向它的通知点进去只会看到「说说不存在」, 一起删掉
+		if err := tx.Where("article_id IN ? AND type IN ?", ids,
+			[]int{NOTIFY_TALK_REPLY, NOTIFY_TALK_COMMENT}).
+			Delete(&Notification{}).Error; err != nil {
+			return err
+		}
+
 		return tx.Where("type = ? AND topic_id IN ?", TYPE_TALK, ids).Delete(&Comment{}).Error
 	})
 

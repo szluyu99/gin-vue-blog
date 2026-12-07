@@ -82,6 +82,17 @@ func TestDeleteTalksRemovesComments(t *testing.T) {
 	article, err := AddComment(db, user.ID, TYPE_ARTICLE, talk.ID, "文章评论", true)
 	assert.Nil(t, err)
 
+	// 指向被删说说的通知要和它一起删掉; 文章通知、别的说说的通知不动
+	assert.Nil(t, AddNotification(db, &Notification{
+		UserId: user.ID, Type: NOTIFY_TALK_COMMENT, ArticleId: talk.ID, CommentId: gone.ID, Content: "说说通知",
+	}))
+	assert.Nil(t, AddNotification(db, &Notification{
+		UserId: user.ID, Type: NOTIFY_TALK_REPLY, ArticleId: other.ID, CommentId: keep.ID, Content: "别的说说",
+	}))
+	assert.Nil(t, AddNotification(db, &Notification{
+		UserId: user.ID, Type: NOTIFY_ARTICLE_COMMENT, ArticleId: talk.ID, CommentId: article.ID, Content: "文章通知",
+	}))
+
 	rows, commentIds, err := DeleteTalks(db, []int{talk.ID})
 	assert.Nil(t, err)
 	assert.Equal(t, int64(1), rows)
@@ -94,6 +105,14 @@ func TestDeleteTalksRemovesComments(t *testing.T) {
 	assert.Equal(t, int64(1), count, "topic_id 相同的文章评论不能被牵连")
 	assert.Nil(t, db.Model(&Comment{}).Where("type = ? AND topic_id = ?", TYPE_TALK, talk.ID).Count(&count).Error)
 	assert.Zero(t, count, "被删说说的评论要清掉")
+
+	var talks, others, articles int64
+	db.Model(&Notification{}).Where("type = ? AND article_id = ?", NOTIFY_TALK_COMMENT, talk.ID).Count(&talks)
+	db.Model(&Notification{}).Where("type = ? AND article_id = ?", NOTIFY_TALK_REPLY, other.ID).Count(&others)
+	db.Model(&Notification{}).Where("type = ? AND article_id = ?", NOTIFY_ARTICLE_COMMENT, talk.ID).Count(&articles)
+	assert.Zero(t, talks, "指向被删说说的通知要清掉")
+	assert.Equal(t, int64(1), others, "别的说说的通知不动")
+	assert.Equal(t, int64(1), articles, "同 id 的文章通知不能被牵连")
 }
 
 // 前台: 只给公开的, 带评论数(只算已审核的)

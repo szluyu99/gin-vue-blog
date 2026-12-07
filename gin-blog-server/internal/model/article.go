@@ -341,6 +341,19 @@ func DeleteArticle(db *gorm.DB, ids []int) (rows int64, commentIds []int, err er
 			}
 		}
 
+		// 物理删除是永久的, 指向这篇文章的通知点进去只会看到「文章不存在」;
+		// 软删除(回收站)不动, 因为之后还能恢复
+		if err := tx.Where("article_id IN ? AND type IN ?", ids,
+			[]int{NOTIFY_COMMENT_REPLY, NOTIFY_ARTICLE_COMMENT}).
+			Delete(&Notification{}).Error; err != nil {
+			return err
+		}
+
+		// 修订历史也一起删, 否则正文快照永远留在库里
+		if err := tx.Where("article_id IN ?", ids).Delete(&ArticleRevision{}).Error; err != nil {
+			return err
+		}
+
 		// 删除 [文章]
 		result := tx.Where("id IN ?", ids).Delete(&Article{})
 		if result.Error != nil {
