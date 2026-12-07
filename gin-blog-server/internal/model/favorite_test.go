@@ -22,6 +22,13 @@ func TestArticleFavorite(t *testing.T) {
 	assert.Nil(t, db.Model(&ArticleFavorite{}).Where("user_id = ? AND article_id = ?", userA, first.ID).Count(&count).Error)
 	assert.Equal(t, int64(1), count)
 
+	// 收藏数: 两个人各收藏一次就是 2
+	assert.Nil(t, AddArticleFavorite(db, userB, first.ID))
+	count, err := CountArticleFavorites(db, first.ID)
+	assert.Nil(t, err)
+	assert.Equal(t, int64(2), count)
+	assert.Nil(t, RemoveArticleFavorite(db, userB, first.ID))
+
 	ok, err := IsArticleFavorite(db, userA, first.ID)
 	assert.Nil(t, err)
 	assert.True(t, ok)

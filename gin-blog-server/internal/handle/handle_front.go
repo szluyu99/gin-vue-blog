@@ -763,6 +763,13 @@ func (*Front) GetArticleInfo(c *gin.Context) {
 		return
 	}
 
+	// 收藏数: 公开信息, 匿名也展示
+	article.FavoriteCount, err = model.CountArticleFavorites(db, id)
+	if err != nil {
+		ReturnError(c, g.ErrDbOp, err)
+		return
+	}
+
 	// 已登录用户: 带上是否已收藏, 前台据此决定按钮状态 (匿名访问不需要查)
 	if auth, authErr := CurrentUserAuth(c); authErr == nil && auth != nil {
 		favorite, favErr := model.IsArticleFavorite(db, auth.ID, id)

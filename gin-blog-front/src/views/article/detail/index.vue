@@ -53,6 +53,7 @@ const data = ref({
   updated_at: '',
   like_count: 0,
   is_favorite: false,
+  favorite_count: 0,
   view_count: 0,
   comment_count: 0,
   img: '',
@@ -306,7 +307,7 @@ const styleVal = computed(() =>
             :article-id="data.id"
             :like-count="data.like_count"
           />
-          <Favorite :article-id="data.id" :is-favorite="data.is_favorite" />
+          <Favorite :article-id="data.id" :is-favorite="data.is_favorite" :favorite-count="data.favorite_count" />
         </div>
         <!-- 上一篇、下一篇 -->
         <LastNext

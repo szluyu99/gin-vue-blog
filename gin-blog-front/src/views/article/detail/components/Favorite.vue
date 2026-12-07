@@ -12,6 +12,7 @@ import { useAppStore, useUserStore } from '@/store'
 const props = defineProps({
   articleId: Number,
   isFavorite: Boolean,
+  favoriteCount: { type: Number, default: 0 },
 })
 
 const userStore = useUserStore()
@@ -23,6 +24,12 @@ watch(() => props.isFavorite, (val) => {
 })
 
 const pending = ref(false)
+
+// 收藏数: 收藏 / 取消收藏后跟着 ±1, 不用等下次刷新
+const count = ref(props.favoriteCount ?? 0)
+watch(() => props.favoriteCount, (val) => {
+  count.value = val ?? 0
+})
 
 async function toggle() {
   if (!userStore.userId) {
@@ -39,6 +46,7 @@ async function toggle() {
     else
       await api.removeFavorite(props.articleId)
     saved.value = next
+    count.value = Math.max(0, count.value + (next ? 1 : -1))
     window.$message?.success(next ? '已收藏，在个人中心可以找到' : '已取消收藏')
   }
   catch (err) {
@@ -64,5 +72,6 @@ const label = computed(() => (saved.value ? '取消收藏' : '收藏'))
   >
     <span :class="saved ? 'i-mdi:bookmark' : 'i-mdi:bookmark-outline'" aria-hidden="true" />
     {{ label }}
+    <span v-if="count" class="text-xs color-muted tabular-nums">{{ count }}</span>
   </button>
 </template>
