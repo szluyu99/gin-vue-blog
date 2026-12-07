@@ -103,6 +103,19 @@ func (*Menu) SaveOrUpdate(c *gin.Context) {
 		return
 	}
 
+	// 名称 + 路由有联合唯一索引: 重复时以前只看到「数据库操作异常」
+	var dup int64
+	if err := GetDB(c).Model(&model.Menu{}).
+		Where("name = ? AND path = ? AND id <> ?", req.Name, req.Path, req.ID).
+		Count(&dup).Error; err != nil {
+		ReturnError(c, g.ErrDbOp, err)
+		return
+	}
+	if dup > 0 {
+		ReturnError(c, g.ErrRequest, userErr("菜单名称和路由已存在"))
+		return
+	}
+
 	if err := model.SaveOrUpdateMenu(GetDB(c), &req); err != nil {
 		ReturnError(c, g.ErrDbOp, err)
 		return

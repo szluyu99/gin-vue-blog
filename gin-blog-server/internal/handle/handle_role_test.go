@@ -33,6 +33,12 @@ func TestRoleAPI(t *testing.T) {
 	var role model.Role
 	assert.Nil(t, env.db.Where("name", "editor").First(&role).Error)
 
+	// 名称 / 标识重复要给出明确提示, 而不是数据库异常
+	resp = env.do(t, http.MethodPost, "/role", map[string]any{"name": "editor", "label": "另一个编辑"})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+	resp = env.do(t, http.MethodPost, "/role", map[string]any{"name": "editor2", "label": "编辑"})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+
 	// 缺少必填的 label
 	resp = env.do(t, http.MethodPost, "/role", map[string]any{"name": "no-label"})
 	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
