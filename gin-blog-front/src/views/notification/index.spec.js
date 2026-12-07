@@ -160,4 +160,28 @@ describe('站内通知页', () => {
     // 删的是未读, 铃铛上的数字要重新拉
     expect(api.getUnreadNotificationCount).toHaveBeenCalled()
   })
+
+  // 回归: 连点「删除」以前会发两次请求, 第二次是 404
+  it('删除请求在途时连点同一条只发一次', async () => {
+    login()
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(2))
+
+    let resolve
+    api.deleteNotifications.mockReset().mockImplementation(() => new Promise((r) => {
+      resolve = r
+    }))
+    const item = wrapper.vm.list[0]
+    const first = wrapper.vm.remove(item)
+    const second = wrapper.vm.remove(item)
+
+    expect(api.deleteNotifications).toHaveBeenCalledTimes(1)
+    await wrapper.vm.$nextTick()
+    const button = wrapper.findAll('button').find(b => b.text().includes('删除中'))
+    expect(button.attributes('disabled')).toBeDefined()
+
+    resolve({ code: 0, data: 1 })
+    await Promise.all([first, second])
+    expect(wrapper.vm.list.map(e => e.id)).toEqual([2])
+  })
 })

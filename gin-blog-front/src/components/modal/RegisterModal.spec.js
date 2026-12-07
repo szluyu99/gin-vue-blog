@@ -1,0 +1,87 @@
+import { mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import api from '@/api'
+import { useAppStore } from '@/store'
+import RegisterModal from './RegisterModal.vue'
+
+vi.mock('@/api', () => ({
+  default: {
+    register: vi.fn(),
+  },
+}))
+
+// UModal 用 Teleport 挂到 body, 所以从 document 上取元素
+function inputs() {
+  return [...document.querySelectorAll('input')]
+}
+
+async function openModal(wrapper, appStore) {
+  appStore.setRegisterFlag(true)
+  await wrapper.vm.$nextTick()
+}
+
+async function fill(email, password) {
+  const [e, p] = inputs()
+  e.value = email
+  e.dispatchEvent(new Event('input'))
+  p.value = password
+  p.dispatchEvent(new Event('input'))
+}
+
+function registerButton() {
+  return [...document.querySelectorAll('button')].find(b => b.textContent.trim() === '注册' || b.textContent.trim() === '注册中…')
+}
+
+describe('注册框', () => {
+  let appStore
+
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    setActivePinia(createPinia())
+    appStore = useAppStore()
+    api.register.mockReset().mockResolvedValue({ code: 0 })
+    window.$message = { warning: vi.fn(), success: vi.fn() }
+  })
+
+  // 回归: 以前没有在途保护, 连点会重复建号 / 第二次报"邮箱已存在"
+  it('注册请求在途时连点只发一次, 按钮禁用并显示注册中', async () => {
+    let resolve
+    api.register.mockImplementation(() => new Promise((r) => {
+      resolve = r
+    }))
+    const wrapper = mount(RegisterModal, { attachTo: document.body })
+    await openModal(wrapper, appStore)
+    await fill('new@example.com', 'pwd')
+    await wrapper.vm.$nextTick()
+
+    const button = registerButton()
+    button.click()
+    button.click()
+    await wrapper.vm.$nextTick()
+
+    expect(api.register).toHaveBeenCalledTimes(1)
+    expect(button.disabled).toBe(true)
+    expect(button.textContent.trim()).toBe('注册中…')
+
+    resolve({ code: 0 })
+    await vi.waitFor(() => expect(appStore.loginFlag).toBe(true))
+    // 注册成功后把邮箱带到登录框, 注册框关掉
+    expect(appStore.registerFlag).toBe(false)
+    expect(appStore.prefillUsername).toBe('new@example.com')
+  })
+
+  it('邮箱格式不对时不发请求', async () => {
+    const wrapper = mount(RegisterModal, { attachTo: document.body })
+    await openModal(wrapper, appStore)
+    await fill('not-an-email', 'pwd')
+    await wrapper.vm.$nextTick()
+
+    registerButton().click()
+    await wrapper.vm.$nextTick()
+
+    expect(api.register).not.toHaveBeenCalled()
+    expect(window.$message.warning).toHaveBeenCalledWith('请输入正确的邮箱格式')
+  })
+})

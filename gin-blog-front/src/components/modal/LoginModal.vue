@@ -39,15 +39,22 @@ watch(loginFlag, (open) => {
   }
 })
 
+// 登录中: 连点「登录」以前会发出两次请求, 第二次带着已经被换掉的旧凭据
+const loggingIn = ref(false)
+
 // 登录
 async function handleLogin() {
+  if (loggingIn.value) {
+    return
+  }
   const { username, password } = form.value
   if (!username || !password) {
     window.$message?.warning('请输入用户名和密码')
     return
   }
 
-  const doLogin = async (username, password) => {
+  loggingIn.value = true
+  try {
     await api.login({ username, password })
     window.$notify?.success('登录成功!')
     // 凭据是后端下发的 HttpOnly cookie, 前端只记一个登录标记
@@ -62,8 +69,13 @@ async function handleLogin() {
     form.value = { username, password: '' }
     loginFlag.value = false
   }
-
-  doLogin(username, password)
+  catch (err) {
+    // 失败提示由 http 拦截器统一弹出, 这里只需要不留下未捕获的 rejection
+    console.error(err)
+  }
+  finally {
+    loggingIn.value = false
+  }
   // 腾讯滑块验证码曾经在这里接入 (index.html 里引入 TCaptcha.js, VITE_USE_CAPTCHA 控制开关),
   // 依赖的 AppID 是原作者的, 已随 assets/config.js 一起删掉, 需要时自己配 env 再接回来。
 }
@@ -104,8 +116,11 @@ function openForget() {
         </label>
       </div>
       <div class="my-2 text-center">
-        <button class="w-full rounded-lg bg-primary py-2 text-on-primary hover:brightness-95" @click="handleLogin">
-          登录
+        <button
+          class="w-full rounded-lg bg-primary py-2 text-on-primary disabled:cursor-not-allowed disabled:opacity-60 hover:brightness-95"
+          :disabled="loggingIn" @click="handleLogin"
+        >
+          {{ loggingIn ? '登录中…' : '登录' }}
         </button>
         <div class="mt-4 flex justify-between">
           <button @click="openRegister">

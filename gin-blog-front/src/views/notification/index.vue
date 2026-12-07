@@ -1,6 +1,6 @@
 <script setup>
 import dayjs from 'dayjs'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import api from '@/api'
@@ -76,8 +76,15 @@ async function readAll() {
   }
 }
 
+// 删除中: 同一条连点「删除」以前会发两次请求, 第二次是 404
+const deleting = reactive(new Set())
+
 // 删除一条: 列表、总数、头部铃铛里的那份列表一起更新
 async function remove(item) {
+  if (deleting.has(item.id)) {
+    return
+  }
+  deleting.add(item.id)
   try {
     await api.deleteNotifications([item.id])
     list.value = list.value.filter(e => e.id !== item.id)
@@ -93,6 +100,9 @@ async function remove(item) {
   }
   catch (err) {
     console.error(err)
+  }
+  finally {
+    deleting.delete(item.id)
   }
 }
 
@@ -125,9 +135,10 @@ watch(() => userStore.userId, (id) => {
         </p>
         <button
           v-if="notificationStore.unreadCount"
-          class="text-sm text-primary" @click="readAll"
+          class="text-sm text-primary disabled:cursor-not-allowed disabled:opacity-60"
+          :disabled="notificationStore.reading" @click="readAll"
         >
-          全部标为已读
+          {{ notificationStore.reading ? '标记中…' : '全部标为已读' }}
         </button>
       </div>
 
@@ -156,8 +167,11 @@ watch(() => userStore.userId, (id) => {
           </div>
           <div class="mt-1 flex shrink-0 items-center gap-2">
             <span v-if="!item.is_read" class="h-2 w-2 rounded-full bg-accent" />
-            <button class="text-xs color-muted hover:color-red" @click.stop="remove(item)">
-              删除
+            <button
+              class="text-xs color-muted disabled:cursor-not-allowed hover:color-red disabled:opacity-60"
+              :disabled="deleting.has(item.id)" @click.stop="remove(item)"
+            >
+              {{ deleting.has(item.id) ? '删除中…' : '删除' }}
             </button>
           </div>
         </div>

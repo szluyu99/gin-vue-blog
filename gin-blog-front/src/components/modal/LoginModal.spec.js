@@ -126,4 +126,28 @@ describe('登录框的用户名回填', () => {
     const wrapper = mount(LoginModal, { attachTo: document.body })
     expect((await openModal(wrapper, appStore)).username).toBe('new@example.com')
   })
+
+  // 回归: 以前 handleLogin 起完请求就不管了, 连点会发两次登录
+  it('登录请求在途时连点只发一次, 按钮禁用并显示登录中', async () => {
+    let resolve
+    api.login.mockReset().mockImplementation(() => new Promise((r) => {
+      resolve = r
+    }))
+    const wrapper = mount(LoginModal, { attachTo: document.body })
+    await openModal(wrapper, appStore)
+    await fill('me@example.com', 'pwd')
+    await wrapper.vm.$nextTick()
+
+    const button = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === '登录')
+    button.click()
+    button.click()
+    await wrapper.vm.$nextTick()
+
+    expect(api.login).toHaveBeenCalledTimes(1)
+    expect(button.disabled).toBe(true)
+    expect(button.textContent.trim()).toBe('登录中…')
+
+    resolve({ code: 0 })
+    await vi.waitFor(() => expect(appStore.loginFlag).toBe(false))
+  })
 })

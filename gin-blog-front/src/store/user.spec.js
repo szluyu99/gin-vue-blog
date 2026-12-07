@@ -142,4 +142,23 @@ describe('useUserStore', () => {
     expect(api.logout).toHaveBeenCalledTimes(1)
     expect(store.loggedIn).toBe(false)
   })
+
+  // 回归: 头部和移动端侧边栏都能退出, 连点会发两次 logout
+  it('退出请求在途时重复调用只发一次', async () => {
+    let resolve
+    api.logout.mockReset().mockImplementation(() => new Promise((r) => {
+      resolve = r
+    }))
+
+    const store = useUserStore()
+    store.setLoggedIn()
+    const first = store.logout()
+    const second = store.logout()
+
+    expect(api.logout).toHaveBeenCalledTimes(1)
+
+    resolve({ code: 0 })
+    await Promise.all([first, second])
+    expect(store.loggedIn).toBe(false)
+  })
 })

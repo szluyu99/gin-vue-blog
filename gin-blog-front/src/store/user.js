@@ -4,6 +4,10 @@ import api from '@/api'
 // 默认头像: 原来是 bing 的一张外链图, 换成本仓库 images/ 下的图片
 const DEFAULT_AVATAR = 'https://raw.githubusercontent.com/szluyu99/gin-vue-blog/main/images/config/user_avatar.jpeg'
 
+// 退出中: 头和移动端侧边栏都能触发, 连点以前会发两次 logout,
+// 第二次还会在已经清空登录态之后再弹一次提示
+let loggingOut = false
+
 export const useUserStore = defineStore('user', {
   persist: {
     key: 'gvb_blog_user',
@@ -50,16 +54,23 @@ export const useUserStore = defineStore('user', {
       this.keepLastUsername(() => this.$reset())
     },
     async logout() {
-      // 退出接口失败(断网/后端已经重启)也要清掉本地登录态,
-      // 否则页面还显示已登录; cookie 由后端在 logout 接口里清
-      try {
-        await api.logout()
+      if (loggingOut) {
+        return
       }
-      catch (err) {
-        console.error(err)
+      loggingOut = true
+      try {
+        // 退出接口失败(断网/后端已经重启)也要清掉本地登录态,
+        // 否则页面还显示已登录; cookie 由后端在 logout 接口里清
+        try {
+          await api.logout()
+        }
+        catch (err) {
+          console.error(err)
+        }
+        this.keepLastUsername(() => this.$reset())
       }
       finally {
-        this.keepLastUsername(() => this.$reset())
+        loggingOut = false
       }
     },
     // $reset 会把 lastUsername 一起清掉, 但退出登录不该忘记用户名 ——
