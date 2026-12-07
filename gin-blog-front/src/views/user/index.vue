@@ -1,5 +1,6 @@
 <script setup>
-import { onMounted, reactive } from 'vue'
+import dayjs from 'dayjs'
+import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import api from '@/api'
@@ -22,6 +23,24 @@ const form = reactive({
   email: userStore.email,
 })
 
+// 我的收藏: 按收藏时间倒序, 只含公开文章
+const favorites = ref([])
+const favLoading = ref(false)
+
+async function loadFavorites() {
+  favLoading.value = true
+  try {
+    const resp = await api.getFavorites({ page_num: 1, page_size: 20 })
+    favorites.value = resp.data?.page_data ?? []
+  }
+  catch (err) {
+    console.error(err)
+  }
+  finally {
+    favLoading.value = false
+  }
+}
+
 onMounted(async () => {
   await userStore.getUserInfo()
   if (!userStore.userId) {
@@ -37,6 +56,7 @@ onMounted(async () => {
     website: userStore.website,
     email: userStore.email,
   })
+  loadFavorites()
 })
 
 async function updateUserInfo() {
@@ -161,6 +181,32 @@ async function updatePassword() {
       <button class="the-button mt-4" @click="updatePassword">
         修改密码
       </button>
+    </div>
+
+    <!-- 我的收藏 -->
+    <div class="mt-12 max-w-[760px]">
+      <p class="mb-6 text-xl font-bold">
+        我的收藏
+      </p>
+      <p v-if="favLoading" class="text-sm color-muted">
+        加载中…
+      </p>
+      <p v-else-if="!favorites.length" class="text-sm color-muted">
+        还没有收藏的文章。在文章页点「收藏」，之后就能在这里找到。
+      </p>
+      <ul v-else class="divide-y divide-line">
+        <li v-for="item in favorites" :key="item.id" class="py-3">
+          <RouterLink :to="`/article/${item.id}`" class="group flex items-baseline gap-3">
+            <span class="shrink-0 text-xs color-muted tabular-nums">
+              {{ dayjs(item.created_at).format('YYYY-MM-DD') }}
+            </span>
+            <span class="min-w-0 flex-1 truncate font-heading font-medium transition-colors group-hover:text-primary">
+              {{ item.title }}
+            </span>
+            <span class="i-mdi:chevron-right shrink-0 color-muted" />
+          </RouterLink>
+        </li>
+      </ul>
     </div>
   </BannerPage>
 </template>

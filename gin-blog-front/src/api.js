@@ -63,6 +63,12 @@ export default {
   saveLikeComment: id => request.post(`/comment/like/${id}`, undefined, { needToken: true }),
   /** 点赞文章 */
   saveLikeArticle: id => request.post(`/article/like/${id}`, undefined, { needToken: true }),
+  /** 收藏文章(幂等) */
+  saveFavorite: id => request.post(`/article/${id}/favorite`, undefined, { needToken: true }),
+  /** 取消收藏(幂等) */
+  removeFavorite: id => request.delete(`/article/${id}/favorite`, { needToken: true }),
+  /** 我收藏的文章 */
+  getFavorites: (params = {}) => request.get('/favorite/list', { params, needToken: true }),
   /** 站内通知列表 */
   getNotifications: (params = {}) => request.get('/notification/list', { params, needToken: true }),
   /** 未读通知数 */

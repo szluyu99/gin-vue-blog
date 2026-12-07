@@ -1,0 +1,60 @@
+package model
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+)
+
+func TestArticleFavorite(t *testing.T) {
+	db := newModelDB(t)
+
+	userA, userB := 1, 2
+	first := seedArticle(t, db, Article{Title: "第一篇", Status: STATUS_PUBLIC, Type: TYPE_ORIGINAL})
+	second := seedArticle(t, db, Article{Title: "第二篇", Status: STATUS_PUBLIC, Type: TYPE_ORIGINAL})
+	draft := seedArticle(t, db, Article{Title: "草稿", Status: STATUS_DRAFT, Type: TYPE_ORIGINAL})
+
+	// 收藏是幂等的: 同一个用户重复收藏只留一行
+	assert.Nil(t, AddArticleFavorite(db, userA, first.ID))
+	assert.Nil(t, AddArticleFavorite(db, userA, first.ID))
+
+	var count int64
+	assert.Nil(t, db.Model(&ArticleFavorite{}).Where("user_id = ? AND article_id = ?", userA, first.ID).Count(&count).Error)
+	assert.Equal(t, int64(1), count)
+
+	ok, err := IsArticleFavorite(db, userA, first.ID)
+	assert.Nil(t, err)
+	assert.True(t, ok)
+	ok, err = IsArticleFavorite(db, userB, first.ID)
+	assert.Nil(t, err)
+	assert.False(t, ok, "别人收藏不算我收藏")
+
+	// 列表按收藏时间倒序, 只含公开文章
+	assert.Nil(t, AddArticleFavorite(db, userA, second.ID))
+	assert.Nil(t, AddArticleFavorite(db, userA, draft.ID))
+	list, total, err := GetFavoriteArticleList(db, userA, 1, 10)
+	assert.Nil(t, err)
+	assert.Equal(t, int64(2), total, "草稿不出现")
+	assert.Len(t, list, 2)
+	assert.Equal(t, "第二篇", list[0].Title)
+
+	// 取消收藏也是幂等的
+	assert.Nil(t, RemoveArticleFavorite(db, userA, second.ID))
+	assert.Nil(t, RemoveArticleFavorite(db, userA, second.ID))
+	list, total, err = GetFavoriteArticleList(db, userA, 1, 10)
+	assert.Nil(t, err)
+	assert.Equal(t, int64(1), total)
+	assert.Equal(t, "第一篇", list[0].Title)
+
+	// 别人的收藏看不到
+	list, total, err = GetFavoriteArticleList(db, userB, 1, 10)
+	assert.Nil(t, err)
+	assert.Equal(t, int64(0), total)
+	assert.Empty(t, list)
+
+	// 分页: 第二页没有数据
+	list, total, err = GetFavoriteArticleList(db, userA, 2, 1)
+	assert.Nil(t, err)
+	assert.Equal(t, int64(1), total)
+	assert.Empty(t, list)
+}

@@ -11,6 +11,7 @@ vi.mock('@/api', () => ({
     getUser: vi.fn(),
     updateUser: vi.fn().mockResolvedValue({ code: 0 }),
     changePassword: vi.fn().mockResolvedValue({ code: 0 }),
+    getFavorites: vi.fn().mockResolvedValue({ code: 0, data: { page_data: [] } }),
   },
 }))
 
@@ -137,5 +138,29 @@ describe('个人中心', () => {
 
     expect(window.$message.warning).toHaveBeenCalled()
     expect(api.changePassword).not.toHaveBeenCalled()
+  })
+
+  it('列出我收藏的文章, 点标题进详情', async () => {
+    api.getUser.mockResolvedValue({ code: 0, data: userData })
+    useUserStore().setLoggedIn()
+    api.getFavorites.mockResolvedValue({
+      code: 0,
+      data: { page_data: [{ id: 3, title: '收藏的文章', created_at: '2026-02-01T00:00:00Z' }] },
+    })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getFavorites).toHaveBeenCalled())
+
+    expect(wrapper.text()).toContain('我的收藏')
+    expect(wrapper.text()).toContain('收藏的文章')
+    expect(wrapper.text()).toContain('2026-02-01')
+  })
+
+  it('没有收藏时给出提示, 不是一片空白', async () => {
+    api.getUser.mockResolvedValue({ code: 0, data: userData })
+    useUserStore().setLoggedIn()
+    api.getFavorites.mockResolvedValue({ code: 0, data: { page_data: [] } })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getFavorites).toHaveBeenCalled())
+    expect(wrapper.text()).toContain('还没有收藏的文章')
   })
 })

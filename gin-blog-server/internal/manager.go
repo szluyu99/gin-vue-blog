@@ -331,6 +331,11 @@ func registerBlogHandler(r *gin.Engine) {
 		base.POST("/comment/like/:comment_id", middleware.RateLimit("like", 60, time.Minute), frontAPI.LikeComment) // 前台点赞评论
 		base.POST("/article/like/:article_id", middleware.RateLimit("like", 60, time.Minute), frontAPI.LikeArticle) // 前台点赞文章
 
+		// 文章收藏 (稍后读): 增删都幂等, 每人每分钟 60 次够用
+		base.POST("/article/:id/favorite", middleware.RateLimit("favorite", 60, time.Minute), frontAPI.FavoriteArticle)     // 收藏文章
+		base.DELETE("/article/:id/favorite", middleware.RateLimit("favorite", 60, time.Minute), frontAPI.UnfavoriteArticle) // 取消收藏
+		base.GET("/favorite/list", frontAPI.GetFavoriteList)                                                                // 我收藏的文章
+
 		// 站内通知: 只能看/改自己的, handler 里从 token 取 user_id, 不接受前端传
 		notification := base.Group("/notification")
 		{
