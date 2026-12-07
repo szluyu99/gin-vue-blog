@@ -266,7 +266,24 @@ func (*User) UpdateDisable(c *gin.Context) {
 		return
 	}
 
-	err := model.UpdateUserDisable(GetDB(c), req.UserAuthId, req.IsDisable)
+	current, ok := MustCurrentUserAuth(c)
+	if !ok {
+		return
+	}
+
+	// 和重置密码同一条原则: 非超管不能动超管账号。
+	// 否则拿到「用户管理」权限的管理员可以把超管禁用, 站点再也进不去后台
+	target, err := model.GetUserAuthInfoById(GetDB(c), req.UserAuthId)
+	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+		ReturnError(c, g.ErrDbOp, err)
+		return
+	}
+	if target != nil && target.IsSuper && !current.IsSuper {
+		ReturnError(c, g.ErrPermission, nil)
+		return
+	}
+
+	err = model.UpdateUserDisable(GetDB(c), req.UserAuthId, req.IsDisable)
 	if err != nil {
 		ReturnError(c, g.ErrDbOp, err)
 		return
@@ -496,6 +513,12 @@ func (*User) ForceOffline(c *gin.Context) {
 	// 不能离线自己
 	if auth.ID == uid {
 		ReturnError(c, g.ErrForceOfflineSelf, nil)
+		return
+	}
+
+	// 非超管不能把超管踢下线 (和禁用、重置密码同一条原则)
+	if target, err := model.GetUserAuthInfoById(GetDB(c), uid); err == nil && target.IsSuper && !auth.IsSuper {
+		ReturnError(c, g.ErrPermission, nil)
 		return
 	}
 

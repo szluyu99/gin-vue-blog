@@ -136,6 +136,8 @@ func TestUserUpdateDisable(t *testing.T) {
 	env := newTestEnv(t)
 	env.engine.PUT("/user/disable", (&User{}).UpdateDisable)
 
+	// 生产路由挂在 JWTAuth(true) 后面, 这里补一个当前操作人
+	env.user = createUser(t, env, "admin", "管理员", "123456")
 	user := createUser(t, env, "guest", "访客", "123456")
 
 	resp := env.do(t, http.MethodPut, "/user/disable", map[string]any{
@@ -399,4 +401,38 @@ func TestUserOnlineListSkipsBrokenEntries(t *testing.T) {
 	assert.Equal(t, g.SUCCESS, resp.Code)
 	decodeData(t, resp.Data, &list)
 	assert.Len(t, list, onlineScanBatch*2+3)
+}
+
+// 非超管不能禁用 / 强制下线超管: 和重置密码同一条原则, 否则拿到「用户管理」
+// 权限的管理员可以把超管锁在门外
+func TestUserCannotDisableOrOfflineSuper(t *testing.T) {
+	env := newTestEnv(t)
+	env.engine.PUT("/user/disable", (&User{}).UpdateDisable)
+	env.engine.POST("/user/offline/:id", (&User{}).ForceOffline)
+
+	super := createUser(t, env, "super", "超管", "123456")
+	super.IsSuper = true
+	assert.Nil(t, env.db.Model(super).Update("is_super", true).Error)
+
+	admin := createUser(t, env, "admin", "管理员", "123456") // 普通管理员
+	env.user = admin
+
+	resp := env.do(t, http.MethodPut, "/user/disable", map[string]any{"id": super.ID, "is_disable": true})
+	assert.Equal(t, g.ErrPermission.Code(), resp.Code)
+	resp = env.do(t, http.MethodPost, "/user/offline/"+itoa(super.ID), nil)
+	assert.Equal(t, g.ErrPermission.Code(), resp.Code)
+	// 超管的状态没变
+	var got model.UserAuth
+	assert.Nil(t, env.db.First(&got, super.ID).Error)
+	assert.False(t, got.IsDisable)
+
+	// 普通用户照常可以禁用
+	guest := createUser(t, env, "guest2", "访客", "123456")
+	resp = env.do(t, http.MethodPut, "/user/disable", map[string]any{"id": guest.ID, "is_disable": true})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+
+	// 超管自己不受限制
+	env.user = super
+	resp = env.do(t, http.MethodPut, "/user/disable", map[string]any{"id": guest.ID, "is_disable": false})
+	assert.Equal(t, g.SUCCESS, resp.Code)
 }
