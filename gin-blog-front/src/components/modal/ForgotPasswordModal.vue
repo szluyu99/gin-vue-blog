@@ -67,13 +67,13 @@ function backToLogin() {
         填写注册时使用的邮箱，我们会发一封带重置链接的邮件给你。
       </p>
       <form class="my-7 space-y-4" @submit.prevent="submit">
-        <div class="flex items-center">
+        <label class="flex items-center">
           <span class="mr-4 inline-block w-16 text-right"> 邮箱 </span>
           <input
             v-model="email" type="email" required placeholder="注册邮箱" autocomplete="email"
             class="block w-full border-0 rounded-md p-2 text-main shadow-sm outline-none ring-1 ring-line ring-inset placeholder:text-muted focus:ring-2 focus:ring-emerald"
           >
-        </div>
+        </label>
         <div class="my-2 text-center">
           <button
             type="submit" :disabled="loading"

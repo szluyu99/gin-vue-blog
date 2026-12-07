@@ -88,20 +88,20 @@ function openForget() {
         登录
       </div>
       <div class="my-7 space-y-4">
-        <div class="flex items-center">
+        <label class="flex items-center">
           <span class="mr-4 inline-block w-16 text-right"> 用户名 </span>
           <input
             v-model="form.username" required placeholder="用户名"
             class="block w-full border-0 rounded-md p-2 text-main shadow-sm outline-none ring-1 ring-line ring-inset placeholder:text-muted focus:ring-2 focus:ring-emerald"
           >
-        </div>
-        <div class="flex items-center">
+        </label>
+        <label class="flex items-center">
           <span class="mr-4 inline-block w-16 text-right"> 密码 </span>
           <input
             v-model="form.password" type="password" placeholder="密码"
             class="block w-full border-0 rounded-md p-2 text-main shadow-sm outline-none ring-1 ring-line ring-inset placeholder:text-muted focus:ring-2 focus:ring-emerald"
           >
-        </div>
+        </label>
       </div>
       <div class="my-2 text-center">
         <button class="w-full rounded-lg bg-primary py-2 text-on-primary hover:brightness-95" @click="handleLogin">
