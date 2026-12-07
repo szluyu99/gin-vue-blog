@@ -374,6 +374,8 @@ const handlers = [
     Object.assign(state.user, body)
     return ok(null)
   }],
+  // 演示站不校验旧密码, 直接成功; 前端会按约定退出并让用户重新登录
+  ['PUT', /^\/front\/user\/password$/, () => ok(null)],
 ]
 
 /**

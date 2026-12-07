@@ -282,4 +282,29 @@ describe('个人中心', () => {
     await Promise.all([first, second])
     expect(store.loggedIn).toBe(false)
   })
+
+  // 回车提交走的是 form 的原生 submit, 资料和改密各是一个 form
+  it('资料 / 改密都是 form, 提交事件分别走保存', async () => {
+    api.getUser.mockResolvedValue({ code: 0, data: userData })
+    useUserStore().setLoggedIn()
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.form.nickname).toBe('阵雨'))
+
+    const forms = wrapper.findAll('form')
+    expect(forms).toHaveLength(2)
+
+    await forms[0].trigger('submit')
+    await vi.waitFor(() => expect(api.updateUser).toHaveBeenCalledTimes(1))
+
+    Object.assign(wrapper.vm.pwd, {
+      old_password: '123456',
+      new_password: '654321',
+      confirm: '654321',
+    })
+    await forms[1].trigger('submit')
+    await vi.waitFor(() => expect(api.changePassword).toHaveBeenCalledWith({
+      old_password: '123456',
+      new_password: '654321',
+    }))
+  })
 })

@@ -84,4 +84,15 @@ describe('注册框', () => {
     expect(api.register).not.toHaveBeenCalled()
     expect(window.$message.warning).toHaveBeenCalledWith('请输入正确的邮箱格式')
   })
+
+  // 按回车走的是 form 的原生 submit, 不是按钮的 click
+  it('注册框是 form, 提交事件会发起注册', async () => {
+    const wrapper = mount(RegisterModal, { attachTo: document.body })
+    await openModal(wrapper, appStore)
+    await fill('new@example.com', 'pwd')
+
+    document.querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+
+    await vi.waitFor(() => expect(api.register).toHaveBeenCalledWith({ email: 'new@example.com', password: 'pwd' }))
+  })
 })

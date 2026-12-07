@@ -150,4 +150,16 @@ describe('登录框的用户名回填', () => {
     resolve({ code: 0 })
     await vi.waitFor(() => expect(appStore.loginFlag).toBe(false))
   })
+
+  // 按回车走的是 form 的原生 submit, 不是按钮的 click
+  it('登录框是 form, 提交事件会发起登录', async () => {
+    api.login.mockReset().mockResolvedValue({ code: 0 })
+    const wrapper = mount(LoginModal, { attachTo: document.body })
+    await openModal(wrapper, appStore)
+    await fill('me@example.com', 'pwd')
+
+    document.querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+
+    await vi.waitFor(() => expect(api.login).toHaveBeenCalledWith({ username: 'me@example.com', password: 'pwd' }))
+  })
 })

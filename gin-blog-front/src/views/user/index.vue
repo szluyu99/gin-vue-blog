@@ -162,49 +162,54 @@ async function updatePassword() {
     <p class="mb-6 text-xl font-bold">
       基本信息
     </p>
-    <div class="grid grid-cols-12 gap-4">
-      <!-- 手机上头像单独占一行: 和表单并排时只给输入框留下 217px,
+    <!-- 用 form 包住字段和按钮: 在任意输入框里按回车就能保存,
+         浏览器的密码管理器也按一次表单提交来识别 -->
+    <form novalidate @submit.prevent="updateUserInfo">
+      <div class="grid grid-cols-12 gap-4">
+        <!-- 手机上头像单独占一行: 和表单并排时只给输入框留下 217px,
            网址 / 简介写长一点就被截在框里看不全 -->
-      <div class="col-span-12 f-c-c sm:col-span-4">
-        <UploadOne v-model:preview="form.avatar" />
-      </div>
-      <div class="col-span-12 min-w-0 lg:col-span-7 sm:col-span-8">
-        <div class="my-6 space-y-3">
-          <label
-            v-for="item of [
-              { label: '昵称', key: 'nickname' },
-              { label: '个人网站', key: 'website' },
-              { label: '简介', key: 'intro' },
-              { label: '邮箱', key: 'email' },
-            ]" :key="item.label"
-            class="block"
-          >
-            <span class="mb-2 block">
-              {{ item.label }}
-            </span>
-            <input
-              v-model="form[item.key]" required :placeholder="`请输入${item.label}`"
-              :readonly="item.key === 'email'"
-              :autocomplete="PROFILE_AUTOCOMPLETE[item.key]"
-              :aria-describedby="item.key === 'email' ? 'user-email-hint' : undefined"
-              class="block w-full border-0 rounded-md p-2 text-main shadow-sm outline-none ring-1 ring-line ring-inset read-only:bg-surface-soft placeholder:text-muted read-only:text-muted focus:ring-2 focus:ring-emerald"
-            >
-            <span v-if="item.key === 'email'" id="user-email-hint" class="mt-1 block text-xs text-muted">
-              邮箱是登录账号，暂不支持修改
-            </span>
-          </label>
+        <div class="col-span-12 f-c-c sm:col-span-4">
+          <UploadOne v-model:preview="form.avatar" />
         </div>
-        <button
-          class="the-button mt-2 disabled:cursor-not-allowed disabled:opacity-60"
-          :disabled="profileSaving" @click="updateUserInfo"
-        >
-          {{ profileSaving ? '保存中…' : '修改' }}
-        </button>
+        <div class="col-span-12 min-w-0 lg:col-span-7 sm:col-span-8">
+          <div class="my-6 space-y-3">
+            <label
+              v-for="item of [
+                { label: '昵称', key: 'nickname' },
+                { label: '个人网站', key: 'website' },
+                { label: '简介', key: 'intro' },
+                { label: '邮箱', key: 'email' },
+              ]" :key="item.label"
+              class="block"
+            >
+              <span class="mb-2 block">
+                {{ item.label }}
+              </span>
+              <input
+                v-model="form[item.key]" required :placeholder="`请输入${item.label}`"
+                :readonly="item.key === 'email'"
+                :autocomplete="PROFILE_AUTOCOMPLETE[item.key]"
+                :aria-describedby="item.key === 'email' ? 'user-email-hint' : undefined"
+                class="block w-full border-0 rounded-md p-2 text-main shadow-sm outline-none ring-1 ring-line ring-inset read-only:bg-surface-soft placeholder:text-muted read-only:text-muted focus:ring-2 focus:ring-emerald"
+              >
+              <span v-if="item.key === 'email'" id="user-email-hint" class="mt-1 block text-xs text-muted">
+                邮箱是登录账号，暂不支持修改
+              </span>
+            </label>
+          </div>
+          <button
+            type="submit"
+            class="the-button mt-2 disabled:cursor-not-allowed disabled:opacity-60"
+            :disabled="profileSaving"
+          >
+            {{ profileSaving ? '保存中…' : '修改' }}
+          </button>
+        </div>
+        <div class="col-span-0 lg:col-span-1" />
       </div>
-      <div class="col-span-0 lg:col-span-1" />
-    </div>
+    </form>
 
-    <div class="mt-12 max-w-[600px]">
+    <form class="mt-12 max-w-[600px]" novalidate @submit.prevent="updatePassword">
       <p class="mb-6 text-xl font-bold">
         修改密码
       </p>
@@ -231,12 +236,13 @@ async function updatePassword() {
         修改成功后所有设备都需要用新密码重新登录。
       </p>
       <button
+        type="submit"
         class="the-button mt-4 disabled:cursor-not-allowed disabled:opacity-60"
-        :disabled="passwordSaving" @click="updatePassword"
+        :disabled="passwordSaving"
       >
         {{ passwordSaving ? '修改中…' : '修改密码' }}
       </button>
-    </div>
+    </form>
 
     <!-- 我的收藏 -->
     <div class="mt-12 max-w-[760px]">
