@@ -87,6 +87,19 @@ func (*Page) SaveOrUpdate(c *gin.Context) {
 		return
 	}
 
+	// 页面名、显示名都有唯一索引: 重复时以前只看到「数据库操作异常」
+	var dup int64
+	if err := GetDB(c).Model(&model.Page{}).
+		Where("(name = ? OR label = ?) AND id <> ?", req.Name, req.Label, req.ID).
+		Count(&dup).Error; err != nil {
+		ReturnError(c, g.ErrDbOp, err)
+		return
+	}
+	if dup > 0 {
+		ReturnError(c, g.ErrRequest, userErr("页面名或显示名已存在"))
+		return
+	}
+
 	db := GetDB(c)
 	rdb := GetRDB(c)
 

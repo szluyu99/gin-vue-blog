@@ -91,6 +91,19 @@ func (*Role) SaveOrUpdate(c *gin.Context) {
 
 	db := GetDB(c)
 
+	// 名称、标识都有唯一索引: 重复时以前只看到「数据库操作异常」
+	var dup int64
+	if err := db.Model(&model.Role{}).
+		Where("(name = ? OR label = ?) AND id <> ?", req.Name, req.Label, req.ID).
+		Count(&dup).Error; err != nil {
+		ReturnError(c, g.ErrDbOp, err)
+		return
+	}
+	if dup > 0 {
+		ReturnError(c, g.ErrRequest, userErr("角色名称或标识已存在"))
+		return
+	}
+
 	if req.ID == 0 {
 		err := model.SaveRole(db, req.Name, req.Label, req.ResourceIds, req.MenuIds)
 		if err != nil {

@@ -41,6 +41,12 @@ func TestPageAPICache(t *testing.T) {
 	resp = env.do(t, http.MethodPost, "/page", map[string]any{"name": "y", "cover": strings.Repeat("c", pageCoverMax+1)})
 	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
 
+	// 页面名 / 显示名重复要给出明确提示, 而不是数据库异常
+	resp = env.do(t, http.MethodPost, "/page", map[string]any{"name": "home", "label": "另一个首页"})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+	resp = env.do(t, http.MethodPost, "/page", map[string]any{"name": "other", "label": "首页"})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+
 	// 写操作后缓存应被清除
 	assert.False(t, env.mr.Exists(g.PAGE))
 

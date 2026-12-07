@@ -35,6 +35,16 @@ func TestMenuAPI(t *testing.T) {
 	})
 	assert.Equal(t, g.SUCCESS, resp.Code)
 
+	// 名称 + 路由重复要给出明确提示; 编辑自己时保持原名不算重复
+	resp = env.do(t, http.MethodPost, "/menu", map[string]any{
+		"name": "文章管理", "path": "/article",
+	})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+	resp = env.do(t, http.MethodPost, "/menu", map[string]any{
+		"id": parent.ID, "name": "文章管理", "path": "/article",
+	})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+
 	// 超过列宽 (名称 20、其余 50) 要返回可读提示
 	resp = env.do(t, http.MethodPost, "/menu", map[string]any{
 		"name": strings.Repeat("菜", menuNameMax+1), "path": "/x",
