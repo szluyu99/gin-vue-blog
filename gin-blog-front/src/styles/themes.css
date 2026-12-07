@@ -343,6 +343,34 @@
   text-shadow: 0 1px 12px rgb(0 0 0 / 0.45);
 }
 
+/* 正文排版: 行高放宽到 1.9, 段落之间留白, 引用改用细竖线而不是大色块;
+   行宽由文章容器的 column 上限控制, 这里不管宽度 */
+.article-content {
+  line-height: 1.9;
+}
+
+.article-content p {
+  margin-block: 1.1em;
+}
+
+.article-content blockquote {
+  padding-left: 1rem;
+  border-left: 3px solid rgb(var(--c-accent) / 0.45);
+  color: var(--c-text-muted);
+  font-style: normal;
+}
+
+/* 印刷风格: 中文段落首行不缩进, 但代码和表格用小一号等宽字, 读起来更像书刊 */
+:root[data-style='press'] .article-content {
+  letter-spacing: 0.01em;
+}
+
+:root[data-style='press'] .article-content h2 {
+  padding-bottom: 0.35em;
+  border-bottom: 1px solid var(--c-divider);
+  letter-spacing: 0.02em;
+}
+
 /* ---------- 通用组件: 卡片 / 按钮 / 标题 ---------- */
 
 /* 搜索关键字高亮: 后端和搜索弹窗都输出 <mark>。只铺强调色的淡底, 文字沿用正文色,

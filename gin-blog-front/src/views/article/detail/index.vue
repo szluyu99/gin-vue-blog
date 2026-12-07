@@ -238,11 +238,12 @@ const styleVal = computed(() =>
       <!-- 文章主体 -->
       <div class="card-view col-span-12 mx-2 pt-7 lg:col-span-9 lg:mx-0">
         <!-- 文章内容 -->
-        <!-- 老文章提示 -->
+        <!-- 老文章提示: 细线 + 小字, 不抢正文 -->
         <div
           v-if="!loading && staleDays"
-          class="mb-5 border-l-4 border-amber-500 rounded-r-lg bg-amber-500/10 px-4 py-2 text-sm lg:mx-10"
+          class="mb-6 flex items-center gap-2 border-b border-line pb-3 text-sm color-muted lg:mx-10"
         >
+          <span class="i-mdi:clock-outline text-base" aria-hidden="true" />
           本文最后更新于 {{ staleDays }} 天前，部分内容可能已经过时。
         </div>
         <article
@@ -272,7 +273,7 @@ const styleVal = computed(() =>
           class="mt-7 lg:mx-5"
         />
         <!-- 分隔线 -->
-        <hr class="my-10 border-2 border-color-divider border-dashed lg:mx-5">
+        <hr class="my-10 border-0 border-t border-divider lg:mx-5">
         <!-- 文章评论 -->
         <Comment :type="1" class="lg:mx-5" />
       </div>
