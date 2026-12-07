@@ -76,6 +76,19 @@ func (*Tag) SaveOrUpdate(c *gin.Context) {
 		return
 	}
 
+	// 名称有唯一索引: 重复时以前只看到「数据库操作异常」
+	var dup int64
+	if err := GetDB(c).Model(&model.Tag{}).
+		Where("name = ? AND id <> ?", form.Name, form.ID).
+		Count(&dup).Error; err != nil {
+		ReturnError(c, g.ErrDbOp, err)
+		return
+	}
+	if dup > 0 {
+		ReturnError(c, g.ErrRequest, userErr("标签名称已存在"))
+		return
+	}
+
 	tag, err := model.SaveOrUpdateTag(GetDB(c), form.ID, form.Name)
 	if err != nil {
 		ReturnError(c, g.ErrDbOp, err)
