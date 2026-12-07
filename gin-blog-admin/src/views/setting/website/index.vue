@@ -29,8 +29,10 @@ const form = ref({
   tourist_avatar: 'https://raw.githubusercontent.com/szluyu99/gin-vue-blog/main/images/config/tourist_avatar.jpeg',
   user_avatar: 'https://raw.githubusercontent.com/szluyu99/gin-vue-blog/main/images/config/user_avatar.jpeg',
   article_cover: 'https://raw.githubusercontent.com/szluyu99/gin-vue-blog/main/images/config/default_article_cover.png',
-  is_comment_review: 1,
-  is_message_review: 1,
+  // 后端 GetConfigBool 只认 "true" / "false"; 这里用数字时单选一个都不选中,
+  // 空配置下点保存还会把 "1" 写回去, 审核开关被悄悄打开
+  is_comment_review: 'true',
+  is_message_review: 'true',
   is_email_notify: 'false',
   // is_email_notice: 0,
   // social_login_list: [],

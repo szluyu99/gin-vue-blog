@@ -51,6 +51,9 @@ describe('网站管理', () => {
     await wrapper.vm.$nextTick()
 
     expect(wrapper.vm.form.website_name).toBe('阵、雨的个人博客')
+    // 审核开关要和数据库里的种子值一致: 后端 GetConfigBool 只认 "true" / "false"
+    expect(wrapper.vm.form.is_comment_review).toBe('true')
+    expect(wrapper.vm.form.is_message_review).toBe('true')
   })
 
   it('拉取配置失败不产生未捕获的 rejection, 表单保持默认值', async () => {
