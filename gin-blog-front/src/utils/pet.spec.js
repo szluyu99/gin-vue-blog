@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { clampPos, fetchHitokoto, greeting, loadSettings, pageLine, saveSettings, isLateNight, lineForEvent, loadPos, nextSkin, parseLines, PET_LINE_MAX, PET_LINES_MAX, PET_MOODS, PET_POS_KEY, petBus, petEmit, petSettings, randomLine } from './pet'
+import { clampPos, fetchHitokoto, greeting, isLateNight, lineForEvent, loadPos, loadSettings, nextSkin, pageLine, parseLines, PET_LINE_MAX, PET_LINES_MAX, PET_MOODS, PET_POS_KEY, petBus, petEmit, petSettings, randomLine, saveSettings } from './pet'
 
 describe('桌宠行为层', () => {
   it('深夜是 0~4 点', () => {
