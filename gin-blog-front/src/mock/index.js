@@ -362,6 +362,12 @@ const handlers = [
     }
     return ok(rows)
   }],
+  ['DELETE', /^\/front\/notification$/, (params, body) => {
+    const ids = body?.ids ?? []
+    const before = state.notifications.length
+    state.notifications = state.notifications.filter(n => !ids.includes(n.id))
+    return ok(before - state.notifications.length)
+  }],
 
   ['GET', /^\/front\/user\/info$/, () => ok(state.user)],
   ['PUT', /^\/front\/user\/info$/, (params, body) => {

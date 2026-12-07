@@ -82,17 +82,30 @@ onMounted(async () => {
   loadFavorites()
 })
 
+// 保存中: 连点「修改」/「修改密码」以前会重复提交, 密码那一次还会因为
+// 旧密码已被换掉而报错, 看起来像修改失败
+const profileSaving = ref(false)
+const passwordSaving = ref(false)
+
 async function updateUserInfo() {
+  if (profileSaving.value) {
+    return
+  }
+  profileSaving.value = true
   try {
     // 邮箱是登录账号, 后端不支持修改; 跟着提交只会让人以为改成功了
     const payload = { ...form }
     delete payload.email
     await api.updateUser(payload)
     window.$message?.success('修改成功!')
-    userStore.getUserInfo()
+    // 等资料刷新完再放开按钮, 免得刚保存完看到的还是旧昵称/头像
+    await userStore.getUserInfo()
   }
   catch (err) {
     console.error(err)
+  }
+  finally {
+    profileSaving.value = false
   }
 }
 
@@ -104,6 +117,9 @@ const pwd = reactive({
 })
 
 async function updatePassword() {
+  if (passwordSaving.value) {
+    return
+  }
   if (!pwd.old_password || !pwd.new_password) {
     window.$message?.warning('请填写旧密码和新密码')
     return
@@ -117,6 +133,7 @@ async function updatePassword() {
     return
   }
 
+  passwordSaving.value = true
   try {
     await api.changePassword({
       old_password: pwd.old_password,
@@ -133,6 +150,9 @@ async function updatePassword() {
   }
   catch (err) {
     console.error(err)
+  }
+  finally {
+    passwordSaving.value = false
   }
 }
 </script>
@@ -172,8 +192,11 @@ async function updatePassword() {
             </span>
           </label>
         </div>
-        <button class="the-button mt-2" @click="updateUserInfo">
-          修改
+        <button
+          class="the-button mt-2 disabled:cursor-not-allowed disabled:opacity-60"
+          :disabled="profileSaving" @click="updateUserInfo"
+        >
+          {{ profileSaving ? '保存中…' : '修改' }}
         </button>
       </div>
       <div class="col-span-0 lg:col-span-1" />
@@ -205,8 +228,11 @@ async function updatePassword() {
       <p class="mt-2 text-xs color-muted">
         修改成功后所有设备都需要用新密码重新登录。
       </p>
-      <button class="the-button mt-4" @click="updatePassword">
-        修改密码
+      <button
+        class="the-button mt-4 disabled:cursor-not-allowed disabled:opacity-60"
+        :disabled="passwordSaving" @click="updatePassword"
+      >
+        {{ passwordSaving ? '修改中…' : '修改密码' }}
       </button>
     </div>
 

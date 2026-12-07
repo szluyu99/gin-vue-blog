@@ -10,12 +10,18 @@ import api from '@/api'
 不做轮询: 博客的通知量很低, 打开下拉时拉一次、发完评论刷新一次就够了,
 挂一个 setInterval 反而是每个访客每分钟给后端加一次请求。
 */
+// 同一批 id 的标记请求还没回来时, 再点不重复发: 页面上「全部标为已读」
+// 和头部下拉都会走到这里, 以前连点会发出多条一样的请求
+const readingKeys = new Set()
+
 export const useNotificationStore = defineStore('notification', {
   state: () => ({
     unreadCount: 0,
     list: [],
     total: 0,
     loading: false,
+    // 「全部标为已读」是否在请求中, 给按钮做禁用/文案用
+    reading: false,
   }),
   actions: {
     reset() {
@@ -47,6 +53,14 @@ export const useNotificationStore = defineStore('notification', {
     },
     // ids 为空表示全部已读, 与后端一致
     async read(ids = []) {
+      const key = ids.length ? [...ids].sort((a, b) => a - b).join(',') : 'all'
+      if (readingKeys.has(key)) {
+        return
+      }
+      readingKeys.add(key)
+      if (key === 'all') {
+        this.reading = true
+      }
       try {
         await api.readNotifications(ids)
         for (const item of this.list) {
@@ -59,6 +73,12 @@ export const useNotificationStore = defineStore('notification', {
       }
       catch (err) {
         console.error(err)
+      }
+      finally {
+        readingKeys.delete(key)
+        if (key === 'all') {
+          this.reading = false
+        }
       }
     },
   },

@@ -39,6 +39,8 @@ describe('个人中心', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     push.mockClear()
+    api.updateUser.mockReset().mockResolvedValue({ code: 0 })
+    api.changePassword.mockReset().mockResolvedValue({ code: 0 })
     window.$message = { success: vi.fn(), error: vi.fn(), warning: vi.fn() }
     window.$notify = { success: vi.fn() }
   })
@@ -213,5 +215,59 @@ describe('个人中心', () => {
     await vi.waitFor(() => expect(wrapper.text()).toContain('第三篇收藏'))
     expect(api.getFavorites).toHaveBeenLastCalledWith({ page_num: 2, page_size: 20 })
     expect(wrapper.text()).not.toContain('加载更多')
+  })
+
+  // 回归: 连点「修改」以前会重复提交资料
+  it('资料保存请求在途时连点只提交一次', async () => {
+    let resolve
+    api.getUser.mockResolvedValue({ code: 0, data: userData })
+    api.updateUser.mockReset().mockImplementation(() => new Promise((r) => {
+      resolve = r
+    }))
+    useUserStore().setLoggedIn()
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.form.nickname).toBe('阵雨'))
+
+    const first = wrapper.vm.updateUserInfo()
+    const second = wrapper.vm.updateUserInfo()
+    expect(api.updateUser).toHaveBeenCalledTimes(1)
+    await wrapper.vm.$nextTick()
+
+    const button = wrapper.findAll('button').find(b => b.text().includes('保存中'))
+    expect(button.attributes('disabled')).toBeDefined()
+
+    resolve({ code: 0 })
+    await Promise.all([first, second])
+    expect(wrapper.findAll('button').find(b => b.text() === '修改').attributes('disabled')).toBeUndefined()
+  })
+
+  // 回归: 连点「修改密码」第二次会拿着已经失效的旧密码再提交, 报错像是改密码失败
+  it('改密码请求在途时连点只提交一次', async () => {
+    let resolve
+    api.getUser.mockResolvedValue({ code: 0, data: userData })
+    api.changePassword.mockReset().mockImplementation(() => new Promise((r) => {
+      resolve = r
+    }))
+    const store = useUserStore()
+    store.setLoggedIn()
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.form.nickname).toBe('阵雨'))
+
+    Object.assign(wrapper.vm.pwd, {
+      old_password: '123456',
+      new_password: '654321',
+      confirm: '654321',
+    })
+    const first = wrapper.vm.updatePassword()
+    const second = wrapper.vm.updatePassword()
+    expect(api.changePassword).toHaveBeenCalledTimes(1)
+    await wrapper.vm.$nextTick()
+
+    const button = wrapper.findAll('button').find(b => b.text().includes('修改中'))
+    expect(button.attributes('disabled')).toBeDefined()
+
+    resolve({ code: 0 })
+    await Promise.all([first, second])
+    expect(store.loggedIn).toBe(false)
   })
 })

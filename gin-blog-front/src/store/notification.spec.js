@@ -99,5 +99,47 @@ describe('useNotificationStore', () => {
     expect(store.unreadCount).toBe(0)
     expect(store.list).toEqual([])
     expect(store.total).toBe(0)
+    expect(store.reading).toBe(false)
+  })
+
+  // 回归: 连点「全部标为已读」以前会发出多条一样的请求
+  it('同一批标记请求在途时重复调用只发一次', async () => {
+    const store = useNotificationStore()
+    await store.fetchList()
+
+    let resolve
+    api.readNotifications.mockReset().mockImplementation(() => new Promise((r) => {
+      resolve = r
+    }))
+    const first = store.read()
+    const second = store.read()
+
+    expect(api.readNotifications).toHaveBeenCalledTimes(1)
+    expect(store.reading).toBe(true)
+
+    resolve({ code: 0, data: 2 })
+    await Promise.all([first, second])
+
+    expect(store.reading).toBe(false)
+    expect(store.list.every(e => e.is_read)).toBe(true)
+  })
+
+  it('不同 id 的标记请求可以同时进行', async () => {
+    const store = useNotificationStore()
+    await store.fetchList()
+
+    const resolvers = []
+    api.readNotifications.mockReset().mockImplementation(() => new Promise((r) => {
+      resolvers.push(r)
+    }))
+    const first = store.read([1])
+    const second = store.read([2])
+
+    expect(api.readNotifications).toHaveBeenCalledTimes(2)
+    expect(api.readNotifications).toHaveBeenNthCalledWith(1, [1])
+    expect(api.readNotifications).toHaveBeenNthCalledWith(2, [2])
+
+    resolvers.forEach(r => r({ code: 0, data: 2 }))
+    await Promise.all([first, second])
   })
 })

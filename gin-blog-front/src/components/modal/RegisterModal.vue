@@ -17,8 +17,14 @@ const form = ref({
   password: '',
 })
 
+// 注册中: 连点「注册」以前会重复建号 / 第二次报"邮箱已存在"
+const registering = ref(false)
+
 // 注册
 async function handleRegister() {
+  if (registering.value) {
+    return
+  }
   const { email, password } = form.value
 
   const reg = /^[a-z0-9][\w-]+@[a-z0-9]+\.[a-z]{2,4}$/i
@@ -34,11 +40,15 @@ async function handleRegister() {
 
   // 发送注册请求
   // 后端 Captcha.SendEmail 为 false, 注册即建号, 不再发验证邮件
+  registering.value = true
   try {
     await api.register({ email, password })
   }
   catch {
     return // 失败提示由 http 拦截器统一弹出
+  }
+  finally {
+    registering.value = false
   }
   window.$message?.success('注册成功, 请登录')
   form.value = { email: '', password: '' }
@@ -78,10 +88,10 @@ function openLogin() {
       </div>
       <div class="my-2 text-center">
         <button
-          class="w-full rounded bg-accent py-2 text-on-accent hover:brightness-105"
-          @click="handleRegister"
+          class="w-full rounded bg-accent py-2 text-on-accent disabled:cursor-not-allowed disabled:opacity-60 hover:brightness-105"
+          :disabled="registering" @click="handleRegister"
         >
-          注册
+          {{ registering ? '注册中…' : '注册' }}
         </button>
         <div class="mb-2 mt-6 text-left">
           已有账号？
