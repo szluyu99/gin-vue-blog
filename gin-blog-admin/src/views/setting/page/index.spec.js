@@ -41,13 +41,22 @@ describe('页面管理', () => {
     expect(wrapper.text()).toContain('归档')
   })
 
-  it('拉取失败不抛出, 列表保持数组', async () => {
+  // 失败和「真的没有页面」要分开, 否则会误导管理员把页面重建一遍
+  it('拉取失败时显示错误提示而不是空状态, 重试成功后恢复', async () => {
     api.getPages.mockRejectedValue(new Error('boom'))
     const wrapper = mountPage()
-    await vi.waitFor(() => expect(api.getPages).toHaveBeenCalled())
-    await wrapper.vm.$nextTick()
+    await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(true))
 
     expect(wrapper.vm.pageList).toEqual([])
+    expect(wrapper.text()).toContain('页面列表没加载出来')
+    expect(wrapper.text()).not.toContain('还没有页面')
+
+    api.getPages.mockResolvedValue({ code: 0, data: pages })
+    const retry = wrapper.findAll('button').find(b => b.text().includes('重新加载'))
+    await retry.trigger('click')
+    await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(false))
+    expect(wrapper.vm.pageList).toHaveLength(2)
+    expect(wrapper.text()).toContain('首页')
   })
 
   it('后端返回空数据时列表不会变成 undefined', async () => {

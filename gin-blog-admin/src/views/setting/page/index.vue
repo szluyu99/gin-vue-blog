@@ -1,5 +1,5 @@
 <script setup>
-import { NButton, NEmpty, NForm, NFormItem, NImage, NInput } from 'naive-ui'
+import { NAlert, NButton, NEmpty, NForm, NFormItem, NImage, NInput } from 'naive-ui'
 import { onMounted, ref } from 'vue'
 
 import api from '@/api'
@@ -35,6 +35,8 @@ const {
 const pageList = ref([])
 // 首屏拉取期间不显示空状态, 否则会闪一下「还没有页面」
 const loading = ref(true)
+// 拉取失败和「确实没有页面」要分开, 不然会误导管理员去重建一遍
+const loadError = ref(false)
 const reloadFlag = ref(false)
 const uploadOneRef = ref(null) // 图片上传 ref 对象
 
@@ -45,12 +47,14 @@ onMounted(async () => {
 async function fetchData() {
   // 裸 await 会在接口失败时产生未捕获的 rejection; data 为空时也不能让 pageList 变成 undefined
   loading.value = true
+  loadError.value = false
   try {
     const resp = await api.getPages()
     pageList.value = resp.data ?? []
   }
   catch (err) {
     console.error(err)
+    loadError.value = true
   }
   finally {
     loading.value = false
@@ -79,6 +83,14 @@ function refreshImg(img) {
         新建页面
       </NButton>
     </template>
+    <NAlert v-if="loadError" type="error" class="mb-4" title="页面列表没加载出来">
+      <div class="flex items-center justify-between gap-4">
+        <span>请检查网络或服务状态后重试，别急着重建成一样的页面。</span>
+        <NButton size="small" @click="fetchData">
+          重新加载
+        </NButton>
+      </div>
+    </NAlert>
     <!-- 原来是 flex + justify-between, 末尾还要垫三个空 div 才对得齐;
          换成 grid, 列数按容器宽度自适应, 卡片数变化也不会跳 -->
     <div class="grid gap-4" style="grid-template-columns: repeat(auto-fill, minmax(300px, 1fr))">
@@ -114,7 +126,7 @@ function refreshImg(img) {
       </div>
     </div>
 
-    <NEmpty v-if="!loading && !pageList.length" class="py-16" description="还没有页面, 点右上角新建" />
+    <NEmpty v-if="!loading && !loadError && !pageList.length" class="py-16" description="还没有页面, 点右上角新建" />
 
     <CrudModal
       v-model:visible="modalVisible"
