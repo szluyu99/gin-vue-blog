@@ -51,6 +51,13 @@ describe('手机端侧边栏', () => {
     expect(appStore.loginFlag).toBe(true)
   })
 
+  // 非正方形头像不会把侧边栏撑开成椭圆
+  it('作者头像固定宽高并裁成圆形', () => {
+    const wrapper = mountBar()
+    const img = wrapper.find('img[alt="作者头像"]')
+    expect(img.classes()).toEqual(expect.arrayContaining(['h-20', 'w-20', 'rounded-full', 'object-cover']))
+  })
+
   // 退出后侧边栏还开着, 底下已经是未登录的入口, 看起来像没退成功
   it('退出登录先收起侧边栏', async () => {
     const appStore = useAppStore()

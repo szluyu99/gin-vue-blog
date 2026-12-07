@@ -158,7 +158,7 @@ const coverStyle = computed(() => {
       >
         <template #danmu="{ danmu }">
           <div class="flex items-center rounded-3xl bg-#00000060 px-2 py-1 text-white lg:px-4 lg:py-2">
-            <img class="h-[28px] rounded-full" :src="avatarUrl(danmu.avatar)" alt="" loading="lazy">
+            <img class="h-[28px] w-[28px] shrink-0 rounded-full object-cover" :src="avatarUrl(danmu.avatar)" alt="" loading="lazy">
             <span class="ml-2 text-sm"> {{ `${danmu.nickname} : ${decodeHtml(danmu.content)}` }}</span>
           </div>
         </template>

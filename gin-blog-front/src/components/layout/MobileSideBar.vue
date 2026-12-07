@@ -47,7 +47,7 @@ async function logout() {
     <div class="mx-5">
       <div class="pt-4 text-center space-y-3">
         <div class="flex justify-center">
-          <img :src="avatarUrl(blogConfig.website_avatar, 320)" class="h-20 rounded-full" alt="作者头像">
+          <img :src="avatarUrl(blogConfig.website_avatar, 320)" class="h-20 w-20 shrink-0 rounded-full bg-surface-soft object-cover" alt="作者头像">
         </div>
         <!-- 头像和介绍 -->
         <div class="space-y-1">

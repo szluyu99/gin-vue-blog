@@ -178,7 +178,7 @@ const placeholderText = computed(() =>
 
 <template>
   <div v-if="show" class="mt-4 flex border-1 border-color-#90939950 border-rounded-1rem border-solid p-2">
-    <img class="h-9 w-9" :src="avatarUrl(userStore.avatar)" alt="我的头像">
+    <img class="h-9 w-9 shrink-0 rounded-full bg-surface-soft object-cover" :src="avatarUrl(userStore.avatar)" alt="我的头像">
     <div class="my-1 ml-3 w-full">
       <textarea
         ref="textareaRef"
