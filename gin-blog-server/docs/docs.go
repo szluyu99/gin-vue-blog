@@ -1002,6 +1002,34 @@ const docTemplate = `{
                 }
             }
         },
+        "/front/article/hot": {
+            "get": {
+                "description": "按阅读量倒序返回公开文章; 阅读量只在 Redis 里, 新部署还没有数据时返回空列表",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Front"
+                ],
+                "summary": "热门文章",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "数量, 默认 5, 最多 20",
+                        "name": "limit",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "0": {
+                        "description": "",
+                        "schema": {
+                            "$ref": "#/definitions/handle.Response-array_model_HotArticleVO"
+                        }
+                    }
+                }
+            }
+        },
         "/front/article/like/{article_id}": {
             "post": {
                 "security": [
@@ -5550,6 +5578,26 @@ const docTemplate = `{
                 }
             }
         },
+        "handle.Response-array_model_HotArticleVO": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "description": "业务状态码",
+                    "type": "integer"
+                },
+                "data": {
+                    "description": "响应数据",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/model.HotArticleVO"
+                    }
+                },
+                "message": {
+                    "description": "响应消息",
+                    "type": "string"
+                }
+            }
+        },
         "handle.Response-array_model_OptionVO": {
             "type": "object",
             "properties": {
@@ -7225,6 +7273,23 @@ const docTemplate = `{
                 },
                 "view_count": {
                     "description": "访问量",
+                    "type": "integer"
+                }
+            }
+        },
+        "model.HotArticleVO": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                },
+                "img": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "view_count": {
                     "type": "integer"
                 }
             }

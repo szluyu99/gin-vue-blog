@@ -278,8 +278,9 @@ func registerBlogHandler(r *gin.Engine) {
 	article := base.Group("/article")
 	{
 		article.GET("/list", frontAPI.GetArticleList)    // 前台文章列表
-		article.GET("/:id", frontAPI.GetArticleInfo)     // 前台文章详情
 		article.GET("/archive", frontAPI.GetArchiveList) // 前台文章归档
+		article.GET("/hot", frontAPI.GetHotArticleList)  // 前台热门文章 (按阅读量)
+		article.GET("/:id", frontAPI.GetArticleInfo)     // 前台文章详情
 		// 搜索要对标题和全文做 LIKE 扫描, 是匿名接口里最重的, 单独限流;
 		// 弹窗输入有 300ms 防抖, 正常打字一分钟到不了 60 次
 		searchLimit := middleware.RateLimit("search", 60, time.Minute)

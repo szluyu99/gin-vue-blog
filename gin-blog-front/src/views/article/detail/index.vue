@@ -26,6 +26,7 @@ import Catalogue from './components/Catalogue.vue'
 import Copyright from './components/Copyright.vue'
 import Favorite from './components/Favorite.vue'
 import Forward from './components/Forward.vue'
+import HotList from './components/HotList.vue'
 import LastNext from './components/LastNext.vue'
 
 import LatestList from './components/LatestList.vue'
@@ -331,6 +332,8 @@ const styleVal = computed(() =>
           <!-- 目录 -->
           <!-- TODO: v-if 的方法不太好, 想办法解决父组件接口获取数据, 子组件渲染问题 -->
           <Catalogue v-if="!loading" :preview-ref="previewRef" />
+          <!-- 热门文章 -->
+          <HotList />
           <!-- 最新文章 -->
           <LatestList :article-list="data.newest_articles" />
         </div>

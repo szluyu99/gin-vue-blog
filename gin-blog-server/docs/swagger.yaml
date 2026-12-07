@@ -899,6 +899,20 @@ definitions:
         description: 响应消息
         type: string
     type: object
+  handle.Response-array_model_HotArticleVO:
+    properties:
+      code:
+        description: 业务状态码
+        type: integer
+      data:
+        description: 响应数据
+        items:
+          $ref: '#/definitions/model.HotArticleVO'
+        type: array
+      message:
+        description: 响应消息
+        type: string
+    type: object
   handle.Response-array_model_OptionVO:
     properties:
       code:
@@ -1984,6 +1998,17 @@ definitions:
         type: integer
       view_count:
         description: 访问量
+        type: integer
+    type: object
+  model.HotArticleVO:
+    properties:
+      id:
+        type: integer
+      img:
+        type: string
+      title:
+        type: string
+      view_count:
         type: integer
     type: object
   model.LoginLog:
@@ -3129,6 +3154,24 @@ paths:
           schema:
             $ref: '#/definitions/handle.Response-handle_PageResult-handle_ArchiveVO'
       summary: 前台文章归档
+      tags:
+      - Front
+  /front/article/hot:
+    get:
+      description: 按阅读量倒序返回公开文章; 阅读量只在 Redis 里, 新部署还没有数据时返回空列表
+      parameters:
+      - description: 数量, 默认 5, 最多 20
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "0":
+          description: ""
+          schema:
+            $ref: '#/definitions/handle.Response-array_model_HotArticleVO'
+      summary: 热门文章
       tags:
       - Front
   /front/article/like/{article_id}:

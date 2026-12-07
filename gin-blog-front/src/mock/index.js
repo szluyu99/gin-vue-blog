@@ -177,6 +177,14 @@ const handlers = [
     return ok(paginate(list, params))
   }],
 
+  ['GET', /^\/front\/article\/hot$/, (params) => {
+    const limit = Math.min(Number(params.limit) || 5, 20)
+    return ok([...state.articles]
+      .sort((a, b) => b.view_count - a.view_count)
+      .slice(0, limit)
+      .map(e => ({ id: e.id, title: e.title, img: e.img, view_count: e.view_count })))
+  }],
+
   ['GET', /^\/front\/article\/search$/, (params) => {
     const keyword = (params.keyword ?? '').trim()
     if (!keyword) {
