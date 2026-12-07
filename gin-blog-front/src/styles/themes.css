@@ -262,6 +262,87 @@
   --c-on-primary: #141311;
 }
 
+/* ---------- 印刷: 暖纸底 + 朱红, 衬线标题, 细线分隔, 版式偏编辑 ---------- */
+:root[data-style='press'] {
+  --c-primary: 30 27 24;
+  --c-accent: 158 47 33;
+  --c-surface: #fffdf8;
+  --c-surface-soft: #f4efe4;
+  --c-text: #1a1815;
+  --c-text-muted: #6b6459;
+  --c-border: #e0d8c8;
+  --c-divider: #ddd4c3;
+  --c-body-bg:
+    radial-gradient(1200px 700px at 50% -10%, #fffdf8, transparent 65%),
+    #f7f2e8;
+  --c-nav-bg: rgb(247 242 232 / 0.88);
+  --c-nav-text: #1a1815;
+  --c-footer-bg: #1a1815;
+  --c-banner-overlay: linear-gradient(180deg, rgb(0 0 0 / 0.30) 0%, rgb(0 0 0 / 0.12) 45%, rgb(0 0 0 / 0.55) 100%);
+  --card-radius: 4px;
+  --card-border: 1px solid #e6ded0;
+  --card-shadow: none;
+  --card-shadow-hover: 0 10px 24px -18px rgb(60 45 20 / 0.35);
+  --card-blur: none;
+  --font-heading: 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', 'STSong', Georgia, serif;
+  --c-on-primary: #fffdf8;
+}
+
+:root.dark[data-style='press'] {
+  --c-primary: 233 227 214;
+  --c-accent: 224 122 100;
+  --c-surface: #1b1916;
+  --c-surface-soft: #241f1a;
+  --c-text: #e9e3d6;
+  --c-text-muted: #a89f90;
+  --c-border: #34302a;
+  --c-divider: #34302a;
+  --c-body-bg:
+    radial-gradient(1000px 600px at 50% -10%, #241f1a, transparent 65%),
+    #141210;
+  --c-nav-bg: rgb(20 18 16 / 0.9);
+  --c-nav-text: #e9e3d6;
+  --c-footer-bg: #0f0e0c;
+  --card-border: 1px solid #2e2a25;
+  --card-shadow: none;
+  --card-shadow-hover: 0 10px 24px -18px rgb(0 0 0 / 0.7);
+  --c-on-primary: #17150f;
+}
+
+/* 印刷风格的封面压低一截: 第一屏就能看到第一篇文章的标题, 而不是一整屏图 */
+:root[data-style='press'] .hero-height {
+  height: 74vh;
+  height: 74svh;
+}
+
+:root[data-style='press'] .after-hero {
+  margin-top: calc(74vh + 12px);
+  margin-top: calc(74svh + 12px);
+}
+
+@media (min-width: 1024px) {
+  :root[data-style='press'] .after-hero {
+    margin-top: calc(74vh + 30px);
+    margin-top: calc(74svh + 30px);
+  }
+}
+
+/* 封面标题: 衬线 + 拉开字距, 像书刊封面而不是 UI 标题 */
+:root[data-style='press'] .banner-title {
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+/* 印刷风格的一言不用毛玻璃胶囊, 退回一行安静的斜体字 */
+:root[data-style='press'] .hero-quote {
+  background: transparent;
+  border-color: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  font-style: italic;
+  text-shadow: 0 1px 12px rgb(0 0 0 / 0.45);
+}
+
 /* ---------- 通用组件: 卡片 / 按钮 / 标题 ---------- */
 
 /* 搜索关键字高亮: 后端和搜索弹窗都输出 <mark>。只铺强调色的淡底, 文字沿用正文色,
