@@ -37,6 +37,8 @@ const form = ref({
   // 前台左下角的桌宠, 默认开启; 访客自己也能在前台隐藏
   is_desk_pet: 'true',
   desk_pet_skin: 'girl',
+  // Live2D 模型的 model3.json 地址; 素材放在服务器的 live2d 目录, 见 deploy/README.md
+  live2d_model: '',
   // is_email_notice: 0,
   // social_login_list: [],
   // social_url_list: [],
@@ -254,7 +256,16 @@ function handleSave(formInst) {
               <NRadio value="cat">
                 小猫
               </NRadio>
+              <NRadio value="live2d">
+                Live2D
+              </NRadio>
             </NRadioGroup>
+          </NFormItem>
+          <NFormItem v-if="form.desk_pet_skin === 'live2d'" label="Live2D 模型" path="live2d_model">
+            <NInput v-model:value="form.live2d_model" placeholder="/live2d/hiyori/Hiyori.model3.json" />
+            <template #feedback>
+              运行时和模型需要自己放到服务器的 live2d 目录（授权原因不随项目分发），步骤见 deploy/README.md；加载失败时前台自动退回看板娘
+            </template>
           </NFormItem>
           <NButton type="primary" @click="handleSave(otherFormRef)">
             确认

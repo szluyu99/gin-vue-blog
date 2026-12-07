@@ -36,3 +36,6 @@ stats.html
 # Dotenv
 *.local
 !.env.sample
+
+# 桌宠 Live2D 本地调试素材(Cubism Core / 模型有各自授权, 不进仓库)
+public/live2d/

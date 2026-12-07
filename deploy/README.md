@@ -162,6 +162,30 @@ EMAIL_SMTP_PASS=SMTP 授权码   # 不是邮箱登录密码
 
 同一套 SMTP 也用于评论邮件提醒：后台「网站管理 → 评论邮件提醒」打开后，文章被评论、评论被回复会给接收者发邮件。默认关闭，没配 SMTP 时即使打开也不会发送。
 
+### 桌宠 Live2D 形象（可选）
+
+桌宠自带两个自绘形象（看板娘、小猫），不需要任何配置。想换成 Live2D 模型时：
+
+1. 到 Live2D 官网下载 Cubism SDK for Web，阅读并同意其授权协议，取出 `Core/live2dcubismcore.min.js`。Cubism Core 是专有软件，项目不随仓库分发
+2. 准备一个你有使用授权的 Cubism 4 / 5 模型（`.model3.json` 和它引用的 moc3、贴图、动作）。官方示例模型（如 Hiyori）遵循 Live2D 的免费素材授权，个人和小规模使用可用，商用前请确认条款
+3. 放进数据目录，结构如下（`${DATA_DIRECTORY}` 默认 `./gvb`）：
+
+```
+${DATA_DIRECTORY}/file/live2d/
+├── live2dcubismcore.min.js      # 文件名和位置固定
+└── hiyori/
+    ├── Hiyori.model3.json
+    ├── Hiyori.moc3
+    └── ...
+```
+
+4. `docker compose up -d` 让 `gvb-web` 带上这个挂载（目录是只读挂载，之后增删模型不用重启）
+5. 后台「网站管理 → 其他设置」：桌宠形象选「Live2D」，模型地址填 `/live2d/hiyori/Hiyori.model3.json`
+
+模型的 `TapBody` 动作组会在点赞、读完文章时播放，`Idle` 用于平时；视线会跟着鼠标。素材在同源下加载，不用改 CSP。没放好文件或地址写错时，前台会退回自绘看板娘，浏览器控制台里有 `[desk-pet]` 开头的原因。渲染库（约 90KB gzip）只在选了 Live2D 且桌宠没被收起时才下载。
+
+本地开发时把同样的文件放到 `gin-blog-front/public/live2d/`（已在 .gitignore 里）。
+
 ## 部署模式
 
 | 模式 | 容器 | 数据库 | 命令 |
