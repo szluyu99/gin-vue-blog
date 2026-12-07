@@ -37,6 +37,8 @@ func TestArticleFavorite(t *testing.T) {
 	assert.Equal(t, int64(2), total, "草稿不出现")
 	assert.Len(t, list, 2)
 	assert.Equal(t, "第二篇", list[0].Title)
+	// 收藏时间跟文章发布时间分开返回, 前台才不会拿两年前的日期冒充
+	assert.False(t, list[0].FavoritedAt.IsZero())
 
 	// 取消收藏也是幂等的
 	assert.Nil(t, RemoveArticleFavorite(db, userA, second.ID))

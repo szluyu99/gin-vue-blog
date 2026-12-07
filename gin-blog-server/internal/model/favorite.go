@@ -1,6 +1,8 @@
 package model
 
 import (
+	"time"
+
 	"gorm.io/gorm"
 )
 
@@ -38,12 +40,23 @@ func IsArticleFavorite(db *gorm.DB, userId, articleId int) (bool, error) {
 }
 
 /*
+收藏列表里的一条: 文章本身 + 收藏时间。
+
+前台列表要按「什么时候收藏的」展示, 不能拿文章发布时间冒充 ——
+两年前的文章今天收藏, 显示成两年前的日期会让人以为列表乱了。
+*/
+type FavoriteArticleVO struct {
+	Article
+	FavoritedAt time.Time `json:"favorited_at"`
+}
+
+/*
 某个用户收藏的文章, 按收藏时间倒序。
 
 只返回公开的文章: 作者把文章转私密或删掉之后, 收藏列表里不该再出现它,
 但收藏关系保留, 以后恢复公开还能看到。
 */
-func GetFavoriteArticleList(db *gorm.DB, userId, pageNum, pageSize int) ([]Article, int64, error) {
+func GetFavoriteArticleList(db *gorm.DB, userId, pageNum, pageSize int) ([]FavoriteArticleVO, int64, error) {
 	base := db.Model(&Article{}).
 		Joins("JOIN article_favorite ON article_favorite.article_id = article.id").
 		Where("article_favorite.user_id = ? AND article.status = ? AND article.is_delete = ?", userId, 1, 0)
@@ -61,8 +74,8 @@ func GetFavoriteArticleList(db *gorm.DB, userId, pageNum, pageSize int) ([]Artic
 		pageNum = 1
 	}
 
-	list := make([]Article, 0)
-	err := base.Select("article.*").
+	list := make([]FavoriteArticleVO, 0)
+	err := base.Select("article.*, article_favorite.created_at AS favorited_at").
 		Order("article_favorite.created_at DESC, article_favorite.id DESC").
 		Offset((pageNum - 1) * pageSize).
 		Limit(pageSize).

@@ -88,7 +88,7 @@ func (*Front) UnfavoriteArticle(c *gin.Context) {
 // @Produce json
 // @Param page_num query int false "页码"
 // @Param page_size query int false "每页数量"
-// @Success 0 {object} Response[PageResult[Article]]
+// @Success 0 {object} Response[PageResult[model.FavoriteArticleVO]]
 // @Router /front/favorite/list [get]
 func (*Front) GetFavoriteList(c *gin.Context) {
 	auth, ok := MustCurrentUserAuth(c)
@@ -116,7 +116,7 @@ func (*Front) GetFavoriteList(c *gin.Context) {
 		return
 	}
 
-	ReturnSuccess(c, PageResult[model.Article]{
+	ReturnSuccess(c, PageResult[model.FavoriteArticleVO]{
 		Page:  query.Page,
 		Size:  query.Size,
 		Total: total,

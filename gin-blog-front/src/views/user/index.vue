@@ -198,7 +198,7 @@ async function updatePassword() {
         <li v-for="item in favorites" :key="item.id" class="py-3">
           <RouterLink :to="`/article/${item.id}`" class="group flex items-baseline gap-3">
             <span class="shrink-0 text-xs color-muted tabular-nums">
-              {{ dayjs(item.created_at).format('YYYY-MM-DD') }}
+              {{ dayjs(item.favorited_at ?? item.created_at).format('YYYY-MM-DD') }}
             </span>
             <span class="min-w-0 flex-1 truncate font-heading font-medium transition-colors group-hover:text-primary">
               {{ item.title }}

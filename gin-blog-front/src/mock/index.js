@@ -256,7 +256,7 @@ const handlers = [
     const list = state.user.favorite_ids
       .map(id => state.articles.find(e => e.id === id))
       .filter(Boolean)
-      .map(e => toListItem(e))
+      .map(e => ({ ...toListItem(e), favorited_at: new Date().toISOString() }))
     return ok(paginate(list, params))
   }],
 
