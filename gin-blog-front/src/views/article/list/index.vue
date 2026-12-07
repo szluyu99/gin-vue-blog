@@ -106,60 +106,45 @@ onMounted(() => {
     :loading="loading && !articleList.length"
     :title="`${route.meta?.title} - ${name}`" label="article_list"
   >
-    <div class="grid grid-cols-12 gap-4">
-      <div v-for="(article, idx) of articleList" :key="article.id" class="col-span-12 lg:col-span-4 md:col-span-6">
-        <!-- 卡片: card-enter 见 styles/animate.css, --i 用来错峰入场 -->
-        <div
-          class="theme-card theme-card-hover card-enter group overflow-hidden pb-2"
-          :style="{ '--i': staggered ? idx : 0 }"
-        >
-          <!-- 图片 -->
-          <div class="overflow-hidden bg-surface-soft">
-            <RouterLink :to="`/article/${article.id}`">
-              <img :src="imageUrl(article.img, 640)" :alt="article.title" loading="lazy" class="h-[220px] w-full object-cover transition-700 group-hover:scale-105">
-            </RouterLink>
+    <!-- 和首页一致的编辑式列表: 左侧日期、中间标题摘要、右侧小图, 分隔线代替卡片 -->
+    <div class="divide-y divide-line">
+      <article
+        v-for="(article, idx) of articleList"
+        :key="article.id"
+        class="card-enter group flex gap-4 py-6 md:gap-8"
+        :style="{ '--i': staggered ? idx : 0 }"
+      >
+        <div class="hidden w-20 shrink-0 text-right md:block">
+          <div class="font-heading text-2xl leading-none tabular-nums">
+            {{ dayjs(article.created_at).format('MM.DD') }}
           </div>
-          <!-- 内容 -->
-          <div>
-            <div class="space-y-1.5">
-              <!-- 标题 -->
-              <RouterLink :to="`/article/${article.id}`">
-                <p class="font-heading inline-block px-3 pt-2 font-bold transition-colors hover:text-primary">
-                  {{ article.title }}
-                </p>
-              </RouterLink>
-              <!-- 摘要: 和首页卡片一致, 让列表页不用点进去也能判断内容 -->
-              <p class="line-clamp-2 min-h-10 px-3 text-sm color-muted">
-                {{ excerpt(article.content) }}
-              </p>
-              <div class="flex justify-between px-3">
-                <!-- 发布日期 -->
-                <span class="flex items-center">
-                  <span class="i-mdi:clock-outline mr-1" />
-                  <span> {{ dayjs(article.created_at).format('YYYY-MM-DD') }} </span>
-                </span>
-                <!-- 分类 -->
-                <RouterLink :to="`/categories/${article.category_id}?name=${article.category?.name}`">
-                  <div class="flex items-center text-main transition-300 hover:text-primary">
-                    <span class="i-ic:outline-bookmark mr-1" />
-                    <span> {{ article.category?.name }} </span>
-                  </div>
-                </RouterLink>
-              </div>
-            </div>
-            <!-- divider -->
-            <div class="my-2 h-0.5 bg-surface-soft" />
-            <!-- 标签 -->
-            <div class="px-3 space-x-1.5">
-              <RouterLink v-for="tag of article.tags" :key="tag.id" :to="`/tags/${tag.id}?name=${tag.name}`">
-                <span class="inline-block cursor-pointer rounded-full bg-primary/12 px-2.5 py-0.5 text-xs text-primary transition-all hover:bg-primary hover:text-on-primary">
-                  {{ tag.name }}
-                </span>
-              </RouterLink>
-            </div>
+          <div class="mt-1 text-xs color-muted tabular-nums">
+            {{ dayjs(article.created_at).format('YYYY') }}
           </div>
         </div>
-      </div>
+        <div class="min-w-0 flex-1 space-y-2">
+          <div class="flex flex-wrap items-center text-xs color-muted">
+            <span class="mr-2 tabular-nums md:hidden">{{ dayjs(article.created_at).format('YYYY-MM-DD') }}</span>
+            <RouterLink :to="`/categories/${article.category_id}?name=${article.category?.name}`" class="mr-2 transition-colors hover:text-primary">
+              {{ article.category?.name }}
+            </RouterLink>
+            <RouterLink v-for="tag of article.tags" :key="tag.id" :to="`/tags/${tag.id}?name=${tag.name}`" class="mr-2 transition-colors hover:text-primary">
+              #{{ tag.name }}
+            </RouterLink>
+          </div>
+          <RouterLink :to="`/article/${article.id}`">
+            <h2 class="font-heading text-xl font-bold leading-snug transition-300 group-hover:text-primary md:text-2xl">
+              {{ article.title }}
+            </h2>
+          </RouterLink>
+          <p class="line-clamp-2 text-sm color-muted leading-6">
+            {{ excerpt(article.content) }}
+          </p>
+        </div>
+        <RouterLink :to="`/article/${article.id}`" class="hidden w-40 shrink-0 overflow-hidden rounded md:block">
+          <img :src="imageUrl(article.img, 640)" :alt="article.title" loading="lazy" class="aspect-video w-full object-cover transition-700 group-hover:scale-105">
+        </RouterLink>
+      </article>
     </div>
     <!-- 分页 -->
     <div v-if="pageCount > 1" class="mt-8 flex justify-center">
