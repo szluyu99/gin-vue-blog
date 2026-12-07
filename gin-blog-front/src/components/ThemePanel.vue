@@ -57,7 +57,7 @@ function swatch(item) {
       class="theme-card fixed inset-x-3 bottom-3 z-30 max-h-[80vh] overflow-y-auto p-4 sm:inset-x-auto sm:bottom-20 sm:right-14 sm:w-[340px]"
       style="--card-blur: blur(18px) saturate(150%)"
     >
-      <header class="mb-3 flex items-center justify-between">
+      <div class="mb-3 flex items-center justify-between">
         <h2 class="flex items-center gap-1.5 text-base font-bold">
           <span class="i-mdi:palette-outline text-lg text-primary" /> 主题
         </h2>
@@ -69,7 +69,7 @@ function swatch(item) {
         >
           <span class="i-mdi:close" />
         </button>
-      </header>
+      </div>
 
       <!-- 明暗 -->
       <p class="mb-2 text-xs color-muted tracking-wide">

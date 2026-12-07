@@ -83,7 +83,7 @@ async function submit() {
           </div>
           <button
             type="submit" :disabled="loading"
-            class="w-full rounded-lg bg-blue py-2 text-white hover:bg-light-blue disabled:opacity-60"
+            class="w-full rounded-lg bg-primary py-2 text-on-primary disabled:opacity-60 hover:brightness-95"
           >
             {{ loading ? '提交中…' : '确认重置' }}
           </button>

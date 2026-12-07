@@ -77,7 +77,7 @@ function backToLogin() {
         <div class="my-2 text-center">
           <button
             type="submit" :disabled="loading"
-            class="w-full rounded-lg bg-blue py-2 text-white hover:bg-light-blue disabled:opacity-60"
+            class="w-full rounded-lg bg-primary py-2 text-on-primary disabled:opacity-60 hover:brightness-95"
           >
             {{ loading ? '发送中…' : '发送重置邮件' }}
           </button>

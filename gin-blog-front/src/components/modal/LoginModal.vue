@@ -104,7 +104,7 @@ function openForget() {
         </div>
       </div>
       <div class="my-2 text-center">
-        <button class="w-full rounded-lg bg-blue py-2 text-white hover:bg-light-blue" @click="handleLogin">
+        <button class="w-full rounded-lg bg-primary py-2 text-on-primary hover:brightness-95" @click="handleLogin">
           登录
         </button>
         <div class="mt-4 flex justify-between">
