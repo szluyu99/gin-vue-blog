@@ -94,8 +94,14 @@ watch(() => [props.nickname, props.replyUserId, props.parentId], ([nickname, rep
   data.parent_id = parentId
 })
 
+// 提交中: 连点「提交」或连按 Ctrl+Enter 以前会发出两条一模一样的评论
+const submitting = ref(false)
+
 // 提交评论
 async function submitComment() {
+  if (submitting.value) {
+    return
+  }
   // 判断是否登录
   if (!userStore.userId) {
     appStore.setLoginFlag(true)
@@ -110,6 +116,7 @@ async function submitComment() {
   // TODO: 解析表情
 
   // 调用接口
+  submitting.value = true
   try {
     await api.saveComment(data)
     window.$message?.info('评论成功')
@@ -121,6 +128,9 @@ async function submitComment() {
   }
   catch (err) {
     console.error(err)
+  }
+  finally {
+    submitting.value = false
   }
 }
 
@@ -211,8 +221,11 @@ const placeholderText = computed(() =>
           >
             取消
           </button>
-          <button type="button" class="the-button border-none" @click="submitComment">
-            提交
+          <button
+            type="button" class="the-button border-none disabled:cursor-not-allowed disabled:opacity-60"
+            :disabled="submitting" @click="submitComment"
+          >
+            {{ submitting ? '提交中…' : '提交' }}
           </button>
         </div>
       </div>

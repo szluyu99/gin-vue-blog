@@ -36,7 +36,13 @@ onMounted(async () => {
   }
 })
 
+// 发送中: 连按回车 / 连点「发送」以前会发出重复留言
+const sending = ref(false)
+
 async function send() {
+  if (sending.value) {
+    return
+  }
   content.value = content.value.trim()
   if (!content.value) {
     window?.$message?.info('消息不能为空!')
@@ -48,12 +54,16 @@ async function send() {
     content: content.value,
   }
   // 以前是裸 await: 发送失败会留下未捕获的 rejection, 输入框也不该被清空
+  sending.value = true
   try {
     await api.saveMessage(data)
   }
   catch (err) {
     console.error(err)
     return
+  }
+  finally {
+    sending.value = false
   }
   dmRef.value?.push(data)
   content.value = ''
@@ -88,7 +98,8 @@ const coverStyle = computed(() => {
         >
         <button
           v-if="showBtn"
-          class="ml-3 animate-back-in-right border-1 rounded-2xl px-4"
+          class="ml-3 animate-back-in-right border-1 rounded-2xl px-4 disabled:opacity-60"
+          :disabled="sending"
           @click="send"
         >
           发送

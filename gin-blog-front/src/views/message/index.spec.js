@@ -120,4 +120,23 @@ describe('留言板', () => {
 
     expect(api.saveMessage).toHaveBeenCalledWith(expect.objectContaining({ avatar: userStore.avatar }))
   })
+
+  it('发送中连按回车不会重复留言', async () => {
+    let resolve
+    api.saveMessage.mockImplementation(() => new Promise((r) => {
+      resolve = r
+    }))
+    const wrapper = mountPage()
+    const input = wrapper.find('input[placeholder="说点什么吧？"]')
+    await input.setValue('你好呀')
+
+    await input.trigger('keyup', { key: 'Enter' })
+    await input.trigger('keyup', { key: 'Enter' })
+    await input.trigger('keyup', { key: 'Enter' })
+    expect(api.saveMessage).toHaveBeenCalledTimes(1)
+
+    resolve({ code: 0 })
+    await vi.waitFor(() => expect(push).toHaveBeenCalledTimes(1))
+    expect(wrapper.vm.content).toBe('')
+  })
 })
