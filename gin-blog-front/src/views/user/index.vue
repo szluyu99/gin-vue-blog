@@ -71,8 +71,22 @@ async function loadFavorites(append = false) {
   }
 }
 
-onMounted(async () => {
-  await userStore.getUserInfo()
+// 用户信息没拉下来时不能继续用一份空表单, 也不能误以为没登录直接跳首页
+const profileError = ref(false)
+
+async function initPage() {
+  profileError.value = false
+  try {
+    await userStore.getUserInfo()
+  }
+  catch (err) {
+    console.error(err)
+    // token 过期时拦截器已经清了登录态, 那种情况照常跳首页; 其余错误留在本页重试
+    if (!userStore.userId) {
+      profileError.value = true
+    }
+    return
+  }
   if (!userStore.userId) {
     router.push('/')
     return
@@ -87,7 +101,9 @@ onMounted(async () => {
     email: userStore.email,
   })
   loadFavorites()
-})
+}
+
+onMounted(initPage)
 
 // 保存中: 连点「修改」/「修改密码」以前会重复提交, 密码那一次还会因为
 // 旧密码已被换掉而报错, 看起来像修改失败
@@ -166,124 +182,127 @@ async function updatePassword() {
 
 <template>
   <BannerPage label="user" title="个人中心" card>
-    <p class="mb-6 text-xl font-bold">
-      基本信息
-    </p>
-    <!-- 用 form 包住字段和按钮: 在任意输入框里按回车就能保存,
+    <LoadFailed v-if="profileError" title="个人信息没加载出来" @retry="initPage" />
+    <template v-else>
+      <p class="mb-6 text-xl font-bold">
+        基本信息
+      </p>
+      <!-- 用 form 包住字段和按钮: 在任意输入框里按回车就能保存,
          浏览器的密码管理器也按一次表单提交来识别 -->
-    <form novalidate @submit.prevent="updateUserInfo">
-      <div class="grid grid-cols-12 gap-4">
-        <!-- 手机上头像单独占一行: 和表单并排时只给输入框留下 217px,
+      <form novalidate @submit.prevent="updateUserInfo">
+        <div class="grid grid-cols-12 gap-4">
+          <!-- 手机上头像单独占一行: 和表单并排时只给输入框留下 217px,
            网址 / 简介写长一点就被截在框里看不全 -->
-        <div class="col-span-12 f-c-c sm:col-span-4">
-          <UploadOne v-model:preview="form.avatar" />
-        </div>
-        <div class="col-span-12 min-w-0 lg:col-span-7 sm:col-span-8">
-          <div class="my-6 space-y-3">
-            <label
-              v-for="item of [
-                { label: '昵称', key: 'nickname' },
-                { label: '个人网站', key: 'website' },
-                { label: '简介', key: 'intro' },
-                { label: '邮箱', key: 'email' },
-              ]" :key="item.label"
-              class="block"
-            >
-              <span class="mb-2 block">
-                {{ item.label }}
-              </span>
-              <input
-                v-model="form[item.key]" required :placeholder="`请输入${item.label}`"
-                :readonly="item.key === 'email'"
-                :autocomplete="PROFILE_AUTOCOMPLETE[item.key]"
-                :aria-describedby="item.key === 'email' ? 'user-email-hint' : undefined"
-                class="block w-full border-0 rounded-md p-2 text-main shadow-sm outline-none ring-1 ring-line ring-inset read-only:bg-surface-soft placeholder:text-muted read-only:text-muted focus:ring-2 focus:ring-emerald"
-              >
-              <span v-if="item.key === 'email'" id="user-email-hint" class="mt-1 block text-xs text-muted">
-                邮箱是登录账号，暂不支持修改
-              </span>
-            </label>
+          <div class="col-span-12 f-c-c sm:col-span-4">
+            <UploadOne v-model:preview="form.avatar" />
           </div>
-          <button
-            type="submit"
-            class="the-button mt-2 disabled:cursor-not-allowed disabled:opacity-60"
-            :disabled="profileSaving"
+          <div class="col-span-12 min-w-0 lg:col-span-7 sm:col-span-8">
+            <div class="my-6 space-y-3">
+              <label
+                v-for="item of [
+                  { label: '昵称', key: 'nickname' },
+                  { label: '个人网站', key: 'website' },
+                  { label: '简介', key: 'intro' },
+                  { label: '邮箱', key: 'email' },
+                ]" :key="item.label"
+                class="block"
+              >
+                <span class="mb-2 block">
+                  {{ item.label }}
+                </span>
+                <input
+                  v-model="form[item.key]" required :placeholder="`请输入${item.label}`"
+                  :readonly="item.key === 'email'"
+                  :autocomplete="PROFILE_AUTOCOMPLETE[item.key]"
+                  :aria-describedby="item.key === 'email' ? 'user-email-hint' : undefined"
+                  class="block w-full border-0 rounded-md p-2 text-main shadow-sm outline-none ring-1 ring-line ring-inset read-only:bg-surface-soft placeholder:text-muted read-only:text-muted focus:ring-2 focus:ring-emerald"
+                >
+                <span v-if="item.key === 'email'" id="user-email-hint" class="mt-1 block text-xs text-muted">
+                  邮箱是登录账号，暂不支持修改
+                </span>
+              </label>
+            </div>
+            <button
+              type="submit"
+              class="the-button mt-2 disabled:cursor-not-allowed disabled:opacity-60"
+              :disabled="profileSaving"
+            >
+              {{ profileSaving ? '保存中…' : '修改' }}
+            </button>
+          </div>
+          <div class="col-span-0 lg:col-span-1" />
+        </div>
+      </form>
+
+      <form class="mt-12 max-w-[600px]" novalidate @submit.prevent="updatePassword">
+        <p class="mb-6 text-xl font-bold">
+          修改密码
+        </p>
+        <div class="space-y-3">
+          <label
+            v-for="item of [
+              { label: '旧密码', key: 'old_password' },
+              { label: '新密码', key: 'new_password' },
+              { label: '确认新密码', key: 'confirm' },
+            ]" :key="item.key"
+            class="block"
           >
-            {{ profileSaving ? '保存中…' : '修改' }}
+            <span class="mb-2 block">
+              {{ item.label }}
+            </span>
+            <input
+              v-model="pwd[item.key]" type="password" required :autocomplete="PASSWORD_AUTOCOMPLETE[item.key]"
+              :placeholder="`请输入${item.label}`"
+              class="block w-full border-0 rounded-md p-2 text-main shadow-sm outline-none ring-1 ring-line ring-inset placeholder:text-muted focus:ring-2 focus:ring-emerald"
+            >
+          </label>
+        </div>
+        <p class="mt-2 text-xs color-muted">
+          修改成功后所有设备都需要用新密码重新登录。
+        </p>
+        <button
+          type="submit"
+          class="the-button mt-4 disabled:cursor-not-allowed disabled:opacity-60"
+          :disabled="passwordSaving"
+        >
+          {{ passwordSaving ? '修改中…' : '修改密码' }}
+        </button>
+      </form>
+
+      <!-- 我的收藏 -->
+      <div class="mt-12 max-w-[760px]">
+        <p class="mb-6 text-xl font-bold">
+          我的收藏
+        </p>
+        <p v-if="favLoading" class="text-sm color-muted">
+          加载中…
+        </p>
+        <LoadFailed
+          v-else-if="favError && !favorites.length" class="text-left"
+          title="收藏没加载出来" @retry="loadFavorites()"
+        />
+        <p v-else-if="!favorites.length" class="text-sm color-muted">
+          还没有收藏的文章。在文章页点「收藏」，之后就能在这里找到。
+        </p>
+        <ul v-if="favorites.length" class="divide-y divide-line">
+          <li v-for="item in favorites" :key="item.id" class="py-3">
+            <RouterLink :to="`/article/${item.id}`" class="group flex items-baseline gap-3">
+              <span class="shrink-0 text-xs color-muted tabular-nums">
+                {{ dayjs(item.favorited_at ?? item.created_at).format('YYYY-MM-DD') }}
+              </span>
+              <span class="font-heading min-w-0 flex-1 truncate font-medium transition-colors group-hover:text-primary">
+                {{ item.title }}
+              </span>
+              <span class="i-mdi:chevron-right shrink-0 color-muted" />
+            </RouterLink>
+          </li>
+        </ul>
+        <div v-if="hasMoreFavorites" class="mt-4 text-center">
+          <button type="button" class="text-sm text-primary hover:underline" :disabled="favLoading" @click="loadFavorites(true)">
+            {{ favLoading ? '加载中…' : `加载更多（还有 ${favTotal - favorites.length} 篇）` }}
           </button>
         </div>
-        <div class="col-span-0 lg:col-span-1" />
       </div>
-    </form>
-
-    <form class="mt-12 max-w-[600px]" novalidate @submit.prevent="updatePassword">
-      <p class="mb-6 text-xl font-bold">
-        修改密码
-      </p>
-      <div class="space-y-3">
-        <label
-          v-for="item of [
-            { label: '旧密码', key: 'old_password' },
-            { label: '新密码', key: 'new_password' },
-            { label: '确认新密码', key: 'confirm' },
-          ]" :key="item.key"
-          class="block"
-        >
-          <span class="mb-2 block">
-            {{ item.label }}
-          </span>
-          <input
-            v-model="pwd[item.key]" type="password" required :autocomplete="PASSWORD_AUTOCOMPLETE[item.key]"
-            :placeholder="`请输入${item.label}`"
-            class="block w-full border-0 rounded-md p-2 text-main shadow-sm outline-none ring-1 ring-line ring-inset placeholder:text-muted focus:ring-2 focus:ring-emerald"
-          >
-        </label>
-      </div>
-      <p class="mt-2 text-xs color-muted">
-        修改成功后所有设备都需要用新密码重新登录。
-      </p>
-      <button
-        type="submit"
-        class="the-button mt-4 disabled:cursor-not-allowed disabled:opacity-60"
-        :disabled="passwordSaving"
-      >
-        {{ passwordSaving ? '修改中…' : '修改密码' }}
-      </button>
-    </form>
-
-    <!-- 我的收藏 -->
-    <div class="mt-12 max-w-[760px]">
-      <p class="mb-6 text-xl font-bold">
-        我的收藏
-      </p>
-      <p v-if="favLoading" class="text-sm color-muted">
-        加载中…
-      </p>
-      <LoadFailed
-        v-else-if="favError && !favorites.length" class="text-left"
-        title="收藏没加载出来" @retry="loadFavorites()"
-      />
-      <p v-else-if="!favorites.length" class="text-sm color-muted">
-        还没有收藏的文章。在文章页点「收藏」，之后就能在这里找到。
-      </p>
-      <ul v-if="favorites.length" class="divide-y divide-line">
-        <li v-for="item in favorites" :key="item.id" class="py-3">
-          <RouterLink :to="`/article/${item.id}`" class="group flex items-baseline gap-3">
-            <span class="shrink-0 text-xs color-muted tabular-nums">
-              {{ dayjs(item.favorited_at ?? item.created_at).format('YYYY-MM-DD') }}
-            </span>
-            <span class="font-heading min-w-0 flex-1 truncate font-medium transition-colors group-hover:text-primary">
-              {{ item.title }}
-            </span>
-            <span class="i-mdi:chevron-right shrink-0 color-muted" />
-          </RouterLink>
-        </li>
-      </ul>
-      <div v-if="hasMoreFavorites" class="mt-4 text-center">
-        <button type="button" class="text-sm text-primary hover:underline" :disabled="favLoading" @click="loadFavorites(true)">
-          {{ favLoading ? '加载中…' : `加载更多（还有 ${favTotal - favorites.length} 篇）` }}
-        </button>
-      </div>
-    </div>
+    </template>
   </BannerPage>
 </template>

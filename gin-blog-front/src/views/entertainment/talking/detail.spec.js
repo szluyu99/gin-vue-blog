@@ -63,5 +63,7 @@ describe('说说详情页', () => {
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
     expect(replace).not.toHaveBeenCalled()
+    expect(wrapper.vm.loadError).toBe(true)
+    expect(wrapper.text()).toContain('说说的内容没加载出来')
   })
 })

@@ -138,6 +138,17 @@ describe('个人中心', () => {
     await vi.waitFor(() => expect(push).toHaveBeenCalledWith('/'))
   })
 
+  // 网络错误不能被当成「没登录」直接踢回首页, 也不该渲染一份空表单
+  it('资料拉取失败时留在本页给重试入口', async () => {
+    api.getUser.mockRejectedValue(new Error('network'))
+    useUserStore().setLoggedIn()
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.profileError).toBe(true))
+
+    expect(push).not.toHaveBeenCalled()
+    expect(wrapper.text()).toContain('个人信息没加载出来')
+  })
+
   it('修改密码成功后退出登录并打开登录框', async () => {
     api.getUser.mockResolvedValue({ code: 0, data: userData })
     const store = useUserStore()
