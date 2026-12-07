@@ -39,6 +39,7 @@ const columns = [
     align: 'center',
     render(row) {
       return h(NImage, {
+        'alt': `${row.nickname ?? '访客'}的头像`,
         'height': 40,
         'imgProps': { style: { 'border-radius': '3px' } },
         'src': convertImgUrl(row.avatar),

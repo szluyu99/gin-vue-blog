@@ -56,6 +56,7 @@ const columns = [
     align: 'center',
     render(row) {
       return h(NImage, {
+        'alt': `${row.nickname ?? '用户'}的头像`,
         'height': 30,
         'imgProps': { style: { 'border-radius': '3px' } },
         'src': convertImgUrl(row.info?.avatar),
@@ -164,11 +165,13 @@ const columns = [
     fixed: 'left',
     render(row) {
       return h(NSwitch, {
-        size: 'small',
-        rubberBand: false,
-        value: row.is_disable,
-        loading: !!row.publishing,
-        onUpdateValue: () => handleUpdateDisable(row),
+        'size': 'small',
+        'rubberBand': false,
+        'value': row.is_disable,
+        'loading': !!row.publishing,
+        // 表格里一排开关, 读屏要知道这一行是谁
+        'aria-label': `禁用用户 ${row.username ?? row.nickname ?? ''}`,
+        'onUpdateValue': () => handleUpdateDisable(row),
       })
     },
   },
