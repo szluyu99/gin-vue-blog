@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gin-contrib/sessions"
+	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -244,29 +246,19 @@ func TestAuthLogout(t *testing.T) {
 	user := createUser(t, env, "admin@qq.com", "管理员", "123456")
 	env.rdb.Set(rctx, g.ONLINE_USER+itoa(user.ID), true, 0)
 
-	// Logout 会先把 context 里的用户置空, 只认 session, 所以要走一次真实登录拿 cookie
-	loginReq := httptest.NewRequest(http.MethodPost, "/login",
-		strings.NewReader(`{"username":"admin@qq.com","password":"123456"}`))
-	loginReq.Header.Set("Content-Type", "application/json")
-	w := httptest.NewRecorder()
-	env.engine.ServeHTTP(w, loginReq)
-	assert.Equal(t, http.StatusOK, w.Code)
-
-	cookies := w.Result().Cookies()
-	assert.NotEmpty(t, cookies)
-
-	req := httptest.NewRequest(http.MethodPost, "/logout", nil)
-	for _, ck := range cookies {
-		req.AddCookie(ck)
-	}
-	w = httptest.NewRecorder()
-	env.engine.ServeHTTP(w, req)
-	assert.Equal(t, http.StatusOK, w.Code)
-	// 在线标记被清掉
-	assert.False(t, env.mr.Exists(g.ONLINE_USER+itoa(user.ID)))
-
-	// 没有 session 时调用也返回成功
+	// 生产环境 /logout 挂在 JWTAuth(false) 后面, token 有效时用户已经在 context 里
+	env.user = user
 	resp := env.do(t, http.MethodPost, "/logout", nil)
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	// 在线标记被清掉, token 版本 +1 (已签发的 token 全部失效)
+	assert.False(t, env.mr.Exists(g.ONLINE_USER+itoa(user.ID)))
+	var after model.UserAuth
+	assert.Nil(t, env.db.First(&after, user.ID).Error)
+	assert.Equal(t, user.TokenVersion+1, after.TokenVersion)
+
+	env.user = nil
+	// 没登录时调用也返回成功
+	resp = env.do(t, http.MethodPost, "/logout", nil)
 	assert.Equal(t, g.SUCCESS, resp.Code)
 }
 
@@ -508,4 +500,39 @@ func TestAuthRegisterLinkHasNoPassword(t *testing.T) {
 	var auth model.UserAuth
 	assert.Nil(t, env.db.Where("username", "new@qq.com").First(&auth).Error)
 	assert.True(t, utils.BcryptCheck(password, auth.Password))
+}
+
+// 只有 session cookie、没有 token 的请求是匿名的: session 撤销不了,
+// 以前改密码 / 退出 / 强制下线后, 拿旧 session cookie 还能当这个用户用 10 分钟
+func TestCurrentUserAuthIgnoresSession(t *testing.T) {
+	env := newTestEnv(t)
+	user := createUser(t, env, "admin@qq.com", "管理员", "123456")
+
+	env.engine.GET("/set-session", func(c *gin.Context) {
+		s := sessions.Default(c)
+		s.Set(g.CTX_USER_AUTH, user.ID)
+		_ = s.Save()
+		c.Status(http.StatusOK)
+	})
+	env.engine.GET("/whoami", func(c *gin.Context) {
+		auth, err := CurrentUserAuth(c)
+		if err != nil || auth == nil {
+			c.String(http.StatusOK, "anonymous")
+			return
+		}
+		c.String(http.StatusOK, auth.Username)
+	})
+
+	w := httptest.NewRecorder()
+	env.engine.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/set-session", nil))
+	cookies := w.Result().Cookies()
+	assert.NotEmpty(t, cookies)
+
+	req := httptest.NewRequest(http.MethodGet, "/whoami", nil)
+	for _, ck := range cookies {
+		req.AddCookie(ck)
+	}
+	w = httptest.NewRecorder()
+	env.engine.ServeHTTP(w, req)
+	assert.Equal(t, "anonymous", w.Body.String())
 }

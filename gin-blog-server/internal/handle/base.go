@@ -9,7 +9,6 @@ import (
 	"net"
 	"net/http"
 
-	"github.com/gin-contrib/sessions"
 	"github.com/gin-gonic/gin"
 	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
@@ -141,40 +140,21 @@ func MustCurrentUserAuth(c *gin.Context) (*model.UserAuth, bool) {
 }
 
 /*
-获取当前登录用户信息
-1. 能从 gin Context 上获取到 user 对象, 说明本次请求链路中获取过了
-2. 从 session 中获取到 uid
-3. 根据 uid 获取用户信息, 并设置到 gin Context 上
+获取当前登录用户: 只认 JWTAuth 验过 token 后放进 gin.Context 的用户。
+
+以前取不到时会退回 session 里的 user id。session 是签名的客户端 cookie,
+服务端撤销不了: 改密码 / 退出登录 / 强制下线只会把 token_version +1,
+拿着旧 session cookie、不带 token 的请求照样被当成这个用户 (最长 10 分钟),
+token 撤销对前台接口就不是即时的。所有调用方前面都有 JWTAuth,
+token 有效时用户已经在 Context 里, 没有 token 就该是匿名。
 */
 func CurrentUserAuth(c *gin.Context) (*model.UserAuth, error) {
-	key := g.CTX_USER_AUTH
-
-	// 1
-	if cache, exist := c.Get(key); exist && cache != nil {
-		slog.Debug("[Func-CurrentUserAuth] get from cache: " + cache.(*model.UserAuth).Username)
-		return cache.(*model.UserAuth), nil
+	if cache, exist := c.Get(g.CTX_USER_AUTH); exist && cache != nil {
+		if user, ok := cache.(*model.UserAuth); ok && user != nil {
+			return user, nil
+		}
 	}
-
-	// 2
-	session := sessions.Default(c)
-	id := session.Get(key)
-	if id == nil {
-		return nil, errors.New("session 中没有 user_auth_id")
-	}
-
-	// 3
-	db := GetDB(c)
-	user, err := model.GetUserAuthInfoById(db, id.(int))
-	if err != nil {
-		return nil, err
-	}
-	// 禁用要即时生效: 走 session 兜底时以前不检查, 被禁用的账号还能继续操作
-	if user.IsDisable {
-		return nil, errors.New("账号已被禁用")
-	}
-
-	c.Set(key, user)
-	return user, nil
+	return nil, errors.New("未登录")
 }
 
 /*

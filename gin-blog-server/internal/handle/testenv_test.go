@@ -40,7 +40,7 @@ type testEnv struct {
 	user   *model.UserAuth // 非 nil 时模拟该用户已登录
 }
 
-// 模拟登录: CurrentUserAuth 会优先从 gin.Context 取用户, 不需要真的走 session
+// 模拟登录: CurrentUserAuth 只从 gin.Context 取用户 (生产环境由 JWTAuth 放进去)
 func (e *testEnv) loginAs(id int, username string) *model.UserAuth {
 	e.user = &model.UserAuth{Model: model.Model{ID: id}, Username: username}
 	return e.user
@@ -77,7 +77,7 @@ func newTestEnv(t *testing.T) *testEnv {
 	env := &testEnv{db: db, rdb: rdb, mr: mr}
 
 	engine := gin.New()
-	// CurrentUserAuth 会读 session, 生产环境在 cmd/main.go 中注册, 测试里也要有
+	// 部分 handler 会读写 session (登录 / 退出), 生产环境在 cmd/main.go 中注册, 测试里也要有
 	engine.Use(sessions.Sessions("test-session", memstore.NewStore([]byte("test-secret"))))
 	engine.Use(func(c *gin.Context) {
 		c.Set(g.CTX_DB, db)
