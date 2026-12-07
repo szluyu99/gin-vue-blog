@@ -479,3 +479,18 @@ func TestSearchArticleTitleMatchFirst(t *testing.T) {
 	}
 	assert.Equal(t, want, got)
 }
+
+// 「最新文章」同一发布时间时新插入的排前面, 和列表 / 归档 / 上下篇的兜底一致
+func TestNewestListTieBreak(t *testing.T) {
+	db := newModelDB(t)
+	now := time.Now()
+	a := seedArticle(t, db, Article{Title: "先发", Status: STATUS_PUBLIC})
+	b := seedArticle(t, db, Article{Title: "后发", Status: STATUS_PUBLIC})
+	assert.Nil(t, db.Model(&Article{}).Where("id IN ?", []int{a.ID, b.ID}).UpdateColumn("created_at", now).Error)
+
+	list, err := GetNewestList(db, 5)
+	assert.Nil(t, err)
+	assert.Len(t, list, 2)
+	assert.Equal(t, b.ID, list[0].ID)
+	assert.Equal(t, a.ID, list[1].ID)
+}

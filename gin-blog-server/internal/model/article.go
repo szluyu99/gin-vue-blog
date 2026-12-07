@@ -261,7 +261,8 @@ func GetNewestList(db *gorm.DB, n int) (data []RecommendArticleVO, err error) {
 	result := db.Model(&Article{}).
 		Select("id, title, img, created_at").
 		Where("is_delete = 0 AND status = 1").
-		Order("created_at DESC, id ASC").
+		// 同一时间发布的, id 大的更新: 以前这里写的是 id ASC, 和列表、归档的兜底顺序相反
+		Order("created_at DESC, id DESC").
 		Limit(n).
 		Find(&data)
 	return data, result.Error
