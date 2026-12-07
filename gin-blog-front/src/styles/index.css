@@ -47,6 +47,10 @@ body {
   /* 根路径加载静态资源, 让每个路由下都能加载到 */
   cursor: url("/cursor/normal.cur"), auto;
 
+  /* 正文 / 评论 / 通知里的长链接、长单词不含空格, 默认会把整页撑出横向滚动条;
+     继承给所有文本。pre 里的代码仍是 white-space: pre, 照旧横向滚动 */
+  overflow-wrap: break-word;
+
   width: 100%;
   height: 100%;
   overflow-y: scroll;

@@ -28,6 +28,15 @@ beforeEach(() => {
 })
 
 describe('评论表情框', () => {
+  // 输入框外层原来是 ml-3 w-full, 和左边头像一起超出容器
+  it('输入区允许收缩, 不会超出容器宽度', () => {
+    const wrapper = mountField()
+    const box = wrapper.find('textarea').element.closest('.min-w-0')
+    expect(box).not.toBeNull()
+    expect(box.classList.contains('flex-1')).toBe(true)
+    wrapper.unmount()
+  })
+
   it('点表情按钮打开, 选中后插入到光标位置', async () => {
     const wrapper = mountField()
     const textarea = wrapper.find('textarea')
