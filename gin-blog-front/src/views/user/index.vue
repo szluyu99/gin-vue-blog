@@ -41,7 +41,10 @@ onMounted(async () => {
 
 async function updateUserInfo() {
   try {
-    await api.updateUser(form)
+    // 邮箱是登录账号, 后端不支持修改; 跟着提交只会让人以为改成功了
+    const payload = { ...form }
+    delete payload.email
+    await api.updateUser(payload)
     window.$message?.success('修改成功!')
     userStore.getUserInfo()
   }
@@ -115,8 +118,12 @@ async function updatePassword() {
             </div>
             <input
               v-model="form[item.key]" required :placeholder="`请输入${item.label}`"
-              class="block w-full border-0 rounded-md p-2 text-main shadow-sm outline-none ring-1 ring-line ring-inset placeholder:text-muted focus:ring-2 focus:ring-emerald"
+              :readonly="item.key === 'email'"
+              class="block w-full border-0 rounded-md p-2 text-main shadow-sm outline-none ring-1 ring-line ring-inset read-only:bg-surface-soft placeholder:text-muted read-only:text-muted focus:ring-2 focus:ring-emerald"
             >
+            <p v-if="item.key === 'email'" class="mt-1 text-xs text-muted">
+              邮箱是登录账号，暂不支持修改
+            </p>
           </div>
         </div>
         <button class="the-button mt-2" @click="updateUserInfo">
