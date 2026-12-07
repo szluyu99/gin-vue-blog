@@ -78,7 +78,7 @@ function openLogin() {
       </div>
       <div class="my-2 text-center">
         <button
-          class="w-full rounded bg-red py-2 text-white hover:bg-orange"
+          class="w-full rounded bg-accent py-2 text-on-accent hover:brightness-105"
           @click="handleRegister"
         >
           注册

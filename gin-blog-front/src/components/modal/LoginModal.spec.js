@@ -58,6 +58,16 @@ describe('登录框的用户名回填', () => {
     expect(await openModal(wrapper, appStore)).toEqual({ username: '', password: '' })
   })
 
+  it('登录按钮用主题主色, 不再写死浅蓝 (白字只有 2.5:1)', async () => {
+    const wrapper = mount(LoginModal, { attachTo: document.body })
+    await openModal(wrapper, appStore)
+
+    const button = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === '登录')
+    expect(button.className).toContain('bg-primary')
+    expect(button.className).toContain('text-on-primary')
+    expect(button.className).not.toContain('bg-blue')
+  })
+
   it('登录成功后记住用户名, 下次打开自动填上但密码留空', async () => {
     const wrapper = mount(LoginModal, { attachTo: document.body })
     appStore.setLoginFlag(true)
