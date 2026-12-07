@@ -128,6 +128,27 @@ func TestSEORSSContent(t *testing.T) {
 	assert.NotContains(t, body, "<p>结束]]></content:encoded>")
 }
 
+// RSS 正文是 Markdown 时要渲染成 HTML: 以前原文直接进 content:encoded, 阅读器里挤成一整段
+func TestSEORSSRendersMarkdown(t *testing.T) {
+	t.Setenv("SITE_URL", "https://blog.example.com")
+	env := newTestEnv(t)
+	env.engine.GET("/rss.xml", (&SEO{}).RSS)
+	assert.Nil(t, env.db.Create(&model.Article{
+		Title:   "Markdown 文章",
+		Content: "# 标题\n\n正文 **加粗**\n\n- 一\n- 二\n\n![图](/public/uploaded/a.png)\n\n```go\nfmt.Println(1 < 2)\n```\n",
+		Status:  model.STATUS_PUBLIC,
+	}).Error)
+
+	body := seoRequest(t, env, "/rss.xml").Body.String()
+	assert.Contains(t, body, "<h1>标题</h1>")
+	assert.Contains(t, body, "<strong>加粗</strong>")
+	assert.Contains(t, body, "<li>一</li>")
+	assert.Contains(t, body, `src="https://blog.example.com/public/uploaded/a.png"`)
+	assert.Contains(t, body, `<code class="language-go">fmt.Println(1 &lt; 2)`)
+	assert.NotContains(t, body, "# 标题")
+	assert.NotContains(t, body, "```")
+}
+
 // robots.txt: 禁止后台与接口, 声明 sitemap
 func TestSEORobots(t *testing.T) {
 	t.Setenv("SITE_URL", "https://blog.example.com")

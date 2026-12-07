@@ -1,6 +1,7 @@
 package handle
 
 import (
+	"bytes"
 	"errors"
 	g "gin-blog/internal/global"
 	"gin-blog/internal/model"
@@ -13,6 +14,9 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/yuin/goldmark"
+	"github.com/yuin/goldmark/extension"
+	gmhtml "github.com/yuin/goldmark/renderer/html"
 	"gorm.io/gorm"
 )
 
@@ -470,10 +474,33 @@ func writeXMLTag(b *strings.Builder, tag, value string) {
 // 需要补全成站点地址; 以 // 开头的协议相对地址和 http(s) 地址保持原样。
 var rssRootRelativeURL = regexp.MustCompile(`(src|href)="/([^/])`)
 
+/*
+RSS 正文的 Markdown 渲染器。
+
+content:encoded 要的是 HTML, 以前直接塞 Markdown 原文: 阅读器按 HTML 显示,
+换行全被吞掉, 标题、列表、代码块挤成一整段。开 GFM (表格、删除线、自动链接);
+WithUnsafe 让正文里的原生 HTML (WordPress 导入的文章整篇都是 HTML) 原样保留,
+和以前直接输出的效果一致, 阅读器自己会做过滤。
+*/
+var rssMarkdown = goldmark.New(
+	goldmark.WithExtensions(extension.GFM),
+	goldmark.WithRendererOptions(gmhtml.WithUnsafe()),
+)
+
+func renderRSSMarkdown(content string) string {
+	var buf bytes.Buffer
+	if err := rssMarkdown.Convert([]byte(content), &buf); err != nil {
+		// 渲染失败退回原文, 至少还能看
+		return content
+	}
+	return buf.String()
+}
+
 func rssContentCDATA(content, base string) string {
 	if strings.TrimSpace(content) == "" {
 		return ""
 	}
+	content = renderRSSMarkdown(content)
 	replacement := `${1}="` + strings.ReplaceAll(base, "$", "$$") + `/$2`
 	content = rssRootRelativeURL.ReplaceAllString(content, replacement)
 	// CDATA 里不能出现 ]]> , 拆成两段 CDATA 输出
