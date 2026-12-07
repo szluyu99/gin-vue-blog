@@ -1,6 +1,8 @@
 package model
 
 import (
+	"bytes"
+	"log"
 	"strings"
 	"time"
 
@@ -8,6 +10,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"gorm.io/gorm"
+	"gorm.io/gorm/logger"
 )
 
 func seedArticle(t *testing.T, db *gorm.DB, a Article) *Article {
@@ -85,6 +88,43 @@ func mustTag(t *testing.T, db *gorm.DB, name string) *Tag {
 	tag, err := SaveOrUpdateTag(db, 0, name)
 	assert.Nil(t, err)
 	return tag
+}
+
+// 后台列表页用不到正文, 查询也不该把 content 读出来;
+// 没有按标签过滤时更不该白连 article_tag 再 GROUP BY
+func TestGetArticleListSkipsContentAndUselessJoin(t *testing.T) {
+	db := newModelDB(t)
+	tag, _ := SaveOrUpdateTag(db, 0, "Go")
+	seedArticle(t, db, Article{
+		Title: "长文", Status: STATUS_PUBLIC, Content: strings.Repeat("正文内容", 500),
+		Tags: []*Tag{tag},
+	})
+
+	var buf bytes.Buffer
+	l := logger.New(log.New(&buf, "", 0), logger.Config{LogLevel: logger.Info})
+	list, total, err := GetArticleList(db.Session(&gorm.Session{Logger: l}), 1, 10, "", nil, 0, 0, 0, 0)
+	assert.Nil(t, err)
+	assert.Equal(t, int64(1), total)
+	assert.Empty(t, list[0].Content, "列表查询不返回正文")
+
+	found := false
+	for _, line := range strings.Split(buf.String(), "\n") {
+		// 主查询按 is_top 排序, Preload 出来的标签查询没有
+		if !strings.Contains(line, "ORDER BY is_top") {
+			continue
+		}
+		found = true
+		assert.NotContains(t, line, "content", "主查询不该带 content 列")
+		assert.NotContains(t, line, "article_tag", "没有标签过滤时不该 join 关联表")
+		assert.NotContains(t, line, "GROUP BY", "没有标签过滤时不需要去重分组")
+	}
+	assert.True(t, found, "没抓到主查询的 SQL")
+
+	// 按标签过滤仍然要能查到, 且只算一次
+	list, total, err = GetArticleList(db, 1, 10, "", nil, 0, 0, 0, tag.ID)
+	assert.Nil(t, err)
+	assert.Equal(t, int64(1), total)
+	assert.Equal(t, "长文", list[0].Title)
 }
 
 // 前台列表只出公开且未删除的文章, 置顶优先

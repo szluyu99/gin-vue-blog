@@ -173,10 +173,15 @@ func GetArticleList(db *gorm.DB, page, size int, title string, isDelete *bool, s
 	}
 
 	db = db.Preload("Category").Preload("Tags").
-		Joins("LEFT JOIN article_tag ON article_tag.article_id = article.id").
-		Group("id") // 去重
+		// 列表页只需要元信息, 正文单独在编辑页取: 不带 content 列,
+		// 免得多篇完整 Markdown 在库里读出来再丢掉
+		Omit("content")
+	// 只有按标签过滤时才需要关联 article_tag; 平时白连一张表再 GROUP BY 去重,
+	// 列表和 Count 都白做一遍
 	if tagId != 0 {
-		db = db.Where("tag_id = ?", tagId)
+		db = db.Joins("LEFT JOIN article_tag ON article_tag.article_id = article.id").
+			Where("tag_id = ?", tagId).
+			Group("id") // 一篇文章挂多个标签会查出多行
 	}
 
 	result := db.Count(&total).
