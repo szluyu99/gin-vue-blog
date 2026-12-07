@@ -9,6 +9,12 @@ import (
 
 type Link struct{}
 
+// 友链各字段的列宽, 超长时 MySQL 报「数据库错误」, 在入口先按列宽拦下来
+const (
+	linkNameMax = 50
+	linkTextMax = 255
+)
+
 // 添加或修改友链
 type AddOrEditLinkReq struct {
 	ID      int    `json:"id"`
@@ -62,6 +68,16 @@ func (*Link) SaveOrUpdate(c *gin.Context) {
 	var req AddOrEditLinkReq
 	if err := c.ShouldBindJSON(&req); err != nil {
 		ReturnError(c, g.ErrRequest, err)
+		return
+	}
+
+	if msg := tooLong(map[string]fieldLimit{
+		"名称":   {req.Name, linkNameMax},
+		"头像地址": {req.Avatar, linkTextMax},
+		"地址":   {req.Address, linkTextMax},
+		"简介":   {req.Intro, linkTextMax},
+	}); msg != "" {
+		ReturnError(c, g.ErrRequest, userErr(msg))
 		return
 	}
 

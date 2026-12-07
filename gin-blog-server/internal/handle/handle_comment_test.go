@@ -4,6 +4,7 @@ import (
 	g "gin-blog/internal/global"
 	"gin-blog/internal/model"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -212,6 +213,16 @@ func TestLinkAPI(t *testing.T) {
 
 	// 缺少必填字段
 	resp = env.do(t, http.MethodPost, "/link", map[string]any{"name": "只有名称"})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+
+	// 超过列宽: 名称 50、其余 255
+	resp = env.do(t, http.MethodPost, "/link", map[string]any{
+		"name": strings.Repeat("名", linkNameMax+1), "address": "https://example.com",
+	})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+	resp = env.do(t, http.MethodPost, "/link", map[string]any{
+		"name": "太长简介", "address": "https://example.com", "intro": strings.Repeat("长", linkTextMax+1),
+	})
 	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
 
 	resp = env.do(t, http.MethodDelete, "/link", []int{created.ID})
