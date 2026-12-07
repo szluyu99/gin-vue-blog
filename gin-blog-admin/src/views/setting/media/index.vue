@@ -6,6 +6,7 @@ import { onMounted, ref } from 'vue'
 import api from '@/api'
 import CommonPage from '@/components/common/CommonPage.vue'
 import { convertImgUrl, formatDate, IMG_PLACEHOLDER } from '@/utils'
+import { isImeComposing } from '@/utils/ime'
 
 defineOptions({ name: '媒体库' })
 
@@ -43,7 +44,11 @@ async function fetchList() {
   }
 }
 
-function handleSearch() {
+function handleSearch(event) {
+  // 中文输入法组词时按回车是在选词, 不能顺手查一次
+  if (isImeComposing(event)) {
+    return
+  }
   page.value = 1
   fetchList()
 }

@@ -277,7 +277,7 @@ async function handleSavePassword() {
             clearable
             type="text"
             placeholder="请输入昵称"
-            @keydown.enter="$table?.handleSearch()"
+            @keydown.enter="$table?.handleSearch($event)"
           />
         </QueryItem>
         <QueryItem label="用户名" :label-width="60" :content-width="160">
@@ -286,7 +286,7 @@ async function handleSavePassword() {
             clearable
             type="text"
             placeholder="请输入用户名"
-            @keydown.enter="$table?.handleSearch()"
+            @keydown.enter="$table?.handleSearch($event)"
           />
         </QueryItem>
         <QueryItem label="登录方式" :label-width="70" :content-width="160">

@@ -179,7 +179,7 @@ const columns = [
             clearable
             type="text"
             placeholder="错误信息 / 页面地址"
-            @keydown.enter="$table?.handleSearch()"
+            @keydown.enter="$table?.handleSearch($event)"
           />
         </QueryItem>
         <QueryItem label="来源" :label-width="40" :content-width="140">

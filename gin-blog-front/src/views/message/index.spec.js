@@ -81,6 +81,19 @@ describe('留言板', () => {
     expect(window.$message.info).toHaveBeenCalled()
   })
 
+  // 中文输入法组词时按回车是在选词, 不能把还没上屏的内容发出去
+  it('中文输入法组词回车时不发送', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.danmus).toHaveLength(2))
+
+    wrapper.vm.content = '你好'
+    await wrapper.vm.send({ isComposing: true })
+    await wrapper.vm.send({ keyCode: 229 })
+
+    expect(api.saveMessage).not.toHaveBeenCalled()
+    expect(wrapper.vm.content).toBe('你好')
+  })
+
   it('发送成功后推入弹幕并清空输入框', async () => {
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.vm.danmus).toHaveLength(2))

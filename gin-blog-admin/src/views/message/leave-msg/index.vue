@@ -249,7 +249,7 @@ function handleChangeTab(value) {
             clearable
             type="text"
             placeholder="请输入用户昵称"
-            @keydown.enter=" $table?.handleSearch()"
+            @keydown.enter="$table?.handleSearch($event)"
           />
         </QueryItem>
       </template>

@@ -265,7 +265,7 @@ const columns = [
             clearable
             type="text"
             placeholder="请输入角色名"
-            @keydown.enter=" $table?.handleSearch()"
+            @keydown.enter="$table?.handleSearch($event)"
           />
         </QueryItem>
       </template>

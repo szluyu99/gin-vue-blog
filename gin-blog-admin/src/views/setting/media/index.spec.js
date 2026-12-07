@@ -67,6 +67,21 @@ describe('媒体库', () => {
     expect(wrapper.text()).toContain('共 1 个文件')
   })
 
+  // 中文输入法组词时按回车是在选词, 不能顺手查一次
+  it('中文输入法组词回车不重新查询', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(1))
+    const before = api.getUploads.mock.calls.length
+
+    wrapper.vm.handleSearch({ isComposing: true })
+    wrapper.vm.handleSearch({ keyCode: 229 })
+    await wrapper.vm.$nextTick()
+    expect(api.getUploads).toHaveBeenCalledTimes(before)
+
+    wrapper.vm.handleSearch({})
+    await vi.waitFor(() => expect(api.getUploads).toHaveBeenCalledTimes(before + 1))
+  })
+
   it('删除当前页最后一条时回退到上一页', async () => {
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(1))
