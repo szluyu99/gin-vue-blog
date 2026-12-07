@@ -1,10 +1,26 @@
 package model
 
 import (
+	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 )
+
+// 「关于我」是整篇 Markdown, config.value 必须放得下, 不能还是 varchar(256)
+func TestConfigValueColumnIsText(t *testing.T) {
+	field, ok := reflect.TypeOf(Config{}).FieldByName("Value")
+	assert.True(t, ok)
+	assert.Contains(t, field.Tag.Get("gorm"), "type:text")
+
+	db := initDB()
+	assert.Nil(t, db.AutoMigrate(&Config{}))
+
+	long := strings.Repeat("关于我的内容", 200) // 1200 字
+	assert.Nil(t, CheckConfig(db, "about", long))
+	assert.Equal(t, long, GetConfig(db, "about"))
+}
 
 func TestGetConfigMap(t *testing.T) {
 	db := initDB()

@@ -9,8 +9,10 @@ import (
 
 type Config struct {
 	Model
-	Key   string `gorm:"unique;type:varchar(256)" json:"key"`
-	Value string `gorm:"type:varchar(256)" json:"value"`
+	Key string `gorm:"unique;type:varchar(256)" json:"key"`
+	// 「关于我」这类配置是整篇 Markdown, 远超 varchar(256);
+	// 用 text, 老库重启时 AutoMigrate 会把列改过来
+	Value string `gorm:"type:text" json:"value"`
 	Desc  string `gorm:"type:varchar(256)" json:"desc"`
 }
 
