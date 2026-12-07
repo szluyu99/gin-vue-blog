@@ -2,6 +2,7 @@ package handle
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 
 	g "gin-blog/internal/global"
@@ -76,6 +77,23 @@ func TestTalkSaveRequiresLogin(t *testing.T) {
 
 	resp := env.do(t, http.MethodPost, "/talk", map[string]any{"content": "匿名说说"})
 	assert.Equal(t, g.ErrTokenNotExist.Code(), resp.Code)
+}
+
+// 说说内容超长要返回可读的提示, 而不是等 MySQL 抛「数据库错误」
+func TestTalkSaveRejectsTooLongContent(t *testing.T) {
+	env := newTestEnv(t)
+	env.loginAs(9, "blogger")
+	env.engine.POST("/talk", (&Talk{}).SaveOrUpdate)
+
+	ok := env.do(t, http.MethodPost, "/talk", map[string]any{"content": strings.Repeat("字", talkContentMax)})
+	assert.Equal(t, g.SUCCESS, ok.Code)
+
+	tooLongResp := env.do(t, http.MethodPost, "/talk", map[string]any{"content": strings.Repeat("字", talkContentMax+1)})
+	assert.Equal(t, g.ErrRequest.Code(), tooLongResp.Code)
+
+	var count int64
+	assert.Nil(t, env.db.Model(&model.Talk{}).Count(&count).Error)
+	assert.Equal(t, int64(1), count, "超长的说说不能入库")
 }
 
 // 删除说说要把它的评论一起带走
