@@ -230,14 +230,15 @@ func ReviewComments(db *gorm.DB, ids []int, isReview bool) (rows int64, approved
 // 获取后台评论列表
 func GetCommentList(db *gorm.DB, page, size, typ int, isReview *bool, nickname string) (data []Comment, total int64, err error) {
 
-	// SELECT UID FROM user_info WHERE nikename LIKE nickname
-	var uid int
+	// 按昵称模糊查评论: 一个昵称可能对应多个账号, 必须用子查询
+	// 原来 Pluck 到单个 int 只会留下最后一个 id, 同名用户只查到一个人的评论;
+	// 而且 LIKE 没转义也没加 % , 搜「张」等于精确匹配, 搜「100%」反而命中所有用户
 	if nickname != "" {
-		result := db.Model(&UserInfo{}).Where("nickname LIKE ?", nickname).Pluck("id", &uid)
-		if result.Error != nil {
-			return nil, 0, result.Error
-		}
-		db = db.Where("user_id = ?", uid)
+		uids := db.Model(&UserAuth{}).
+			Joins("JOIN user_info ON user_info.id = user_auth.user_info_id").
+			Where("user_info.nickname LIKE ? ESCAPE '!'", containsLike(nickname)).
+			Select("user_auth.id")
+		db = db.Where("user_id IN (?)", uids)
 	}
 
 	if typ != 0 {
