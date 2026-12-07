@@ -53,6 +53,14 @@ func GetFavoriteArticleList(db *gorm.DB, userId, pageNum, pageSize int) ([]Artic
 		return nil, 0, err
 	}
 
+	// 和 Paginate 一致: 单页最多 100 条
+	if pageSize > 100 {
+		pageSize = 100
+	}
+	if pageNum <= 0 {
+		pageNum = 1
+	}
+
 	list := make([]Article, 0)
 	err := base.Select("article.*").
 		Order("article_favorite.created_at DESC, article_favorite.id DESC").

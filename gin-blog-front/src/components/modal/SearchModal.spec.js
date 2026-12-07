@@ -201,6 +201,24 @@ describe('搜索弹窗', () => {
   })
 })
 
+// 回归: 关掉弹窗时不重置 keyword, 下次打开看到的还是上次的结果,
+// 「最近搜索」除了第一次打开之外永远不会出现
+it('重新打开时清掉上次的关键词, 显示最近搜索', async () => {
+  localStorage.setItem('blog-search-history', JSON.stringify(['gin']))
+  const { wrapper } = await mountModal()
+  wrapper.vm.keyword = 'Go'
+  await search(wrapper)
+
+  useAppStore().setSearchFlag(false)
+  await wrapper.vm.$nextTick()
+  useAppStore().setSearchFlag(true)
+  await wrapper.vm.$nextTick()
+
+  expect(wrapper.vm.keyword).toBe('')
+  expect(wrapper.vm.articleList).toEqual([])
+  expect(wrapper.text()).toContain('最近搜索')
+})
+
 describe('搜索历史', () => {
   beforeEach(() => {
     localStorage.clear()
