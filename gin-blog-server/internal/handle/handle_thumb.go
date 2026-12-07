@@ -113,6 +113,26 @@ func (*Upload) Thumbnail(c *gin.Context) {
 	c.File(thumbPath)
 }
 
+/*
+删掉一张本地图片的所有缩略图缓存。
+
+.thumbs/ 在上传目录里, 跟着静态目录一起对外提供: 以前删了原图, 缩略图还留着,
+按 /public/uploaded/.thumbs/320_<文件名>.jpg 这种固定格式的地址照样能打开,
+媒体库里删掉的图片并没有真的下线, 磁盘也一直不回收。
+*/
+func removeThumbnails(name string) {
+	if name == "" || name != filepath.Base(name) {
+		return
+	}
+	dir := filepath.Join(g.GetConfig().Upload.StorePath, ".thumbs")
+	for _, w := range thumbWidths {
+		p := filepath.Join(dir, thumbFileName(name, w))
+		if err := os.Remove(p); err != nil && !errors.Is(err, os.ErrNotExist) {
+			slog.Warn("删除缩略图失败", "err", err, "path", p)
+		}
+	}
+}
+
 func makeThumbnailLimited(srcPath, dstPath string, width int) error {
 	thumbSlots <- struct{}{}
 	defer func() { <-thumbSlots }()
