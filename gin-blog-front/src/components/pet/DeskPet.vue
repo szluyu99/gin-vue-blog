@@ -6,6 +6,7 @@ import { useRoute } from 'vue-router'
 import { useAppStore, useUserStore } from '@/store'
 import {
   clampPos,
+  clearPos,
   fetchHitokoto,
   greeting,
   isLateNight,
@@ -182,6 +183,12 @@ const bubbleOnRight = computed(() => pos.value.x + petSize.value.w / 2 > vw.valu
 const bubbleBelow = computed(() => vh.value - pos.value.y - petSize.value.h < 90)
 
 let drag = null
+// 访客拖过 / 用键盘挪过之后才有「回到原位」
+const hasCustomPos = ref(loadPos() !== null)
+function remember() {
+  hasCustomPos.value = true
+  saveSettings({ pos: pos.value })
+}
 function onPointerDown(e) {
   if (e.button !== undefined && e.button !== 0)
     return
@@ -205,9 +212,38 @@ function onPointerUp() {
   const moved = drag.moved
   drag = null
   if (moved)
-    saveSettings({ pos: pos.value })
+    remember()
   else
     poke()
+}
+
+// 键盘: 方向键挪一格, Home 回到默认位置。只响应焦点在桌宠上时的按键, 不影响页面滚动
+const STEP = 16
+const ARROWS = {
+  ArrowUp: [0, STEP],
+  ArrowDown: [0, -STEP],
+  ArrowLeft: [-STEP, 0],
+  ArrowRight: [STEP, 0],
+}
+function onKeydown(e) {
+  if (e.key === 'Home') {
+    e.preventDefault()
+    resetPos()
+    return
+  }
+  const delta = ARROWS[e.key]
+  if (!delta)
+    return
+  e.preventDefault()
+  pos.value = fit({ x: pos.value.x + delta[0], y: pos.value.y + delta[1] })
+  remember()
+}
+
+function resetPos() {
+  clearPos()
+  hasCustomPos.value = false
+  pos.value = fit(defaultPos())
+  say({ text: '回到老地方啦', mood: 'happy' })
 }
 
 // 点一下: 随机说一句。开了一言时一半概率去取一句, 两次请求至少隔几秒, 取不到就说本地台词
@@ -317,6 +353,16 @@ defineExpose({ mood, text, hidden, asleep, pos, muted, skinName, skinFailed, pet
           <span class="block h-4 w-4" :class="muted ? 'i-mdi:volume-off' : 'i-mdi:volume-high'" />
         </button>
         <button
+          v-if="hasCustomPos"
+          type="button"
+          class="pet-tool"
+          aria-label="回到原位"
+          title="回到原位"
+          @click.stop="resetPos"
+        >
+          <span class="i-mdi:backup-restore block h-4 w-4" />
+        </button>
+        <button
           type="button"
           class="pet-tool"
           aria-label="隐藏桌宠"
@@ -331,11 +377,12 @@ defineExpose({ mood, text, hidden, asleep, pos, muted, skinName, skinFailed, pet
         :style="{ width: `${petSize.w}px`, height: `${petSize.h}px` }"
         role="button"
         tabindex="0"
-        aria-label="桌宠：点一下和它说话，按住可以拖动"
+        aria-label="桌宠：点一下和它说话，按住可以拖动，方向键移动，Home 回到原位"
         @pointerdown="onPointerDown"
         @pointermove="onPointerMove"
         @pointerup="onPointerUp"
         @pointercancel="onPointerUp"
+        @keydown="onKeydown"
         @keydown.enter.prevent="poke()"
         @keydown.space.prevent="poke()"
       >
