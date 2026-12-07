@@ -112,6 +112,17 @@ describe('后台首页', () => {
 
     expect(wrapper.vm.todo.comment).toBe(0)
     expect(wrapper.vm.todo.message).toBe(7)
+    expect(wrapper.vm.loadError).toBe(true)
+    expect(wrapper.vm.failedCount).toBe(1)
+    expect(wrapper.text()).toContain('部分数据加载失败')
+    expect(wrapper.text()).toContain('有 1 项数据没加载出来')
+
+    // 修好之后点「刷新」提示消失
+    api.getComments.mockResolvedValue(page(2))
+    const retry = wrapper.findAll('button').find(b => b.text().includes('刷新'))
+    await retry.trigger('click')
+    await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(false))
+    expect(wrapper.vm.failedCount).toBe(0)
   })
 
   // 分类分布按文章数倒序取前 5, 条形按最大值归一化

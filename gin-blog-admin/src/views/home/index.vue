@@ -1,6 +1,8 @@
 <script setup>
 import {
+  NAlert,
   NAvatar,
+  NButton,
   NCard,
   NEmpty,
   NGi,
@@ -41,6 +43,9 @@ const latestArticles = ref([])
 const categoryStat = ref([])
 const loginLogs = ref([])
 const loading = ref(true)
+// 某一块接口失败时页面会显示成 0, 需要明确告诉管理员并给刷新入口
+const loadError = ref(false)
+const failedCount = ref(0)
 
 const STATUS_MAP = {
   1: { text: '公开', type: 'success' },
@@ -75,9 +80,10 @@ const todoItems = computed(() => [
 ])
 
 // 每块数据独立取, 用 allSettled: 某个接口挂了不该让整个面板空着
+// 返回失败的块数, 交给 refresh 汇总成顶部的提示
 async function fetchDashboard() {
   loading.value = true
-  const [comment, message, recycle, articles, categories, logs, online] = await Promise.allSettled([
+  const results = await Promise.allSettled([
     api.getComments({ page_num: 1, page_size: 1, is_review: false }),
     api.getMessages({ page_num: 1, page_size: 1, is_review: false }),
     api.getArticles({ page_num: 1, page_size: 1, is_delete: true }),
@@ -86,6 +92,7 @@ async function fetchDashboard() {
     api.getLoginLogs({ page_num: 1, page_size: 5 }),
     api.getOnlineUsers({ keyword: '' }),
   ])
+  const [comment, message, recycle, articles, categories, logs, online] = results
 
   const total = r => (r.status === 'fulfilled' ? r.value?.data?.total ?? 0 : 0)
   const list = r => (r.status === 'fulfilled' ? r.value?.data?.page_data ?? [] : [])
@@ -103,11 +110,10 @@ async function fetchDashboard() {
     .sort((a, b) => (b.article_count ?? 0) - (a.article_count ?? 0))
     .slice(0, 5)
   loading.value = false
+  return results.filter(r => r.status === 'rejected').length
 }
 
-onMounted(async () => {
-  getOneSentence()
-  fetchDashboard()
+async function fetchHomeInfo() {
   // 裸 await 会在接口失败时留下未捕获的 rejection;
   // data 为空时也不能让 homeInfo 变成 null, 模板里要取它的字段
   try {
@@ -115,10 +121,25 @@ onMounted(async () => {
     if (res.data) {
       homeInfo.value = res.data
     }
+    return 0
   }
   catch (err) {
     console.error(err)
+    return 1
   }
+}
+
+async function refresh() {
+  loadError.value = false
+  failedCount.value = 0
+  const [dashboardFailed, homeFailed] = await Promise.all([fetchDashboard(), fetchHomeInfo()])
+  failedCount.value = dashboardFailed + homeFailed
+  loadError.value = failedCount.value > 0
+}
+
+onMounted(() => {
+  getOneSentence()
+  refresh()
 })
 
 // 一言: 每次进后台看到一句新的文案
@@ -156,6 +177,14 @@ async function getOneSentence() {
 
 <template>
   <AppPage>
+    <NAlert v-if="loadError" type="warning" class="mb-4" title="部分数据加载失败">
+      <div class="flex items-center justify-between gap-4">
+        <span>有 {{ failedCount }} 项数据没加载出来，页面上的 0 可能不是真实值。</span>
+        <NButton size="small" @click="refresh">
+          刷新
+        </NButton>
+      </div>
+    </NAlert>
     <div class="flex-1">
       <!-- 问候 -->
       <div class="bg-brand relative overflow-hidden rounded-[16px] p-6 text-white shadow-lg">
