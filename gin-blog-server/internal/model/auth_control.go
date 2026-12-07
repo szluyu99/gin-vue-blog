@@ -71,7 +71,7 @@ func AddRoleWithResources(db *gorm.DB, name, label string, rs []int) (*Role, err
 		return nil, result.Error
 	}
 
-	for _, rid := range rs {
+	for _, rid := range dedupeIds(rs) {
 		result := db.Create(&RoleResource{
 			RoleId:     role.ID,
 			ResourceId: rid,
@@ -101,7 +101,7 @@ func UpdateRoleWithResources(db *gorm.DB, id int, name, label string, rs []int) 
 		return nil, result.Error
 	}
 
-	for _, rid := range rs {
+	for _, rid := range dedupeIds(rs) {
 		result := db.Create(&RoleResource{RoleId: role.ID, ResourceId: rid})
 		if result.Error != nil {
 			return nil, result.Error
