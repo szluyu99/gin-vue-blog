@@ -30,10 +30,11 @@ type VisitorAreaVO struct {
 }
 
 type BlogHomeVO struct {
-	ArticleCount int `json:"article_count"` // 文章数量
-	UserCount    int `json:"user_count"`    // 用户数量
-	MessageCount int `json:"message_count"` // 留言数量
-	ViewCount    int `json:"view_count"`    // 访问量
+	ArticleCount  int `json:"article_count"`  // 文章数量
+	UserCount     int `json:"user_count"`     // 用户数量
+	MessageCount  int `json:"message_count"`  // 留言数量
+	FavoriteCount int `json:"favorite_count"` // 收藏总数
+	ViewCount     int `json:"view_count"`     // 访问量
 	// 最近 viewTrendDays 天的访问量, 按日期升序, 没有数据的那天补 0
 	ViewTrend []ViewTrendVO `json:"view_trend"`
 	// 访客地域分布, 按人数倒序, 最多 visitorAreaTop 项
@@ -150,6 +151,11 @@ func (*BlogInfo) GetHomeInfo(c *gin.Context) {
 		ReturnError(c, g.ErrDbOp, err)
 		return
 	}
+	favoriteCount, err := model.Count(db, &model.ArticleFavorite{})
+	if err != nil {
+		ReturnError(c, g.ErrDbOp, err)
+		return
+	}
 
 	viewCount, err := rdb.Get(rctx, g.VIEW_COUNT).Int()
 	if err != nil && err != redis.Nil {
@@ -170,12 +176,13 @@ func (*BlogInfo) GetHomeInfo(c *gin.Context) {
 	}
 
 	ReturnSuccess(c, BlogHomeVO{
-		ArticleCount: articleCount,
-		UserCount:    userCount,
-		MessageCount: messageCount,
-		ViewCount:    viewCount,
-		ViewTrend:    trend,
-		VisitorArea:  area,
+		ArticleCount:  articleCount,
+		UserCount:     userCount,
+		MessageCount:  messageCount,
+		FavoriteCount: favoriteCount,
+		ViewCount:     viewCount,
+		ViewTrend:     trend,
+		VisitorArea:   area,
 	})
 }
 

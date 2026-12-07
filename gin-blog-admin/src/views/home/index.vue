@@ -30,6 +30,7 @@ const homeInfo = ref({
   user_count: 0,
   article_count: 0,
   message_count: 0,
+  favorite_count: 0,
   view_trend: [],
   visitor_area: [],
 })
@@ -187,13 +188,14 @@ async function getOneSentence() {
       </div>
 
       <!-- 总量统计: 图标色改用语义色 token, 原来是四个硬编码 hex -->
-      <NGrid class="mt-4" x-gap="12" y-gap="12" cols="2 s:4" responsive="screen">
+      <NGrid class="mt-4" x-gap="12" y-gap="12" cols="2 s:5" responsive="screen">
         <NGi
           v-for="item of [
             { icon: 'i-fa6-solid:users', color: 'text-primary', bg: 'stat-primary', label: '访问量', key: 'view_count' },
             { icon: 'i-heroicons:users-solid', color: 'text-success', bg: 'stat-success', label: '用户量', key: 'user_count' },
             { icon: 'i-material-symbols:article', color: 'text-info', bg: 'stat-info', label: '文章量', key: 'article_count' },
             { icon: 'i-bxs:comment-dots', color: 'text-warning', bg: 'stat-warning', label: '留言量', key: 'message_count' },
+            { icon: 'i-mdi:bookmark', color: 'text-danger', bg: 'stat-danger', label: '收藏量', key: 'favorite_count' },
           ]" :key="item.key"
         >
           <NCard class="theme-card-hover">

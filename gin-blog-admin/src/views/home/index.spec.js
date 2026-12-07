@@ -27,7 +27,7 @@ vi.mock('vue-router', async importOriginal => ({
 
 const page = (total, list = []) => ({ code: 0, data: { total, page_data: list } })
 
-const homeInfo = { view_count: 10, user_count: 2, article_count: 4, message_count: 6 }
+const homeInfo = { view_count: 10, user_count: 2, article_count: 4, message_count: 6, favorite_count: 8 }
 
 function mountPage() {
   return mount(HomePage, {
@@ -53,6 +53,8 @@ describe('后台首页', () => {
     await vi.waitFor(() => expect(wrapper.vm.homeInfo.view_count).toBe(10))
 
     expect(wrapper.vm.homeInfo.article_count).toBe(4)
+    expect(wrapper.vm.homeInfo.favorite_count).toBe(8)
+    expect(wrapper.text()).toContain('收藏量')
   })
 
   it('接口失败或返回空数据时统计不会变成 null', async () => {
