@@ -1,7 +1,7 @@
 <script setup>
 import { EditorView } from '@codemirror/view'
 import { config, MdEditor } from 'md-editor-v3'
-import { NButton, NDrawer, NDrawerContent, NDynamicTags, NForm, NFormItem, NInput, NPopconfirm, NRadio, NRadioGroup, NSelect, NSpace, NSwitch, NTag } from 'naive-ui'
+import { NAlert, NButton, NDrawer, NDrawerContent, NDynamicTags, NForm, NFormItem, NInput, NPopconfirm, NRadio, NRadioGroup, NSelect, NSpace, NSwitch, NTag } from 'naive-ui'
 import { computed, h, nextTick, onActivated, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import api from '@/api'
@@ -111,6 +111,9 @@ const isDirty = computed(() => savedSnapshot.value !== '' && formSnapshot() !== 
 const { confirmLeave } = useUnsavedGuard(isDirty)
 defineExpose({ confirmLeave })
 
+// 编辑已有文章时, 拉详情失败不能留一个空编辑器: 看着像正文被清空, 点保存还会变成新建
+const loadError = ref(false)
+
 // 根据路由中的 id 参数获取文章信息
 async function getArticleInfo() {
   const id = route.params.id // 路由中获取参数
@@ -118,12 +121,14 @@ async function getArticleInfo() {
   // 没有 id, 表示是新增文章
   // 必须带上 tag_names 和 category_name, 否则 watch tag_names 的回调会拿到 undefined
   if (!id) {
+    loadError.value = false
     formModel.value = { status: 1, is_top: false, title: '', type: 1, tag_names: [], category_name: '' }
     markSaved()
     return
   }
 
   // 存在 id, 表示是编辑文章
+  loadError.value = false
   window.$loadingBar?.start()
   try {
     const resp = await api.getArticleById(id)
@@ -135,9 +140,10 @@ async function getArticleInfo() {
     markSaved()
     window.$loadingBar?.finish()
   }
-  catch {
+  catch (err) {
+    console.error(err)
     window.$loadingBar?.error()
-    $message?.error('加载失败')
+    loadError.value = true
   }
 }
 
@@ -301,98 +307,107 @@ function renderTag(tag, index) {
 
 <template>
   <CommonPage :show-header="false" title="写文章">
-    <div class="mb-4 flex items-center space-x-2">
-      <NInput
-        v-model:value="formModel.title"
-        type="text"
-        class="mr-5 flex-1 py-1 text-lg color-primary font-bold"
-        placeholder="输入文章标题..."
+    <NAlert v-if="loadError" type="error" class="mb-4" title="文章没加载出来">
+      <div class="flex items-center justify-between gap-4">
+        <span>现在编辑器是空的，先别保存，否则可能变成一篇新文章。请重试。</span>
+        <NButton size="small" @click="getArticleInfo">
+          重新加载
+        </NButton>
+      </div>
+    </NAlert>
+    <template v-else>
+      <div class="mb-4 flex items-center space-x-2">
+        <NInput
+          v-model:value="formModel.title"
+          type="text"
+          class="mr-5 flex-1 py-1 text-lg color-primary font-bold"
+          placeholder="输入文章标题..."
+        />
+        <NButton v-if="formModel.id" ghost @click="openRevisions">
+          <template #icon>
+            <span class="i-mdi:history" />
+          </template>
+          历史版本
+        </NButton>
+        <NButton secondary :loading="btnLoading" @click="handleDraft">
+          <template #icon>
+            <span v-if="!btnLoading" class="i-line-md:uploading-loop" />
+          </template>
+          保存草稿
+        </NButton>
+        <NButton type="primary" :loading="btnLoading" @click="handlePublish">
+          <template #icon>
+            <span v-if="!btnLoading" class="i-line-md:confirm-circle" />
+          </template>
+          发布文章
+        </NButton>
+      </div>
+
+      <MdEditor
+        v-model="formModel.content"
+        :on-upload-img="handleUploadImg"
+        :theme="themeStore.darkMode ? 'dark' : 'light'"
+        style="height: calc(100vh - 245px)"
       />
-      <NButton v-if="formModel.id" ghost @click="openRevisions">
-        <template #icon>
-          <span class="i-mdi:history" />
-        </template>
-        历史版本
-      </NButton>
-      <NButton secondary :loading="btnLoading" @click="handleDraft">
-        <template #icon>
-          <span v-if="!btnLoading" class="i-line-md:uploading-loop" />
-        </template>
-        保存草稿
-      </NButton>
-      <NButton type="primary" :loading="btnLoading" @click="handlePublish">
-        <template #icon>
-          <span v-if="!btnLoading" class="i-line-md:confirm-circle" />
-        </template>
-        发布文章
-      </NButton>
-    </div>
 
-    <MdEditor
-      v-model="formModel.content"
-      :on-upload-img="handleUploadImg"
-      :theme="themeStore.darkMode ? 'dark' : 'light'"
-      style="height: calc(100vh - 245px)"
-    />
-
-    <CrudModal
-      v-model:visible="modalVisible"
-      title="发布文章"
-      :loading="btnLoading"
-      show-footer
-      @save="handleSave"
-    >
-      <NForm
-        ref="formRef"
-        label-placement="left"
-        label-align="left"
-        :label-width="100"
-        :model="formModel"
-        :rules="rules"
+      <CrudModal
+        v-model:visible="modalVisible"
+        title="发布文章"
+        :loading="btnLoading"
+        show-footer
+        @save="handleSave"
       >
-        <NFormItem label="文章分类" path="category_name">
-          <NSelect
-            v-model:value="formModel.category_name"
-            style="width: 50%"
-            clearable filterable tag
-            placeholder="关键字搜索，enter 添加"
-            :options="categoryOptions"
-          />
-        </NFormItem>
-        <NFormItem label="文章标签" path="tag_names">
-          <NDynamicTags
-            v-model:value="formModel.tag_names"
-            :render-tag="renderTag"
-            :max="3"
-          >
-            <template #input="{ submit, deactivate }">
-              <NSelect
-                v-model:value="newTag"
-                size="small" filterable tag clearable
-                :options="tagOptions"
-                placeholder="标签名称"
-                @update:value="{
-                  submit($event);
-                  newTag = null;
-                }"
-                @blur="deactivate"
-              >
-                <template #action>
-                  输入标签名搜索，enter 添加自定义标签
-                </template>
-              </NSelect>
-            </template>
-          </NDynamicTags>
-        </NFormItem>
-        <NFormItem label="文章类型" path="type">
-          <NSelect
-            v-model:value="formModel.type"
-            style="width: 50%"
-            placeholder="请选择文章分类"
-            :options="articleTypeOptions"
-          />
-        </NFormItem>
-        <!-- <n-form-item label="文章描述" path="desc">
+        <NForm
+          ref="formRef"
+          label-placement="left"
+          label-align="left"
+          :label-width="100"
+          :model="formModel"
+          :rules="rules"
+        >
+          <NFormItem label="文章分类" path="category_name">
+            <NSelect
+              v-model:value="formModel.category_name"
+              style="width: 50%"
+              clearable filterable tag
+              placeholder="关键字搜索，enter 添加"
+              :options="categoryOptions"
+            />
+          </NFormItem>
+          <NFormItem label="文章标签" path="tag_names">
+            <NDynamicTags
+              v-model:value="formModel.tag_names"
+              :render-tag="renderTag"
+              :max="3"
+            >
+              <template #input="{ submit, deactivate }">
+                <NSelect
+                  v-model:value="newTag"
+                  size="small" filterable tag clearable
+                  :options="tagOptions"
+                  placeholder="标签名称"
+                  @update:value="{
+                    submit($event);
+                    newTag = null;
+                  }"
+                  @blur="deactivate"
+                >
+                  <template #action>
+                    输入标签名搜索，enter 添加自定义标签
+                  </template>
+                </NSelect>
+              </template>
+            </NDynamicTags>
+          </NFormItem>
+          <NFormItem label="文章类型" path="type">
+            <NSelect
+              v-model:value="formModel.type"
+              style="width: 50%"
+              placeholder="请选择文章分类"
+              :options="articleTypeOptions"
+            />
+          </NFormItem>
+          <!-- <n-form-item label="文章描述" path="desc">
           <n-input
             v-model:value="formModel.desc"
             placeholder="请输入文章描述"
@@ -400,76 +415,77 @@ function renderTag(tag, index) {
             :autosize="{ minRows: 3, maxRows: 5 }"
           />
         </n-form-item> -->
-        <NFormItem
-          v-if="(formModel.type === 2 || formModel.type === 3)"
-          label="原文地址" path="original_url"
-        >
-          <NInput
-            v-model:value="formModel.original_url"
-            type="text"
-            placeholder="请填写原文连接"
-          />
-        </NFormItem>
-        <NFormItem label="文章缩略图" path="img">
-          <UploadOne
-            v-model:preview="formModel.img"
-            :width="220"
-          />
-        </NFormItem>
-        <NFormItem label="置顶" path="is_top">
-          <NSwitch v-model:value="formModel.is_top" />
-        </NFormItem>
-        <NFormItem label="发布形式" path="status">
-          <NRadioGroup v-model:value="formModel.status" name="radiogroup">
-            <NSpace>
-              <NRadio :value="1">
-                公开
-              </NRadio>
-              <NRadio :value="2">
-                私密
-              </NRadio>
-            </NSpace>
-          </NRadioGroup>
-        </NFormItem>
-      </NForm>
-    </CrudModal>
+          <NFormItem
+            v-if="(formModel.type === 2 || formModel.type === 3)"
+            label="原文地址" path="original_url"
+          >
+            <NInput
+              v-model:value="formModel.original_url"
+              type="text"
+              placeholder="请填写原文连接"
+            />
+          </NFormItem>
+          <NFormItem label="文章缩略图" path="img">
+            <UploadOne
+              v-model:preview="formModel.img"
+              :width="220"
+            />
+          </NFormItem>
+          <NFormItem label="置顶" path="is_top">
+            <NSwitch v-model:value="formModel.is_top" />
+          </NFormItem>
+          <NFormItem label="发布形式" path="status">
+            <NRadioGroup v-model:value="formModel.status" name="radiogroup">
+              <NSpace>
+                <NRadio :value="1">
+                  公开
+                </NRadio>
+                <NRadio :value="2">
+                  私密
+                </NRadio>
+              </NSpace>
+            </NRadioGroup>
+          </NFormItem>
+        </NForm>
+      </CrudModal>
 
-    <NDrawer v-model:show="revisionVisible" :width="480">
-      <NDrawerContent title="历史版本" closable>
-        <div v-if="revisionLoading" class="py-6 text-center text-gray-500">
-          加载中...
-        </div>
-        <div v-else-if="!revisions.length" class="py-6 text-center text-gray-500">
-          还没有历史版本，保存一次后就会出现
-        </div>
-        <div v-else class="h-full flex flex-col gap-3">
-          <div class="flex-1 overflow-auto space-y-1">
-            <button
-              v-for="item in revisions"
-              :key="item.id"
-              type="button"
-              class="w-full flex items-center justify-between gap-3 border-0 rounded bg-transparent px-3 py-2 text-left hover:bg-gray-100 dark:hover:bg-gray-700"
-              :class="selectedRevision?.id === item.id ? 'bg-gray-100 dark:bg-gray-700' : ''"
-              @click="selectRevision(item)"
-            >
-              <span class="truncate">{{ item.title }}</span>
-              <span class="shrink-0 text-xs text-gray-500">{{ formatDate(item.created_at, 'YYYY-MM-DD HH:mm') }}</span>
-            </button>
+      <NDrawer v-model:show="revisionVisible" :width="480">
+        <NDrawerContent title="历史版本" closable>
+          <div v-if="revisionLoading" class="py-6 text-center text-gray-500">
+            加载中...
           </div>
-          <div v-if="selectedRevision" class="border-t border-gray-200 pt-3 dark:border-gray-700">
-            <pre class="mb-3 max-h-60 overflow-auto whitespace-pre-wrap break-all rounded bg-gray-50 p-3 text-sm dark:bg-gray-800">{{ selectedRevision.content }}</pre>
-            <NPopconfirm @positive-click="handleRestore">
-              <template #trigger>
-                <NButton type="warning" :loading="restoring">
-                  回滚到此版本
-                </NButton>
-              </template>
-              当前内容会被该版本覆盖（原内容仍留在历史里），确定吗？
-            </NPopconfirm>
+          <div v-else-if="!revisions.length" class="py-6 text-center text-gray-500">
+            还没有历史版本，保存一次后就会出现
           </div>
-        </div>
-      </NDrawerContent>
-    </NDrawer>
+          <div v-else class="h-full flex flex-col gap-3">
+            <div class="flex-1 overflow-auto space-y-1">
+              <button
+                v-for="item in revisions"
+                :key="item.id"
+                type="button"
+                class="w-full flex items-center justify-between gap-3 border-0 rounded bg-transparent px-3 py-2 text-left hover:bg-gray-100 dark:hover:bg-gray-700"
+                :class="selectedRevision?.id === item.id ? 'bg-gray-100 dark:bg-gray-700' : ''"
+                @click="selectRevision(item)"
+              >
+                <span class="truncate">{{ item.title }}</span>
+                <span class="shrink-0 text-xs text-gray-500">{{ formatDate(item.created_at, 'YYYY-MM-DD HH:mm') }}</span>
+              </button>
+            </div>
+            <div v-if="selectedRevision" class="border-t border-gray-200 pt-3 dark:border-gray-700">
+              <pre class="mb-3 max-h-60 overflow-auto whitespace-pre-wrap break-all rounded bg-gray-50 p-3 text-sm dark:bg-gray-800">{{ selectedRevision.content }}</pre>
+              <NPopconfirm @positive-click="handleRestore">
+                <template #trigger>
+                  <NButton type="warning" :loading="restoring">
+                    回滚到此版本
+                  </NButton>
+                </template>
+                当前内容会被该版本覆盖（原内容仍留在历史里），确定吗？
+              </NPopconfirm>
+            </div>
+          </div>
+        </NDrawerContent>
+      </NDrawer>
+    </template>
   </CommonPage>
 </template>
 

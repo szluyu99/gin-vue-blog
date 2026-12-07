@@ -71,6 +71,29 @@ describe('写文章', () => {
     expect(wrapper.vm.formModel.tag_names).toEqual(['Go'])
   })
 
+  // 详情拉不下来时不能留一个空编辑器: 看着像正文被清空, 保存还可能新建一篇
+  it('编辑时加载失败显示失败提示, 重试后恢复', async () => {
+    routeParams = { id: '4' }
+    api.getArticleById.mockRejectedValue(new Error('boom'))
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(true))
+
+    expect(wrapper.text()).toContain('文章没加载出来')
+    expect(wrapper.findComponent({ name: 'MdEditor' }).exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('输入文章标题')
+
+    api.getArticleById.mockResolvedValue({
+      code: 0,
+      data: { id: 4, title: '恢复的文章', content: '# 正文', category: null, tags: [], status: 3 },
+    })
+    const retry = wrapper.findAll('button').find(b => b.text().includes('重新加载'))
+    await retry.trigger('click')
+    await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(false))
+
+    expect(wrapper.vm.formModel.title).toBe('恢复的文章')
+    expect(wrapper.findComponent({ name: 'MdEditor' }).exists()).toBe(true)
+  })
+
   it('编辑导入的草稿(无分类无标签)不会崩', async () => {
     // 同 A1 的根因: category 为 null
     routeParams = { id: '4' }
