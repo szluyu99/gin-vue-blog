@@ -38,13 +38,23 @@ describe('关于我', () => {
     await vi.waitFor(() => expect(wrapper.vm.aboutContent).toBe('# 关于我'))
   })
 
-  it('拉取失败不抛出, 内容保持空串', async () => {
+  // 编辑器是空的, 直接保存会把线上的「关于我」清掉
+  it('拉取失败时显示错误提示, 不渲染编辑器和保存按钮, 重试成功后恢复', async () => {
     api.getAbout.mockRejectedValue(new Error('boom'))
     const wrapper = mountPage()
-    await vi.waitFor(() => expect(api.getAbout).toHaveBeenCalled())
-    await wrapper.vm.$nextTick()
+    await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(true))
 
+    expect(wrapper.text()).toContain('关于我的内容没加载出来')
+    expect(wrapper.findAll('button').filter(b => b.text().includes('保存'))).toHaveLength(0)
+    expect(wrapper.findComponent({ name: 'MdEditor' }).exists()).toBe(false)
     expect(wrapper.vm.aboutContent).toBe('')
+
+    api.getAbout.mockResolvedValue({ code: 0, data: '# 关于我' })
+    const retry = wrapper.findAll('button').find(b => b.text().includes('重新加载'))
+    await retry.trigger('click')
+    await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(false))
+    expect(wrapper.vm.aboutContent).toBe('# 关于我')
+    expect(wrapper.text()).not.toContain('关于我的内容没加载出来')
   })
 
   it('后端返回 null 时内容是空串而不是 null', async () => {

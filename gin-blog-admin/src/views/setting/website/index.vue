@@ -1,5 +1,5 @@
 <script setup>
-import { NButton, NDatePicker, NForm, NFormItem, NInput, NRadio, NRadioGroup, NSwitch, NTabPane, NTabs } from 'naive-ui'
+import { NAlert, NButton, NDatePicker, NForm, NFormItem, NInput, NRadio, NRadioGroup, NSwitch, NTabPane, NTabs } from 'naive-ui'
 import { computed, onMounted, ref } from 'vue'
 
 import api from '@/api'
@@ -73,7 +73,12 @@ onMounted(async () => {
   fetchData()
 })
 
+// 配置没拉下来时不能展示默认表单: 直接点保存会把默认值写回库,
+// 站名、简介、审核开关都会被覆盖, 比单纯少显示几项严重得多
+const loadError = ref(false)
+
 async function fetchData() {
+  loadError.value = false
   // 以前是裸 await + 直接赋值: 接口失败会产生未捕获的 rejection,
   // 配置表为空时后端返回 {}, 直接赋值又会把表单里的默认值清空
   try {
@@ -86,6 +91,7 @@ async function fetchData() {
   }
   catch (err) {
     console.error(err)
+    loadError.value = true
   }
 }
 
@@ -110,7 +116,15 @@ function handleSave(formInst) {
 
 <template>
   <CommonPage :show-header="false" show-footer>
-    <NTabs type="line" animated>
+    <NAlert v-if="loadError" type="error" class="mb-4" title="站点配置没加载出来">
+      <div class="flex items-center justify-between gap-4">
+        <span>现在显示的是默认值，直接保存会把线上配置覆盖掉。请重试后再修改。</span>
+        <NButton size="small" @click="fetchData">
+          重新加载
+        </NButton>
+      </div>
+    </NAlert>
+    <NTabs v-else type="line" animated>
       <NTabPane name="website" tab="网站信息">
         <NForm
           ref="basicFormRef"

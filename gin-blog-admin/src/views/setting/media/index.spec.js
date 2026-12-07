@@ -46,6 +46,27 @@ describe('媒体库', () => {
     expect(wrapper.vm.total).toBe(1)
   })
 
+  // 失败时不能显示成「共 0 个文件 / 还没有上传记录」, 会让人以为媒体库被清空了
+  it('拉取失败时显示错误提示而不是空状态, 重试成功后恢复', async () => {
+    api.getUploads.mockRejectedValue(new Error('boom'))
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(true))
+
+    expect(wrapper.text()).toContain('媒体库没加载出来')
+    expect(wrapper.text()).not.toContain('还没有上传记录')
+    expect(wrapper.text()).toContain('共 — 个文件')
+
+    api.getUploads.mockResolvedValue({
+      code: 0,
+      data: { page_data: [item], total: 1, page_num: 1, page_size: 12 },
+    })
+    const retry = wrapper.findAll('button').find(b => b.text().includes('重新加载'))
+    await retry.trigger('click')
+    await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(false))
+    expect(wrapper.vm.list).toHaveLength(1)
+    expect(wrapper.text()).toContain('共 1 个文件')
+  })
+
   it('删除当前页最后一条时回退到上一页', async () => {
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(1))

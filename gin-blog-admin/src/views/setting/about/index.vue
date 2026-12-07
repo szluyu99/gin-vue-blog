@@ -1,6 +1,6 @@
 <script setup>
 import { MdEditor } from 'md-editor-v3'
-import { NButton } from 'naive-ui'
+import { NAlert, NButton } from 'naive-ui'
 
 import { computed, onMounted, ref } from 'vue'
 import api from '@/api'
@@ -22,7 +22,11 @@ const isDirty = computed(() => savedContent.value !== null && aboutContent.value
 const { confirmLeave } = useUnsavedGuard(isDirty)
 defineExpose({ confirmLeave })
 
-onMounted(async () => {
+// 内容没拉下来时不能显示空编辑器: 点保存会把线上的「关于我」清空
+const loadError = ref(false)
+
+async function loadAbout() {
+  loadError.value = false
   // 裸 await 会在接口失败时留下未捕获的 rejection
   try {
     const resp = await api.getAbout()
@@ -31,8 +35,11 @@ onMounted(async () => {
   }
   catch (err) {
     console.error(err)
+    loadError.value = true
   }
-})
+}
+
+onMounted(loadAbout)
 
 async function handleSave() {
   try {
@@ -53,23 +60,33 @@ async function handleSave() {
 
 <template>
   <CommonPage :show-header="false">
-    <div class="mb-4 flex items-center justify-between">
-      <div class="mx-1 text-2xl font-bold">
-        关于我
+    <NAlert v-if="loadError" type="error" class="mb-4" title="关于我的内容没加载出来">
+      <div class="flex items-center justify-between gap-4">
+        <span>现在编辑器是空的，先别保存，否则会把线上内容清掉。请重试。</span>
+        <NButton size="small" @click="loadAbout">
+          重新加载
+        </NButton>
       </div>
-      <NButton type="primary" :loading="btnLoading" @click="handleSave">
-        <template #icon>
-          <span v-if="!btnLoading" class="i-line-md:confirm-circle" />
-        </template>
-        保存
-      </NButton>
-    </div>
-    <!-- 选图 / 粘贴图片直接上传, 和写文章页同一套 -->
-    <MdEditor
-      v-model="aboutContent"
-      :on-upload-img="uploadEditorImages" :theme="themeStore.darkMode ? 'dark' : 'light'"
-      style="height: calc(100vh - 245px)"
-    />
+    </NAlert>
+    <template v-else>
+      <div class="mb-4 flex items-center justify-between">
+        <div class="mx-1 text-2xl font-bold">
+          关于我
+        </div>
+        <NButton type="primary" :loading="btnLoading" @click="handleSave">
+          <template #icon>
+            <span v-if="!btnLoading" class="i-line-md:confirm-circle" />
+          </template>
+          保存
+        </NButton>
+      </div>
+      <!-- 选图 / 粘贴图片直接上传, 和写文章页同一套 -->
+      <MdEditor
+        v-model="aboutContent"
+        :on-upload-img="uploadEditorImages" :theme="themeStore.darkMode ? 'dark' : 'light'"
+        style="height: calc(100vh - 245px)"
+      />
+    </template>
   </CommonPage>
 </template>
 

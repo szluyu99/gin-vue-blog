@@ -56,13 +56,23 @@ describe('网站管理', () => {
     expect(wrapper.vm.form.is_message_review).toBe('true')
   })
 
-  it('拉取配置失败不产生未捕获的 rejection, 表单保持默认值', async () => {
+  // 失败时不能显示默认表单: 直接点保存会把线上的站名、简介、审核开关覆盖掉
+  it('拉取配置失败时显示错误提示, 不渲染表单, 重试成功后恢复', async () => {
     api.getConfig.mockRejectedValue(new Error('boom'))
     const wrapper = mountPage()
-    await vi.waitFor(() => expect(api.getConfig).toHaveBeenCalled())
-    await wrapper.vm.$nextTick()
+    await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(true))
 
+    expect(wrapper.text()).toContain('站点配置没加载出来')
+    expect(wrapper.text()).not.toContain('网站名称')
+    expect(wrapper.text()).not.toContain('确认')
     expect(wrapper.vm.form.website_name).toBe('阵、雨的个人博客')
+
+    api.getConfig.mockResolvedValue({ code: 0, data: { ...remoteConfig } })
+    const retry = wrapper.findAll('button').find(b => b.text().includes('重新加载'))
+    await retry.trigger('click')
+    await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(false))
+    expect(wrapper.text()).toContain('网站名称')
+    expect(wrapper.vm.form.website_name).toBe('线上的站名')
   })
 
   // 邮件提醒默认关闭, 打开需要先配好 SMTP; 后端存的是字符串

@@ -1,6 +1,6 @@
 <script setup>
 import { useClipboard } from '@vueuse/core'
-import { NButton, NEmpty, NImage, NInput, NPagination, NPopconfirm } from 'naive-ui'
+import { NAlert, NButton, NEmpty, NImage, NInput, NPagination, NPopconfirm } from 'naive-ui'
 import { onMounted, ref } from 'vue'
 
 import api from '@/api'
@@ -17,9 +17,12 @@ const page = ref(1)
 const pageSize = 12
 const keyword = ref('')
 const loading = ref(false)
+// 接口失败时不能显示成「共 0 个文件 / 还没有上传记录」, 会让人以为媒体库被清空了
+const loadError = ref(false)
 
 async function fetchList() {
   loading.value = true
+  loadError.value = false
   try {
     const resp = await api.getUploads({
       keyword: keyword.value,
@@ -31,6 +34,9 @@ async function fetchList() {
   }
   catch (err) {
     console.error(err)
+    loadError.value = true
+    list.value = []
+    total.value = 0
   }
   finally {
     loading.value = false
@@ -97,11 +103,20 @@ onMounted(fetchList)
       <NButton type="primary" @click="handleSearch">
         搜索
       </NButton>
-      <span class="text-sm text-gray-500">共 {{ total }} 个文件</span>
+      <span class="text-sm text-gray-500">共 {{ loadError ? '—' : total }} 个文件</span>
     </div>
 
+    <NAlert v-if="loadError" type="error" class="mb-4" title="媒体库没加载出来">
+      <div class="flex items-center justify-between gap-4">
+        <span>请检查网络或服务状态后重试，列表里的条目并没有丢。</span>
+        <NButton size="small" @click="fetchList">
+          重新加载
+        </NButton>
+      </div>
+    </NAlert>
+
     <NEmpty
-      v-if="!loading && !list.length"
+      v-if="!loading && !loadError && !list.length"
       description="还没有上传记录，新上传的图片会出现在这里"
       class="py-10"
     />
