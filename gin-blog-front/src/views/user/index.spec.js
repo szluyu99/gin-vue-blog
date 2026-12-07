@@ -91,6 +91,26 @@ describe('个人中心', () => {
     expect(api.updateUser.mock.calls[0][0]).not.toHaveProperty('email')
   })
 
+  it('资料 / 密码输入框都有 label, 邮箱的说明也关联到输入框', async () => {
+    // 回归: 字段名原来是 input 的兄弟节点, 读屏只能靠 placeholder 猜
+    api.getUser.mockResolvedValue({ code: 0, data: userData })
+    const store = useUserStore()
+    store.setLoggedIn()
+
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.form.nickname).toBe('阵雨'))
+
+    for (const text of ['昵称', '个人网站', '简介', '邮箱', '旧密码', '新密码', '确认新密码']) {
+      const label = wrapper.findAll('label').find(l => l.text().startsWith(text))
+      expect(label, text).toBeTruthy()
+      expect(label.find('input').exists(), text).toBe(true)
+    }
+
+    const emailInput = wrapper.findAll('label input').find(i => i.attributes('aria-describedby') === 'user-email-hint')
+    expect(emailInput).toBeTruthy()
+    expect(wrapper.find('#user-email-hint').text()).toContain('暂不支持修改')
+  })
+
   it('未登录时跳回首页', async () => {
     api.getUser.mockResolvedValue({ code: 0, data: { ...userData, id: '' } })
     useUserStore().setLoggedIn()

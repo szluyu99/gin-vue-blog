@@ -135,26 +135,28 @@ async function updatePassword() {
       </div>
       <div class="col-span-8 lg:col-span-7">
         <div class="my-6 space-y-3">
-          <div
+          <label
             v-for="item of [
               { label: '昵称', key: 'nickname' },
               { label: '个人网站', key: 'website' },
               { label: '简介', key: 'intro' },
               { label: '邮箱', key: 'email' },
             ]" :key="item.label"
+            class="block"
           >
-            <div class="mb-2">
+            <span class="mb-2 block">
               {{ item.label }}
-            </div>
+            </span>
             <input
               v-model="form[item.key]" required :placeholder="`请输入${item.label}`"
               :readonly="item.key === 'email'"
+              :aria-describedby="item.key === 'email' ? 'user-email-hint' : undefined"
               class="block w-full border-0 rounded-md p-2 text-main shadow-sm outline-none ring-1 ring-line ring-inset read-only:bg-surface-soft placeholder:text-muted read-only:text-muted focus:ring-2 focus:ring-emerald"
             >
-            <p v-if="item.key === 'email'" class="mt-1 text-xs text-muted">
+            <span v-if="item.key === 'email'" id="user-email-hint" class="mt-1 block text-xs text-muted">
               邮箱是登录账号，暂不支持修改
-            </p>
-          </div>
+            </span>
+          </label>
         </div>
         <button class="the-button mt-2" @click="updateUserInfo">
           修改
@@ -168,22 +170,23 @@ async function updatePassword() {
         修改密码
       </p>
       <div class="space-y-3">
-        <div
+        <label
           v-for="item of [
             { label: '旧密码', key: 'old_password' },
             { label: '新密码', key: 'new_password' },
             { label: '确认新密码', key: 'confirm' },
           ]" :key="item.key"
+          class="block"
         >
-          <div class="mb-2">
+          <span class="mb-2 block">
             {{ item.label }}
-          </div>
+          </span>
           <input
             v-model="pwd[item.key]" type="password" required autocomplete="new-password"
             :placeholder="`请输入${item.label}`"
             class="block w-full border-0 rounded-md p-2 text-main shadow-sm outline-none ring-1 ring-line ring-inset placeholder:text-muted focus:ring-2 focus:ring-emerald"
           >
-        </div>
+        </label>
       </div>
       <p class="mt-2 text-xs color-muted">
         修改成功后所有设备都需要用新密码重新登录。
@@ -210,7 +213,7 @@ async function updatePassword() {
             <span class="shrink-0 text-xs color-muted tabular-nums">
               {{ dayjs(item.favorited_at ?? item.created_at).format('YYYY-MM-DD') }}
             </span>
-            <span class="min-w-0 flex-1 truncate font-heading font-medium transition-colors group-hover:text-primary">
+            <span class="font-heading min-w-0 flex-1 truncate font-medium transition-colors group-hover:text-primary">
               {{ item.title }}
             </span>
             <span class="i-mdi:chevron-right shrink-0 color-muted" />
