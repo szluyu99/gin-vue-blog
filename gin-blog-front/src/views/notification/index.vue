@@ -7,7 +7,7 @@ import api from '@/api'
 import BannerPage from '@/components/BannerPage.vue'
 import UPagination from '@/components/ui/UPagination.vue'
 import { useAppStore, useNotificationStore, useUserStore } from '@/store'
-import { avatarUrl, notificationTarget } from '@/utils'
+import { avatarUrl, notificationActionText, notificationTarget } from '@/utils'
 import { latestOnly } from '@/utils/latest'
 import { decodeHtml } from '@/utils/sanitize'
 
@@ -145,7 +145,7 @@ watch(() => userStore.userId, (id) => {
           <div class="min-w-0 flex-1">
             <p class="text-sm">
               <span class="font-bold">{{ item.from_nickname || '有人' }}</span>
-              {{ item.type === 1 ? '回复了你' : '评论了你的文章' }}
+              {{ notificationActionText(item.type) }}
               <span class="ml-1 text-xs color-muted">{{ dayjs(item.created_at).format('YYYY-MM-DD HH:mm') }}</span>
             </p>
             <p class="mt-1 text-sm color-muted">

@@ -130,19 +130,31 @@ export function getOneSentence() {
 }
 
 /**
- * 通知点进去的目标地址: 带上 comment 参数, 文章页会自动定位并高亮那条评论
+ * 通知点进去的目标地址: 带上 comment 参数, 页面会自动定位并高亮那条评论
  *
  * 头部铃铛和通知页两处都要用, 放这里免得两边跳法不一致。
- * @param {{ article_id?: number, comment_id?: number }} item
- * @returns {string|null} 没有关联文章时返回 null, 表示不跳转
+ * article_id 列里对说说通知存的是说说 id, 按 type 区分 (3/4 是说说), 不能一律当文章。
+ * @param {{ type?: number, article_id?: number, comment_id?: number }} item
+ * @returns {string|null} 没有关联主题时返回 null, 表示不跳转
  */
 export function notificationTarget(item) {
   if (!item?.article_id) {
     return null
   }
-  return item.comment_id
-    ? `/article/${item.article_id}?comment=${item.comment_id}`
+  const base = item.type === 3 || item.type === 4
+    ? `/talk/${item.article_id}`
     : `/article/${item.article_id}`
+  return item.comment_id ? `${base}?comment=${item.comment_id}` : base
+}
+
+// 通知列表 / 下拉里的动作文案: 文章和说说的说法不一样
+export function notificationActionText(type) {
+  switch (type) {
+    case 2: return '评论了你的文章'
+    case 3: return '回复了你'
+    case 4: return '评论了你的说说'
+    default: return '回复了你'
+  }
 }
 
 export * from './http'

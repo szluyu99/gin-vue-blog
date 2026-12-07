@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { avatarUrl, convertImgUrl, coverUrl, imageUrl, notificationTarget, stripMarkdown } from '@/utils'
+import { avatarUrl, convertImgUrl, coverUrl, imageUrl, notificationActionText, notificationTarget, stripMarkdown } from '@/utils'
 import { hasMath } from '@/utils/mathjax'
 
 describe('convertImgUrl', () => {
@@ -175,5 +175,20 @@ describe('notificationTarget', () => {
   it('没有关联文章时不跳转', () => {
     expect(notificationTarget({ article_id: 0, comment_id: 3 })).toBeNull()
     expect(notificationTarget(null)).toBeNull()
+  })
+})
+
+describe('说说通知的目标和文案', () => {
+  it('type 3/4 跳到说说页, 不是文章页', () => {
+    expect(notificationTarget({ type: 4, article_id: 5 })).toBe('/talk/5')
+    expect(notificationTarget({ type: 3, article_id: 5, comment_id: 2 })).toBe('/talk/5?comment=2')
+    // 文章类不受影响
+    expect(notificationTarget({ type: 2, article_id: 5, comment_id: 2 })).toBe('/article/5?comment=2')
+  })
+
+  it('动作文案按类型区分', () => {
+    expect(notificationActionText(1)).toBe('回复了你')
+    expect(notificationActionText(2)).toBe('评论了你的文章')
+    expect(notificationActionText(4)).toBe('评论了你的说说')
   })
 })

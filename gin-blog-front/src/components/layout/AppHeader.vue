@@ -4,7 +4,7 @@ import { onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { useAppStore, useNotificationStore, useUserStore } from '@/store'
-import { avatarUrl, notificationTarget } from '@/utils'
+import { avatarUrl, notificationActionText, notificationTarget } from '@/utils'
 import MobileSideBar from './MobileSideBar.vue'
 
 const appStore = useAppStore()
@@ -249,7 +249,7 @@ async function logout() {
                       <div class="min-w-0 flex-1">
                         <p class="truncate text-sm">
                           <span class="font-bold">{{ item.from_nickname || '有人' }}</span>
-                          {{ item.type === 1 ? '回复了你' : '评论了你的文章' }}
+                          {{ notificationActionText(item.type) }}
                         </p>
                         <p class="truncate text-xs color-muted">
                           {{ item.content }}
