@@ -1,5 +1,5 @@
 <script setup>
-import { useMediaQuery, useWindowScroll, useWindowSize } from '@vueuse/core'
+import { useMediaQuery, useWindowScroll, useWindowSize, watchThrottled } from '@vueuse/core'
 import hljs from 'highlight.js/lib/core'
 import bash from 'highlight.js/lib/languages/bash'
 import go from 'highlight.js/lib/languages/go'
@@ -19,6 +19,7 @@ import { lazyLoadImagesInHtml } from '@/utils/article-content'
 import { addCopyButtons } from '@/utils/code-block'
 import { typesetMath } from '@/utils/mathjax'
 import { absoluteUrl, setPageMeta } from '@/utils/meta'
+import { clearPosition, loadPosition, savePosition } from '@/utils/readingProgress'
 import { sanitizeHtml } from '@/utils/sanitize'
 import BannerInfo from './components/BannerInfo.vue'
 import Catalogue from './components/Catalogue.vue'
@@ -139,6 +140,8 @@ function applyArticleMeta() {
 // 文章内容
 const previewRef = ref(null)
 const loading = ref(true)
+// 上次读到的百分比, null 表示不提示
+const resumedAt = ref(null)
 // 窄屏没有侧边栏, 目录放进抽屉里
 const tocOpen = ref(false)
 
@@ -176,6 +179,8 @@ onMounted(async () => {
     addCopyButtons(previewRef.value)
     // 正文里有公式才加载 MathJax
     await typesetMath(data.value.content)
+    // 上次读到一半才提示, 刚点进来就跳到中间会让人以为文章丢了开头
+    resumedAt.value = loadPosition(route.params.id)
   }
   catch (err) {
     console.error(err)
@@ -202,6 +207,26 @@ const readProgress = computed(() => {
   }
   return Math.min(100, Math.max(0, (scrolled / total) * 100))
 })
+
+/*
+阅读位置: 滚动时把进度记在本地, 下次进来在正文上方提示一句。
+节流 1 秒写一次, 不用每帧都写 localStorage。
+*/
+watchThrottled(readProgress, (percent) => {
+  if (!loading.value)
+    savePosition(route.params.id, percent)
+}, { throttle: 1000 })
+
+function resumeReading() {
+  const total = document.documentElement.scrollHeight - windowHeight.value
+  window.scrollTo({ top: Math.max(0, (total * resumedAt.value) / 100), behavior: 'smooth' })
+  resumedAt.value = null
+}
+
+function dismissResume() {
+  clearPosition(route.params.id)
+  resumedAt.value = null
+}
 
 // 太久没更新的文章给个提示: 技术文章过期得快, 免得读者照着老内容踩坑
 const STALE_DAYS = 90
@@ -238,7 +263,21 @@ const styleVal = computed(() =>
       <!-- 文章主体 -->
       <div class="card-view col-span-12 mx-2 pt-7 lg:col-span-9 lg:mx-0">
         <!-- 文章内容 -->
-        <!-- 老文章提示: 细线 + 小字, 不抢正文 -->
+        <!-- 上次读到一半: 提示继续阅读, 不自动跳, 免得想从头读的人莫名停在中间 -->
+        <div
+          v-if="resumedAt !== null"
+          class="mb-5 flex flex-wrap items-center gap-3 rounded border border-line bg-surface-soft px-4 py-2 text-sm lg:mx-10"
+        >
+          <span class="i-mdi:bookmark-outline text-base text-accent" aria-hidden="true" />
+          <span>上次读到 {{ resumedAt }}%</span>
+          <button type="button" class="btn-primary px-3 py-1 text-sm" @click="resumeReading">
+            继续阅读
+          </button>
+          <button type="button" class="ml-auto color-muted hover:text-main" aria-label="不再提示阅读位置" @click="dismissResume">
+            <span class="i-mdi:close" aria-hidden="true" />
+          </button>
+        </div>
+        <!-- 老文章提示 -->
         <div
           v-if="!loading && staleDays"
           class="mb-6 flex items-center gap-2 border-b border-line pb-3 text-sm color-muted lg:mx-10"
