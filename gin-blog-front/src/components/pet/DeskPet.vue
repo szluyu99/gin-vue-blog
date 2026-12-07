@@ -1,6 +1,6 @@
 <script setup>
 import { useEventListener, useWindowScroll, useWindowSize } from '@vueuse/core'
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import { useAppStore, useUserStore } from '@/store'
@@ -87,10 +87,15 @@ function onSkinError() {
 }
 
 // 手机上默认收起: 屏幕本来就窄, 再站一个小人会挡住正文
+// 记一下访客是不是自己点过隐藏/叫出: 配置晚到时不能把他刚做的选择覆盖掉
+const choseHidden = ref('hidden' in saved)
+// 隐藏 / 叫出时把键盘焦点交给对面的元素
+const petBody = ref(null)
+const summonBtn = ref(null)
 const hidden = ref(saved.hidden ?? (narrow.value && settings.value.mobile !== 'shown'))
 // 配置是异步拉回来的: 访客没自己选过时, 跟着后台的手机端设置走
 watch(() => settings.value.mobile, (mobile) => {
-  if (!('hidden' in saved) && narrow.value)
+  if (!choseHidden.value && narrow.value)
     hidden.value = mobile !== 'shown'
 })
 
@@ -190,13 +195,14 @@ function remember() {
   saveSettings({ pos: pos.value })
 }
 function onPointerDown(e) {
-  if (e.button !== undefined && e.button !== 0)
+  // 已经有一根手指在拖了: 另一根碰到桌宠不能打断它(手机会同时上报多个 pointer)
+  if (drag || (e.button !== undefined && e.button !== 0))
     return
-  drag = { sx: e.clientX, sy: e.clientY, ox: pos.value.x, oy: pos.value.y, moved: false }
+  drag = { id: e.pointerId, sx: e.clientX, sy: e.clientY, ox: pos.value.x, oy: pos.value.y, moved: false }
   e.currentTarget.setPointerCapture?.(e.pointerId)
 }
 function onPointerMove(e) {
-  if (!drag)
+  if (!drag || e.pointerId !== drag.id)
     return
   const dx = e.clientX - drag.sx
   const dy = e.clientY - drag.sy
@@ -206,8 +212,8 @@ function onPointerMove(e) {
   // y 是离底部的距离, 鼠标往下拖要变小
   pos.value = fit({ x: drag.ox + dx, y: drag.oy - dy })
 }
-function onPointerUp() {
-  if (!drag)
+function onPointerUp(e) {
+  if (!drag || e.pointerId !== drag.id)
     return
   const moved = drag.moved
   drag = null
@@ -215,6 +221,15 @@ function onPointerUp() {
     remember()
   else
     poke()
+}
+// 系统手势 / 长按菜单打断拖动时浏览器发 pointercancel: 停在当前位置, 但不要当成点了一下
+function onPointerCancel(e) {
+  if (!drag || e.pointerId !== drag.id)
+    return
+  const moved = drag.moved
+  drag = null
+  if (moved)
+    remember()
 }
 
 // 键盘: 方向键挪一格, Home 回到默认位置。只响应焦点在桌宠上时的按键, 不影响页面滚动
@@ -263,14 +278,23 @@ async function poke(rand = Math.random) {
 }
 
 function hide() {
+  choseHidden.value = true
   hidden.value = true
   text.value = ''
   saveSettings({ hidden: true })
+  // 按下去的按钮随桌宠一起消失, 焦点得落到召唤按钮上, 不然键盘用户会被打回页面顶部
+  nextTick(() => summonBtn.value?.focus())
 }
 function show() {
+  choseHidden.value = true
   hidden.value = false
   saveSettings({ hidden: false })
+  // 收起期间计时器还在跑, 可能已经打瞌睡了: 叫出来时先醒过来,
+  // 否则气泡收完表情会一直停在笑脸上
+  asleep.value = false
+  lastActive = Date.now()
   say({ text: '我回来啦～', mood: 'happy' })
+  nextTick(() => petBody.value?.focus())
 }
 
 // 换装只在能用的形象里轮换: 加载失败的那个先跳过
@@ -373,6 +397,7 @@ defineExpose({ mood, text, hidden, asleep, pos, muted, skinName, skinFailed, pet
         </button>
       </div>
       <div
+        ref="petBody"
         class="pet-body cursor-grab touch-none active:cursor-grabbing"
         :style="{ width: `${petSize.w}px`, height: `${petSize.h}px` }"
         role="button"
@@ -381,7 +406,7 @@ defineExpose({ mood, text, hidden, asleep, pos, muted, skinName, skinFailed, pet
         @pointerdown="onPointerDown"
         @pointermove="onPointerMove"
         @pointerup="onPointerUp"
-        @pointercancel="onPointerUp"
+        @pointercancel="onPointerCancel"
         @keydown="onKeydown"
         @keydown.enter.prevent="poke()"
         @keydown.space.prevent="poke()"
@@ -391,6 +416,7 @@ defineExpose({ mood, text, hidden, asleep, pos, muted, skinName, skinFailed, pet
     </template>
     <button
       v-else
+      ref="summonBtn"
       type="button"
       class="pet-summon h-10 w-10 flex cursor-pointer items-center justify-center rounded-full border-none bg-primary text-on-primary shadow-md"
       aria-label="叫出桌宠"

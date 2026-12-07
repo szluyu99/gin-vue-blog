@@ -68,8 +68,13 @@ export async function mountLive2D(canvas, modelUrl, { width, height, still = fal
     throw err
   }
 
-  const scale = Math.min(width / model.width, height / model.height)
-  model.scale.set(scale)
+  // PIXI 的 width / height 是乘过 scale 的显示尺寸, 缩放之前先记下模型的原始尺寸,
+  // 之后按它算比例; 否则第二次缩放会在第一次的基础上再乘一次
+  const naturalW = model.width
+  const naturalH = model.height
+  const fitScale = (w, h) => Math.min(w / naturalW, h / naturalH)
+
+  model.scale.set(fitScale(width, height))
   model.anchor.set(0.5, 1)
   model.position.set(width / 2, height)
   app.stage.addChild(model)
@@ -82,11 +87,10 @@ export async function mountLive2D(canvas, modelUrl, { width, height, still = fal
     app.render()
   }
 
-  // 配置晚到时画布尺寸会变: 重新设渲染器大小并按新尺寸缩放模型, 不然会被拉扁
+  // 后台改了大小时画布尺寸会变: 重新设渲染器大小并按新尺寸缩放模型, 不然会被拉扁
   function resize(nextWidth, nextHeight) {
     app.renderer.resize(nextWidth, nextHeight)
-    const k = Math.min(nextWidth / model.width, nextHeight / model.height)
-    model.scale.set(k)
+    model.scale.set(fitScale(nextWidth, nextHeight))
     model.position.set(nextWidth / 2, nextHeight)
     app.render()
   }

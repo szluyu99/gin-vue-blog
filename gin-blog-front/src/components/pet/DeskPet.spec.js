@@ -519,3 +519,84 @@ describe('键盘和无障碍', () => {
     expect(wrapper.find('button[aria-label="回到原位"]').exists()).toBe(true)
   })
 })
+
+describe('审阅修复', () => {
+  let wrapper
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    localStorage.clear()
+    window.innerWidth = 1280
+    window.innerHeight = 768
+    routeState.name = 'Home'
+    routeState.path = '/'
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(2026, 11, 7, 10, 0, 0))
+  })
+  afterEach(() => {
+    wrapper?.unmount()
+    vi.useRealTimers()
+  })
+
+  // 带 pointerId 的指针事件: 手机会同时上报多个触点
+  const fireOn = async (el, type, pointerId, clientX = 0, clientY = 0) => {
+    el.dispatchEvent(Object.assign(new MouseEvent(type, { clientX, clientY, button: 0, bubbles: true }), { pointerId }))
+    await nextTick()
+  }
+
+  it('收起一分钟后叫出来, 气泡收完表情回到待机, 不会一直笑脸', async () => {
+    wrapper = mountPet()
+    await wrapper.find('button[aria-label="隐藏桌宠"]').trigger('click')
+    vi.advanceTimersByTime(65_000)
+    await wrapper.find('button[aria-label="叫出桌宠"]').trigger('click')
+    expect(wrapper.vm.asleep).toBe(false)
+    vi.advanceTimersByTime(6100)
+    await nextTick()
+    expect(wrapper.vm.mood).toBe('idle')
+  })
+
+  it('第二根手指碰到桌宠不会打断正在进行的拖动, 也不会误说话', async () => {
+    wrapper = mountPet()
+    const el = wrapper.find('.pet-body').element
+    await fireOn(el, 'pointerdown', 1, 100, 500)
+    await fireOn(el, 'pointerdown', 2, 10, 10)
+    await fireOn(el, 'pointerup', 2)
+    expect(wrapper.find('.pet-bubble').exists()).toBe(false)
+    await fireOn(el, 'pointermove', 1, 150, 450)
+    await fireOn(el, 'pointerup', 1)
+    expect(wrapper.vm.pos).toEqual({ x: 66, y: 66 })
+    expect(JSON.parse(localStorage.getItem(PET_POS_KEY))).toEqual({ x: 66, y: 66 })
+  })
+
+  it('pointercancel 不算点了一下; 拖到一半被取消会停在当前位置', async () => {
+    wrapper = mountPet()
+    const el = wrapper.find('.pet-body').element
+    await fireOn(el, 'pointerdown', 1, 100, 500)
+    await fireOn(el, 'pointercancel', 1)
+    expect(wrapper.find('.pet-bubble').exists()).toBe(false)
+
+    await fireOn(el, 'pointerdown', 1, 100, 500)
+    await fireOn(el, 'pointermove', 1, 150, 450)
+    await fireOn(el, 'pointercancel', 1)
+    expect(JSON.parse(localStorage.getItem(PET_POS_KEY))).toEqual({ x: 66, y: 66 })
+  })
+
+  it('配置晚到不会把访客刚点的隐藏又撤销', async () => {
+    window.innerWidth = 390
+    wrapper = mountPet()
+    await wrapper.find('button[aria-label="叫出桌宠"]').trigger('click')
+    await wrapper.find('button[aria-label="隐藏桌宠"]').trigger('click')
+    useAppStore().blog_config = { ...useAppStore().blog_config, desk_pet_mobile: 'shown' }
+    await nextTick()
+    expect(wrapper.find('.pet-body').exists()).toBe(false)
+  })
+
+  it('隐藏和叫出时键盘焦点跟着走, 不掉回页面顶部', async () => {
+    wrapper = mountPet()
+    await wrapper.find('button[aria-label="隐藏桌宠"]').trigger('click')
+    await nextTick()
+    expect(document.activeElement).toBe(wrapper.find('button[aria-label="叫出桌宠"]').element)
+    await wrapper.find('button[aria-label="叫出桌宠"]').trigger('click')
+    await nextTick()
+    expect(document.activeElement).toBe(wrapper.find('.pet-body').element)
+  })
+})
