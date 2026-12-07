@@ -33,6 +33,41 @@ describe('网站管理', () => {
     api.updateConfig.mockReset().mockResolvedValue({ code: 0 })
     window.$message = { success: vi.fn(), error: vi.fn(), info: vi.fn() }
     window.$loadingBar = { start: vi.fn(), finish: vi.fn(), error: vi.fn() }
+    window.$dialog = { confirm: vi.fn() }
+  })
+
+  // 一组配置几十项, 改完忘点「确认」就切走会全丢
+  it('改过配置后离开会弹确认, 取消就留下', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.form.website_name).toBe('线上的站名'))
+
+    expect(wrapper.vm.confirmLeave()).toBe(true)
+
+    wrapper.vm.form.website_name = '改过的站名'
+    await wrapper.vm.$nextTick()
+    const result = wrapper.vm.confirmLeave()
+    expect(window.$dialog.confirm).toHaveBeenCalled()
+    window.$dialog.confirm.mock.calls[0][0].cancel()
+    await expect(result).resolves.toBe(false)
+  })
+
+  it('保存成功后不再提示离开', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.form.website_name).toBe('线上的站名'))
+
+    wrapper.vm.form.website_name = '改过的站名'
+    await wrapper.vm.handleSave({ validate: cb => cb(null) })
+    await vi.waitFor(() => expect(api.updateConfig).toHaveBeenCalled())
+
+    expect(wrapper.vm.confirmLeave()).toBe(true)
+  })
+
+  it('配置没加载出来时不算有改动', async () => {
+    api.getConfig.mockRejectedValue(new Error('boom'))
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(true))
+
+    expect(wrapper.vm.confirmLeave()).toBe(true)
   })
 
   it('挂载后用后端配置填充表单', async () => {

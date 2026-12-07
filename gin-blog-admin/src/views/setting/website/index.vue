@@ -6,6 +6,7 @@ import api from '@/api'
 import UploadOne from '@/components//UploadOne.vue'
 
 import CommonPage from '@/components/common/CommonPage.vue'
+import { useUnsavedGuard } from '@/composables/useUnsavedGuard'
 
 defineOptions({ name: '网站管理' })
 
@@ -77,6 +78,17 @@ onMounted(async () => {
 // 站名、简介、审核开关都会被覆盖, 比单纯少显示几项严重得多
 const loadError = ref(false)
 
+// 一组配置几十项, 改完忘了点「确认」就切走会全丢; 和文章编辑页用同一套提醒。
+// 加载失败时不置快照: 表单还是默认值, 不能算成「有改动」
+const savedSnapshot = ref('')
+const isDirty = computed(() => savedSnapshot.value !== '' && JSON.stringify(form.value) !== savedSnapshot.value)
+const { confirmLeave } = useUnsavedGuard(isDirty)
+defineExpose({ confirmLeave })
+
+function markSaved() {
+  savedSnapshot.value = JSON.stringify(form.value)
+}
+
 async function fetchData() {
   loadError.value = false
   // 以前是裸 await + 直接赋值: 接口失败会产生未捕获的 rejection,
@@ -88,6 +100,7 @@ async function fetchData() {
       // 否则单选一个都不选中
       form.value = { ...form.value, ...resp.data }
     }
+    markSaved()
   }
   catch (err) {
     console.error(err)
@@ -104,7 +117,7 @@ function handleSave(formInst) {
         await api.updateConfig(form.value)
         $loadingBar?.finish()
         $message.success('博客信息更新成功')
-        // fetchData()
+        markSaved()
       }
       catch {
         $loadingBar?.error()
