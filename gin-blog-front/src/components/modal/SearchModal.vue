@@ -7,6 +7,7 @@ import api from '@/api'
 import UModal from '@/components/ui/UModal.vue'
 import { useAppStore } from '@/store'
 import { sanitizeHtml } from '@/utils/sanitize'
+import { addHistory, clearHistory, loadHistory } from '@/utils/searchHistory'
 
 const appStore = useAppStore()
 const router = useRouter()
@@ -27,6 +28,21 @@ const searching = ref(false)
 const activeIndex = ref(-1)
 // 结果列表容器, 用来把选中的行滚进可视区
 const resultList = ref(null)
+
+// 最近搜过的词: 输入框为空时显示, 点一下就填回去
+const history = ref(loadHistory())
+// 每打开一次弹窗刷新一遍, 别的标签页里搜过的也能看到
+watch(searchFlag, (open) => {
+  if (open)
+    history.value = loadHistory()
+})
+function useHistory(word) {
+  keyword.value = word
+}
+function clearAllHistory() {
+  clearHistory()
+  history.value = []
+}
 
 // 结果换了之后旧的高亮行没有意义
 watch(articleList, () => {
@@ -97,8 +113,20 @@ function openArticle(item) {
   if (!item) {
     return
   }
+  rememberKeyword()
   searchFlag.value = false
   router.push(`/article/${item.id}`)
+}
+
+// 只在真的打开了结果时才记: 边打字边搜索会把半截词也存进来
+function rememberKeyword() {
+  if (keyword.value.trim())
+    history.value = addHistory(keyword.value)
+}
+
+function viewAll() {
+  rememberKeyword()
+  searchFlag.value = false
 }
 
 function handleKeydown(e) {
@@ -157,7 +185,7 @@ function handleKeydown(e) {
               role="option"
               :aria-selected="index === activeIndex"
             >
-              <RouterLink :to="`/article/${item.id}`" @click="searchFlag = false">
+              <RouterLink :to="`/article/${item.id}`" @click="openArticle(item)">
                 <span class="border-b-1 border-line border-solid text-lg" v-html="sanitizeHtml(item.title)" />
                 <div class="ell-4 mt-1">
                   <p class="color-muted" v-html="sanitizeHtml(item.content)" />
@@ -172,13 +200,33 @@ function handleKeydown(e) {
           <div v-else-if="keyword" role="status">
             找不到您查询的内容：{{ keyword }}
           </div>
+          <!-- 没输入内容且搜过东西: 显示最近搜过的词 -->
+          <div v-else-if="history.length" class="space-y-2">
+            <div class="flex items-center justify-between text-xs color-muted">
+              <span>最近搜索</span>
+              <button type="button" class="hover:text-primary" @click="clearAllHistory">
+                清空
+              </button>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button
+                v-for="word in history"
+                :key="word"
+                type="button"
+                class="max-w-full truncate rounded-full bg-surface-soft px-3 py-1 text-sm transition-colors hover:bg-primary/12 hover:text-primary"
+                @click="useHistory(word)"
+              >
+                {{ word }}
+              </button>
+            </div>
+          </div>
         </div>
         <!-- 弹窗最多显示 20 条, 长尾结果去独立搜索页翻页 -->
         <RouterLink
           v-if="keyword"
           :to="{ path: '/search', query: { keyword } }"
           class="mt-3 block text-center text-sm text-primary hover:underline"
-          @click="searchFlag = false"
+          @click="viewAll"
         >
           查看全部结果
         </RouterLink>
