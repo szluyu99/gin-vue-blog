@@ -124,7 +124,23 @@ func (*Role) Delete(c *gin.Context) {
 		return
 	}
 
-	err := model.DeleteRoles(GetDB(c), ids)
+	db := GetDB(c)
+
+	// 前台用户角色是注册流程依赖的内置角色: 删掉之后新用户注册会直接失败,
+	// 已有用户也会失去角色, 这里直接挡下来
+	var builtin int64
+	if err := db.Model(&model.Role{}).
+		Where("id IN ? AND name = ?", ids, model.FrontUserRoleName).
+		Count(&builtin).Error; err != nil {
+		ReturnError(c, g.ErrDbOp, err)
+		return
+	}
+	if builtin > 0 {
+		ReturnError(c, g.ErrRequest, userErr("普通用户角色是系统内置的，不能删除"))
+		return
+	}
+
+	err := model.DeleteRoles(db, ids)
 	if err != nil {
 		ReturnError(c, g.ErrDbOp, err)
 		return

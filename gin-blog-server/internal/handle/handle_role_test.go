@@ -77,6 +77,13 @@ func TestRoleAPI(t *testing.T) {
 	resp = env.do(t, http.MethodGet, "/role/list", nil)
 	decodeData(t, resp.Data, &page)
 	assert.Equal(t, int64(0), page.Total)
+
+	// 内置的前台用户角色不允许删除: 注册流程依赖它, 删了新用户就注册不了
+	builtin := model.Role{Name: model.FrontUserRoleName, Label: "普通用户"}
+	assert.Nil(t, env.db.Create(&builtin).Error)
+	resp = env.do(t, http.MethodDelete, "/role", []int{builtin.ID})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+	assert.Nil(t, env.db.First(&model.Role{}, builtin.ID).Error, "内置角色要还在")
 }
 
 // 新增角色时带上的资源与菜单要保存下来, 以前这两个字段在新增分支被丢弃了
