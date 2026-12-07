@@ -55,12 +55,14 @@ describe('说说列表页', () => {
     expect(links[1].attributes('href')).toBe('/talk/2')
   })
 
-  it('接口失败时不清空 loading, 也不报未捕获异常', async () => {
+  it('接口失败时 loading 复位并显示加载失败', async () => {
     api.getTalks.mockRejectedValue(new Error('boom'))
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
 
-    expect(wrapper.text()).toContain('还没有说说')
+    expect(wrapper.vm.loadError).toBe(true)
+    expect(wrapper.text()).toContain('加载失败')
+    expect(wrapper.text()).not.toContain('还没有说说')
   })
 
   it('快速翻页时慢回来的旧页不会盖掉新页', async () => {

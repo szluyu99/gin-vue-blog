@@ -206,6 +206,18 @@ describe('个人中心', () => {
     expect(wrapper.text()).toContain('还没有收藏的文章')
   })
 
+  // 回归: 收藏接口失败原来也显示「还没有收藏的文章」
+  it('收藏加载失败时给出重试入口, 不假装没有收藏', async () => {
+    api.getUser.mockResolvedValue({ code: 0, data: userData })
+    useUserStore().setLoggedIn()
+    api.getFavorites.mockReset().mockRejectedValue(new Error('boom'))
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.favError).toBe(true))
+
+    expect(wrapper.text()).toContain('收藏没加载出来')
+    expect(wrapper.text()).not.toContain('还没有收藏的文章')
+  })
+
   it('收藏超过一页时可以加载更多', async () => {
     api.getUser.mockResolvedValue({ code: 0, data: userData })
     useUserStore().setLoggedIn()

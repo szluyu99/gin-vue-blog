@@ -6,6 +6,7 @@ import { onMounted, reactive, ref, watch } from 'vue'
 
 import api from '@/api'
 import AppFooter from '@/components/layout/AppFooter.vue'
+import LoadFailed from '@/components/ui/LoadFailed.vue'
 import { useAppStore } from '@/store'
 import { stripMarkdown } from '@/utils'
 import { setPageMeta } from '@/utils/meta'
@@ -25,6 +26,8 @@ watch(() => appStore.blogConfig, (config) => {
 
 const articleList = ref([])
 const loading = ref(false)
+// 首屏失败: 不能只剩一片空白, 也不该让无限加载继续往下翻
+const loadError = ref(false)
 
 // 一页 8 条: 5 条太少, 一屏放得下 2~3 张卡片, 往下滚几下就要再请求一次,
 // 每次都要等一小会儿, 滚动看着就是一顿一顿的
@@ -56,12 +59,19 @@ async function getArticlesInfinite($state) {
   }
 }
 
-onMounted(() => {
+async function loadFirstPage() {
   loading.value = true
+  loadError.value = false
   firstLoad = appendPage()
-    .catch(err => console.error(err))
+    .catch((err) => {
+      console.error(err)
+      loadError.value = true
+    })
     .finally(() => (loading.value = false))
-})
+  await firstLoad
+}
+
+onMounted(loadFirstPage)
 
 function backTop() {
   window.scrollTo({ behavior: 'smooth', top: 0 })
@@ -92,7 +102,9 @@ function backTop() {
         <!-- distance: 提前 600px 就开始取下一页, 等滚到底才发请求必然会看到等待 -->
         <!-- firstload=false: 首屏由 onMounted 负责, 不让组件挂载时再打一次 -->
         <div class="min-h-10 f-c-c">
+          <LoadFailed v-if="loadError && !articleList.length" title="文章没加载出来" @retry="loadFirstPage" />
           <InfiniteLoading
+            v-else
             class="mt-2 lg:mt-5"
             :distance="600"
             :firstload="false"

@@ -5,6 +5,7 @@ import { useRouter } from 'vue-router'
 
 import api from '@/api'
 import BannerPage from '@/components/BannerPage.vue'
+import LoadFailed from '@/components/ui/LoadFailed.vue'
 import UPagination from '@/components/ui/UPagination.vue'
 import { useAppStore, useNotificationStore, useUserStore } from '@/store'
 import { avatarUrl, notificationActionText, notificationTarget } from '@/utils'
@@ -19,6 +20,7 @@ const notificationStore = useNotificationStore()
 // 头部铃铛只放最近 10 条, 这一页才是全部, 所以自己分页而不是复用 store 里的列表
 const PAGE_SIZE = 10
 const loading = ref(true)
+const loadError = ref(false)
 const list = ref([])
 const total = ref(0)
 const current = ref(1)
@@ -39,6 +41,7 @@ async function getNotifications() {
     return
   }
   loading.value = true
+  loadError.value = false
   try {
     const resp = await api.getNotifications({ page_num: current.value, page_size: PAGE_SIZE })
     if (!isLatest()) {
@@ -49,6 +52,9 @@ async function getNotifications() {
   }
   catch (err) {
     console.error(err)
+    if (isLatest()) {
+      loadError.value = true
+    }
   }
   finally {
     if (isLatest()) {
@@ -142,7 +148,8 @@ watch(() => userStore.userId, (id) => {
         </button>
       </div>
 
-      <div v-if="list.length" class="space-y-2">
+      <LoadFailed v-if="loadError && !list.length" @retry="getNotifications" />
+      <div v-else-if="list.length" class="space-y-2">
         <div
           v-for="item of list" :key="item.id"
           class="theme-card theme-card-hover flex cursor-pointer items-start gap-3 p-3"
@@ -176,11 +183,11 @@ watch(() => userStore.userId, (id) => {
           </div>
         </div>
       </div>
-      <div v-else-if="!loading" class="py-10 text-center color-muted">
+      <div v-else-if="!loading && !loadError" class="py-10 text-center color-muted">
         还没有通知
       </div>
 
-      <div v-if="pageCount > 1" class="mt-8 flex justify-center">
+      <div v-if="!loadError && pageCount > 1" class="mt-8 flex justify-center">
         <UPagination v-model:page="current" :page-count="pageCount" />
       </div>
     </template>

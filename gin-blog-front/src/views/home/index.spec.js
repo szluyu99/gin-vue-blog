@@ -73,6 +73,8 @@ describe('前台首页', () => {
     await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
 
     expect(wrapper.vm.articleList).toEqual([])
+    expect(wrapper.vm.loadError).toBe(true)
+    expect(wrapper.text()).toContain('文章没加载出来')
   })
 
   it('后端返回空数据时不抛异常', async () => {

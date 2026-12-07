@@ -111,12 +111,15 @@ describe('归档', () => {
   })
 
   // 回归: 以前 loading 只在成功路径复位, 失败就一直停在加载态
-  it('接口失败时 loading 复位', async () => {
+  it('接口失败时 loading 复位并给出重试入口', async () => {
     api.getArchives.mockRejectedValue(new Error('boom'))
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
 
     expect(wrapper.vm.archiveList).toEqual([])
+    expect(wrapper.vm.loadError).toBe(true)
+    expect(wrapper.text()).toContain('加载失败')
+    expect(wrapper.text()).not.toContain('还没有文章')
   })
 
   // 回归: 以前直接取 resp.data.page_data, data 为空会抛在 onMounted 里

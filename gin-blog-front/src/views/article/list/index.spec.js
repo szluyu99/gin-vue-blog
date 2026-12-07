@@ -156,6 +156,22 @@ describe('前台文章列表', () => {
     expect(wrapper.text()).toContain('这里还没有文章')
   })
 
+  // 回归: 接口失败原来也显示「这里还没有文章」
+  it('接口失败显示加载失败而不是空列表, 重试后恢复', async () => {
+    api.getArticles.mockReset().mockRejectedValue(new Error('boom'))
+    api.getCategorys.mockResolvedValue({ code: 0, data: [] })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(true))
+
+    expect(wrapper.text()).toContain('加载失败')
+    expect(wrapper.text()).not.toContain('这里还没有文章')
+
+    api.getArticles.mockResolvedValue({ code: 0, data: { page_data: articles, total: 2 } })
+    await wrapper.get('[role="alert"] button').trigger('click')
+    await vi.waitFor(() => expect(wrapper.vm.articleList).toHaveLength(2))
+    expect(wrapper.vm.loadError).toBe(false)
+  })
+
   // 分享出去的 /categories/1 不带 ?name=, 以前标题会变成「分类 - undefined」
   it('分类地址没带 name 时按 id 补齐名称和页面标题', async () => {
     routeState.query = {}

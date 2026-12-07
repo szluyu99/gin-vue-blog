@@ -2,21 +2,30 @@
 import { computed, onMounted, ref } from 'vue'
 import api from '@/api'
 import BannerPage from '@/components/BannerPage.vue'
+import LoadFailed from '@/components/ui/LoadFailed.vue'
 
 const loading = ref(true)
+const loadError = ref(false)
 const tagList = ref([])
 
-onMounted(() => {
+async function getTags() {
+  loadError.value = false
   // 补 catch 并把 loading 放到 finally: 以前失败会留下未捕获的 rejection,
   // 而且页面永远停在加载态
-  api.getTags().then((resp) => {
+  try {
+    const resp = await api.getTags()
     tagList.value = resp.data || []
-  }).catch((err) => {
+  }
+  catch (err) {
     console.error(err)
-  }).finally(() => {
+    loadError.value = true
+  }
+  finally {
     loading.value = false
-  })
-})
+  }
+}
+
+onMounted(getTags)
 
 // 字号按文章数映射
 //
@@ -56,27 +65,30 @@ function color(tag) {
 
 <template>
   <BannerPage :loading="loading" title="标签" label="tag" card>
-    <!-- 横幅上已经写着"标签"了, 这里只说明数量 -->
-    <p class="text-center text-muted">
-      共 {{ tagList.length }} 个标签
-    </p>
-    <div class="mt-6 text-center">
-      <!-- hover 从 scale-130 收到 110: 站内其他地方都是 110, 放大三成在标签云里
+    <LoadFailed v-if="loadError" @retry="getTags" />
+    <template v-else>
+      <!-- 横幅上已经写着"标签"了, 这里只说明数量 -->
+      <p class="text-center text-muted">
+        共 {{ tagList.length }} 个标签
+      </p>
+      <div class="mt-6 text-center">
+        <!-- hover 从 scale-130 收到 110: 站内其他地方都是 110, 放大三成在标签云里
            会把相邻标签挤开; 悬停色用主色而不是强调色: 15px 的标签按小字算,
            强调色在白底上不到 4.5:1, 主色则每种风格都守住了这条线 -->
-      <RouterLink
-        v-for="t of tagList" :key="t.id" :to="`tags/${t.id}?name=${t.name}`"
-        :style="{ 'font-size': `${fontSize(t)}px`, 'color': color(t) }"
-        :title="`${t.name} - ${t.article_count ?? 0} 篇`"
-        class="inline-block px-2 leading-11 transition-300 hover:scale-110 !hover:text-primary"
-      >
-        {{ t.name }}
-      </RouterLink>
-    </div>
+        <RouterLink
+          v-for="t of tagList" :key="t.id" :to="`tags/${t.id}?name=${t.name}`"
+          :style="{ 'font-size': `${fontSize(t)}px`, 'color': color(t) }"
+          :title="`${t.name} - ${t.article_count ?? 0} 篇`"
+          class="inline-block px-2 leading-11 transition-300 hover:scale-110 !hover:text-primary"
+        >
+          {{ t.name }}
+        </RouterLink>
+      </div>
 
-    <div v-if="!loading && !tagList.length" class="py-10 text-center text-muted">
-      还没有标签
-    </div>
+      <div v-if="!loading && !tagList.length" class="py-10 text-center text-muted">
+        还没有标签
+      </div>
+    </template>
   </BannerPage>
 </template>
 

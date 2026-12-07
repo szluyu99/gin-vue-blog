@@ -41,6 +41,9 @@ describe('分类列表', () => {
     await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
 
     expect(wrapper.vm.categoryList).toEqual([])
+    expect(wrapper.vm.loadError).toBe(true)
+    expect(wrapper.text()).toContain('加载失败')
+    expect(wrapper.text()).not.toContain('还没有分类')
   })
 
   // 模板里直接取 categoryList.length, 传 null 会抛
