@@ -108,4 +108,24 @@ describe('首页说说轮播', () => {
     expect(wrapper.findAll('button').filter(b => !b.text() && !b.attributes('aria-label'))).toHaveLength(0)
     expect(wrapper.find('a').attributes('aria-label')).toBe('查看全部说说')
   })
+
+  // 接口还没回来就切走: onUnmounted 先跑了, 这时不能再建定时器, 否则永远没人清
+  it('接口返回前卸载不再创建轮播定时器', async () => {
+    let resolveTalks
+    api.getTalks.mockImplementation(() => new Promise((resolve) => {
+      resolveTalks = resolve
+    }))
+    const setInterval = vi.spyOn(globalThis, 'setInterval')
+    setInterval.mockClear()
+
+    const wrapper = mount(TalkingCarousel)
+    wrapper.unmount()
+    resolveTalks({ code: 0, data: { page_data: [{ content: '说说一' }] } })
+    await vi.waitFor(() => expect(api.getTalks).toHaveBeenCalled())
+    await Promise.resolve()
+    await Promise.resolve()
+
+    expect(setInterval).not.toHaveBeenCalled()
+    setInterval.mockRestore()
+  })
 })
