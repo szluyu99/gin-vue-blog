@@ -92,7 +92,7 @@ async function logout() {
             <span class="ml-5"> 站内通知 </span>
             <span
               v-if="notificationStore.unreadCount"
-              class="ml-2 h-4 min-w-4 flex items-center justify-center rounded-full bg-accent px-1 text-[10px] text-on-primary"
+              class="ml-2 h-4 min-w-4 flex items-center justify-center rounded-full bg-accent px-1 text-[10px] text-on-accent"
             >
               {{ notificationStore.unreadCount > 99 ? '99+' : notificationStore.unreadCount }}
             </span>

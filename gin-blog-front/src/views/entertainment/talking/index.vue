@@ -69,7 +69,7 @@ onMounted(getTalks)
           <div class="min-w-0 flex-1">
             <p class="flex items-center gap-2 text-sm">
               <span class="font-bold"> {{ talk.nickname || '博主' }} </span>
-              <span v-if="talk.is_top" class="rounded bg-accent px-1.5 py-0.5 text-xs text-on-primary">置顶</span>
+              <span v-if="talk.is_top" class="rounded bg-accent px-1.5 py-0.5 text-xs text-on-accent">置顶</span>
             </p>
             <p class="text-xs color-muted">
               {{ dayjs(talk.created_at).format('YYYY-MM-DD HH:mm') }}

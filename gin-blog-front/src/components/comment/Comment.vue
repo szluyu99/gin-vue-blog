@@ -303,7 +303,7 @@ const isLike = computed(() => id => userStore.commentLikeSet.includes(id))
             <a v-else :href="safeUrl(comment.user?.info?.website)" target="_blank" rel="noopener noreferrer" class="text-primary font-500 transition-300">
               {{ comment.user?.info?.nickname }}
             </a>
-            <span v-if="comment.is_blogger" class="ml-2 inline-block rounded-full bg-accent px-2 py-0.5 text-xs text-on-primary" data-blogger-badge>
+            <span v-if="comment.is_blogger" class="ml-2 inline-block rounded-full bg-accent px-2 py-0.5 text-xs text-on-accent" data-blogger-badge>
               博主
             </span>
           </div>
@@ -346,7 +346,7 @@ const isLike = computed(() => id => userStore.commentLikeSet.includes(id))
                 <a v-else :href="safeUrl(reply.user?.info?.website)" target="_blank" rel="noopener noreferrer" class="text-primary font-500 transition-300">
                   {{ reply.user?.info.nickname }}
                 </a>
-                <span v-if="reply.is_blogger" class="ml-2 inline-block rounded-full bg-accent px-2 py-0.5 text-xs text-on-primary" data-blogger-badge>
+                <span v-if="reply.is_blogger" class="ml-2 inline-block rounded-full bg-accent px-2 py-0.5 text-xs text-on-accent" data-blogger-badge>
                   博主
                 </span>
               </div>

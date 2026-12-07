@@ -449,6 +449,25 @@ h3,
   --tag-8: #6ad6d6;
 }
 
+/* 强调色底上的文字
+ * 大多数风格的强调色是偏亮的橙 / 粉 / 青, 白字只有 3~3.2:1, 小字看不清; 用近黑字。
+ * 纸墨 / 印刷的强调色是深红, 反而是白字够对比。深色模式下强调色都变亮了, 一律黑字。
+ * 由 themes.spec.js 校验「强调色 vs on-accent >= 4.5:1」。
+ */
+:root {
+  --c-on-accent: #151515;
+}
+
+:root[data-style='ink'],
+:root[data-style='press'] {
+  --c-on-accent: #fff;
+}
+
+/* 放在最后且选择器同权重, 覆盖上面纸墨 / 印刷的白字 */
+:root.dark {
+  --c-on-accent: #151515;
+}
+
 /* 主题切换时颜色平滑过渡, 但不影响布局类动画 */
 html.theme-transition,
 html.theme-transition *,

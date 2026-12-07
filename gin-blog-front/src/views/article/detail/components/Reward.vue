@@ -73,7 +73,7 @@ function rewardArticle() {
          这么写最差也只是保持蓝色。!important 也免得和 bg-primary 比生成顺序 -->
     <button
       class="w-[110px] f-c-c rounded-full bg-primary py-1.5 text-sm text-on-primary transition-300 hover:opacity-85"
-      :class="isLike && '!bg-accent'"
+      :class="isLike && '!bg-accent !text-on-accent'"
       :aria-pressed="isLike"
       :aria-busy="liking"
       @click="likeArticle"
