@@ -75,6 +75,27 @@ describe('前台评论列表', () => {
     expect(content.element.closest('.min-w-0')).not.toBeNull()
   })
 
+  // 首屏接口挂了不能显示「暂无评论」, 要能和真的没有评论区分开
+  it('评论加载失败显示失败提示, 重试后恢复', async () => {
+    api.getComments.mockRejectedValue(new Error('boom'))
+    const wrapper = mount(Comment, { props: { type: 1 } })
+    await vi.advanceTimersByTimeAsync(0)
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.vm.loadError).toBe(true)
+    expect(wrapper.text()).toContain('评论没加载出来')
+    expect(wrapper.text()).not.toContain('暂无评论')
+
+    api.getComments.mockResolvedValue({ code: 0, data: { page_data: [makeComment(1)], total: 1 } })
+    const retry = wrapper.findAll('button').find(b => b.text().includes('重新加载'))
+    await retry.trigger('click')
+    await vi.advanceTimersByTimeAsync(0)
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.vm.loadError).toBe(false)
+    expect(wrapper.text()).toContain('用户1')
+  })
+
   it('点击回复只打开这条评论的回复框, 并带上正确的父评论', async () => {
     const wrapper = await mountComment([makeComment(1), makeComment(2)])
 

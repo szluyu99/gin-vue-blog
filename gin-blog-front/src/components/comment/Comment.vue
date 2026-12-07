@@ -5,6 +5,7 @@ import { useRoute } from 'vue-router'
 
 import api from '@/api'
 
+import LoadFailed from '@/components/ui/LoadFailed.vue'
 // 分页
 import ULoading from '@/components/ui/ULoading.vue'
 
@@ -35,6 +36,8 @@ const targetCommentId = +(route.query.comment ?? 0)
 const commentList = ref([]) // 评论列表 (分页加载)
 const commentCount = ref(0) // 评论总数量
 const listLoading = ref(false) // 列表加载状态
+// 首屏失败要和「真的没有评论」分开: 否则接口挂了会显示「暂无评论，来发评论吧~」
+const loadError = ref(false)
 const highlightId = ref(0) // 通知定位到的评论, 高亮几秒后自动褪去
 const params = reactive({ type, page_size: 10, page_num: 1, topic_id: topicId }) // 加载评论的参数
 
@@ -51,6 +54,10 @@ const latest = latestOnly()
 async function getComments() {
   const isLatest = latest()
   const pageNum = params.page_num
+  const isFirstPage = pageNum === 1
+  if (isFirstPage) {
+    loadError.value = false
+  }
   listLoading.value = true
   try {
     // 以前这里人为等 0.8s 再显示, 首屏和发完评论后的刷新都白白慢了一截
@@ -67,6 +74,10 @@ async function getComments() {
   }
   catch (err) {
     console.error(err)
+    // 翻页失败保留已有评论, 让「点击加载更多」还能再试; 首屏失败才整块换成失败提示
+    if (isLatest() && isFirstPage) {
+      loadError.value = true
+    }
   }
   finally {
     // 不复位 listLoading 的话, "点击加载更多" (v-if="!listLoading") 会永久消失
@@ -273,8 +284,10 @@ const isLike = computed(() => id => userStore.commentLikeSet.includes(id))
       :topic-id="topicId"
       @after-submit="reloadComments"
     />
+    <!-- 首屏加载失败: 和「真的没有评论」分开, 给一个重试入口 -->
+    <LoadFailed v-if="loadError" class="mt-8" title="评论没加载出来" @retry="reloadComments" />
     <!-- 评论详情 -->
-    <div v-if="commentCount">
+    <div v-else-if="commentCount">
       <!-- 评论数量 -->
       <p class="mb-4 mt-7 flex items-center text-xl font-bold">
         <span> {{ commentCount }} 评论 </span>
