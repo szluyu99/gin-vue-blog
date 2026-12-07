@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import api from '@/api'
 import { useAppStore, useUserStore } from '@/store'
+import { petEmit } from '@/utils/pet'
 
 const { articleId, likeCount } = defineProps({
   articleId: Number,
@@ -35,10 +36,12 @@ async function likeArticle() {
     if (userStore.articleLikeSet.includes(articleId)) {
       count.value--
       window.$message?.info('已取消')
+      petEmit('unlike')
     }
     else {
       count.value++
       window.$message?.success('已点赞')
+      petEmit('like')
     }
     // 维护全局状态中的点赞 Set
     userStore.articleLike(articleId)

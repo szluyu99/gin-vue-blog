@@ -34,6 +34,8 @@ const form = ref({
   is_comment_review: 'true',
   is_message_review: 'true',
   is_email_notify: 'false',
+  // 前台左下角的桌宠, 默认开启; 访客自己也能在前台隐藏
+  is_desk_pet: 'true',
   // is_email_notice: 0,
   // social_login_list: [],
   // social_url_list: [],
@@ -52,7 +54,9 @@ async function fetchData() {
   try {
     const resp = await api.getConfig()
     if (resp.data && Object.keys(resp.data).length) {
-      form.value = resp.data
+      // 合并而不是整体替换: 库里还没有的新配置项(比如新加的开关)要保留默认值,
+      // 否则单选一个都不选中
+      form.value = { ...form.value, ...resp.data }
     }
   }
   catch (err) {
@@ -226,6 +230,19 @@ function handleSave(formInst) {
             </NRadioGroup>
             <template #feedback>
               需要先在 config.yml 配好 SMTP；只发给留了邮箱的接收者
+            </template>
+          </NFormItem>
+          <NFormItem label="桌宠" path="is_desk_pet">
+            <NRadioGroup v-model:value="form.is_desk_pet" name="is_desk_pet">
+              <NRadio value="true">
+                开启
+              </NRadio>
+              <NRadio value="false">
+                关闭
+              </NRadio>
+            </NRadioGroup>
+            <template #feedback>
+              前台左下角的看板娘，会根据阅读、点赞、评论说话；访客也可以自己隐藏
             </template>
           </NFormItem>
           <NButton type="primary" @click="handleSave(otherFormRef)">

@@ -2,6 +2,7 @@
 import dayjs from 'dayjs'
 import { onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
+import { petEmit } from '@/utils/pet'
 
 const { article } = defineProps({
   article: {},
@@ -14,7 +15,10 @@ onMounted(() => {
   // 统计字数
   wordNum.value = deleteHTMLTag(article.content).length
   // 计算阅读时间: 短文至少算 1 分钟, 否则会显示「0分钟」
-  readTime.value = `${Math.max(1, Math.ceil(wordNum.value / 400))}分钟`
+  const minutes = Math.max(1, Math.ceil(wordNum.value / 400))
+  readTime.value = `${minutes}分钟`
+  // 告诉桌宠这篇要读多久
+  petEmit('article', { minutes })
 })
 
 // 删除 HTML 标签
