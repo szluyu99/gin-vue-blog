@@ -68,6 +68,17 @@ describe('登录框的用户名回填', () => {
     expect(button.className).not.toContain('bg-blue')
   })
 
+  it('用户名 / 密码输入框在 label 里, 读屏能念出字段名', async () => {
+    const wrapper = mount(LoginModal, { attachTo: document.body })
+    await openModal(wrapper, appStore)
+
+    for (const text of ['用户名', '密码']) {
+      const label = [...document.querySelectorAll('label')].find(l => l.textContent.trim().startsWith(text))
+      expect(label, text).toBeTruthy()
+      expect(label.querySelector('input'), text).toBeTruthy()
+    }
+  })
+
   it('登录成功后记住用户名, 下次打开自动填上但密码留空', async () => {
     const wrapper = mount(LoginModal, { attachTo: document.body })
     appStore.setLoginFlag(true)

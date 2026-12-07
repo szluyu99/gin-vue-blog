@@ -67,20 +67,20 @@ async function submit() {
           设置一个新密码，重置后之前登录的设备都会退出。
         </p>
         <form class="space-y-4" @submit.prevent="submit">
-          <div class="flex items-center">
+          <label class="flex items-center">
             <span class="mr-4 inline-block w-16 text-right"> 新密码 </span>
             <input
               v-model="form.password" type="password" required autocomplete="new-password" placeholder="至少 4 位"
               class="block w-full border-0 rounded-md p-2 text-main shadow-sm outline-none ring-1 ring-line ring-inset placeholder:text-muted focus:ring-2 focus:ring-emerald"
             >
-          </div>
-          <div class="flex items-center">
+          </label>
+          <label class="flex items-center">
             <span class="mr-4 inline-block w-16 text-right"> 确认 </span>
             <input
               v-model="form.confirm" type="password" required autocomplete="new-password" placeholder="再输一次"
               class="block w-full border-0 rounded-md p-2 text-main shadow-sm outline-none ring-1 ring-line ring-inset placeholder:text-muted focus:ring-2 focus:ring-emerald"
             >
-          </div>
+          </label>
           <button
             type="submit" :disabled="loading"
             class="w-full rounded-lg bg-primary py-2 text-on-primary disabled:opacity-60 hover:brightness-95"

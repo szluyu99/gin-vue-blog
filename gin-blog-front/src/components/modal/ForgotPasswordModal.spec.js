@@ -49,6 +49,16 @@ describe('找回密码弹窗', () => {
     expect(window.$notify.success).toHaveBeenCalled()
   })
 
+  it('邮箱输入框在 label 里, 读屏能念出字段名', async () => {
+    const appStore = useAppStore()
+    const wrapper = mount(ForgotPasswordModal, { attachTo: document.body })
+    await openModal(wrapper, appStore)
+
+    const label = document.querySelector('label')
+    expect(label.textContent).toContain('邮箱')
+    expect(label.querySelector('input[type="email"]')).toBeTruthy()
+  })
+
   it('不填邮箱只提示, 不发请求', async () => {
     const appStore = useAppStore()
     const wrapper = mount(ForgotPasswordModal, { attachTo: document.body })
