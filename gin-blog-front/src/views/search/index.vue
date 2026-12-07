@@ -97,6 +97,8 @@ watch(() => route.query.keyword, (value) => {
         class="block w-full border-0 rounded-full bg-surface px-4 py-2 text-main outline-none ring-1 ring-line ring-inset placeholder:text-muted focus:ring-2 focus:ring-primary/60"
         placeholder="输入文章标题或内容..."
         aria-label="搜索文章标题或内容"
+        autocomplete="off"
+        enterkeyhint="search"
       >
       <button
         type="submit"

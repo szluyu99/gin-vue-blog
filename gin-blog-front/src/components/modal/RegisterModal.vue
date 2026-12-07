@@ -64,14 +64,14 @@ function openLogin() {
         <label class="flex items-center">
           <span class="mr-4 inline-block w-16 text-right"> 邮箱 </span>
           <input
-            v-model="form.email" required placeholder="请输入邮箱地址"
+            v-model="form.email" required placeholder="请输入邮箱地址" autocomplete="email"
             class="block w-full border-0 rounded-md p-2 text-main shadow-sm outline-none ring-1 ring-line ring-inset placeholder:text-muted focus:ring-2 focus:ring-emerald"
           >
         </label>
         <label class="flex items-center">
           <span class="mr-4 inline-block w-16 text-right"> 密码 </span>
           <input
-            v-model="form.password" required type="password" placeholder="请输入密码"
+            v-model="form.password" required type="password" placeholder="请输入密码" autocomplete="new-password"
             class="block w-full border-0 rounded-md p-2 text-main shadow-sm outline-none ring-1 ring-line ring-inset placeholder:text-muted focus:ring-2 focus:ring-emerald"
           >
         </label>
