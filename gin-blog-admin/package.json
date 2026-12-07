@@ -27,7 +27,7 @@
     "vue-router": "^5.6.1"
   },
   "devDependencies": {
-    "@antfu/eslint-config": "^9.3.0",
+    "@antfu/eslint-config": "^10.0.0",
     "@iconify/json": "^2.2.155",
     "@unocss/eslint-plugin": "^66.8.1",
     "@unocss/reset": "^66.8.1",
