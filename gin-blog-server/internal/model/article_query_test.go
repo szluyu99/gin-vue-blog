@@ -382,6 +382,23 @@ func TestHotQueryIndexesCreated(t *testing.T) {
 	}
 }
 
+// 标签名重复或为空时不能撞联合主键, 也不能建出没有名字的标签
+func TestSaveArticleDedupesTags(t *testing.T) {
+	db := newModelDB(t)
+	article := Article{Title: "标题", Content: "内容", Status: STATUS_PUBLIC, Type: TYPE_ORIGINAL}
+	assert.Nil(t, SaveOrUpdateArticle(db, &article, "", []string{"Go", "Go", " ", " Gin "}))
+
+	var tags []Tag
+	assert.Nil(t, db.Order("id").Find(&tags).Error)
+	assert.Len(t, tags, 2, "重复和空白的标签只建一次")
+	assert.Equal(t, "Go", tags[0].Name)
+	assert.Equal(t, "Gin", tags[1].Name, "标签名要去掉首尾空白")
+
+	var links []ArticleTag
+	assert.Nil(t, db.Where("article_id = ?", article.ID).Find(&links).Error)
+	assert.Len(t, links, 2, "每篇文章每个标签只关联一次")
+}
+
 // 导入 markdown: 草稿状态, 不带分类和标签
 func TestImportArticle(t *testing.T) {
 	db := newModelDB(t)

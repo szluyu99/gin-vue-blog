@@ -2,6 +2,7 @@ package model
 
 import (
 	"errors"
+	"strings"
 	"time"
 
 	"gorm.io/gorm"
@@ -416,7 +417,15 @@ func SaveOrUpdateArticle(db *gorm.DB, article *Article, categoryName string, tag
 		}
 
 		var articleTags []ArticleTag
+		// 去重并去掉空标签: 前端标签输入可能带重复或空串, 重复会撞 article_tag 的联合主键,
+		// 空串会在 tag 表里建出一个没有名字的标签
+		seenTags := make(map[string]bool, len(tagNames))
 		for _, tagName := range tagNames {
+			tagName = strings.TrimSpace(tagName)
+			if tagName == "" || seenTags[tagName] {
+				continue
+			}
+			seenTags[tagName] = true
 			// 标签不存在则创建
 			tag := Tag{Name: tagName}
 			result := tx.Model(&Tag{}).Where("name", tagName).FirstOrCreate(&tag)
