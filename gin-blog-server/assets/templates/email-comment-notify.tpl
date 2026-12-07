@@ -6,7 +6,7 @@
                 <tr>
                     <td>
                         <p>👋&nbsp; {{.UserName}}，你好~</p>
-                        <p>💬&nbsp; <strong>{{.Commenter}}</strong> {{.Action}}《{{.Title}}》：</p>
+                        <p>💬&nbsp; <strong>{{.Commenter}}</strong> {{.Action}}{{if .Title}}《{{.Title}}》{{end}}：</p>
                         <blockquote style="margin:16px 0;padding:12px 16px;border-left:4px solid #e5e7eb;background:#f9fafb;color:#374151;">
                             {{.Content}}
                         </blockquote>
