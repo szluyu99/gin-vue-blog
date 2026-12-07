@@ -36,6 +36,12 @@ export const THEME_STYLES = [
     desc: '黑白衬线，专注阅读',
     swatch: { light: ['#f8f6f1', '#262626', '#b91c1c'], dark: ['#141311', '#e6e2da', '#f87171'] },
   },
+  {
+    key: 'press',
+    name: '印刷',
+    desc: '暖纸朱红，书刊版式',
+    swatch: { light: ['#f7f2e8', '#1e1b18', '#9e2f21'], dark: ['#141210', '#e9e3d6', '#e07a64'] },
+  },
 ]
 
 export const DEFAULT_STYLE = 'sky'
