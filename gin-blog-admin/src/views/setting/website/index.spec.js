@@ -82,6 +82,7 @@ describe('网站管理', () => {
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.vm.form.website_name).toBe('线上的站名'))
     expect(wrapper.vm.form.is_desk_pet).toBe('true')
+    expect(wrapper.vm.form.desk_pet_skin).toBe('girl')
 
     api.getConfig.mockResolvedValue({ code: 0, data: { ...remoteConfig, is_desk_pet: 'false' } })
     const closed = mountPage()

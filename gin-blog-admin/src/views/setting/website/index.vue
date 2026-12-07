@@ -36,6 +36,7 @@ const form = ref({
   is_email_notify: 'false',
   // 前台左下角的桌宠, 默认开启; 访客自己也能在前台隐藏
   is_desk_pet: 'true',
+  desk_pet_skin: 'girl',
   // is_email_notice: 0,
   // social_login_list: [],
   // social_url_list: [],
@@ -244,6 +245,16 @@ function handleSave(formInst) {
             <template #feedback>
               前台左下角的看板娘，会根据阅读、点赞、评论说话；访客也可以自己隐藏
             </template>
+          </NFormItem>
+          <NFormItem label="桌宠形象" path="desk_pet_skin">
+            <NRadioGroup v-model:value="form.desk_pet_skin" name="desk_pet_skin" :disabled="form.is_desk_pet === 'false'">
+              <NRadio value="girl">
+                看板娘
+              </NRadio>
+              <NRadio value="cat">
+                小猫
+              </NRadio>
+            </NRadioGroup>
           </NFormItem>
           <NButton type="primary" @click="handleSave(otherFormRef)">
             确认

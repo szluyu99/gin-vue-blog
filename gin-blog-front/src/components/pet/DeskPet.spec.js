@@ -71,6 +71,31 @@ describe('桌宠', () => {
     expect(wrapper.find('.pet-bubble').text()).toContain('7 分钟')
   })
 
+  it('后台选了小猫就换成小猫皮肤, 台词带口癖; 未知皮肤退回看板娘', async () => {
+    wrapper = mountPet({ desk_pet_skin: 'cat' })
+    expect(wrapper.find('svg.pet-cat').exists()).toBe(true)
+    expect(wrapper.find('svg.pet-girl').exists()).toBe(false)
+
+    petEmit('like')
+    await nextTick()
+    expect(wrapper.find('.pet-cat').attributes('data-mood')).toBe('happy')
+    expect(wrapper.find('[data-tail="up"]').exists()).toBe(true)
+    expect(wrapper.find('.pet-bubble').text()).toMatch(/喵～$/)
+    wrapper.unmount()
+
+    wrapper = mountPet({ desk_pet_skin: 'dragon' })
+    expect(wrapper.find('svg.pet-girl').exists()).toBe(true)
+  })
+
+  it('小猫三种表情都画得出来', async () => {
+    wrapper = mountPet({ desk_pet_skin: 'cat' })
+    for (const mood of ['idle', 'happy', 'sleepy']) {
+      wrapper.vm.say({ text: 'x', mood })
+      await nextTick()
+      expect(wrapper.find(`.pet-cat [data-eyes="${mood}"]`).exists()).toBe(true)
+    }
+  })
+
   it('一分钟没操作就打瞌睡, 有操作时醒过来', async () => {
     wrapper = mountPet()
     vi.advanceTimersByTime(65_000)

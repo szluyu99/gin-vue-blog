@@ -16,6 +16,7 @@ import {
   petEmit,
   randomLine,
 } from '@/utils/pet'
+import PetCat from './PetCat.vue'
 import PetGirl from './PetGirl.vue'
 
 /*
@@ -23,9 +24,13 @@ import PetGirl from './PetGirl.vue'
 - 后台「网站设置 → 其他设置 → 桌宠」可关闭(is_desk_pet = "false")
 - 隐藏 / 位置存在 localStorage, 只影响当前浏览器
 - 窄屏默认收起成一个小按钮, 不挡内容
-- 皮肤按 desk_pet_skin 选, 目前只有自绘的 girl; 以后的 Live2D 皮肤注册到 SKINS 即可
+- 皮肤按 desk_pet_skin 选(girl / cat), 未知值退回 girl; 以后的 Live2D 皮肤注册到 SKINS 即可
+  speak 可选, 用来给这个形象的台词加点口癖
 */
-const SKINS = { girl: PetGirl }
+const SKINS = {
+  girl: { component: PetGirl },
+  cat: { component: PetCat, speak: text => `${text.replace(/[～~！!。]+$/, '')} 喵～` },
+}
 const SIZE = { w: 112, h: 140 }
 const BUBBLE_MS = 6000
 const IDLE_MS = 60_000
@@ -36,7 +41,7 @@ const userStore = useUserStore()
 const route = useRoute()
 
 const enabled = computed(() => appStore.blogConfig?.is_desk_pet !== 'false')
-const skin = computed(() => SKINS[appStore.blogConfig?.desk_pet_skin] ?? PetGirl)
+const skin = computed(() => SKINS[appStore.blogConfig?.desk_pet_skin] ?? SKINS.girl)
 
 function initialHidden() {
   const saved = localStorage.getItem(PET_HIDDEN_KEY)
@@ -63,7 +68,7 @@ function say(line) {
     return
   spoke = true
   mood.value = line.mood
-  text.value = line.text
+  text.value = skin.value.speak ? skin.value.speak(line.text) : line.text
   clearTimeout(bubbleTimer)
   bubbleTimer = setTimeout(() => {
     text.value = ''
@@ -224,7 +229,7 @@ defineExpose({ mood, text, hidden, asleep, pos, say, poke })
         @keydown.enter.prevent="poke"
         @keydown.space.prevent="poke"
       >
-        <component :is="skin" :mood="mood" />
+        <component :is="skin.component" :mood="mood" />
       </div>
     </template>
     <button
