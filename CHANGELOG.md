@@ -62,6 +62,7 @@
 
 ### 修复
 
+- 前端错误日志纳入同一套按天清理（`LOG_RETENTION_DAYS`，默认 180 天）。上报接口匿名可访问，以前只按总行数封顶，很早以前零星几条会一直留着
 - 首页说说轮播：首屏接口还没返回就切走页面时，不再留下一个永远不会清理的 5 秒定时器
 - RSS 全文（`content:encoded`）把 Markdown 渲染成 HTML 再输出（goldmark + GFM）。以前直接放 Markdown 原文，阅读器按 HTML 显示时换行全被吞掉，标题、列表、代码块挤成一整段；WordPress 导入的 HTML 文章原样保留
 - 安全：撤销登录对前台接口即时生效。以前请求没带 token 时会退回 session cookie 里的用户 id，而 session 是签名的客户端 cookie、服务端撤销不了：改密码 / 退出登录 / 被强制下线后，拿旧 session cookie 仍能以该用户身份评论、上传、点赞（最长 10 分钟）。现在只认 JWT 校验通过的用户
