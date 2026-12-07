@@ -135,7 +135,7 @@ jobs:
 
       # 多架构构建需要能跑 arm64 的基础镜像; 编译阶段已固定在构建机架构,
       # 只有拉/解包 arm64 层和 nginx 阶段会走 QEMU
-      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-qemu-action@v4
 
       - uses: docker/setup-buildx-action@v3
 
