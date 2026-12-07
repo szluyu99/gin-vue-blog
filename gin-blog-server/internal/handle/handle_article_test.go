@@ -183,6 +183,43 @@ func TestArticleSaveWithoutTag(t *testing.T) {
 	assert.Equal(t, int64(0), count)
 }
 
+// 标题 / 分类 / 标签超过列宽要返回可读提示, 而不是等 MySQL 抛「数据库错误」
+func TestArticleSaveRejectsOverlongFields(t *testing.T) {
+	env := newArticleEnv(t)
+	base := map[string]any{
+		"content": "内容",
+		"type":    model.TYPE_ORIGINAL,
+		"status":  model.STATUS_PUBLIC,
+	}
+
+	title := make(map[string]any, len(base)+1)
+	for k, v := range base {
+		title[k] = v
+	}
+	title["title"] = strings.Repeat("标", articleTitleMax+1)
+	assert.Equal(t, g.ErrRequest.Code(), env.do(t, http.MethodPost, "/article", title).Code)
+
+	cate := make(map[string]any, len(base)+2)
+	for k, v := range base {
+		cate[k] = v
+	}
+	cate["title"] = "正常标题"
+	cate["category_name"] = strings.Repeat("类", categoryNameMax+1)
+	assert.Equal(t, g.ErrRequest.Code(), env.do(t, http.MethodPost, "/article", cate).Code)
+
+	tag := make(map[string]any, len(base)+2)
+	for k, v := range base {
+		tag[k] = v
+	}
+	tag["title"] = "正常标题"
+	tag["tag_names"] = []string{"ok", strings.Repeat("签", tagNameMax+1)}
+	assert.Equal(t, g.ErrRequest.Code(), env.do(t, http.MethodPost, "/article", tag).Code)
+
+	var count int64
+	assert.Nil(t, env.db.Model(&model.Article{}).Count(&count).Error)
+	assert.Zero(t, count, "校验失败的请求不能留下半篇文章")
+}
+
 func TestArticleSaveWithoutLogin(t *testing.T) {
 	env := newArticleEnv(t)
 	env.user = nil // 模拟未登录
