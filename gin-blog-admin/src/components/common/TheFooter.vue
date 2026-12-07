@@ -2,7 +2,7 @@
 </script>
 
 <template>
-  <footer class="flex flex-col items-center justify-center op-60">
+  <footer class="text-subtle flex flex-col items-center justify-center">
     <p>
       Copyright©{{ new Date().getFullYear() }}
       <!-- 原来写的是 target="__blank": 不是保留关键字, 会开一个名叫 __blank 的窗口并被后续点击复用 -->

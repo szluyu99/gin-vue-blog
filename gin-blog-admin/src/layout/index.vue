@@ -2,7 +2,7 @@
 import { useMediaQuery } from '@vueuse/core'
 import { NLayout, NLayoutSider } from 'naive-ui'
 import { computed } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 
 import themes from '@/assets/themes'
 import { useTagStore, useThemeStore } from '@/store'
@@ -13,7 +13,12 @@ import AppTags from './tags/index.vue'
 
 const themeStore = useThemeStore()
 const tagStore = useTagStore()
+const currentRoute = useRoute()
 const router = useRouter()
+
+// 每页一个 h1, 只在读屏里可见: 后台页面原来没有任何一级标题,
+// 标题大纲从 h2 开始; 页面标题以路由 meta 为准 (动态菜单里就是菜单名)
+const pageTitle = computed(() => currentRoute.meta.title || currentRoute.name || '后台管理')
 
 // 手机上 220px 的侧栏会把内容挤成一条, 窄屏固定收成图标栏 (不改用户在桌面上的选择)
 const isNarrow = useMediaQuery('(max-width: 767px)')
@@ -44,8 +49,8 @@ const keepAliveRouteNames = computed(() => {
     >
       <Sidebar />
     </NLayoutSider>
-    <!-- 右半部分 -->
-    <article class="flex flex-1 flex-col overflow-hidden">
+    <!-- 右半部分: 外层不能用 article 包 main (地标不能嵌在 article 里) -->
+    <div class="flex flex-1 flex-col overflow-hidden">
       <!-- 头部 -->
       <header
         class="app-header relative z-10 flex items-center px-4"
@@ -53,12 +58,15 @@ const keepAliveRouteNames = computed(() => {
       >
         <AppHeader />
       </header>
-      <!-- 标签栏 -->
-      <section v-if="themes.tags.visible" class="app-tags">
+      <!-- 标签栏: 打开的页面之间切换, 是一个导航地标 -->
+      <nav v-if="themes.tags.visible" class="app-tags" aria-label="已打开的页面">
         <AppTags :style="{ height: `${themes.tags.height}px` }" />
-      </section>
-      <!-- 主体内容 -->
-      <section class="flex-1 overflow-hidden">
+      </nav>
+      <!-- 主体内容: 整页唯一的主内容地标 -->
+      <main class="flex-1 overflow-hidden">
+        <h1 class="sr-only">
+          {{ pageTitle }}
+        </h1>
         <RouterView v-slot="{ Component, route }">
           <KeepAlive :include="keepAliveRouteNames">
             <component
@@ -68,7 +76,7 @@ const keepAliveRouteNames = computed(() => {
             />
           </keepalive>
         </RouterView>
-      </section>
-    </article>
+      </main>
+    </div>
   </NLayout>
 </template>
