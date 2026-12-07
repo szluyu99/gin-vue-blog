@@ -21,6 +21,8 @@ const basicRoutes = [
     component: () => import('@/views/search/index.vue'),
     meta: {
       title: '搜索',
+      description: '搜索站内的文章与内容',
+      robots: 'noindex,follow',
     },
   },
   {
@@ -29,6 +31,7 @@ const basicRoutes = [
     component: () => import('@/views/discover/archive/index.vue'),
     meta: {
       title: '归档',
+      description: '按时间线浏览全部文章',
     },
   },
   {
@@ -37,6 +40,7 @@ const basicRoutes = [
     component: () => import('@/views/discover/category/index.vue'),
     meta: {
       title: '分类',
+      description: '按分类浏览文章',
     },
   },
   {
@@ -45,6 +49,7 @@ const basicRoutes = [
     component: () => import('@/views/article/list/index.vue'),
     meta: {
       title: '分类',
+      description: '浏览该分类下的文章',
     },
   },
   {
@@ -53,6 +58,7 @@ const basicRoutes = [
     component: () => import('@/views/discover/tag/index.vue'),
     meta: {
       title: '标签',
+      description: '按标签浏览文章',
     },
   },
   {
@@ -61,6 +67,7 @@ const basicRoutes = [
     component: () => import('@/views/article/list/index.vue'),
     meta: {
       title: '标签',
+      description: '浏览该标签下的文章',
     },
   },
   {
@@ -69,6 +76,7 @@ const basicRoutes = [
     component: () => import('@/views/entertainment/talking/index.vue'),
     meta: {
       title: '说说',
+      description: '零散的说说与日常记录',
     },
   },
   {
@@ -78,6 +86,7 @@ const basicRoutes = [
     component: () => import('@/views/entertainment/talking/detail.vue'),
     meta: {
       title: '说说',
+      description: '说说详情',
     },
   },
   {
@@ -86,6 +95,7 @@ const basicRoutes = [
     component: () => import('@/views/entertainment/album/index.vue'),
     meta: {
       title: '相册',
+      robots: 'noindex',
     },
   },
   {
@@ -94,6 +104,7 @@ const basicRoutes = [
     component: () => import('@/views/link/index.vue'),
     meta: {
       title: '友情链接',
+      description: '友情链接与友链申请',
     },
   },
   {
@@ -102,6 +113,7 @@ const basicRoutes = [
     component: () => import('@/views/about/index.vue'),
     meta: {
       title: '关于我',
+      description: '关于本站与作者',
     },
   },
   {
@@ -110,6 +122,7 @@ const basicRoutes = [
     component: () => import('@/views/message/index.vue'),
     meta: {
       title: '留言',
+      description: '留言板，欢迎在这里留下想说的话',
     },
   },
   {
@@ -118,6 +131,7 @@ const basicRoutes = [
     component: () => import('@/views/user/index.vue'),
     meta: {
       title: '个人中心',
+      robots: 'noindex',
     },
   },
   {
@@ -126,6 +140,7 @@ const basicRoutes = [
     component: () => import('@/views/notification/index.vue'),
     meta: {
       title: '站内通知',
+      robots: 'noindex',
     },
   },
   {
@@ -135,12 +150,17 @@ const basicRoutes = [
     component: () => import('@/views/user/ResetPassword.vue'),
     meta: {
       title: '重置密码',
+      robots: 'noindex',
     },
   },
   {
     name: '404',
     path: '/404',
     component: () => import('@/views/error-page/404.vue'),
+    meta: {
+      title: '页面不存在',
+      robots: 'noindex',
+    },
   },
   // 无匹配路由跳转 404
   {
@@ -164,7 +184,12 @@ export const router = createRouter({
 
 router.afterEach((to) => {
   // 同时清掉上一页的 description / og 标签, 详情页拿到数据后会再补全
-  setPageMeta({ title: `${to.meta?.title ?? import.meta.env.VITE_APP_TITLE}` })
+  setPageMeta({
+    title: `${to.meta?.title ?? import.meta.env.VITE_APP_TITLE}`,
+    description: to.meta?.description,
+    // 个人中心 / 通知 / 重置密码这类页面不该被搜索引擎收录
+    robots: to.meta?.robots,
+  })
   NProgress.done()
 })
 
