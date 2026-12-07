@@ -188,7 +188,7 @@ const placeholderText = computed(() =>
         :placeholder="placeholderText"
         rows="5"
         maxlength="400"
-        class="w-full rounded bg-light-400 p-2 outline-none"
+        class="w-full rounded bg-surface-soft p-2 text-main outline-none placeholder:text-muted"
         @keydown.ctrl.enter.prevent="submitComment"
         @keydown.meta.enter.prevent="submitComment"
       />
@@ -240,8 +240,8 @@ const placeholderText = computed(() =>
 
 <style scoped>
 textarea {
-  /* background: url(https://w.wallhaven.cc/full/1p/wallhaven-1poo61.jpg) 100% 100% no-repeat; */
-  background-color:ghostwhite;
+  /* 底色和文字色都跟主题走: 原来在样式里写死了一个近白底色,
+     深色模式下浅色文字压上去几乎看不见 (对比度约 1.2:1) */
   resize: none;
 }
 </style>
