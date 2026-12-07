@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 const (
@@ -276,10 +277,23 @@ func SearchArticle(db *gorm.DB, keyword string, limit int) (list []Article, err 
 		Select("id", "title", "content").
 		Where("is_delete = ? AND status = ? AND (title LIKE ? ESCAPE '!' OR content LIKE ? ESCAPE '!')",
 			false, STATUS_PUBLIC, like, like).
-		Order("id DESC").
+		Order(searchOrder(like)).
 		Limit(limit).
 		Find(&list)
 	return list, result.Error
+}
+
+/*
+搜索结果排序: 标题命中的排前面, 同一档里按发布时间倒序 (和前台列表一致)。
+以前按 id 倒序, 正文里顺带提了一句的文章会压在标题就是这个词的文章上面。
+CASE WHEN ... LIKE 在 MySQL / SQLite 都能用。
+*/
+func searchOrder(like string) clause.OrderBy {
+	return clause.OrderBy{Expression: clause.Expr{
+		SQL:                "CASE WHEN title LIKE ? ESCAPE '!' THEN 0 ELSE 1 END, created_at DESC, id DESC",
+		Vars:               []any{like},
+		WithoutParentheses: true,
+	}}
 }
 
 // SearchArticlePage 分页版搜索, 给独立搜索页用; 弹窗仍用上面的前 20 条
@@ -293,7 +307,7 @@ func SearchArticlePage(db *gorm.DB, keyword string, page, size int) (list []Arti
 		return nil, 0, err
 	}
 	err = query.Select("id", "title", "content").
-		Order("id DESC").
+		Order(searchOrder(like)).
 		Scopes(Paginate(page, size)).
 		Find(&list).Error
 	return list, total, err

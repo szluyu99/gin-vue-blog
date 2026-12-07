@@ -423,3 +423,39 @@ func TestPrerenderTermListsOrderByPublishTime(t *testing.T) {
 	assert.Nil(t, err)
 	assert.Equal(t, []int{recent.ID, old.ID}, []int{byTag[0].ID, byTag[1].ID})
 }
+
+// 搜索: 标题命中的排前面, 同档按发布时间倒序; 两个搜索函数排序一致
+func TestSearchArticleTitleMatchFirst(t *testing.T) {
+	db := newModelDB(t)
+	now := time.Now()
+	mk := func(title, content string, ago time.Duration) int {
+		a := Article{Title: title, Content: content, Status: STATUS_PUBLIC}
+		assert.Nil(t, db.Create(&a).Error)
+		assert.Nil(t, db.Model(&a).UpdateColumn("created_at", now.Add(-ago)).Error)
+		return a.ID
+	}
+	// id 越大越新插入, 但发布时间故意打乱
+	oldTitle := mk("Golang 入门", "基础", 72*time.Hour)
+	newBody := mk("随笔", "今天写了点 golang", time.Hour)
+	newTitle := mk("GOLANG 并发", "goroutine", 24*time.Hour)
+	oldBody := mk("周记", "提到 Golang", 48*time.Hour)
+
+	want := []int{newTitle, oldTitle, newBody, oldBody}
+
+	list, err := SearchArticle(db, "golang", 10)
+	assert.Nil(t, err)
+	got := make([]int, 0, len(list))
+	for _, a := range list {
+		got = append(got, a.ID)
+	}
+	assert.Equal(t, want, got)
+
+	page, total, err := SearchArticlePage(db, "golang", 1, 10)
+	assert.Nil(t, err)
+	assert.Equal(t, int64(4), total)
+	got = got[:0]
+	for _, a := range page {
+		got = append(got, a.ID)
+	}
+	assert.Equal(t, want, got)
+}
