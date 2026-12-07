@@ -207,7 +207,7 @@ ReturnSuccess(c, list)
 - 镜像名过一遍 `tr 'A-Z' 'a-z'`：owner 带大写字母时 `docker push` 直接拒绝
 - 凭证用默认的 `GITHUB_TOKEN` + job 级 `permissions: packages: write`，不额外配 secret
 
-**compose 支持拉镜像（2026-12-05）**：`deploy/start/docker-compose.yml` 里 server 和 web 同时写了 `image:` 和 `build:`，`./bootstrap.sh pull` 直接拉 GHCR 镜像，源码模式仍然 `--build` 本地构建并打成同名镜像。另外打 `v*` tag 会发布 `v1.0.69` / `1.0.69` / `latest`。两个 package 已是 public，2026-12-06 用空 docker 配置匿名 `manifest inspect` 验证过，pull 前不再需要 `docker login ghcr.io`。
+**compose 支持拉镜像（2026-12-05）**：`deploy/start/docker-compose.yml` 里 server 和 web 同时写了 `image:` 和 `build:`，`./bootstrap.sh pull` 直接拉 GHCR 镜像，源码模式仍然 `--build` 本地构建并打成同名镜像。另外打 `v*` tag 会发布 `v1.0.70` / `1.0.70` / `latest`。两个 package 已是 public，2026-12-06 用空 docker 配置匿名 `manifest inspect` 验证过，pull 前不再需要 `docker login ghcr.io`。
 
 ### 可以考虑
 
@@ -288,7 +288,7 @@ ReturnSuccess(c, list)
 
 1. ~~依赖与发布~~ —— 2026-12-06 已完成：Actions 升到 v7、Vite 8.4.1 / vitest 5、
    `source-map-js` override、`golang.org/x/crypto` 0.60.0；`v1.0.0` 起持续发布到
-   `v1.0.69`，GHCR 镜像已 public，`./bootstrap.sh pull` 不用登录
+   `v1.0.70`，GHCR 镜像已 public，`./bootstrap.sh pull` 不用登录
 2. ~~前后台分域~~ —— 2026-12-05 已完成：`.env` 里设置 `ADMIN_SERVER_NAME` 即可给后台单独一个域名（或子域），
    该域名只提供后台页面与 `/api`，其余路径 404，CSP 比前台更严；不配置时后台照旧走主域名的 `/admin`。
    模板在 `deploy/build/web/admin.conf*.template`，run.sh 按 `ADMIN_SERVER_NAME` 是否非空决定生成或删除。
@@ -305,9 +305,31 @@ ReturnSuccess(c, list)
 **仍然不做**：相册（存储与缩略图成本高于收益）、ElasticSearch、SSR/SSG、
 微服务、国际化（理由见上文各节）。
 
+## 2026-12 第三轮：桌宠
+
+给博客加一个会说话的角落。目标不是堆功能，而是做成一个别人可以照着改的模板：
+行为层和渲染层分开，以后接别的形象不用动逻辑。
+
+- 行为层 `utils/pet.js` 是纯函数 + 一个极小的响应式事件总线，和形象无关；
+  台词按时段、深夜、页面、点赞 / 评论 / 读完文章等事件选，时间由调用方传入，方便测试
+- 形象是皮肤：看板娘 / 小猫是纯 SVG 自绘（不加载外部资源、跟随主题色），
+  Live2D 单独一个组件，三种皮肤只认 `idle / happy / sleepy` 三种表情
+- Live2D 的授权边界：Cubism Core 是专有软件、模型各有授权，都不进仓库、不进镜像，
+  由站长放进 `${DATA_DIRECTORY}/file/live2d/`，nginx 以只读目录同源提供；
+  渲染库（pixi + pixi-live2d-display，约 90KB gzip）按需动态加载，
+  只在选了 Live2D 且桌宠展开时下载；素材缺失 / 地址写错时自动退回自绘形象
+- 在现有 CSP 下验证过：pixi v6 的着色器同步默认用 `new Function`，
+  换成 `@pixi/unsafe-eval` 的实现后不需要放开 `wasm-unsafe-eval`
+- 后台「网站管理 → 桌宠」集中配置：开关、形象、模型地址（校验必须是站内路径）、
+  大小、默认位置、手机端表现、自定义台词（句数与长度有上限）、偶尔说一言、是否允许访客换装
+- 访客自助：换装 / 静音 / 隐藏 / 回到原位，偏好只存本地；触屏上工具条常显；
+  键盘可以聚焦后点它、用方向键挪动、Home 回原位
+- 兜底：本地存储被禁用或写满时照常显示（只是不记偏好）；窄屏默认收起成小按钮；
+  尊循 `prefers-reduced-motion`；打印时隐藏
+
 ## 当前状态（2026-12-06）
 
-第二轮之后的增量优化已发布到 `v1.0.69`，`main` 的 PR CI 与每个 tag 的多架构镜像
+第二轮之后的增量优化已发布到 `v1.0.70`，`main` 的 PR CI 与每个 tag 的多架构镜像
 （Docker + Pull GHCR）都全绿。
 
 **测试**：后端 8 个包；前台 56 个文件 345 条；后台 32 个文件 247 条；

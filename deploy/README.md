@@ -10,7 +10,7 @@
 一般来说，直接运行 `bootstrap.sh` 即可，打包最新代码并构建/启动容器。第一次会比较耗时，但后面有缓存会快很多：
 - 只是想快速看效果、不想跑 MySQL：`./bootstrap.sh lite`
 - 只想部署、不想在服务器上编译：`./bootstrap.sh pull` 或 `./bootstrap.sh lite pull`
-- 想固定版本/回滚：在 `start/.env` 里把 `GVB_IMAGE_TAG` 改成 `v1.0.69` 或 `main-<sha>`
+- 想固定版本/回滚：在 `start/.env` 里把 `GVB_IMAGE_TAG` 改成 `v1.0.70` 或 `main-<sha>`
 
 > `bootstrap.sh` 会自动判断本机是 `docker compose`（插件，新版）还是 `docker-compose`（独立命令，旧版），不用手动区分。
 
@@ -180,7 +180,7 @@ ${DATA_DIRECTORY}/file/live2d/
 ```
 
 4. `docker compose up -d` 让 `gvb-web` 带上这个挂载（目录是只读挂载，之后增删模型不用重启）
-5. 后台「网站管理 → 其他设置」：桌宠形象选「Live2D」，模型地址填 `/live2d/hiyori/Hiyori.model3.json`
+5. 后台「网站管理 → 桌宠」：形象选「Live2D」，模型地址填 `/live2d/hiyori/Hiyori.model3.json`
 
 模型的 `TapBody` 动作组会在点赞、读完文章时播放，`Idle` 用于平时；视线会跟着鼠标。素材在同源下加载，不用改 CSP。没放好文件或地址写错时，前台会退回自绘看板娘，浏览器控制台里有 `[desk-pet]` 开头的原因。渲染库（约 90KB gzip）只在选了 Live2D 且桌宠没被收起时才下载。
 
@@ -198,7 +198,7 @@ ${DATA_DIRECTORY}/file/live2d/
 | 本机打包 | 同默认，前端用本机 pnpm | MySQL | `./bootstrap.sh dev` |
 | 自动 HTTPS | 在上面基础上加 Caddy | 任意 | 追加 `caddy` |
 
-compose 里同时写了 `image:` 和 `build:`：`pull` 模式直接拉 `ghcr.io/szluyu99/gvb-web` 与 `gvb-server`，源码模式用 `--build` 本地构建并打成同名镜像。`GVB_IMAGE_TAG` 默认 `latest`，也可以固定到 `v1.0.69` 或 `main-<sha>` 回滚。镜像同时提供 `linux/amd64` 和 `linux/arm64`，ARM 服务器 / 树莓派不用本地编译。
+compose 里同时写了 `image:` 和 `build:`：`pull` 模式直接拉 `ghcr.io/szluyu99/gvb-web` 与 `gvb-server`，源码模式用 `--build` 本地构建并打成同名镜像。`GVB_IMAGE_TAG` 默认 `latest`，也可以固定到 `v1.0.70` 或 `main-<sha>` 回滚。镜像同时提供 `linux/amd64` 和 `linux/arm64`，ARM 服务器 / 树莓派不用本地编译。
 
 ### Caddy 自动 HTTPS（可选）
 
