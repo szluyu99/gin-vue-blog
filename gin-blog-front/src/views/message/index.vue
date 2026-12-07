@@ -55,8 +55,9 @@ async function send() {
   }
   // 以前是裸 await: 发送失败会留下未捕获的 rejection, 输入框也不该被清空
   sending.value = true
+  let resp
   try {
-    await api.saveMessage(data)
+    resp = await api.saveMessage(data)
   }
   catch (err) {
     console.error(err)
@@ -65,7 +66,13 @@ async function send() {
   finally {
     sending.value = false
   }
-  dmRef.value?.push(data)
+  // 需要审核时别人看不到这条留言, 不要先把它弹出去再等刷新时消失
+  if (resp?.data && resp.data.is_review === false) {
+    window?.$message?.info('留言已提交，审核通过后可见')
+  }
+  else {
+    dmRef.value?.push(data)
+  }
   content.value = ''
 }
 

@@ -163,7 +163,8 @@ function latestReply(commentId) {
 }
 
 // 提交回复后, 重新加载该评论的回复
-async function reloadReplies(comment) {
+// created: 刚发的回复; 需要审核时前端列表里拿不到它, 回复数也不能 +1
+async function reloadReplies(comment, created) {
   const isLatest = latestReply(comment.id)
   try {
     const { data } = await api.getCommentReplies(
@@ -175,7 +176,9 @@ async function reloadReplies(comment) {
     }
     // * 局部更新某个评论的回复
     comment.reply_list = data
-    comment.reply_count++ // 数量 + 1
+    if (!created || created.is_review !== false) {
+      comment.reply_count++ // 数量 + 1
+    }
     expandedIds.add(comment.id)
   }
   catch (err) {
