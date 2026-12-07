@@ -266,3 +266,29 @@ describe('文章详情', () => {
     expect(wrapper.html()).toContain('loading="lazy"')
   })
 })
+
+describe('阅读位置记忆', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    localStorage.clear()
+    api.getArticleDetail.mockReset().mockResolvedValue({ code: 0, data: { ...article } })
+  })
+
+  it('上次读到一半时提示继续阅读, 点关闭后不再提示', async () => {
+    localStorage.setItem('blog-read-1', '42')
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
+
+    expect(wrapper.text()).toContain('上次读到 42%')
+    await wrapper.find('button[aria-label="不再提示阅读位置"]').trigger('click')
+    expect(wrapper.text()).not.toContain('上次读到')
+    expect(localStorage.getItem('blog-read-1')).toBeNull()
+  })
+
+  it('几乎没读或读完了都不提示', async () => {
+    localStorage.setItem('blog-read-1', '3')
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
+    expect(wrapper.text()).not.toContain('上次读到')
+  })
+})
