@@ -9,6 +9,7 @@
 
 ### 修复
 
+- 说说的空评论提示、首页「没有更多文章啦」原来写死 `text-zinc` / `text-gray`（`#a1a1aa` 白底只有 2.56:1），改成主题的 `color-muted`
 - 后台的新增 / 编辑弹窗补上可访问名称：`NModal` 只渲染了 `role="dialog"` 和标题文字，没关联起来，读屏打开弹窗念不出「修改用户」；现在把标题传给 `aria-label`
 - 登录 / 注册 / 忘记密码 / 重置密码的主按钮不再写死浅蓝 / 浅红：白字在 `#60a5fa` / `#f87171` 上只有 2.5~2.9:1，改成跟主题的 `bg-primary` / `bg-accent` + `on-primary` / `on-accent`，各风格深浅两套都过 4.5:1
 - 主题面板里的 `<header>` 换成普通容器：面板浮在页面上时，页面里出现第二个 `banner` 地标（axe：duplicate banner / landmark-unique）
