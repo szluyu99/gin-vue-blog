@@ -4,8 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
 import { useAppStore } from '@/store'
+import { mountLive2D } from '@/utils/live2d'
 import { PET_HIDDEN_KEY, PET_POS_KEY, petEmit } from '@/utils/pet'
 import DeskPet from './DeskPet.vue'
+
+vi.mock('@/utils/live2d', () => ({ mountLive2D: vi.fn() }))
 
 const routeState = vi.hoisted(() => ({ name: 'Home', path: '/' }))
 vi.mock('vue-router', async importOriginal => ({
@@ -85,6 +88,26 @@ describe('桌宠', () => {
 
     wrapper = mountPet({ desk_pet_skin: 'dragon' })
     expect(wrapper.find('svg.pet-girl').exists()).toBe(true)
+  })
+
+  it('选 Live2D 皮肤时用后台填的模型地址, 画布更大', async () => {
+    mountLive2D.mockResolvedValue({ play: vi.fn(), destroy: vi.fn() })
+    wrapper = mountPet({ desk_pet_skin: 'live2d', live2d_model: '/live2d/h/h.model3.json' })
+    await vi.dynamicImportSettled?.()
+    expect(wrapper.find('canvas.pet-live2d').exists()).toBe(true)
+    expect(mountLive2D.mock.calls[0][1]).toBe('/live2d/h/h.model3.json')
+    expect(wrapper.find('.pet-body').attributes('style')).toContain('width: 160px')
+  })
+
+  // 素材没放好 / 模型地址写错时, 桌宠不能消失, 退回自绘看板娘
+  it('没配 Live2D 地址或加载失败时退回看板娘', async () => {
+    wrapper = mountPet({ desk_pet_skin: 'live2d', live2d_model: '' })
+    await nextTick()
+    await nextTick()
+    expect(wrapper.vm.skinFailed).toBe(true)
+    expect(wrapper.find('svg.pet-girl').exists()).toBe(true)
+    expect(wrapper.find('canvas').exists()).toBe(false)
+    expect(wrapper.find('.pet-body').attributes('style')).toContain('width: 112px')
   })
 
   it('小猫三种表情都画得出来', async () => {

@@ -18,20 +18,28 @@ import {
 } from '@/utils/pet'
 import PetCat from './PetCat.vue'
 import PetGirl from './PetGirl.vue'
+import PetLive2D from './PetLive2D.vue'
 
 /*
 桌宠: 固定在左下角(右下角是悬浮工具条), 可拖动、可隐藏。
 - 后台「网站设置 → 其他设置 → 桌宠」可关闭(is_desk_pet = "false")
 - 隐藏 / 位置存在 localStorage, 只影响当前浏览器
 - 窄屏默认收起成一个小按钮, 不挡内容
-- 皮肤按 desk_pet_skin 选(girl / cat), 未知值退回 girl; 以后的 Live2D 皮肤注册到 SKINS 即可
-  speak 可选, 用来给这个形象的台词加点口癖
+- 皮肤按 desk_pet_skin 选(girl / cat / live2d), 未知值退回 girl
+  speak 可选, 用来给这个形象的台词加点口癖; size 可选, 默认 112x140
+- live2d 的模型地址取 live2d_model; 没配或加载失败时退回 girl, 桌宠不会消失
 */
+const DEFAULT_SIZE = { w: 112, h: 140 }
+const LIVE2D_SIZE = { w: 160, h: 220 }
 const SKINS = {
   girl: { component: PetGirl },
   cat: { component: PetCat, speak: text => `${text.replace(/[～~！!。]+$/, '')} 喵～` },
+  live2d: {
+    component: PetLive2D,
+    size: LIVE2D_SIZE,
+    props: config => ({ modelUrl: config?.live2d_model ?? '', width: LIVE2D_SIZE.w, height: LIVE2D_SIZE.h }),
+  },
 }
-const SIZE = { w: 112, h: 140 }
 const BUBBLE_MS = 6000
 const IDLE_MS = 60_000
 const DEFAULT_POS = { x: 16, y: 16 }
@@ -41,7 +49,18 @@ const userStore = useUserStore()
 const route = useRoute()
 
 const enabled = computed(() => appStore.blogConfig?.is_desk_pet !== 'false')
-const skin = computed(() => SKINS[appStore.blogConfig?.desk_pet_skin] ?? SKINS.girl)
+const skinFailed = ref(false)
+const skin = computed(() => {
+  const chosen = SKINS[appStore.blogConfig?.desk_pet_skin] ?? SKINS.girl
+  return skinFailed.value && chosen !== SKINS.girl ? SKINS.girl : chosen
+})
+const petSize = computed(() => skin.value.size ?? DEFAULT_SIZE)
+const skinProps = computed(() => skin.value.props?.(appStore.blogConfig) ?? {})
+// 后台换了皮肤就重新试一次
+watch(() => appStore.blogConfig?.desk_pet_skin, () => (skinFailed.value = false))
+function onSkinError() {
+  skinFailed.value = true
+}
 
 function initialHidden() {
   const saved = localStorage.getItem(PET_HIDDEN_KEY)
@@ -122,9 +141,9 @@ watch(y, () => {
 const pos = ref(DEFAULT_POS)
 const { width: vw, height: vh } = useWindowSize()
 function fit(p) {
-  return clampPos(p, { w: vw.value, h: vh.value }, SIZE)
+  return clampPos(p, { w: vw.value, h: vh.value }, petSize.value)
 }
-watch([vw, vh], () => (pos.value = fit(pos.value)))
+watch([vw, vh, petSize], () => (pos.value = fit(pos.value)))
 
 let drag = null
 function onPointerDown(e) {
@@ -191,7 +210,7 @@ onBeforeUnmount(() => {
   clearInterval(idleTimer)
 })
 
-defineExpose({ mood, text, hidden, asleep, pos, say, poke })
+defineExpose({ mood, text, hidden, asleep, pos, skinFailed, say, poke })
 </script>
 
 <template>
@@ -218,7 +237,7 @@ defineExpose({ mood, text, hidden, asleep, pos, say, poke })
       </button>
       <div
         class="pet-body cursor-grab touch-none active:cursor-grabbing"
-        :style="{ width: `${SIZE.w}px`, height: `${SIZE.h}px` }"
+        :style="{ width: `${petSize.w}px`, height: `${petSize.h}px` }"
         role="button"
         tabindex="0"
         aria-label="桌宠：点一下和它说话，按住可以拖动"
@@ -229,7 +248,7 @@ defineExpose({ mood, text, hidden, asleep, pos, say, poke })
         @keydown.enter.prevent="poke"
         @keydown.space.prevent="poke"
       >
-        <component :is="skin.component" :mood="mood" />
+        <component :is="skin.component" :mood="mood" v-bind="skinProps" @error="onSkinError" />
       </div>
     </template>
     <button

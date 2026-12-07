@@ -91,6 +91,8 @@ services:
     volumes:
       - ./server.crt:/etc/nginx/crt/server.crt
       - ./server.key:/etc/nginx/crt/server.key
+      # 桌宠 Live2D 素材(可选): Cubism Core 和模型放这里, 前台按 /live2d/... 访问
+      - ${DATA_DIRECTORY}/file/live2d:/usr/share/nginx/live2d:ro
     environment:
       USE_HTTPS: ${USE_HTTPS} # 使用 https 设置为 true
       SERVER_NAME: ${SERVER_NAME} # 域名 或 localhost
