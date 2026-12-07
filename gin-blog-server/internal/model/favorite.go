@@ -31,6 +31,15 @@ func RemoveArticleFavorite(db *gorm.DB, userId, articleId int) error {
 		Delete(&ArticleFavorite{}).Error
 }
 
+// 一篇文章被多少人收藏; 匿名访客也会展示, 属于公开信息
+func CountArticleFavorites(db *gorm.DB, articleId int) (int64, error) {
+	var count int64
+	err := db.Model(&ArticleFavorite{}).
+		Where("article_id = ?", articleId).
+		Count(&count).Error
+	return count, err
+}
+
 func IsArticleFavorite(db *gorm.DB, userId, articleId int) (bool, error) {
 	var count int64
 	err := db.Model(&ArticleFavorite{}).

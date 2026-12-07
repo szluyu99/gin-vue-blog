@@ -6798,6 +6798,10 @@ const docTemplate = `{
                 "desc": {
                     "type": "string"
                 },
+                "favorite_count": {
+                    "description": "被收藏次数",
+                    "type": "integer"
+                },
                 "id": {
                     "type": "integer"
                 },
