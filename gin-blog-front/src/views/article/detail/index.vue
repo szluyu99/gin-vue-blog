@@ -12,6 +12,7 @@ import api from '@/api'
 
 import Comment from '@/components/comment/Comment.vue'
 import AppFooter from '@/components/layout/AppFooter.vue'
+import LoadFailed from '@/components/ui/LoadFailed.vue'
 import UDrawer from '@/components/ui/UDrawer.vue'
 import { useAppStore } from '@/store'
 import { convertImgUrl, coverUrl } from '@/utils'
@@ -144,6 +145,8 @@ function applyArticleMeta() {
 // 文章内容
 const previewRef = ref(null)
 const loading = ref(true)
+// 网络错误 / 5xx: 留在页面上给一个重试入口, 不能只是一片空白
+const loadError = ref(false)
 // 上次读到的百分比, null 表示不提示
 const resumedAt = ref(null)
 // 当前文章 id: 进度写入用它, 不读实时的 route.params ——
@@ -155,10 +158,13 @@ const tocOpen = ref(false)
 // 站点配置(作者、头像)是异步加载的, 比文章晚回来时补一次结构化数据
 watch(() => appStore.blogConfig, applyArticleMeta, { deep: true })
 
-onMounted(async () => {
+async function loadArticle() {
+  loading.value = true
+  loadError.value = false
   try {
     const resp = await api.getArticleDetail(route.params.id)
     if (!resp.data) {
+      loadError.value = true
       return
     }
     // 后端这些字段可能是 null(未分类、没有上一篇、没有推荐), 子组件里直接取 .length / .name,
@@ -196,11 +202,16 @@ onMounted(async () => {
     if (err?.code === RESOURCE_NOT_EXIST) {
       router.replace('/404')
     }
+    else {
+      loadError.value = true
+    }
   }
   finally {
     loading.value = false
   }
-})
+}
+
+onMounted(loadArticle)
 
 // 阅读进度: 顶部细线, 按滚动位置占可滚动高度的比例
 const { y } = useWindowScroll()
@@ -263,18 +274,23 @@ const styleVal = computed(() =>
   />
   <!-- 头部 -->
   <div :style="styleVal" class="banner-overlay banner-fade-down absolute inset-x-0 top-0 h-[360px] f-c-c lg:h-[400px]">
-    <BannerInfo v-if="!loading" :article="data" />
+    <BannerInfo v-if="!loading && !loadError" :article="data" />
   </div>
   <!-- 主体内容: 地标 role 由 App.vue 外层统一提供, 这里不能再套 <main> -->
   <div class="flex-1">
-    <div class="card-fade-up grid grid-cols-12 mx-auto mb-3 mt-[380px] gap-4 px-1 lg:mt-[440px] lg:max-w-[1200px]">
+    <div v-if="loadError" class="mx-auto mb-10 mt-[380px] max-w-[600px] px-4 lg:mt-[440px]">
+      <div class="card-view p-6">
+        <LoadFailed title="文章没加载出来" @retry="loadArticle" />
+      </div>
+    </div>
+    <div v-else class="card-fade-up grid grid-cols-12 mx-auto mb-3 mt-[380px] gap-4 px-1 lg:mt-[440px] lg:max-w-[1200px]">
       <!-- 文章主体 -->
       <div class="card-view col-span-12 mx-2 pt-7 lg:col-span-9 lg:mx-0">
         <!-- 文章内容 -->
         <!-- 上次读到一半: 提示继续阅读, 不自动跳, 免得想从头读的人莫名停在中间 -->
         <div
           v-if="resumedAt !== null"
-          class="mb-5 flex flex-wrap items-center gap-3 rounded border border-line bg-surface-soft px-4 py-2 text-sm lg:mx-10"
+          class="mb-5 flex flex-wrap items-center gap-3 border border-line rounded bg-surface-soft px-4 py-2 text-sm lg:mx-10"
         >
           <span class="i-mdi:bookmark-outline text-base text-accent" aria-hidden="true" />
           <span>上次读到 {{ resumedAt }}%</span>

@@ -6,35 +6,48 @@ import { useRoute, useRouter } from 'vue-router'
 import api from '@/api'
 import BannerPage from '@/components/BannerPage.vue'
 import Comment from '@/components/comment/Comment.vue'
+import LoadFailed from '@/components/ui/LoadFailed.vue'
 import { avatarUrl } from '@/utils'
 
 const route = useRoute()
 const router = useRouter()
 
 const loading = ref(true)
+const loadError = ref(false)
 const talk = ref(null)
 
-onMounted(async () => {
+async function loadTalk() {
+  loading.value = true
+  loadError.value = false
   try {
     const resp = await api.getTalk(route.params.id)
     talk.value = resp.data
+    if (!resp.data) {
+      loadError.value = true
+    }
   }
   catch (err) {
-    // 私密说说在后端就当作不存在 (6002), 跳 404; 网络错误、限流等就留在原页, 拦截器已经弹过提示
+    // 私密说说在后端就当作不存在 (6002), 跳 404; 网络错误、限流等就留在原页
     console.error(err)
     if (err?.code === 6002) {
       router.replace('/404')
+    }
+    else {
+      loadError.value = true
     }
   }
   finally {
     loading.value = false
   }
-})
+}
+
+onMounted(loadTalk)
 </script>
 
 <template>
   <BannerPage label="talk" title="说说" card :loading="loading">
-    <template v-if="talk">
+    <LoadFailed v-if="loadError" title="说说的内容没加载出来" @retry="loadTalk" />
+    <template v-else-if="talk">
       <div class="flex items-center gap-2">
         <img
           :src="avatarUrl(talk.avatar)" :alt="talk.nickname"

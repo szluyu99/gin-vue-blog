@@ -213,6 +213,8 @@ describe('文章详情', () => {
 
     expect(wrapper.vm.data.id).toBe(0)
     expect(wrapper.vm.data.tags).toEqual([])
+    expect(wrapper.vm.loadError).toBe(true)
+    expect(wrapper.text()).toContain('文章没加载出来')
   })
 
   it('文章不存在或私密时跳 404, 其他错误留在原页', async () => {
@@ -227,6 +229,7 @@ describe('文章详情', () => {
     wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
     expect(routerMock.replace).not.toHaveBeenCalled()
+    expect(wrapper.vm.loadError).toBe(true)
   })
 
   it('后端返回空数据时不覆盖默认结构', async () => {
@@ -236,6 +239,7 @@ describe('文章详情', () => {
 
     expect(wrapper.vm.data.title).toBe('')
     expect(wrapper.vm.data.newest_articles).toEqual([])
+    expect(wrapper.vm.loadError).toBe(true)
   })
 
   // 结构化数据让搜索引擎把详情页识别成文章, 而不是普通网页
