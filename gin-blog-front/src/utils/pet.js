@@ -165,12 +165,80 @@ export function clampPos(pos, viewport, size) {
   return { x, y }
 }
 
+/*
+本地存储不是总能用: 隐私模式 / 禁用第三方存储时 getItem 会直接抛 SecurityError,
+写满时 setItem 抛 QuotaExceededError。桌宠只是装饰, 任何一次都不该让页面挂掉,
+所以读写都包一层, 失败了当作没有。
+*/
+function readRaw(key) {
+  try {
+    return localStorage.getItem(key)
+  }
+  catch {
+    return null
+  }
+}
+
+function writeRaw(key, value) {
+  try {
+    localStorage.setItem(key, value)
+  }
+  catch {}
+}
+
 export function loadPos() {
   try {
-    const pos = JSON.parse(localStorage.getItem(PET_POS_KEY) ?? 'null')
+    const pos = JSON.parse(readRaw(PET_POS_KEY) ?? 'null')
     return pos && typeof pos === 'object' ? pos : null
   }
   catch {
     return null
   }
+}
+
+// 访客的偏好(隐藏 / 形象 / 静音)一起读, 存储不可用时返回空对象
+export function loadSettings() {
+  const out = {}
+  const hidden = readRaw(PET_HIDDEN_KEY)
+  if (hidden !== null)
+    out.hidden = hidden === '1'
+  const skin = readRaw(PET_SKIN_KEY)
+  if (skin)
+    out.skin = skin
+  const muted = readRaw(PET_MUTE_KEY)
+  if (muted !== null)
+    out.muted = muted === '1'
+  return out
+}
+
+// 只写传进来的键, 没传的不动; 值一律存字符串, 读的时候好判断「有没有存过」
+export function saveSettings({ hidden, skin, muted, pos } = {}) {
+  if (hidden !== undefined)
+    writeRaw(PET_HIDDEN_KEY, hidden ? '1' : '0')
+  if (skin !== undefined)
+    writeRaw(PET_SKIN_KEY, skin)
+  if (muted !== undefined)
+    writeRaw(PET_MUTE_KEY, muted ? '1' : '0')
+  if (pos !== undefined)
+    writeRaw(PET_POS_KEY, JSON.stringify(pos))
+}
+
+/*
+每个页面多说一句话: 访客换个地方, 桌宠也换个话题, 比永远是同一句问候自然。
+不在表里的页面返回 null, 由调用方退回按时段打招呼。
+*/
+const PAGE_LINES = {
+  MessageBoard: { text: '有什么想对我说的，去留言板写下来吧', mood: 'happy' },
+  Link: { text: '这些友站都挺有意思的，挑一个逛逛？', mood: 'idle' },
+  Archive: { text: '按时间翻翻旧文章，说不定有漏看的', mood: 'idle' },
+  Album: { text: '照片里都是些日常的小事～', mood: 'happy' },
+  About: { text: '想了解站长的话，这一页写得挺全的', mood: 'idle' },
+  Talk: { text: '碎碎念而已，随便看看', mood: 'idle' },
+  Search: { text: '想找什么？在上面输入关键词试试', mood: 'idle' },
+  Category: { text: '按分类找文章会快一些', mood: 'idle' },
+  Tag: { text: '标签是个好东西，能串起同类的文章', mood: 'idle' },
+}
+
+export function pageLine(name) {
+  return PAGE_LINES[name] ?? null
 }

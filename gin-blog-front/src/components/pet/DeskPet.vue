@@ -1,6 +1,6 @@
 <script setup>
 import { useEventListener, useWindowScroll, useWindowSize } from '@vueuse/core'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import { useAppStore, useUserStore } from '@/store'
@@ -11,16 +11,15 @@ import {
   isLateNight,
   lineForEvent,
   loadPos,
+  loadSettings,
   nextSkin,
-  PET_HIDDEN_KEY,
-  PET_MUTE_KEY,
-  PET_POS_KEY,
-  PET_SKIN_KEY,
+  pageLine,
   PET_SKIN_NAMES,
   petBus,
   petEmit,
   petSettings,
   randomLine,
+  saveSettings,
 } from '@/utils/pet'
 import PetCat from './PetCat.vue'
 import PetGirl from './PetGirl.vue'
@@ -61,41 +60,40 @@ const narrow = computed(() => vw.value < NARROW)
 const enabled = computed(() => settings.value.enabled && !(narrow.value && settings.value.mobile === 'hidden'))
 
 // 形象: 访客换过装且后台允许, 就用访客选的; 不在可选范围里的一律回落
-const visitorSkin = ref(localStorage.getItem(PET_SKIN_KEY))
-const skinName = computed(() => {
+const saved = loadSettings()
+const visitorSkin = ref(saved.skin ?? null)
+// 加载失败的形象(目前只有 Live2D)记下来, 换装时跳过它, 免得访客点了没反应
+const failedSkins = reactive(new Set())
+const availableSkins = computed(() => settings.value.skins.filter(s => !failedSkins.has(s)))
+const wantedSkin = computed(() => {
   const { skins, skin, visitorSkin: allowed } = settings.value
-  const name = allowed && skins.includes(visitorSkin.value) ? visitorSkin.value : skin
-  return skins.includes(name) ? name : 'girl'
+  return allowed && skins.includes(visitorSkin.value) ? visitorSkin.value : skin
 })
-const skinFailed = ref(false)
-const skin = computed(() => (skinFailed.value && skinName.value !== 'girl' ? SKINS.girl : SKINS[skinName.value]))
+const skinName = computed(() => (availableSkins.value.includes(wantedSkin.value) ? wantedSkin.value : availableSkins.value[0] ?? 'girl'))
+// 这个形象加载失败了: 桌上放的是别的, 但访客想看的是它
+const skinFailed = computed(() => failedSkins.has(wantedSkin.value))
+const skin = computed(() => SKINS[skinName.value])
 const petSize = computed(() => {
   const base = skin.value.size ?? DEFAULT_SIZE
   const k = settings.value.scale
   return { w: Math.round(base.w * k), h: Math.round(base.h * k) }
 })
 const skinProps = computed(() => skin.value.props?.(settings.value, petSize.value) ?? {})
-// 换了形象就重新试一次加载
-watch(skinName, () => (skinFailed.value = false))
+// 模型地址改了, 之前失败的 Live2D 值得再试一次
+watch(() => settings.value.live2dModel, () => failedSkins.clear())
 function onSkinError() {
-  skinFailed.value = true
+  failedSkins.add(wantedSkin.value)
 }
 
-function initialHidden() {
-  const saved = localStorage.getItem(PET_HIDDEN_KEY)
-  if (saved !== null)
-    return saved === '1'
-  // 手机上默认收起: 屏幕本来就窄, 再站一个小人会挡住正文
-  return narrow.value && settings.value.mobile !== 'shown'
-}
-const hidden = ref(initialHidden())
+// 手机上默认收起: 屏幕本来就窄, 再站一个小人会挡住正文
+const hidden = ref(saved.hidden ?? (narrow.value && settings.value.mobile !== 'shown'))
 // 配置是异步拉回来的: 访客没自己选过时, 跟着后台的手机端设置走
 watch(() => settings.value.mobile, (mobile) => {
-  if (localStorage.getItem(PET_HIDDEN_KEY) === null && narrow.value)
+  if (!('hidden' in saved) && narrow.value)
     hidden.value = mobile !== 'shown'
 })
 
-const muted = ref(localStorage.getItem(PET_MUTE_KEY) === '1')
+const muted = ref(saved.muted === true)
 const mood = ref('idle')
 const text = ref('')
 const asleep = ref(false)
@@ -180,6 +178,8 @@ watch(() => settings.value.side, () => {
 })
 // 靠右时气泡往左展开, 不然会伸出屏幕
 const bubbleOnRight = computed(() => pos.value.x + petSize.value.w / 2 > vw.value / 2)
+// 贴近顶部时气泡改到下方: 往上弹会飞出屏幕, 看不见
+const bubbleBelow = computed(() => vh.value - pos.value.y - petSize.value.h < 90)
 
 let drag = null
 function onPointerDown(e) {
@@ -205,7 +205,7 @@ function onPointerUp() {
   const moved = drag.moved
   drag = null
   if (moved)
-    localStorage.setItem(PET_POS_KEY, JSON.stringify(pos.value))
+    saveSettings({ pos: pos.value })
   else
     poke()
 }
@@ -229,25 +229,26 @@ async function poke(rand = Math.random) {
 function hide() {
   hidden.value = true
   text.value = ''
-  localStorage.setItem(PET_HIDDEN_KEY, '1')
+  saveSettings({ hidden: true })
 }
 function show() {
   hidden.value = false
-  localStorage.setItem(PET_HIDDEN_KEY, '0')
+  saveSettings({ hidden: false })
   say({ text: '我回来啦～', mood: 'happy' })
 }
 
-const canChangeSkin = computed(() => settings.value.visitorSkin && settings.value.skins.length > 1)
+// 换装只在能用的形象里轮换: 加载失败的那个先跳过
+const canChangeSkin = computed(() => settings.value.visitorSkin && availableSkins.value.length > 1)
 function changeSkin() {
-  const next = nextSkin(skinName.value, settings.value.skins)
+  const next = nextSkin(skinName.value, availableSkins.value)
   visitorSkin.value = next
-  localStorage.setItem(PET_SKIN_KEY, next)
+  saveSettings({ skin: next })
   say({ text: `换成${PET_SKIN_NAMES[next]}啦`, mood: 'happy' })
 }
 
 function toggleMute() {
   muted.value = !muted.value
-  localStorage.setItem(PET_MUTE_KEY, muted.value ? '1' : '0')
+  saveSettings({ muted: muted.value })
   if (muted.value)
     text.value = ''
   else
@@ -261,10 +262,10 @@ onMounted(() => {
   pos.value = fit(loadPos() ?? defaultPos())
   mood.value = restingMood()
   idleTimer = setInterval(checkIdle, 5000)
-  // 等首屏和用户信息回来再打招呼, 能带上昵称
+  // 等首屏和用户信息回来再打招呼, 能带上昵称; 当前页面有专属台词就优先说它
   greetTimer = setTimeout(() => {
     if (!spoke)
-      say(greeting(new Date().getHours(), userStore.nickname))
+      say(pageLine(route?.name) ?? greeting(new Date().getHours(), userStore.nickname))
   }, 1500)
 })
 onBeforeUnmount(() => {
@@ -282,8 +283,11 @@ defineExpose({ mood, text, hidden, asleep, pos, muted, skinName, skinFailed, pet
       <Transition name="pet-bubble">
         <div
           v-if="text"
-          class="pet-bubble absolute bottom-full mb-2 w-max rounded-xl bg-surface px-3 py-2 text-sm text-main leading-relaxed shadow-md ring-1 ring-line"
-          :class="bubbleOnRight ? 'right-0' : 'left-0'"
+          class="pet-bubble absolute w-max rounded-xl bg-surface px-3 py-2 text-sm text-main leading-relaxed shadow-md ring-1 ring-line"
+          :class="[
+            bubbleBelow ? 'top-full mt-2' : 'bottom-full mb-2',
+            bubbleOnRight ? 'right-0' : 'left-0',
+          ]"
           role="status"
           aria-live="polite"
         >
