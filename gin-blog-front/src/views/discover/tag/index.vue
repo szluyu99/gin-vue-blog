@@ -46,17 +46,8 @@ function fontSize(tag) {
 // 1. 约 6% 的概率生成不足 6 位的十六进制(如 #a3f2c), 是无效色值, 浏览器直接忽略
 // 2. 随机色不保证对比度, 可能生成接近背景的浅色, 暗色模式下更没保障
 // 按 id 取还有个好处: 同一个标签每次进来颜色是一样的, 不会跳
-// 前两个跟着主题风格走, 其余是固定的对比色, 标签云不会整片一个颜色
-const COLORS = [
-  'rgb(var(--c-primary))', // 主题主色
-  'rgb(var(--c-accent))', // 主题强调色
-  '#7c5cff', // 紫
-  '#00a97f', // 绿
-  '#e0508a', // 粉
-  '#0e7fd4', // 深蓝
-  '#c9971c', // 金
-  '#00a3a3', // 青
-]
+// 具体色值在 themes.css 的 --tag-1..8, 浅色 / 深色各一套, 每色都过 4.5:1
+const COLORS = Array.from({ length: 8 }, (_, i) => `var(--tag-${i + 1})`)
 
 function color(tag) {
   return COLORS[tag.id % COLORS.length]
@@ -71,12 +62,13 @@ function color(tag) {
     </p>
     <div class="mt-6 text-center">
       <!-- hover 从 scale-130 收到 110: 站内其他地方都是 110, 放大三成在标签云里
-           会把相邻标签挤开; 悬停色也从 lightblue(在白底上几乎看不清)换成强调色 -->
+           会把相邻标签挤开; 悬停色用主色而不是强调色: 15px 的标签按小字算,
+           强调色在白底上不到 4.5:1, 主色则每种风格都守住了这条线 -->
       <RouterLink
         v-for="t of tagList" :key="t.id" :to="`tags/${t.id}?name=${t.name}`"
         :style="{ 'font-size': `${fontSize(t)}px`, 'color': color(t) }"
         :title="`${t.name} - ${t.article_count ?? 0} 篇`"
-        class="inline-block px-2 leading-11 transition-300 hover:scale-110 !hover:text-accent"
+        class="inline-block px-2 leading-11 transition-300 hover:scale-110 !hover:text-primary"
       >
         {{ t.name }}
       </RouterLink>

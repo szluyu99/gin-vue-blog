@@ -66,8 +66,8 @@ const coverStyle = computed(() => {
       {{ props.title }}
     </h1>
   </div>
-  <!-- 主体内容 -->
-  <main class="mx-1 mb-10 flex-1">
+  <!-- 主体内容: 地标 role 由 App.vue 外层统一提供, 这里不能再套 <main> -->
+  <div class="mx-1 mb-10 flex-1">
     <!-- 加载态用骨架屏而不是「半透明空卡片 + 转圈」: 版式先占住, 内容替换进来时
          位置基本不动; 骨架和内容之间再做一次淡入淡出, 免得啪一下跳出来 -->
     <!-- 卡片视图 -->
@@ -98,7 +98,7 @@ const coverStyle = computed(() => {
         </Transition>
       </div>
     </template>
-  </main>
+  </div>
   <!-- 底部 -->
   <AppFooter v-if="props.showFooter" />
 </template>

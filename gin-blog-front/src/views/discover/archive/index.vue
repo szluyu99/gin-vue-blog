@@ -83,11 +83,12 @@ onMounted(() => {
     </p>
 
     <section v-for="group of monthGroups" :key="group.key" class="mb-7 last:mb-0">
-      <h3 class="mb-3 flex items-center gap-2 text-lg font-bold">
+      <!-- 页面标题是 h1, 月份分组用 h2: 原来直接写 h3, 读屏的标题大纲会断一档 -->
+      <h2 class="mb-3 flex items-center gap-2 text-lg font-bold">
         <span class="i-mdi:calendar-blank-outline text-primary" />
         {{ group.label }}
         <span class="text-sm text-muted font-normal">{{ group.items.length }} 篇</span>
-      </h3>
+      </h2>
       <!-- 左侧竖线 + 圆点构成时间轴, 圆点用 ring 描一圈卡片底色, 压在竖线上更干净 -->
       <ul class="ml-1.5 border-l-2 border-color-divider pl-6 space-y-3">
         <li v-for="item of group.items" :key="item.id" class="relative">

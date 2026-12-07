@@ -37,15 +37,18 @@ onMounted(() => {
   <!-- 右上方的消息通知 -->
   <UToast ref="notifyRef" position="top" align="right" :timeout="3000" closeable />
 
+  <!-- 键盘用户按第一下 Tab 就能跳过导航, 不用把几十个链接挨个走一遍 -->
+  <a href="#main-content" class="skip-link">跳到正文</a>
+
   <div class="h-full w-full flex flex-col">
     <!-- 顶部导航栏 -->
     <AppHeader />
-    <!-- 中间内容(包含底部信息) -->
-    <article class="flex flex-1 flex-col">
+    <!-- 中间内容(包含底部信息): 整站唯一的主内容地标, 页面内部不再嵌 main -->
+    <main id="main-content" tabindex="-1" class="flex flex-1 flex-col outline-none">
       <RouterView v-slot="{ Component, route }">
         <component :is="Component" :key="route.path" />
       </RouterView>
-    </article>
+    </main>
   </div>
   <!-- 右下角悬浮工具条: 主题切换 / 回到顶部 -->
   <SideTools />

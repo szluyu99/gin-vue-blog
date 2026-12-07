@@ -96,210 +96,213 @@ async function logout() {
 </script>
 
 <template>
-  <!-- 移动端顶部导航栏 -->
-  <Transition name="slide-fade" appear>
-    <div v-if="barShow" :class="navClass" class="fixed inset-x-0 top-0 z-11 h-[60px] flex items-center justify-between px-4 py-2 lg:hidden">
-      <!-- 左上角标题 -->
-      <RouterLink to="/" class="text-[18px] font-bold">
-        {{ appStore.blogConfig.website_author }}
-      </RouterLink>
-      <!-- 右上角图标 -->
-      <div class="flex items-center gap-2 text-2xl">
-        <button
-          aria-label="主题设置" title="主题设置" data-theme-toggle
-          :aria-expanded="appStore.themePanelFlag"
-          @click="appStore.setThemePanelFlag(!appStore.themePanelFlag)"
-        >
-          <span aria-hidden="true" class="i-mdi:palette-outline" />
-        </button>
-        <button aria-label="搜索" @click="appStore.setSearchFlag(true)">
-          <span aria-hidden="true" class="i-ic:round-search" />
-        </button>
-        <button
-          aria-label="打开菜单"
-          aria-controls="mobile-menu"
-          :aria-expanded="appStore.collapsed"
-          @click="appStore.setCollapsed(true)"
-        >
-          <span aria-hidden="true" class="i-ic:sharp-menu" />
-        </button>
-      </div>
-    </div>
-  </Transition>
-  <!-- 侧边栏 -->
-  <MobileSideBar />
-  <!-- 电脑端顶部导航栏 -->
-  <Transition name="slide-fade" appear>
-    <div v-if="barShow" :class="navClass" class="fixed inset-x-0 top-0 z-11 hidden h-[60px] lg:block">
-      <div class="h-full flex items-center justify-between px-9">
+  <!-- 整块包进 <header>: 读屏能直接跳到 / 跳过导航地标 -->
+  <header>
+    <!-- 移动端顶部导航栏 -->
+    <Transition name="slide-fade" appear>
+      <div v-if="barShow" :class="navClass" class="fixed inset-x-0 top-0 z-11 h-[60px] flex items-center justify-between px-4 py-2 lg:hidden">
         <!-- 左上角标题 -->
-        <RouterLink to="/" class="text-xl font-bold">
+        <RouterLink to="/" class="text-[18px] font-bold">
           {{ appStore.blogConfig.website_author }}
         </RouterLink>
-        <!-- 右上角菜单 -->
-        <div class="flex items-center space-x-4">
-          <!-- 搜索 -->
-          <div class="menus-item">
-            <button type="button" class="menu-btn flex items-center" aria-label="搜索" @click="appStore.setSearchFlag(true)">
-              <span class="i-mdi:magnify text-xl" />
-              <span class="ml-1"> 搜索 </span>
-            </button>
-          </div>
-          <div v-for="item of menuOptions" :key="item.text" class="menus-item">
-            <!-- 不包含子菜单 -->
-            <RouterLink v-if="!item.subMenu" :to="item.path" class="menu-btn flex items-center">
-              <span :class="item.icon" class="text-xl" />
-              <span class="ml-1"> {{ item.text }} </span>
-            </RouterLink>
-            <!-- 包含子菜单: 触发按钮要可聚焦, 否则键盘用户打不开下拉 -->
-            <template v-else>
-              <button type="button" class="menu-btn flex items-center">
-                <span :class="item.icon" class="text-xl" />
-                <span class="mx-1"> {{ item.text }} </span>
-                <span class="i-ep:arrow-down-bold text-xl" />
-              </button>
-              <ul class="menus-submenu">
-                <RouterLink v-for="sub of item.subMenu" :key="sub.text" :to="sub.path">
-                  <div class="flex items-center">
-                    <span :class="sub.icon" class="text-xl" />
-                    <span class="ml-1"> {{ sub.text }} </span>
-                  </div>
-                </RouterLink>
-              </ul>
-            </template>
-          </div>
-          <!-- 主题风格 -->
-          <div class="menus-item">
-            <button
-              type="button"
-              class="menu-btn flex items-center"
-              title="主题设置"
-              aria-label="主题设置"
-              data-theme-toggle
-              :aria-expanded="appStore.themePanelFlag"
-              @click="appStore.setThemePanelFlag(!appStore.themePanelFlag)"
-            >
-              <span class="i-mdi:palette-outline text-xl" />
-            </button>
-          </div>
-          <!-- 明暗切换 -->
-          <div class="menus-item">
-            <button
-              type="button"
-              class="menu-btn flex items-center"
-              :title="appStore.isDark ? '切换浅色模式' : '切换深色模式'"
-              :aria-label="appStore.isDark ? '切换浅色模式' : '切换深色模式'"
-              @click="appStore.toggleTheme()"
-            >
-              <span :class="appStore.isDark ? 'i-mdi:weather-sunny' : 'i-mdi:weather-night'" class="text-xl" />
-            </button>
-          </div>
-          <!-- 站内通知: 未登录没有通知可看, 整块不渲染 -->
-          <div v-if="userStore.userId" class="menus-item" @mouseenter="onBellEnter">
-            <button
-              type="button"
-              class="menu-btn relative flex items-center"
-              title="站内通知"
-              aria-label="站内通知"
-              aria-haspopup="true"
-              @focus="onBellEnter"
-              @click="router.push('/notifications')"
-            >
-              <span class="i-mdi:bell-outline text-xl" />
-              <!-- 未读红点: 数字超过 99 就显示 99+, 否则会把导航栏撑开 -->
-              <span
-                v-if="notificationStore.unreadCount"
-                class="absolute h-4 min-w-4 flex items-center justify-center rounded-full bg-accent px-1 text-[10px] text-on-primary -right-2 -top-1"
-              >
-                {{ notificationStore.unreadCount > 99 ? '99+' : notificationStore.unreadCount }}
-              </span>
-            </button>
-            <ul class="menus-submenu w-[320px] text-left">
-              <li class="flex items-center justify-between border-b border-color-divider px-3 py-2">
-                <span class="text-sm font-bold">站内通知</span>
-                <button
-                  v-if="notificationStore.unreadCount"
-                  type="button"
-                  class="cursor-pointer text-xs text-primary"
-                  @click="notificationStore.read()"
-                >
-                  全部已读
-                </button>
-              </li>
-              <li v-if="notificationStore.loading" class="px-3 py-4 text-center text-sm color-muted">
-                加载中...
-              </li>
-              <li v-else-if="!notificationStore.list.length" class="px-3 py-6 text-center text-sm color-muted">
-                还没有通知
-              </li>
-              <template v-else>
-                <li
-                  v-for="item of notificationStore.list" :key="item.id"
-                  :class="item.is_read ? 'op-60' : ''"
-                >
-                  <RouterLink
-                    :to="notificationTarget(item) || '/notifications'"
-                    class="cursor-pointer"
-                    @click.prevent="openNotification(item)"
-                  >
-                    <div class="flex gap-2">
-                      <img
-                        :src="avatarUrl(item.from_avatar)" :alt="item.from_nickname"
-                        class="h-8 w-8 shrink-0 rounded-full bg-surface-soft object-cover"
-                      >
-                      <div class="min-w-0 flex-1">
-                        <p class="truncate text-sm">
-                          <span class="font-bold">{{ item.from_nickname || '有人' }}</span>
-                          {{ notificationActionText(item.type) }}
-                        </p>
-                        <p class="truncate text-xs color-muted">
-                          {{ item.content }}
-                        </p>
-                        <p class="mt-0.5 text-xs color-muted">
-                          {{ item.article_title }}
-                        </p>
-                      </div>
-                      <span v-if="!item.is_read" class="mt-1 h-2 w-2 shrink-0 rounded-full bg-accent" />
-                    </div>
-                  </RouterLink>
-                </li>
-              </template>
-              <!-- 下拉只放最近 10 条, 更多的去通知页翻 -->
-              <li class="border-t border-color-divider">
-                <RouterLink to="/notifications" class="block px-3 py-2 text-center text-xs text-primary">
-                  查看全部
-                </RouterLink>
-              </li>
-            </ul>
-          </div>
-          <!-- 登录 -->
-          <div class="menus-item">
-            <button v-if="!userStore.userId" type="button" class="menu-btn" @click="appStore.setLoginFlag(true)">
-              <div class="flex items-center">
-                <span class="i-mdi:account text-xl" />
-                <span class="ml-1"> 登录 </span>
-              </div>
-            </button>
-            <template v-else>
-              <img :src="avatarUrl(userStore.avatar)" alt="当前用户头像" class="w-8 cursor-pointer rounded-full">
-              <ul class="menus-submenu">
-                <RouterLink to="/user">
-                  <div class="flex items-center">
-                    <span class="i-mdi:account-circle mr-1 text-xl" /> 个人中心
-                  </div>
-                </RouterLink>
-                <button type="button" class="submenu-btn" @click="logout">
-                  <div class="flex items-center">
-                    <span class="i-mdi:logout mr-1 text-xl" /> 退出登录
-                  </div>
-                </button>
-              </ul>
-            </template>
-          </div>
+        <!-- 右上角图标 -->
+        <div class="flex items-center gap-2 text-2xl">
+          <button
+            aria-label="主题设置" title="主题设置" data-theme-toggle
+            :aria-expanded="appStore.themePanelFlag"
+            @click="appStore.setThemePanelFlag(!appStore.themePanelFlag)"
+          >
+            <span aria-hidden="true" class="i-mdi:palette-outline" />
+          </button>
+          <button aria-label="搜索" @click="appStore.setSearchFlag(true)">
+            <span aria-hidden="true" class="i-ic:round-search" />
+          </button>
+          <button
+            aria-label="打开菜单"
+            aria-controls="mobile-menu"
+            :aria-expanded="appStore.collapsed"
+            @click="appStore.setCollapsed(true)"
+          >
+            <span aria-hidden="true" class="i-ic:sharp-menu" />
+          </button>
         </div>
       </div>
-    </div>
-  </Transition>
+    </Transition>
+    <!-- 侧边栏 -->
+    <MobileSideBar />
+    <!-- 电脑端顶部导航栏 -->
+    <Transition name="slide-fade" appear>
+      <div v-if="barShow" :class="navClass" class="fixed inset-x-0 top-0 z-11 hidden h-[60px] lg:block">
+        <div class="h-full flex items-center justify-between px-9">
+          <!-- 左上角标题 -->
+          <RouterLink to="/" class="text-xl font-bold">
+            {{ appStore.blogConfig.website_author }}
+          </RouterLink>
+          <!-- 右上角菜单 -->
+          <nav aria-label="主导航" class="flex items-center space-x-4">
+            <!-- 搜索 -->
+            <div class="menus-item">
+              <button type="button" class="menu-btn flex items-center" aria-label="搜索" @click="appStore.setSearchFlag(true)">
+                <span class="i-mdi:magnify text-xl" />
+                <span class="ml-1"> 搜索 </span>
+              </button>
+            </div>
+            <div v-for="item of menuOptions" :key="item.text" class="menus-item">
+              <!-- 不包含子菜单 -->
+              <RouterLink v-if="!item.subMenu" :to="item.path" class="menu-btn flex items-center">
+                <span :class="item.icon" class="text-xl" />
+                <span class="ml-1"> {{ item.text }} </span>
+              </RouterLink>
+              <!-- 包含子菜单: 触发按钮要可聚焦, 否则键盘用户打不开下拉 -->
+              <template v-else>
+                <button type="button" class="menu-btn flex items-center">
+                  <span :class="item.icon" class="text-xl" />
+                  <span class="mx-1"> {{ item.text }} </span>
+                  <span class="i-ep:arrow-down-bold text-xl" />
+                </button>
+                <ul class="menus-submenu">
+                  <RouterLink v-for="sub of item.subMenu" :key="sub.text" :to="sub.path">
+                    <div class="flex items-center">
+                      <span :class="sub.icon" class="text-xl" />
+                      <span class="ml-1"> {{ sub.text }} </span>
+                    </div>
+                  </RouterLink>
+                </ul>
+              </template>
+            </div>
+            <!-- 主题风格 -->
+            <div class="menus-item">
+              <button
+                type="button"
+                class="menu-btn flex items-center"
+                title="主题设置"
+                aria-label="主题设置"
+                data-theme-toggle
+                :aria-expanded="appStore.themePanelFlag"
+                @click="appStore.setThemePanelFlag(!appStore.themePanelFlag)"
+              >
+                <span class="i-mdi:palette-outline text-xl" />
+              </button>
+            </div>
+            <!-- 明暗切换 -->
+            <div class="menus-item">
+              <button
+                type="button"
+                class="menu-btn flex items-center"
+                :title="appStore.isDark ? '切换浅色模式' : '切换深色模式'"
+                :aria-label="appStore.isDark ? '切换浅色模式' : '切换深色模式'"
+                @click="appStore.toggleTheme()"
+              >
+                <span :class="appStore.isDark ? 'i-mdi:weather-sunny' : 'i-mdi:weather-night'" class="text-xl" />
+              </button>
+            </div>
+            <!-- 站内通知: 未登录没有通知可看, 整块不渲染 -->
+            <div v-if="userStore.userId" class="menus-item" @mouseenter="onBellEnter">
+              <button
+                type="button"
+                class="menu-btn relative flex items-center"
+                title="站内通知"
+                aria-label="站内通知"
+                aria-haspopup="true"
+                @focus="onBellEnter"
+                @click="router.push('/notifications')"
+              >
+                <span class="i-mdi:bell-outline text-xl" />
+                <!-- 未读红点: 数字超过 99 就显示 99+, 否则会把导航栏撑开 -->
+                <span
+                  v-if="notificationStore.unreadCount"
+                  class="absolute h-4 min-w-4 flex items-center justify-center rounded-full bg-accent px-1 text-[10px] text-on-primary -right-2 -top-1"
+                >
+                  {{ notificationStore.unreadCount > 99 ? '99+' : notificationStore.unreadCount }}
+                </span>
+              </button>
+              <ul class="menus-submenu w-[320px] text-left">
+                <li class="flex items-center justify-between border-b border-color-divider px-3 py-2">
+                  <span class="text-sm font-bold">站内通知</span>
+                  <button
+                    v-if="notificationStore.unreadCount"
+                    type="button"
+                    class="cursor-pointer text-xs text-primary"
+                    @click="notificationStore.read()"
+                  >
+                    全部已读
+                  </button>
+                </li>
+                <li v-if="notificationStore.loading" class="px-3 py-4 text-center text-sm color-muted">
+                  加载中...
+                </li>
+                <li v-else-if="!notificationStore.list.length" class="px-3 py-6 text-center text-sm color-muted">
+                  还没有通知
+                </li>
+                <template v-else>
+                  <li
+                    v-for="item of notificationStore.list" :key="item.id"
+                    :class="item.is_read ? 'op-60' : ''"
+                  >
+                    <RouterLink
+                      :to="notificationTarget(item) || '/notifications'"
+                      class="cursor-pointer"
+                      @click.prevent="openNotification(item)"
+                    >
+                      <div class="flex gap-2">
+                        <img
+                          :src="avatarUrl(item.from_avatar)" :alt="item.from_nickname"
+                          class="h-8 w-8 shrink-0 rounded-full bg-surface-soft object-cover"
+                        >
+                        <div class="min-w-0 flex-1">
+                          <p class="truncate text-sm">
+                            <span class="font-bold">{{ item.from_nickname || '有人' }}</span>
+                            {{ notificationActionText(item.type) }}
+                          </p>
+                          <p class="truncate text-xs color-muted">
+                            {{ item.content }}
+                          </p>
+                          <p class="mt-0.5 text-xs color-muted">
+                            {{ item.article_title }}
+                          </p>
+                        </div>
+                        <span v-if="!item.is_read" class="mt-1 h-2 w-2 shrink-0 rounded-full bg-accent" />
+                      </div>
+                    </RouterLink>
+                  </li>
+                </template>
+                <!-- 下拉只放最近 10 条, 更多的去通知页翻 -->
+                <li class="border-t border-color-divider">
+                  <RouterLink to="/notifications" class="block px-3 py-2 text-center text-xs text-primary">
+                    查看全部
+                  </RouterLink>
+                </li>
+              </ul>
+            </div>
+            <!-- 登录 -->
+            <div class="menus-item">
+              <button v-if="!userStore.userId" type="button" class="menu-btn" @click="appStore.setLoginFlag(true)">
+                <div class="flex items-center">
+                  <span class="i-mdi:account text-xl" />
+                  <span class="ml-1"> 登录 </span>
+                </div>
+              </button>
+              <template v-else>
+                <img :src="avatarUrl(userStore.avatar)" alt="当前用户头像" class="w-8 cursor-pointer rounded-full">
+                <ul class="menus-submenu">
+                  <RouterLink to="/user">
+                    <div class="flex items-center">
+                      <span class="i-mdi:account-circle mr-1 text-xl" /> 个人中心
+                    </div>
+                  </RouterLink>
+                  <button type="button" class="submenu-btn" @click="logout">
+                    <div class="flex items-center">
+                      <span class="i-mdi:logout mr-1 text-xl" /> 退出登录
+                    </div>
+                  </button>
+                </ul>
+              </template>
+            </div>
+          </nav>
+        </div>
+      </div>
+    </Transition>
+  </header>
 </template>
 
 <style scoped lang="scss">
