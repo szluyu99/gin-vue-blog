@@ -39,7 +39,7 @@ type mwEnv struct {
 	handlerRan bool
 	// handler 里从 gin context 拿到的登录用户, nil 说明中间件没识别出用户
 	handlerUser *model.UserAuth
-	// 大于 0 时在中间件链最前面把用户写进 session, 模拟已登录
+	// 大于 0 时在中间件链最前面把用户放进 context, 模拟 JWTAuth 已经验过 token
 	loginId int
 }
 
@@ -68,10 +68,11 @@ func newMwEnv(t *testing.T) *mwEnv {
 	engine.Use(func(c *gin.Context) {
 		c.Set(g.CTX_DB, db)
 		c.Set(g.CTX_RDB, rdb)
+		// 模拟 JWTAuth 验过 token: 把用户放进 context (CurrentUserAuth 只认这里, 不认 session)
 		if env.loginId > 0 {
-			session := sessions.Default(c)
-			session.Set(g.CTX_USER_AUTH, env.loginId)
-			_ = session.Save()
+			if user, err := model.GetUserAuthInfoById(db, env.loginId); err == nil {
+				c.Set(g.CTX_USER_AUTH, user)
+			}
 		}
 		c.Next()
 	})
