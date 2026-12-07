@@ -114,8 +114,6 @@ async function submitComment() {
     return
   }
 
-  // TODO: 解析表情
-
   // 调用接口
   submitting.value = true
   try {
@@ -186,6 +184,7 @@ const placeholderText = computed(() =>
         ref="textareaRef"
         v-model="data.content"
         :placeholder="placeholderText"
+        aria-label="评论内容"
         rows="5"
         maxlength="400"
         class="w-full rounded bg-surface-soft p-2 text-main outline-none placeholder:text-muted"

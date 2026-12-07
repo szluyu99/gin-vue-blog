@@ -88,6 +88,8 @@ describe('评论表情框', () => {
     expect(classes).toContain('bg-surface-soft')
     expect(classes).toContain('text-main')
     expect(classes).not.toContain('bg-light-400')
+    // 读屏靠 aria-label 知道这是评论框, 不能只靠 placeholder
+    expect(textarea.attributes('aria-label')).toBe('评论内容')
     // scoped 样式里也不能再写死浅色底
     const source = readFileSync(resolve(__dirname, 'CommentField.vue'), 'utf-8')
     expect(source).not.toContain('ghostwhite')

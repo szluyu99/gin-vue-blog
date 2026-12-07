@@ -53,6 +53,11 @@ describe('留言板', () => {
     expect(wrapper.vm.danmus[1].nickname).toBe('路人甲')
   })
 
+  it('留言输入框有可访问名称', () => {
+    const wrapper = mountPage()
+    expect(wrapper.find('input[placeholder="说点什么吧？"]').attributes('aria-label')).toBe('留言内容')
+  })
+
   it('接口返回空数据时只保留默认弹幕', async () => {
     api.getMessages.mockResolvedValue({ code: 0, data: null })
     const wrapper = mountPage()
