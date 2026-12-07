@@ -26,6 +26,8 @@ export default {
   getArticleDetail: id => request.get(`/article/${id}`),
   /** 文章归档 */
   getArchives: (params = {}) => request.get('/article/archive', { params }),
+  /** 热门文章 (按阅读量倒序) */
+  getHotArticles: (params = {}) => request.get('/article/hot', { params }),
   /** 文章搜索 */
   searchArticles: (params = {}) => request.get('/article/search', { params }),
   /** 文章搜索(分页, 独立搜索页用) */
