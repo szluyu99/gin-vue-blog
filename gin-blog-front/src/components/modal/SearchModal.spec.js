@@ -200,3 +200,37 @@ describe('搜索弹窗', () => {
     expect(wrapper.vm.activeIndex).toBe(-1)
   })
 })
+
+describe('搜索历史', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    setActivePinia(createPinia())
+    api.searchArticles.mockReset()
+  })
+
+  it('打开过的文章才记进历史; 只打字不记', async () => {
+    const { wrapper } = await mountModal()
+    await search(wrapper)
+    expect(localStorage.getItem('blog-search-history')).toBeNull()
+
+    await wrapper.findAll('li a')[0].trigger('click')
+    expect(JSON.parse(localStorage.getItem('blog-search-history'))).toEqual(['Go'])
+  })
+
+  it('输入框为空时列出最近搜过的词, 点一下就填回去', async () => {
+    localStorage.setItem('blog-search-history', JSON.stringify(['gin', 'vue']))
+    const { wrapper } = await mountModal()
+    expect(wrapper.text()).toContain('最近搜索')
+
+    await wrapper.findAll('button').find(b => b.text() === 'gin').trigger('click')
+    expect(wrapper.vm.keyword).toBe('gin')
+  })
+
+  it('清空按钮把历史一起清掉', async () => {
+    localStorage.setItem('blog-search-history', JSON.stringify(['gin']))
+    const { wrapper } = await mountModal()
+    await wrapper.findAll('button').find(b => b.text() === '清空').trigger('click')
+    expect(localStorage.getItem('blog-search-history')).toBeNull()
+    expect(wrapper.text()).not.toContain('最近搜索')
+  })
+})
