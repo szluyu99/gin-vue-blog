@@ -202,11 +202,13 @@ func GetRecommendList(db *gorm.DB, id, n int) (list []RecommendArticleVO, err er
 	// status = 1: 推荐文章会露出标题和封面, 草稿/私密文章不能出现在这里
 	// 共有标签越多越相关排在前面, 一样多时新文章优先
 	// (原来按 is_top 升序排, 置顶文章反而垫底, 和相关度也无关)
+	// 「新」按发布时间算, 不用 id: WordPress 导入的旧文 id 大但时间早,
+	// 和前台列表、归档、上下篇保持同一个口径
 	result := db.Table("(?) t2", sub2).
 		Select("a.id, a.title, a.img, a.created_at").
 		Joins("JOIN article a ON t2.article_id = a.id").
 		Where("a.is_delete = 0 AND a.status = 1").
-		Order("t2.shared DESC, a.id DESC").
+		Order("t2.shared DESC, a.created_at DESC, a.id DESC").
 		Limit(n).
 		Find(&list)
 	return list, result.Error
