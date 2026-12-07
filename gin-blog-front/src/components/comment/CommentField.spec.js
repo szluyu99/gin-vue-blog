@@ -95,6 +95,13 @@ describe('评论表情框', () => {
     expect(source).not.toContain('ghostwhite')
     wrapper.unmount()
   })
+
+  it('输入框旁的头像和评论列表一样裁成圆形', () => {
+    const wrapper = mountField()
+    const img = wrapper.find('img[alt="我的头像"]')
+    expect(img.classes()).toEqual(expect.arrayContaining(['h-9', 'w-9', 'rounded-full', 'object-cover']))
+    wrapper.unmount()
+  })
 })
 
 describe('评论提交', () => {

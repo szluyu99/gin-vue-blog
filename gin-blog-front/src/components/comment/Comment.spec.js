@@ -254,6 +254,8 @@ describe('前台评论列表', () => {
     const wrapper = await mountComment([makeComment(1)])
     const img = wrapper.find('#comment-1 img')
     expect(img.attributes('alt')).toBe('用户1的头像')
+    // 非正方形头像不再被拉扁: 统一裁成圆形
+    expect(img.classes()).toEqual(expect.arrayContaining(['rounded-full', 'object-cover']))
   })
 
   // 站内通知点进来: 目标评论可能在第二页往后, 要自动翻到它

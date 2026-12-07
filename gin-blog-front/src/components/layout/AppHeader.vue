@@ -282,7 +282,7 @@ async function logout() {
                 </div>
               </button>
               <template v-else>
-                <img :src="avatarUrl(userStore.avatar)" alt="当前用户头像" class="w-8 cursor-pointer rounded-full">
+                <img :src="avatarUrl(userStore.avatar)" alt="当前用户头像" class="h-8 w-8 shrink-0 cursor-pointer rounded-full bg-surface-soft object-cover">
                 <ul class="menus-submenu">
                   <RouterLink to="/user">
                     <div class="flex items-center">
