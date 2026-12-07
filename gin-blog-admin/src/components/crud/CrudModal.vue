@@ -26,6 +26,7 @@ const show = computed({
     :style="{ width }"
     preset="card"
     :title="title"
+    :aria-label="title || undefined"
     size="huge"
     :bordered="false"
   >
