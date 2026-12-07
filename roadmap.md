@@ -207,7 +207,7 @@ ReturnSuccess(c, list)
 - 镜像名过一遍 `tr 'A-Z' 'a-z'`：owner 带大写字母时 `docker push` 直接拒绝
 - 凭证用默认的 `GITHUB_TOKEN` + job 级 `permissions: packages: write`，不额外配 secret
 
-**compose 支持拉镜像（2026-12-05）**：`deploy/start/docker-compose.yml` 里 server 和 web 同时写了 `image:` 和 `build:`，`./bootstrap.sh pull` 直接拉 GHCR 镜像，源码模式仍然 `--build` 本地构建并打成同名镜像。另外打 `v*` tag 会发布 `v1.0.70` / `1.0.70` / `latest`。两个 package 已是 public，2026-12-06 用空 docker 配置匿名 `manifest inspect` 验证过，pull 前不再需要 `docker login ghcr.io`。
+**compose 支持拉镜像（2026-12-05）**：`deploy/start/docker-compose.yml` 里 server 和 web 同时写了 `image:` 和 `build:`，`./bootstrap.sh pull` 直接拉 GHCR 镜像，源码模式仍然 `--build` 本地构建并打成同名镜像。另外打 `v*` tag 会发布 `v1.0.71` / `1.0.71` / `latest`。两个 package 已是 public，2026-12-06 用空 docker 配置匿名 `manifest inspect` 验证过，pull 前不再需要 `docker login ghcr.io`。
 
 ### 可以考虑
 
@@ -288,7 +288,7 @@ ReturnSuccess(c, list)
 
 1. ~~依赖与发布~~ —— 2026-12-06 已完成：Actions 升到 v7、Vite 8.4.1 / vitest 5、
    `source-map-js` override、`golang.org/x/crypto` 0.60.0；`v1.0.0` 起持续发布到
-   `v1.0.70`，GHCR 镜像已 public，`./bootstrap.sh pull` 不用登录
+   `v1.0.71`，GHCR 镜像已 public，`./bootstrap.sh pull` 不用登录
 2. ~~前后台分域~~ —— 2026-12-05 已完成：`.env` 里设置 `ADMIN_SERVER_NAME` 即可给后台单独一个域名（或子域），
    该域名只提供后台页面与 `/api`，其余路径 404，CSP 比前台更严；不配置时后台照旧走主域名的 `/admin`。
    模板在 `deploy/build/web/admin.conf*.template`，run.sh 按 `ADMIN_SERVER_NAME` 是否非空决定生成或删除。
@@ -327,9 +327,26 @@ ReturnSuccess(c, list)
 - 兜底：本地存储被禁用或写满时照常显示（只是不记偏好）；窄屏默认收起成小按钮；
   尊循 `prefers-reduced-motion`；打印时隐藏
 
+## 2026-12 第四轮：界面与阅读体验
+
+前一版功能不缺，缺的是统一的视觉语言：霓虹像素横幅、企业风蓝白、SaaS 圆角卡片和蓝色渐变页脚同时出现，
+互相抵消，看着就"朴素"。这一轮先把气质定下来，再补两个回访相关的功能。
+
+- 新增「印刷」风格：暖纸底、朱红强调色、衬线标题（系统字体栈，不下载中文字体）、
+  细描边无阴影卡片、深色平底页脚；封面压到 74svh，第一屏能看到第一篇文章。
+  和现有五套风格一样在主题面板切换，对比度由 `themes.spec.js` 守门
+- 首页列表改成编辑式：首篇 hero（21:9 大图 + 大标题），其余「日期一列 + 标题摘要 + 右侧小图」，
+  分隔线代替卡片，取消左右交替；分类 / 标签列表同步统一
+- 文章页收敛：过期提示、版权、上下篇从色块和压暗大图改成细线小字；正文行高 1.9、段落留白、引用细竖线
+- 阅读位置记忆：滚动时把进度存本地，下次进来提示「上次读到 N%」，不自动跳；
+  < 8% 或 ≥ 95% 不记录
+- 搜索历史：只在点了结果 / 查看全部时记录，最多 8 条，可单点复用、一键清空，只存本地
+- 依赖维护：Dependabot 不再对 `pixi.js` / `@pixi/unsafe-eval` 开大版本 PR ——
+  `pixi-live2d-display@0.4` 只支持 PIXI v6，升级会让 Live2D 桌宠运行时失败，而 CI 里没有真实渲染测试
+
 ## 当前状态（2026-12-06）
 
-第二轮之后的增量优化已发布到 `v1.0.70`，`main` 的 PR CI 与每个 tag 的多架构镜像
+第二轮之后的增量优化已发布到 `v1.0.71`，`main` 的 PR CI 与每个 tag 的多架构镜像
 （Docker + Pull GHCR）都全绿。
 
 **测试**：后端 8 个包；前台 56 个文件 345 条；后台 32 个文件 247 条；
