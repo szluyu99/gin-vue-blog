@@ -51,6 +51,24 @@ html[data-font-size='l'] .article-content {
   font-size: 1.15rem;
 }
 
+/* 行内代码
+ * Tailwind Typography 默认在 code 前后用 ` 包起来, 和正文里真正的标点混在一起,
+ * 中文段落里看着像多打了两个反引号, 而且没有任何底色, 扫读时分不出来。
+ * 这里去掉伪元素引号, 换成淡主色底的小胶囊 —— 和代码块(深底多行)一眼区分。
+ * 选择器要压过 typography 的 .prose code::before, 所以带上 .article-content.prose。
+ */
+.article-content.prose code:not(pre code) {
+  padding: 0.12em 0.4em;
+  border-radius: 4px;
+  background: rgb(var(--c-primary) / 0.1);
+  color: var(--c-text);
+}
+
+.article-content.prose code:not(pre code)::before,
+.article-content.prose code:not(pre code)::after {
+  content: none;
+}
+
 /* 系统开启「减少动态效果」时, 入场动画、悬停位移和长过渡都压到几乎立即完成。
    保留极短时长而不是 none: 依赖 transitionend 的逻辑仍然能收到事件 */
 @media (prefers-reduced-motion: reduce) {
