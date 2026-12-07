@@ -28,6 +28,7 @@ const columns = [
     align: 'center',
     render(row) {
       return h(NImage, {
+        'alt': `${row.info?.nickname ?? '用户'}的头像`,
         'height': 30,
         'src': convertImgUrl(row.info?.avatar),
         'fallback-src': IMG_PLACEHOLDER, // 加载失败时用内联占位图, 不再请求外网
