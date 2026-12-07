@@ -76,6 +76,27 @@ func TestCommentNotifyTemplateRenders(t *testing.T) {
 	assert.Contains(t, rendered, "&lt;script&gt;")
 }
 
+// 说说通知没有文章标题, 不能渲染出「《》：」
+func TestCommentNotifyWithoutTitle(t *testing.T) {
+	tmpl, err := ParseEmailTemplate("../../assets/templates", "email-comment-notify.tpl")
+	assert.Nil(t, err)
+
+	var body strings.Builder
+	err = tmpl.ExecuteTemplate(&body, "email-comment-notify.tpl", &EmailData{
+		UserName:  "博主",
+		Subject:   "评论者 评论了你的说说",
+		Template:  "email-comment-notify.tpl",
+		Commenter: "评论者",
+		Action:    "评论了你的说说",
+		Content:   "沙发",
+	})
+	assert.Nil(t, err)
+
+	rendered := body.String()
+	assert.Contains(t, rendered, "评论了你的说说：")
+	assert.NotContains(t, rendered, "《》")
+}
+
 // 每封邮件各有自己的 content, 一起解析会互相覆盖 —— 之前所有邮件都渲染成
 // 最后解析的那封(重置密码邮件里出现的是注册激活文案)
 func TestEmailTemplatesDoNotOverwriteEachOther(t *testing.T) {
