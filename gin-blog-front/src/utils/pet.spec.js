@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { clampPos, fetchHitokoto, greeting, isLateNight, lineForEvent, loadPos, nextSkin, parseLines, PET_LINE_MAX, PET_LINES_MAX, PET_MOODS, PET_POS_KEY, petBus, petEmit, petSettings, randomLine } from './pet'
+import { clampPos, fetchHitokoto, greeting, isLateNight, lineForEvent, loadPos, loadSettings, nextSkin, pageLine, parseLines, PET_LINE_MAX, PET_LINES_MAX, PET_MOODS, PET_POS_KEY, petBus, petEmit, petSettings, randomLine, saveSettings } from './pet'
 
 describe('桌宠行为层', () => {
   it('深夜是 0~4 点', () => {
@@ -139,5 +139,37 @@ describe('桌宠行为层', () => {
       const hang = (url, { signal }) => new Promise((_, reject) => signal.addEventListener('abort', () => reject(new Error('aborted'))))
       await expect(fetchHitokoto(hang, 10)).resolves.toBeNull()
     })
+  })
+})
+
+describe('页面感知台词', () => {
+  it('认识有专属台词的页面, 文章 / 首页 / 不认识的页面都不插嘴', () => {
+    for (const name of ['MessageBoard', 'Link', 'Archive', 'Album', 'About', 'Talk', 'Search', 'Category', 'Tag'])
+      expect(pageLine(name)?.mood).toBeDefined()
+    for (const name of [undefined, '', 'Home', 'Article', 'NoSuchPage'])
+      expect(pageLine(name)).toBeNull()
+    expect(PET_MOODS).toContain(pageLine('Link').mood)
+  })
+})
+
+describe('本地存储不可用', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('读写出错时不抛异常: 读位置当作没存过, 写偏好静默失败', () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new DOMException('denied', 'SecurityError')
+    })
+    expect(loadPos()).toBeNull()
+    vi.restoreAllMocks()
+
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError')
+    })
+    expect(() => saveSettings({ skin: 'cat' })).not.toThrow()
+
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new DOMException('denied', 'SecurityError')
+    })
+    expect(loadSettings()).toEqual({})
   })
 })

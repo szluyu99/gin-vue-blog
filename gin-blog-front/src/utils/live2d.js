@@ -82,12 +82,22 @@ export async function mountLive2D(canvas, modelUrl, { width, height, still = fal
     app.render()
   }
 
+  // 配置晚到时画布尺寸会变: 重新设渲染器大小并按新尺寸缩放模型, 不然会被拉扁
+  function resize(nextWidth, nextHeight) {
+    app.renderer.resize(nextWidth, nextHeight)
+    const k = Math.min(nextWidth / model.width, nextHeight / model.height)
+    model.scale.set(k)
+    model.position.set(nextWidth / 2, nextHeight)
+    app.render()
+  }
+
   return {
     // 模型没有对应的动作组时 motion 返回 false, 不报错
     play(group) {
       if (!still)
         model.motion(group)
     },
+    resize,
     destroy() {
       app.destroy(false, { children: true })
     },

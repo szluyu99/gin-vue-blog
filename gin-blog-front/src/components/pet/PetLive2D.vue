@@ -49,6 +49,11 @@ watch(() => props.mood, (mood) => {
   ctrl?.play(MOTION[mood] ?? 'Idle')
 })
 
+// 后台改了大小, 配置晚到 / 访客换档都走这里: 画布已经变了, 渲染器要跟上
+watch(() => [props.width, props.height], ([w, h]) => {
+  ctrl?.resize(w, h)
+})
+
 onBeforeUnmount(() => {
   unmounted = true
   ctrl?.destroy()

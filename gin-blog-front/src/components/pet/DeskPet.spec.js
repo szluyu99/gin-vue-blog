@@ -346,3 +346,90 @@ describe('桌宠', () => {
     })
   })
 })
+
+describe('桌宠细节打磨', () => {
+  let wrapper
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    localStorage.clear()
+    window.innerWidth = 1280
+    window.innerHeight = 768
+    routeState.name = 'Home'
+    routeState.path = '/'
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(2026, 11, 7, 10, 0, 0))
+  })
+  afterEach(() => {
+    wrapper?.unmount()
+    vi.useRealTimers()
+  })
+
+  it('拖到顶部时气泡改到下方, 不然飞出屏幕', async () => {
+    wrapper = mountPet()
+    const body = wrapper.find('.pet-body')
+    const fire = async (type, clientX = 0, clientY = 0) => {
+      body.element.dispatchEvent(new MouseEvent(type, { clientX, clientY, button: 0, bubbles: true }))
+      await nextTick()
+    }
+    wrapper.vm.say({ text: '你好', mood: 'idle' })
+    await nextTick()
+    expect(wrapper.find('.pet-bubble').classes()).toContain('bottom-full')
+
+    await fire('pointerdown', 0, 0)
+    await fire('pointermove', 0, -700)
+    await fire('pointerup')
+    expect(wrapper.vm.pos.y).toBe(768 - 140)
+    expect(wrapper.find('.pet-bubble').classes()).toContain('top-full')
+    expect(wrapper.find('.pet-bubble').classes()).not.toContain('bottom-full')
+  })
+
+  it('加载失败的 Live2D 不再出现在换装轮换里', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    mountLive2D.mockRejectedValue(new Error('404'))
+    wrapper = mountPet({ desk_pet_skin: 'live2d', live2d_model: '/live2d/x.model3.json' })
+    await vi.waitFor(() => expect(wrapper.vm.skinFailed).toBe(true))
+    await nextTick()
+    expect(wrapper.find('.desk-pet').exists()).toBe(true)
+    expect(wrapper.find('svg.pet-girl').exists()).toBe(true)
+
+    // 访客换装跳过坏掉的 Live2D: 看板娘 -> 小猫 -> 看板娘, 不会喊「换成 Live2D 啦」
+    await wrapper.find('button[aria-label="换个形象"]').trigger('click')
+    expect(wrapper.vm.skinName).toBe('cat')
+    await wrapper.find('button[aria-label="换个形象"]').trigger('click')
+    expect(wrapper.vm.skinName).toBe('girl')
+    expect(wrapper.find('.pet-bubble').text()).toBe('换成看板娘啦')
+    expect(mountLive2D).toHaveBeenCalledTimes(1)
+    warn.mockRestore()
+  })
+
+  it('配置晚到把 Live2D 画布改大时重新适配, 模型不被拉扁', async () => {
+    const resize = vi.fn()
+    mountLive2D.mockResolvedValue({ play: vi.fn(), destroy: vi.fn(), resize })
+    wrapper = mountPet({ desk_pet_skin: 'live2d', live2d_model: '/m.model3.json' })
+    await vi.waitFor(() => expect(mountLive2D).toHaveBeenCalled())
+    useAppStore().blog_config = { ...useAppStore().blog_config, desk_pet_size: 'l' }
+    await nextTick()
+    await vi.waitFor(() => expect(resize).toHaveBeenCalledWith(200, 275))
+    expect(mountLive2D).toHaveBeenCalledTimes(1)
+  })
+
+  it('读不到 localStorage 也能正常站起来(隐私模式)', async () => {
+    const spies = ['getItem', 'setItem'].map(m => vi.spyOn(Storage.prototype, m).mockImplementation(() => {
+      throw new DOMException('denied', 'SecurityError')
+    }))
+    wrapper = mountPet()
+    expect(wrapper.find('.pet-body').exists()).toBe(true)
+    await wrapper.find('button[aria-label="隐藏桌宠"]').trigger('click')
+    expect(wrapper.find('.pet-body').exists()).toBe(false)
+    spies.forEach(s => s.mockRestore())
+  })
+
+  it('留言板 / 友链这类页面说对应的话', async () => {
+    routeState.name = 'MessageBoard'
+    routeState.path = '/messageboard'
+    wrapper = mountPet()
+    vi.advanceTimersByTime(1600)
+    await nextTick()
+    expect(wrapper.find('.pet-bubble').text()).toContain('留言')
+  })
+})
