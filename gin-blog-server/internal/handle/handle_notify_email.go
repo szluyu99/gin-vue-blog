@@ -15,6 +15,25 @@ import (
 )
 
 /*
+通知邮件的文案和落点。
+
+文章和说说用不同的说法和地址: 以前只能通知文章, 把说说的 id 拼进 /article/ 会跳到
+另一篇文章 (或者 404)。返回的 path 带两个 %d (主题 id, 评论 id)。
+*/
+func notifyEmailAction(n *model.Notification, target *model.NotifyEmailTarget) (action, subject, path string) {
+	switch n.Type {
+	case model.NOTIFY_TALK_COMMENT:
+		return "评论了你的说说", fmt.Sprintf("%s 评论了你的说说", target.Commenter), "/talk/%d?comment=%d"
+	case model.NOTIFY_TALK_REPLY:
+		return "回复了你的评论", fmt.Sprintf("%s 回复了你的评论", target.Commenter), "/talk/%d?comment=%d"
+	case model.NOTIFY_COMMENT_REPLY:
+		return "回复了你的评论", fmt.Sprintf("%s 回复了你的评论", target.Commenter), "/article/%d?comment=%d"
+	default:
+		return "评论了你的文章", fmt.Sprintf("%s 评论了《%s》", target.Commenter, target.ArticleTitle), "/article/%d?comment=%d"
+	}
+}
+
+/*
 评论 / 回复的邮件提醒
 
 站内通知只在用户回到站点时看得到, 邮件是关掉页面后唯一的触达。
@@ -44,16 +63,9 @@ func notifyCommentEmail(c *gin.Context, n *model.Notification) {
 		return
 	}
 
-	action := "评论了你的文章"
-	subject := fmt.Sprintf("%s 评论了《%s》", target.Commenter, target.ArticleTitle)
-	if n.Type == model.NOTIFY_COMMENT_REPLY {
-		action = "回复了你的评论"
-		subject = fmt.Sprintf("%s 回复了你的评论", target.Commenter)
-	}
-
-	// 和站内通知点进去的落点一致: 文章页的 ?comment= 会定位并高亮那条评论
-	url := fmt.Sprintf("%s/article/%d?comment=%d",
-		strings.TrimRight(siteBaseURL(c), "/"), n.ArticleId, n.CommentId)
+	action, subject, path := notifyEmailAction(n, target)
+	// 和站内通知点进去的落点一致: ?comment= 会定位并高亮那条评论
+	url := strings.TrimRight(siteBaseURL(c), "/") + fmt.Sprintf(path, n.ArticleId, n.CommentId)
 
 	data := &utils.EmailData{
 		URL:       template.URL(url),

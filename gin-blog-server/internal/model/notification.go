@@ -5,9 +5,14 @@ import (
 )
 
 // 通知类型
+//
+// ArticleId 里存的是主题 id: 1/2 是文章 id, 3/4 是说说 id。
+// 列名是历史原因没改, 查询时按类型区分, 别把说说 id 当文章 id 去 join。
 const (
-	NOTIFY_COMMENT_REPLY   = iota + 1 // 评论被回复
+	NOTIFY_COMMENT_REPLY   = iota + 1 // 文章评论被回复
 	NOTIFY_ARTICLE_COMMENT            // 自己的文章收到评论
+	NOTIFY_TALK_REPLY                 // 说说评论被回复
+	NOTIFY_TALK_COMMENT               // 自己的说说收到评论
 )
 
 /*
@@ -73,7 +78,9 @@ func GetNotificationList(db *gorm.DB, userId, page, size int, isRead *bool) (lis
 		Scopes(filter).
 		Joins("LEFT JOIN user_auth ua ON ua.id = n.from_user_id").
 		Joins("LEFT JOIN user_info ui ON ui.id = ua.user_info_id").
-		Joins("LEFT JOIN article a ON a.id = n.article_id").
+		// 只有文章类通知才 join 文章: 说说通知的 article_id 是说说 id, 会和文章 id 撞上,
+		// 不加类型条件会显示成另一篇文章的标题
+		Joins("LEFT JOIN article a ON a.id = n.article_id AND n.type IN (?, ?)", NOTIFY_COMMENT_REPLY, NOTIFY_ARTICLE_COMMENT).
 		Select("n.*, ui.nickname AS from_nickname, ui.avatar AS from_avatar, a.title AS article_title").
 		Order("n.id DESC").
 		Scopes(Paginate(page, size)).
@@ -132,21 +139,41 @@ func DeleteNotifications(db *gorm.DB, userId int, ids []int) (int64, error) {
 返回创建出来的通知, 调用方可以接着发邮件; 没有产生通知时返回 nil。
 */
 func NotifyOnComment(db *gorm.DB, comment *Comment) (*Notification, error) {
-	if comment == nil || !comment.IsReview || comment.Type != TYPE_ARTICLE {
+	if comment == nil || !comment.IsReview {
 		return nil, nil
 	}
 
-	receiver, typ := comment.ReplyUserId, NOTIFY_COMMENT_REPLY
-	if receiver == 0 {
-		// 顶级评论: 通知文章作者
-		var authorId int
-		if err := db.Model(&Article{}).
-			Select("user_id").
-			Where("id = ?", comment.TopicId).
-			Scan(&authorId).Error; err != nil {
-			return nil, err
+	// 主题类型决定「通知谁」和「通知类型」; 另外两种 (友链) 不通知
+	var receiver, typ int
+	switch comment.Type {
+	case TYPE_ARTICLE:
+		receiver, typ = comment.ReplyUserId, NOTIFY_COMMENT_REPLY
+		if receiver == 0 {
+			// 顶级评论: 通知文章作者
+			var authorId int
+			if err := db.Model(&Article{}).
+				Select("user_id").
+				Where("id = ?", comment.TopicId).
+				Scan(&authorId).Error; err != nil {
+				return nil, err
+			}
+			receiver, typ = authorId, NOTIFY_ARTICLE_COMMENT
 		}
-		receiver, typ = authorId, NOTIFY_ARTICLE_COMMENT
+	case TYPE_TALK:
+		receiver, typ = comment.ReplyUserId, NOTIFY_TALK_REPLY
+		if receiver == 0 {
+			// 顶级评论: 通知说说作者
+			var authorId int
+			if err := db.Model(&Talk{}).
+				Select("user_id").
+				Where("id = ?", comment.TopicId).
+				Scan(&authorId).Error; err != nil {
+				return nil, err
+			}
+			receiver, typ = authorId, NOTIFY_TALK_COMMENT
+		}
+	default:
+		return nil, nil
 	}
 
 	if receiver == 0 || receiver == comment.UserId {
@@ -188,7 +215,8 @@ func GetNotifyEmailTarget(db *gorm.DB, n *Notification) (*NotifyEmailTarget, err
 	if err != nil {
 		return nil, err
 	}
-	if n.ArticleId > 0 {
+	// 同样的原因: 只有文章类通知才查标题
+	if n.ArticleId > 0 && (n.Type == NOTIFY_COMMENT_REPLY || n.Type == NOTIFY_ARTICLE_COMMENT) {
 		if err := db.Model(&Article{}).Where("id = ?", n.ArticleId).
 			Pluck("title", &target.ArticleTitle).Error; err != nil {
 			return nil, err

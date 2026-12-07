@@ -198,8 +198,9 @@ func TestGetNotifyEmailTarget(t *testing.T) {
 	commenter := seedNotifyUser(t, db, "评论者")
 	article := seedArticle(t, db, Article{Title: "被评论的文章", Status: STATUS_PUBLIC, UserId: receiver.ID})
 
+	// Type 必须带上: 说说通知的 ArticleId 是说说 id, 只有文章类才查标题
 	target, err := GetNotifyEmailTarget(db, &Notification{
-		UserId: receiver.ID, FromUserId: commenter.ID, ArticleId: article.ID,
+		UserId: receiver.ID, FromUserId: commenter.ID, ArticleId: article.ID, Type: NOTIFY_ARTICLE_COMMENT,
 	})
 	assert.Nil(t, err)
 	assert.NotNil(t, target)
@@ -211,7 +212,7 @@ func TestGetNotifyEmailTarget(t *testing.T) {
 	// 没填邮箱的账号查出来是空串, 调用方据此跳过发送
 	noEmail := seedNotifyUser(t, db, "no-email")
 	target, err = GetNotifyEmailTarget(db, &Notification{
-		UserId: noEmail.ID, FromUserId: commenter.ID, ArticleId: article.ID,
+		UserId: noEmail.ID, FromUserId: commenter.ID, ArticleId: article.ID, Type: NOTIFY_ARTICLE_COMMENT,
 	})
 	assert.Nil(t, err)
 	assert.Equal(t, "", target.Email)
@@ -256,4 +257,68 @@ func TestReviewCommentsApproved(t *testing.T) {
 	assert.Nil(t, err)
 	assert.Zero(t, rows)
 	assert.Empty(t, approved)
+}
+
+// 说说评论也要通知: 顶级评论通知说说作者, 回复通知被回复者
+func TestNotifyOnTalkComment(t *testing.T) {
+	db := newModelDB(t)
+	talker := seedNotifyUser(t, db, "talker")
+	guest := seedNotifyUser(t, db, "guest")
+	talk, err := SaveOrUpdateTalk(db, 0, talker.ID, "今天天气不错", STATUS_PUBLIC, false)
+	assert.Nil(t, err)
+
+	top, err := AddComment(db, guest.ID, TYPE_TALK, talk.ID, "沙发", true)
+	assert.Nil(t, err)
+	n, err := NotifyOnComment(db, top)
+	assert.Nil(t, err)
+	assert.NotNil(t, n)
+	assert.Equal(t, talker.ID, n.UserId)
+	assert.Equal(t, NOTIFY_TALK_COMMENT, n.Type)
+	assert.Equal(t, talk.ID, n.ArticleId)
+
+	reply, err := ReplyComment(db, talker.ID, guest.ID, top.ID, "谢谢", true)
+	assert.Nil(t, err)
+	n, err = NotifyOnComment(db, reply)
+	assert.Nil(t, err)
+	assert.NotNil(t, n)
+	assert.Equal(t, guest.ID, n.UserId)
+	assert.Equal(t, NOTIFY_TALK_REPLY, n.Type)
+
+	// 待审核的说说评论同样先不通知
+	pending, err := AddComment(db, guest.ID, TYPE_TALK, talk.ID, "待审核", false)
+	assert.Nil(t, err)
+	n, err = NotifyOnComment(db, pending)
+	assert.Nil(t, err)
+	assert.Nil(t, n)
+}
+
+// 说说通知的 article_id 是说说 id, 不能拿去 join 文章: 同号的文章会串出标题
+func TestNotificationListDoesNotJoinArticleForTalk(t *testing.T) {
+	db := newModelDB(t)
+	talker := seedNotifyUser(t, db, "talker")
+	article := seedArticle(t, db, Article{Title: "文章标题", Status: STATUS_PUBLIC, UserId: talker.ID})
+	talk, err := SaveOrUpdateTalk(db, 0, talker.ID, "说说内容", STATUS_PUBLIC, false)
+	assert.Nil(t, err)
+	// 两张表各自从 1 开始, id 撞上正是要防的情况
+	assert.Equal(t, article.ID, talk.ID)
+
+	n := Notification{UserId: talker.ID, Type: NOTIFY_TALK_COMMENT, ArticleId: talk.ID, Content: "评论了说说"}
+	assert.Nil(t, AddNotification(db, &n))
+
+	list, _, err := GetNotificationList(db, talker.ID, 1, 10, nil)
+	assert.Nil(t, err)
+	assert.Len(t, list, 1)
+	assert.Empty(t, list[0].ArticleTitle, "说说通知不能显示成同号文章的标题")
+
+	// 文章通知照常带标题
+	n2 := Notification{UserId: talker.ID, Type: NOTIFY_ARTICLE_COMMENT, ArticleId: article.ID, Content: "评论了文章"}
+	assert.Nil(t, AddNotification(db, &n2))
+	list, _, err = GetNotificationList(db, talker.ID, 1, 10, nil)
+	assert.Nil(t, err)
+	assert.Equal(t, "文章标题", list[0].ArticleTitle)
+
+	// 邮件目标的标题同理
+	target, err := GetNotifyEmailTarget(db, &n)
+	assert.Nil(t, err)
+	assert.Empty(t, target.ArticleTitle)
 }
