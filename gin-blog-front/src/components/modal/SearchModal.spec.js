@@ -62,6 +62,29 @@ describe('搜索弹窗', () => {
     api.searchArticles.mockReset()
   })
 
+  // 失败时不能把上一次的结果留在新关键词下面, 也不能显示成「找不到」
+  it('搜索失败显示失败提示, 重试后恢复', async () => {
+    const { wrapper } = await mountModal()
+    await search(wrapper)
+    expect(wrapper.findAll('#article-search-results li')).toHaveLength(2)
+
+    api.searchArticles.mockRejectedValue(new Error('boom'))
+    wrapper.vm.keyword = 'Vue'
+    await wrapper.vm.handleSearch()
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('搜索失败')
+    expect(wrapper.text()).not.toContain('找不到')
+    expect(wrapper.findAll('#article-search-results li')).toHaveLength(0)
+
+    api.searchArticles.mockResolvedValue({ code: 0, data: results.map(e => ({ ...e })) })
+    const retry = wrapper.findAll('button').find(b => b.text() === '重试')
+    await retry.trigger('click')
+    await flushPromises()
+    expect(wrapper.findAll('#article-search-results li')).toHaveLength(2)
+    expect(wrapper.text()).not.toContain('搜索失败')
+  })
+
   it('搜索结果高亮关键字, 并渲染正文摘要', async () => {
     const { wrapper } = await mountModal()
     await search(wrapper)
