@@ -137,11 +137,13 @@ const columns = [
     fixed: 'left',
     render(row) {
       return h(NSwitch, {
-        size: 'small',
-        rubberBand: false,
-        value: row.keep_alive,
-        loading: !!row.publishing,
-        onUpdateValue: () => handleUpdateKeepAlive(row),
+        'size': 'small',
+        'rubberBand': false,
+        'value': row.keep_alive,
+        'loading': !!row.publishing,
+        // 表格里一排开关, 读屏要知道这一行是哪个菜单
+        'aria-label': `保活菜单 ${row.name}`,
+        'onUpdateValue': () => handleUpdateKeepAlive(row),
       })
     },
   },
@@ -152,11 +154,12 @@ const columns = [
     fixed: 'left',
     render(row) {
       return h(NSwitch, {
-        size: 'small',
-        rubberBand: false,
-        value: row.is_hidden,
-        loading: !!row.publishing,
-        onUpdateValue: () => handleUpdateHidden(row),
+        'size': 'small',
+        'rubberBand': false,
+        'value': row.is_hidden,
+        'loading': !!row.publishing,
+        'aria-label': `隐藏菜单 ${row.name}`,
+        'onUpdateValue': () => handleUpdateHidden(row),
       })
     },
   },

@@ -159,11 +159,12 @@ const columns = [
     fixed: 'left',
     render(row) {
       return h(NSwitch, {
-        size: 'small',
-        rubberBand: false,
-        value: row.is_disable,
-        loading: !!row.publishing, // 修改 ing 动画
-        onUpdateValue: () => handleUpdateDisable(row),
+        'size': 'small',
+        'rubberBand': false,
+        'value': row.is_disable,
+        'loading': !!row.publishing, // 修改 ing 动画
+        'aria-label': `禁用角色 ${row.name}`,
+        'onUpdateValue': () => handleUpdateDisable(row),
       })
     },
   },

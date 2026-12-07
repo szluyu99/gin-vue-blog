@@ -25,7 +25,7 @@ vi.mock('vue-router', async importOriginal => ({
   useRouter: () => routerMock,
 }))
 
-vi.mock('md-editor-v3', () => ({ MdEditor: { name: 'MdEditor', props: ['modelValue', 'theme'], template: '<div />' } }))
+vi.mock('md-editor-v3', () => ({ config: vi.fn(), MdEditor: { name: 'MdEditor', props: ['modelValue', 'theme'], template: '<div />' } }))
 
 // 每个用例结束都卸载: 页面会在 window 上挂 beforeunload, 留着会串到别的用例
 const mounted = []
