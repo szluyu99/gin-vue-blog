@@ -88,6 +88,7 @@
 .stat-success { background: color-mix(in srgb, var(--success-color) 12%, transparent); }
 .stat-info { background: color-mix(in srgb, var(--info-color) 12%, transparent); }
 .stat-warning { background: color-mix(in srgb, var(--warning-color) 14%, transparent); }
+.stat-danger { background: color-mix(in srgb, var(--error-color) 12%, transparent); }
 
 .theme-card-hover {
   transition: transform 0.25s ease, box-shadow 0.25s ease;

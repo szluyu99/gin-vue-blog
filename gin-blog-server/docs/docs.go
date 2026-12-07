@@ -4547,6 +4547,10 @@ const docTemplate = `{
                     "description": "文章数量",
                     "type": "integer"
                 },
+                "favorite_count": {
+                    "description": "收藏总数",
+                    "type": "integer"
+                },
                 "message_count": {
                     "description": "留言数量",
                     "type": "integer"
