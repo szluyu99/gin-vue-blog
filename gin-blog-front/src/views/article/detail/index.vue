@@ -144,6 +144,9 @@ const previewRef = ref(null)
 const loading = ref(true)
 // 上次读到的百分比, null 表示不提示
 const resumedAt = ref(null)
+// 当前文章 id: 进度写入用它, 不读实时的 route.params ——
+// 节流写入有 trailing 延迟, 切到别的文章后再触发会把 A 的进度记到 B 上
+const currentId = ref(route.params.id)
 // 窄屏没有侧边栏, 目录放进抽屉里
 const tocOpen = ref(false)
 
@@ -182,6 +185,7 @@ onMounted(async () => {
     // 正文里有公式才加载 MathJax
     await typesetMath(data.value.content)
     // 上次读到一半才提示, 刚点进来就跳到中间会让人以为文章丢了开头
+    currentId.value = route.params.id
     resumedAt.value = loadPosition(route.params.id)
   }
   catch (err) {
@@ -216,7 +220,7 @@ const readProgress = computed(() => {
 */
 watchThrottled(readProgress, (percent) => {
   if (!loading.value)
-    savePosition(route.params.id, percent)
+    savePosition(currentId.value, percent)
 }, { throttle: 1000 })
 
 function resumeReading() {
@@ -226,7 +230,7 @@ function resumeReading() {
 }
 
 function dismissResume() {
-  clearPosition(route.params.id)
+  clearPosition(currentId.value)
   resumedAt.value = null
 }
 

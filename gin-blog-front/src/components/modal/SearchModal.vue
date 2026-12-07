@@ -31,10 +31,18 @@ const resultList = ref(null)
 
 // 最近搜过的词: 输入框为空时显示, 点一下就填回去
 const history = ref(loadHistory())
-// 每打开一次弹窗刷新一遍, 别的标签页里搜过的也能看到
+/*
+每打开一次弹窗: 刷新历史(别的标签页里搜过的也能看到), 并把上一次的关键词清掉。
+以前只关不重置, keyword 会一直留着, 下次打开看到的是上次的结果,
+「最近搜索」只在第一次打开时出现过。
+*/
 watch(searchFlag, (open) => {
-  if (open)
-    history.value = loadHistory()
+  if (!open)
+    return
+  history.value = loadHistory()
+  keyword.value = ''
+  articleList.value = []
+  activeIndex.value = -1
 })
 function useHistory(word) {
   keyword.value = word

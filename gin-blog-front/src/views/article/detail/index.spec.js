@@ -13,9 +13,10 @@ vi.mock('@/api', () => ({
 }))
 
 const routerMock = vi.hoisted(() => ({ replace: vi.fn() }))
+const routeState = vi.hoisted(() => ({ params: { id: '1' } }))
 vi.mock('vue-router', async importOriginal => ({
   ...await importOriginal(),
-  useRoute: () => ({ params: { id: '1' } }),
+  useRoute: () => routeState,
   useRouter: () => routerMock,
 }))
 
@@ -290,5 +291,36 @@ describe('阅读位置记忆', () => {
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
     expect(wrapper.text()).not.toContain('上次读到')
+  })
+})
+
+// 回归: 滚动写入有 trailing 节流, 切到别的文章后才触发时不能把 A 的进度记到 B 上
+describe('阅读位置写到当前文章', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    localStorage.clear()
+    api.getArticleDetail.mockReset().mockResolvedValue({ code: 0, data: { ...article } })
+  })
+
+  it('加载后路由切到别的文章, 节流回调仍写回原来那篇', async () => {
+    Object.defineProperty(document.documentElement, 'scrollHeight', { configurable: true, value: 3000 })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
+
+    // 模拟用户滚动到 50%
+    Object.defineProperty(window, 'scrollY', { configurable: true, value: 1000 })
+    Object.defineProperty(window, 'pageYOffset', { configurable: true, value: 1000 })
+    document.documentElement.scrollTop = 1000
+    window.dispatchEvent(new Event('scroll'))
+
+    // 节流还没落地时切到文章 2 (组件被复用前 route 已经变了)
+    routeState.params.id = '2'
+    await new Promise(r => setTimeout(r, 1300))
+
+    expect(localStorage.getItem('blog-read-1')).toBeTruthy()
+    expect(localStorage.getItem('blog-read-2')).toBeNull()
+
+    delete document.documentElement.scrollHeight
+    routeState.params.id = '1'
   })
 })
