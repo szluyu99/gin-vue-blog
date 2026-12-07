@@ -13,6 +13,56 @@ export const PET_MOODS = ['idle', 'happy', 'sleepy']
 
 export const PET_HIDDEN_KEY = 'desk-pet-hidden'
 export const PET_POS_KEY = 'desk-pet-pos'
+// 访客自己选的形象 / 是否静音, 只存在本地
+export const PET_SKIN_KEY = 'desk-pet-skin'
+export const PET_MUTE_KEY = 'desk-pet-muted'
+
+export const PET_SKIN_NAMES = { girl: '看板娘', cat: '小猫', live2d: 'Live2D' }
+export const PET_SCALES = { s: 0.8, m: 1, l: 1.25 }
+// 自定义台词的上限: 防止后台贴进一大段文章把气泡撑爆
+export const PET_LINE_MAX = 60
+export const PET_LINES_MAX = 50
+
+/*
+把后台配置(config 表里都是字符串)整理成桌宠要用的设置。
+非法值一律回落到默认, 老库里没有这些键时就是默认行为。
+*/
+export function petSettings(config = {}) {
+  const c = config ?? {}
+  const pick = (value, allowed, fallback) => (allowed.includes(value) ? value : fallback)
+  const size = pick(c.desk_pet_size, Object.keys(PET_SCALES), 'm')
+  const live2dModel = String(c.live2d_model ?? '').trim()
+  // Live2D 没配模型地址时不算可选形象, 访客换装也不会轮到它
+  const skins = live2dModel ? ['girl', 'cat', 'live2d'] : ['girl', 'cat']
+  return {
+    enabled: c.is_desk_pet !== 'false',
+    skin: pick(c.desk_pet_skin, ['girl', 'cat', 'live2d'], 'girl'),
+    skins,
+    live2dModel,
+    size,
+    scale: PET_SCALES[size],
+    side: pick(c.desk_pet_side, ['left', 'right'], 'left'),
+    mobile: pick(c.desk_pet_mobile, ['collapsed', 'hidden', 'shown'], 'collapsed'),
+    lines: parseLines(c.desk_pet_lines),
+    hitokoto: c.desk_pet_hitokoto === 'true',
+    visitorSkin: c.desk_pet_visitor_skin !== 'false',
+  }
+}
+
+// 一行一句, 去掉空行, 每句截到 PET_LINE_MAX 个字, 最多 PET_LINES_MAX 句
+export function parseLines(raw) {
+  return String(raw ?? '')
+    .split(/\r?\n/)
+    .map(line => [...line.trim()].slice(0, PET_LINE_MAX).join(''))
+    .filter(Boolean)
+    .slice(0, PET_LINES_MAX)
+}
+
+// 换装: 在可选形象里轮到下一个
+export function nextSkin(current, skins) {
+  const i = skins.indexOf(current)
+  return skins[(i + 1) % skins.length]
+}
 
 // 最近一次事件; 每次都换一个新对象, 同一种事件连发两次 watch 也能收到
 export const petBus = reactive({ event: null })
@@ -49,9 +99,32 @@ const IDLE_LINES = [
   '今天也要好好学习呀',
 ]
 
-// 点它时随机说一句; rand 可注入, 方便测试
-export function randomLine(rand = Math.random) {
-  return { text: IDLE_LINES[Math.floor(rand() * IDLE_LINES.length) % IDLE_LINES.length], mood: 'happy' }
+// 点它时随机说一句; 后台配了自定义台词就只说那些。rand 可注入, 方便测试
+export function randomLine(rand = Math.random, custom = []) {
+  const lines = custom.length ? custom : IDLE_LINES
+  return { text: lines[Math.floor(rand() * lines.length) % lines.length], mood: 'happy' }
+}
+
+/*
+一言: 首页用的 getOneSentence 会缓存成一句, 桌宠每次点都要新的, 所以单独请求。
+接口在部分网络下不通, 3 秒拿不到就放弃, 由调用方退回本地台词。
+域名已在前台 CSP 的 connect-src 里。
+*/
+export async function fetchHitokoto(fetcher = fetch, timeoutMs = 3000) {
+  const ctrl = new AbortController()
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs)
+  try {
+    const res = await fetcher('https://v1.hitokoto.cn?c=i&max_length=40', { signal: ctrl.signal })
+    const data = await res.json()
+    const text = String(data?.hitokoto ?? '').trim()
+    return text || null
+  }
+  catch {
+    return null
+  }
+  finally {
+    clearTimeout(timer)
+  }
 }
 
 /*

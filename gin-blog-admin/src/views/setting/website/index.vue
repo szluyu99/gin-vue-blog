@@ -1,5 +1,5 @@
 <script setup>
-import { NButton, NDatePicker, NForm, NFormItem, NInput, NRadio, NRadioGroup, NTabPane, NTabs } from 'naive-ui'
+import { NButton, NDatePicker, NForm, NFormItem, NInput, NRadio, NRadioGroup, NSwitch, NTabPane, NTabs } from 'naive-ui'
 import { onMounted, ref } from 'vue'
 
 import api from '@/api'
@@ -9,12 +9,13 @@ import CommonPage from '@/components/common/CommonPage.vue'
 
 defineOptions({ name: '网站管理' })
 
-// 三个 tab 各自一个 ref: 原来四处(其中一处还是嵌套的)都叫 formRef,
+// 四个 tab 各自一个 ref: 原来四处(其中一处还是嵌套的)都叫 formRef,
 // 后挂载的实例覆盖前面的, handleSave 校验到的永远是最后那个。
 // 现在这些表单没有 rules 所以看不出问题, 以后任何一处加必填都会失效
 const basicFormRef = ref(null)
 const socialFormRef = ref(null)
 const otherFormRef = ref(null)
+const petFormRef = ref(null)
 const form = ref({
   website_avatar: '',
   website_name: '阵、雨的个人博客',
@@ -34,11 +35,17 @@ const form = ref({
   is_comment_review: 'true',
   is_message_review: 'true',
   is_email_notify: 'false',
-  // 前台左下角的桌宠, 默认开启; 访客自己也能在前台隐藏
+  // 桌宠: 前台左下角的小人, 默认开启。下面是它的全部配置, 见「桌宠」标签页
   is_desk_pet: 'true',
   desk_pet_skin: 'girl',
   // Live2D 模型的 model3.json 地址; 素材放在服务器的 live2d 目录, 见 deploy/README.md
   live2d_model: '',
+  desk_pet_size: 'm',
+  desk_pet_side: 'left',
+  desk_pet_mobile: 'collapsed',
+  desk_pet_lines: '',
+  desk_pet_hitokoto: 'false',
+  desk_pet_visitor_skin: 'true',
   // is_email_notice: 0,
   // social_login_list: [],
   // social_url_list: [],
@@ -235,20 +242,30 @@ function handleSave(formInst) {
               需要先在 config.yml 配好 SMTP；只发给留了邮箱的接收者
             </template>
           </NFormItem>
+          <NButton type="primary" @click="handleSave(otherFormRef)">
+            确认
+          </NButton>
+        </NForm>
+      </NTabPane>
+      <NTabPane name="pet" tab="桌宠">
+        <NForm
+          ref="petFormRef"
+          label-placement="left"
+          label-align="left"
+          :label-width="120"
+          :model="form"
+          class="mt-4"
+        >
           <NFormItem label="桌宠" path="is_desk_pet">
-            <NRadioGroup v-model:value="form.is_desk_pet" name="is_desk_pet">
-              <NRadio value="true">
-                开启
-              </NRadio>
-              <NRadio value="false">
-                关闭
-              </NRadio>
-            </NRadioGroup>
+            <NSwitch
+              :value="form.is_desk_pet === 'true'"
+              @update:value="v => (form.is_desk_pet = v ? 'true' : 'false')"
+            />
             <template #feedback>
-              前台左下角的看板娘，会根据阅读、点赞、评论说话；访客也可以自己隐藏
+              前台的小人，会根据阅读、点赞、评论说话；访客也可以自己隐藏或静音
             </template>
           </NFormItem>
-          <NFormItem label="桌宠形象" path="desk_pet_skin">
+          <NFormItem label="形象" path="desk_pet_skin">
             <NRadioGroup v-model:value="form.desk_pet_skin" name="desk_pet_skin" :disabled="form.is_desk_pet === 'false'">
               <NRadio value="girl">
                 看板娘
@@ -264,10 +281,78 @@ function handleSave(formInst) {
           <NFormItem v-if="form.desk_pet_skin === 'live2d'" label="Live2D 模型" path="live2d_model">
             <NInput v-model:value="form.live2d_model" placeholder="/live2d/hiyori/Hiyori.model3.json" />
             <template #feedback>
-              运行时和模型需要自己放到服务器的 live2d 目录（授权原因不随项目分发），步骤见 deploy/README.md；加载失败时前台自动退回看板娘
+              运行时和模型需要自己放到服务器的 live2d 目录（授权原因不随项目分发），步骤见 deploy/README.md；加载失败或留空时前台自动退回看板娘
             </template>
           </NFormItem>
-          <NButton type="primary" @click="handleSave(otherFormRef)">
+          <NFormItem label="大小" path="desk_pet_size">
+            <NRadioGroup v-model:value="form.desk_pet_size" name="desk_pet_size" :disabled="form.is_desk_pet === 'false'">
+              <NRadio value="s">
+                小
+              </NRadio>
+              <NRadio value="m">
+                中
+              </NRadio>
+              <NRadio value="l">
+                大
+              </NRadio>
+            </NRadioGroup>
+          </NFormItem>
+          <NFormItem label="默认位置" path="desk_pet_side">
+            <NRadioGroup v-model:value="form.desk_pet_side" name="desk_pet_side" :disabled="form.is_desk_pet === 'false'">
+              <NRadio value="left">
+                左下角
+              </NRadio>
+              <NRadio value="right">
+                右下角
+              </NRadio>
+            </NRadioGroup>
+            <template #feedback>
+              访客拖动过就以访客的位置为准
+            </template>
+          </NFormItem>
+          <NFormItem label="手机端" path="desk_pet_mobile">
+            <NRadioGroup v-model:value="form.desk_pet_mobile" name="desk_pet_mobile" :disabled="form.is_desk_pet === 'false'">
+              <NRadio value="collapsed">
+                收起成按钮(默认)
+              </NRadio>
+              <NRadio value="hidden">
+                不显示
+              </NRadio>
+              <NRadio value="shown">
+                直接显示
+              </NRadio>
+            </NRadioGroup>
+          </NFormItem>
+          <NFormItem label="自定义台词" path="desk_pet_lines">
+            <NInput
+              v-model:value="form.desk_pet_lines"
+              type="textarea"
+              :autosize="{ minRows: 3, maxRows: 8 }"
+              placeholder="一行一句，点桌宠时随机说一句；留空用内置台词"
+            />
+            <template #feedback>
+              最多 50 句，每句超过 60 字会截断
+            </template>
+          </NFormItem>
+          <NFormItem label="偶尔说一言" path="desk_pet_hitokoto">
+            <NSwitch
+              :value="form.desk_pet_hitokoto === 'true'"
+              @update:value="v => (form.desk_pet_hitokoto = v ? 'true' : 'false')"
+            />
+            <template #feedback>
+              打开后点桌宠有时会从 hitokoto.cn 取一句；取不到时仍说本地台词
+            </template>
+          </NFormItem>
+          <NFormItem label="允许访客换装" path="desk_pet_visitor_skin">
+            <NSwitch
+              :value="form.desk_pet_visitor_skin === 'true'"
+              @update:value="v => (form.desk_pet_visitor_skin = v ? 'true' : 'false')"
+            />
+            <template #feedback>
+              打开后桌宠上会出现换装按钮，访客可以在看板娘 / 小猫 / Live2D 之间切换（存本地，不影响其他人）
+            </template>
+          </NFormItem>
+          <NButton type="primary" @click="handleSave(petFormRef)">
             确认
           </NButton>
         </NForm>

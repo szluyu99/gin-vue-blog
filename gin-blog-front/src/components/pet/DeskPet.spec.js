@@ -5,7 +5,7 @@ import { nextTick } from 'vue'
 
 import { useAppStore } from '@/store'
 import { mountLive2D } from '@/utils/live2d'
-import { PET_HIDDEN_KEY, PET_POS_KEY, petEmit } from '@/utils/pet'
+import { PET_HIDDEN_KEY, PET_MUTE_KEY, PET_POS_KEY, PET_SKIN_KEY, petEmit } from '@/utils/pet'
 import DeskPet from './DeskPet.vue'
 
 vi.mock('@/utils/live2d', () => ({ mountLive2D: vi.fn() }))
@@ -100,14 +100,24 @@ describe('桌宠', () => {
   })
 
   // 素材没放好 / 模型地址写错时, 桌宠不能消失, 退回自绘看板娘
-  it('没配 Live2D 地址或加载失败时退回看板娘', async () => {
+  it('没配 Live2D 地址时直接用看板娘', async () => {
     wrapper = mountPet({ desk_pet_skin: 'live2d', live2d_model: '' })
     await nextTick()
-    await nextTick()
-    expect(wrapper.vm.skinFailed).toBe(true)
+    expect(wrapper.vm.skinName).toBe('girl')
     expect(wrapper.find('svg.pet-girl').exists()).toBe(true)
     expect(wrapper.find('canvas').exists()).toBe(false)
     expect(wrapper.find('.pet-body').attributes('style')).toContain('width: 112px')
+  })
+
+  it('一声不吭地退回看板娘: Live2D 加载失败', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    mountLive2D.mockRejectedValue(new Error('404'))
+    wrapper = mountPet({ desk_pet_skin: 'live2d', live2d_model: '/live2d/x.model3.json' })
+    await vi.waitFor(() => expect(wrapper.vm.skinFailed).toBe(true))
+    await nextTick()
+    expect(wrapper.find('svg.pet-girl').exists()).toBe(true)
+    expect(wrapper.find('canvas').exists()).toBe(false)
+    warn.mockRestore()
   })
 
   it('小猫三种表情都画得出来', async () => {
@@ -205,5 +215,134 @@ describe('桌宠', () => {
     delete document.documentElement.scrollHeight
     routeState.name = 'Home'
     routeState.path = '/'
+  })
+
+  describe('后台配置', () => {
+    it('大小按比例缩放, Live2D 画布也跟着变', async () => {
+      wrapper = mountPet({ desk_pet_size: 'l' })
+      expect(wrapper.vm.petSize).toEqual({ w: 140, h: 175 })
+      expect(wrapper.find('.pet-body').attributes('style')).toContain('width: 140px')
+      wrapper.unmount()
+
+      mountLive2D.mockResolvedValue({ play: vi.fn(), destroy: vi.fn() })
+      wrapper = mountPet({ desk_pet_size: 's', desk_pet_skin: 'live2d', live2d_model: '/m.model3.json' })
+      await vi.waitFor(() => expect(mountLive2D).toHaveBeenCalled())
+      expect(mountLive2D.mock.calls.at(-1)[2]).toEqual(expect.objectContaining({ width: 128, height: 176 }))
+    })
+
+    it('默认放右下时让出工具条那一列, 气泡往左展开', () => {
+      wrapper = mountPet({ desk_pet_side: 'right' })
+      expect(wrapper.vm.pos).toEqual({ x: 1280 - 112 - 72, y: 16 })
+      wrapper.vm.say({ text: '你好', mood: 'idle' })
+      return nextTick().then(() => {
+        expect(wrapper.find('.pet-bubble').classes()).toContain('right-0')
+      })
+    })
+
+    it('访客拖过的位置优先于后台默认位置', () => {
+      localStorage.setItem(PET_POS_KEY, JSON.stringify({ x: 300, y: 40 }))
+      wrapper = mountPet({ desk_pet_side: 'right' })
+      expect(wrapper.vm.pos).toEqual({ x: 300, y: 40 })
+    })
+
+    it('手机端可以完全不显示, 也可以直接显示', () => {
+      window.innerWidth = 390
+      wrapper = mountPet({ desk_pet_mobile: 'hidden' })
+      expect(wrapper.find('.desk-pet').exists()).toBe(false)
+      wrapper.unmount()
+
+      wrapper = mountPet({ desk_pet_mobile: 'shown' })
+      expect(wrapper.find('.pet-body').exists()).toBe(true)
+    })
+
+    it('配置晚到时, 没自己选过的手机访客跟着后台走', async () => {
+      window.innerWidth = 390
+      wrapper = mountPet()
+      expect(wrapper.find('.pet-body').exists()).toBe(false)
+      useAppStore().blog_config = { ...useAppStore().blog_config, desk_pet_mobile: 'shown' }
+      await nextTick()
+      expect(wrapper.find('.pet-body').exists()).toBe(true)
+    })
+
+    it('点它说后台配的台词', async () => {
+      wrapper = mountPet({ desk_pet_lines: '欢迎来玩\n记得常回来' })
+      await wrapper.vm.poke(() => 0)
+      await nextTick()
+      expect(wrapper.find('.pet-bubble').text()).toBe('欢迎来玩')
+    })
+
+    it('开了一言时去取一句, 取不到就说本地台词', async () => {
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ json: async () => ({ hitokoto: '山中何事' }) })
+      wrapper = mountPet({ desk_pet_hitokoto: 'true', desk_pet_lines: '本地台词' })
+      await wrapper.vm.poke(() => 0)
+      await nextTick()
+      expect(wrapper.find('.pet-bubble').text()).toBe('山中何事')
+
+      // 太快再点不会再请求, 直接说本地的
+      await wrapper.vm.poke(() => 0)
+      await nextTick()
+      expect(fetchSpy).toHaveBeenCalledTimes(1)
+      expect(wrapper.find('.pet-bubble').text()).toBe('本地台词')
+
+      vi.advanceTimersByTime(9000)
+      fetchSpy.mockRejectedValue(new Error('net'))
+      await wrapper.vm.poke(() => 0)
+      await nextTick()
+      expect(fetchSpy).toHaveBeenCalledTimes(2)
+      expect(wrapper.find('.pet-bubble').text()).toBe('本地台词')
+      fetchSpy.mockRestore()
+    })
+
+    it('没开一言时不发请求', async () => {
+      const fetchSpy = vi.spyOn(globalThis, 'fetch')
+      wrapper = mountPet()
+      await wrapper.vm.poke(() => 0)
+      expect(fetchSpy).not.toHaveBeenCalled()
+      fetchSpy.mockRestore()
+    })
+  })
+
+  describe('访客偏好', () => {
+    it('换装在可选形象里轮换, 刷新后保持', async () => {
+      wrapper = mountPet()
+      await wrapper.find('button[aria-label="换个形象"]').trigger('click')
+      expect(wrapper.find('svg.pet-cat').exists()).toBe(true)
+      expect(localStorage.getItem(PET_SKIN_KEY)).toBe('cat')
+      expect(wrapper.find('.pet-bubble').text()).toContain('小猫')
+      wrapper.unmount()
+
+      wrapper = mountPet()
+      expect(wrapper.vm.skinName).toBe('cat')
+    })
+
+    it('后台不允许换装时没有按钮, 本地存的选择也不生效', () => {
+      localStorage.setItem(PET_SKIN_KEY, 'cat')
+      wrapper = mountPet({ desk_pet_visitor_skin: 'false' })
+      expect(wrapper.find('button[aria-label="换个形象"]').exists()).toBe(false)
+      expect(wrapper.vm.skinName).toBe('girl')
+    })
+
+    it('存的是没配好的 Live2D 时回落到后台形象', () => {
+      localStorage.setItem(PET_SKIN_KEY, 'live2d')
+      wrapper = mountPet({ desk_pet_skin: 'cat' })
+      expect(wrapper.vm.skinName).toBe('cat')
+    })
+
+    it('静音后只换表情不冒气泡, 刷新后保持', async () => {
+      wrapper = mountPet()
+      await wrapper.find('button[aria-label="让桌宠安静"]').trigger('click')
+      expect(localStorage.getItem(PET_MUTE_KEY)).toBe('1')
+
+      petEmit('like')
+      await nextTick()
+      expect(wrapper.vm.mood).toBe('happy')
+      expect(wrapper.find('.pet-bubble').exists()).toBe(false)
+      wrapper.unmount()
+
+      wrapper = mountPet()
+      expect(wrapper.vm.muted).toBe(true)
+      await wrapper.find('button[aria-label="让桌宠说话"]').trigger('click')
+      expect(wrapper.find('.pet-bubble').text()).toContain('说话')
+    })
   })
 })

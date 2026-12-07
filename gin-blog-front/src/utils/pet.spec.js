@@ -1,6 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { clampPos, greeting, isLateNight, lineForEvent, loadPos, PET_MOODS, PET_POS_KEY, petBus, petEmit, randomLine } from './pet'
+import { clampPos, fetchHitokoto, greeting, isLateNight, lineForEvent, loadPos, nextSkin, parseLines, PET_LINE_MAX, PET_LINES_MAX, PET_MOODS, PET_POS_KEY, petBus, petEmit, petSettings, randomLine } from './pet'
 
 describe('桌宠行为层', () => {
   it('深夜是 0~4 点', () => {
@@ -71,6 +71,73 @@ describe('桌宠行为层', () => {
       expect(loadPos()).toBeNull()
       localStorage.setItem(PET_POS_KEY, JSON.stringify({ x: 30, y: 40 }))
       expect(loadPos()).toEqual({ x: 30, y: 40 })
+    })
+  })
+
+  describe('后台配置', () => {
+    it('老库里没有这些键时全是默认值', () => {
+      expect(petSettings({})).toEqual({
+        enabled: true,
+        skin: 'girl',
+        skins: ['girl', 'cat'],
+        live2dModel: '',
+        size: 'm',
+        scale: 1,
+        side: 'left',
+        mobile: 'collapsed',
+        lines: [],
+        hitokoto: false,
+        visitorSkin: true,
+      })
+      expect(petSettings(null).enabled).toBe(true)
+    })
+
+    it('非法值回落到默认, 配了模型地址 Live2D 才可选', () => {
+      const s = petSettings({ desk_pet_size: 'xl', desk_pet_side: 'top', desk_pet_mobile: 'x', desk_pet_skin: 'dragon' })
+      expect([s.size, s.side, s.mobile, s.skin]).toEqual(['m', 'left', 'collapsed', 'girl'])
+
+      const l = petSettings({ desk_pet_size: 'l', desk_pet_skin: 'live2d', live2d_model: ' /live2d/a.model3.json ', desk_pet_visitor_skin: 'false', desk_pet_hitokoto: 'true' })
+      expect(l.scale).toBe(1.25)
+      expect(l.skins).toEqual(['girl', 'cat', 'live2d'])
+      expect(l.live2dModel).toBe('/live2d/a.model3.json')
+      expect(l.visitorSkin).toBe(false)
+      expect(l.hitokoto).toBe(true)
+    })
+
+    it('自定义台词: 去空行、按字截断、限制条数', () => {
+      expect(parseLines('  第一句 \r\n\n第二句\n   ')).toEqual(['第一句', '第二句'])
+      expect(parseLines(undefined)).toEqual([])
+      const long = '字'.repeat(PET_LINE_MAX + 10)
+      expect(parseLines(long)[0]).toHaveLength(PET_LINE_MAX)
+      // 按字符截断, 不会把 emoji 切成半个
+      expect(parseLines('😀'.repeat(PET_LINE_MAX + 1))[0]).toBe('😀'.repeat(PET_LINE_MAX))
+      expect(parseLines(Array.from({ length: 80 }, (_, i) => `第${i}句`).join('\n'))).toHaveLength(PET_LINES_MAX)
+    })
+
+    it('配了自定义台词就只说它们', () => {
+      expect(randomLine(() => 0.99, ['只有这句']).text).toBe('只有这句')
+      expect(randomLine(() => 0, []).text).not.toBe('')
+    })
+
+    it('换装按可选形象轮换, 不认识的从头开始', () => {
+      expect(nextSkin('girl', ['girl', 'cat'])).toBe('cat')
+      expect(nextSkin('cat', ['girl', 'cat'])).toBe('girl')
+      expect(nextSkin('live2d', ['girl', 'cat'])).toBe('girl')
+    })
+  })
+
+  describe('一言', () => {
+    it('取到就返回, 空内容 / 出错 / 超时都返回 null', async () => {
+      const ok = vi.fn().mockResolvedValue({ json: async () => ({ hitokoto: ' 一句话 ' }) })
+      await expect(fetchHitokoto(ok)).resolves.toBe('一句话')
+      expect(ok.mock.calls[0][0]).toContain('v1.hitokoto.cn')
+
+      await expect(fetchHitokoto(vi.fn().mockResolvedValue({ json: async () => ({}) }))).resolves.toBeNull()
+      await expect(fetchHitokoto(vi.fn().mockRejectedValue(new Error('net')))).resolves.toBeNull()
+
+      // 一直不返回的请求会被中止
+      const hang = (url, { signal }) => new Promise((_, reject) => signal.addEventListener('abort', () => reject(new Error('aborted'))))
+      await expect(fetchHitokoto(hang, 10)).resolves.toBeNull()
     })
   })
 })
