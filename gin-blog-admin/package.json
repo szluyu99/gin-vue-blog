@@ -34,7 +34,7 @@
     "@vitejs/plugin-vue": "^6.1.1",
     "@vue/test-utils": "^2.6.0",
     "eslint": "^10.16.0",
-    "jsdom": "^30.0.1",
+    "jsdom": "^31.0.1",
     "rollup-plugin-visualizer": "^7.3.0",
     "sass": "^1.108.2",
     "taze": "^21.3.0",
