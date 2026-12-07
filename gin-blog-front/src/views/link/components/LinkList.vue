@@ -1,12 +1,26 @@
 <script setup>
+import { computed } from 'vue'
 import { avatarUrl } from '@/utils'
+import { safeUrl } from '@/utils/sanitize'
 
-defineProps({
+const props = defineProps({
   linkList: {
     type: Array,
     default: () => [],
   },
 })
+
+// 地址直接拼进 <a href>: 后台误填 javascript: / data: 这类地址时不能渲染成可点的链接,
+// 老数据里可能已经有这种值, 所以渲染时再兜一层
+const safeList = computed(() =>
+  props.linkList.map(link => ({ ...link, address: safeUrl(link.address) })),
+)
+
+function linkAttrs(link) {
+  return link.address
+    ? { href: link.address, target: '_blank', rel: 'noopener noreferrer' }
+    : {}
+}
 </script>
 
 <template>
@@ -23,9 +37,10 @@ defineProps({
       <!-- 常态就该有卡片感: 原来底色透明、没有阴影, 只在 hover 时用 ::before
            铺一层蓝底 + 白字, 平时看不出这是可点的块, 悬停又跳变太大。
            改成浅底卡片 + 悬停上浮, 和分类页的卡片同一套手感 -->
-      <a
-        v-for="link of linkList" :key="link.id"
-        :href="link.address" target="_blank" rel="noopener noreferrer"
+      <component
+        :is="link.address ? 'a' : 'div'"
+        v-for="link of safeList" :key="link.id"
+        v-bind="linkAttrs(link)"
         class="group theme-card theme-card-hover flex items-center gap-4 p-3"
       >
         <!-- 头像: 必须同时写宽高。只写 w- 时图片没加载出来(图床挂了/网络不通)
@@ -44,7 +59,7 @@ defineProps({
         </div>
         <!-- 明确"跳外站"的语义, 平时淡, 悬停才清晰 -->
         <span class="i-mdi:open-in-new shrink-0 text-muted opacity-40 transition-300 group-hover:text-primary group-hover:opacity-100" />
-      </a>
+      </component>
     </div>
 
     <!-- 友链数量为 0 -->
