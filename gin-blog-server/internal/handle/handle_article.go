@@ -19,6 +19,13 @@ import (
 
 type Article struct{}
 
+// 文章标题 / 分类名 / 标签名的列宽, 超长时 MySQL 直接报「数据库错误」
+const (
+	articleTitleMax = 100
+	categoryNameMax = 20
+	tagNameMax      = 20
+)
+
 // 导入文章的限制: 正文会整个读进内存, 所以要有大小上限。
 // WordPress 导出文件带分类/标签/多篇文章, 给大一点的上限。
 const (
@@ -93,6 +100,22 @@ func (*Article) SaveOrUpdate(c *gin.Context) {
 	if err := c.ShouldBindJSON(&req); err != nil {
 		ReturnError(c, g.ErrRequest, err)
 		return
+	}
+
+	// 标题 varchar(100)、分类 / 标签名 varchar(20): 超长时 MySQL 报「数据库错误」,
+	// 保存到一半才失败还不好说是哪个字段, 在入口按列宽拦下来
+	if msg := tooLong(map[string]fieldLimit{
+		"标题": {req.Title, articleTitleMax},
+		"分类": {req.CategoryName, categoryNameMax},
+	}); msg != "" {
+		ReturnError(c, g.ErrRequest, userErr(msg))
+		return
+	}
+	for _, name := range req.TagNames {
+		if msg := tooLong(map[string]fieldLimit{"标签": {name, tagNameMax}}); msg != "" {
+			ReturnError(c, g.ErrRequest, userErr(msg))
+			return
+		}
 	}
 
 	db := GetDB(c)
