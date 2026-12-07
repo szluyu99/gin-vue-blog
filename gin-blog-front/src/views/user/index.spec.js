@@ -119,6 +119,18 @@ describe('个人中心', () => {
     expect(wrapper.findAll('input[autocomplete="new-password"]')).toHaveLength(2)
   })
 
+  // 手机上头像和表单并排会把输入框挤到 217px 宽, 网址写长一点就看不全
+  it('窄屏下头像单独占一行, 表单占满整行', async () => {
+    api.getUser.mockResolvedValue({ code: 0, data: userData })
+    useUserStore().setLoggedIn()
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.form.nickname).toBe('阵雨'))
+
+    const [avatarCol, fieldsCol] = wrapper.findAll('.grid.grid-cols-12 > div')
+    expect(avatarCol.classes()).toEqual(expect.arrayContaining(['col-span-12', 'sm:col-span-4']))
+    expect(fieldsCol.classes()).toEqual(expect.arrayContaining(['col-span-12', 'min-w-0', 'sm:col-span-8']))
+  })
+
   it('未登录时跳回首页', async () => {
     api.getUser.mockResolvedValue({ code: 0, data: { ...userData, id: '' } })
     useUserStore().setLoggedIn()

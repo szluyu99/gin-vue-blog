@@ -163,10 +163,12 @@ async function updatePassword() {
       基本信息
     </p>
     <div class="grid grid-cols-12 gap-4">
-      <div class="col-span-4 f-c-c">
+      <!-- 手机上头像单独占一行: 和表单并排时只给输入框留下 217px,
+           网址 / 简介写长一点就被截在框里看不全 -->
+      <div class="col-span-12 f-c-c sm:col-span-4">
         <UploadOne v-model:preview="form.avatar" />
       </div>
-      <div class="col-span-8 lg:col-span-7">
+      <div class="col-span-12 min-w-0 lg:col-span-7 sm:col-span-8">
         <div class="my-6 space-y-3">
           <label
             v-for="item of [

@@ -156,7 +156,7 @@ watch(() => userStore.userId, (id) => {
             <p class="text-sm">
               <span class="font-bold">{{ item.from_nickname || '有人' }}</span>
               {{ notificationActionText(item.type) }}
-              <span class="ml-1 text-xs color-muted">{{ dayjs(item.created_at).format('YYYY-MM-DD HH:mm') }}</span>
+              <span class="ml-1 whitespace-nowrap text-xs color-muted tabular-nums">{{ dayjs(item.created_at).format('YYYY-MM-DD HH:mm') }}</span>
             </p>
             <p class="mt-1 text-sm color-muted">
               {{ decodeHtml(item.content) }}
