@@ -670,3 +670,39 @@ func TestArticleListRejectsOversizedPageSize(t *testing.T) {
 	resp = env.do(t, http.MethodGet, "/article/list?page_num=999999999&page_size=100", nil)
 	assert.Equal(t, g.SUCCESS, resp.Code)
 }
+
+// 更新一个不存在的 id 原来返回成功, 还会留下 article_id=999999 的孤儿修订
+func TestArticleSaveOrUpdateRejectsMissingID(t *testing.T) {
+	env := newArticleEnv(t)
+
+	resp := env.do(t, http.MethodPost, "/article", map[string]any{
+		"id":      999999,
+		"title":   "不存在的文章",
+		"content": "内容",
+		"type":    model.TYPE_ORIGINAL,
+		"status":  model.STATUS_PUBLIC,
+	})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+
+	var revCount int64
+	assert.Nil(t, env.db.Model(&model.ArticleRevision{}).Where("article_id = ?", 999999).Count(&revCount).Error)
+	assert.Zero(t, revCount, "更新不存在时不能留下修订记录")
+
+	// 负数 id 不能当成新建, 否则会建出主键为负数的文章
+	resp = env.do(t, http.MethodPost, "/article", map[string]any{
+		"id":      -1,
+		"title":   "负数 id",
+		"content": "内容",
+		"type":    model.TYPE_ORIGINAL,
+		"status":  model.STATUS_PUBLIC,
+	})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+}
+
+// 不存在的文章详情应该是 6002 资源不存在, 不是数据库错误
+func TestArticleGetDetailMissingReturnsNotExist(t *testing.T) {
+	env := newArticleEnv(t)
+
+	resp := env.do(t, http.MethodGet, "/article/999999", nil)
+	assert.Equal(t, g.ErrResourceNotExist.Code(), resp.Code)
+}
