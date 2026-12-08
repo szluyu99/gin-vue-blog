@@ -3,6 +3,7 @@ package middleware
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	g "gin-blog/internal/global"
 	"gin-blog/internal/handle"
@@ -10,6 +11,8 @@ import (
 	"gin-blog/internal/utils"
 	"io"
 	"log/slog"
+	"mime"
+	"net/http"
 	"strings"
 	"unicode/utf8"
 
@@ -130,8 +133,18 @@ func OperationLog() gin.HandlerFunc {
 			// multipart 只记大小, 不把 20MB 的导入文件读进内存; 不读也就不会消费掉请求体,
 			// handler 照常流式解析。其余请求要落日志, 读完再还原给 handler
 			var body []byte
-			if !strings.HasPrefix(c.ContentType(), "multipart/") {
-				body, _ = io.ReadAll(c.Request.Body)
+			if !isMultipartRequest(c) {
+				var readErr error
+				body, readErr = io.ReadAll(c.Request.Body)
+				// 分块请求超过 MaxBodySize 时这里拿到的是 *http.MaxBytesError:
+				// 以前忽略错误, 把截断的请求体还原给 handler, 最终只报「参数格式错误」,
+				// 和带 Content-Length 的请求返回「请求内容过大」不一致
+				var maxBytesErr *http.MaxBytesError
+				if errors.As(readErr, &maxBytesErr) {
+					handle.ReturnHttpResponse(c, http.StatusRequestEntityTooLarge, g.ErrRequest.Code(), "请求内容过大", nil)
+					c.Abort()
+					return
+				}
 				c.Request.Body = io.NopCloser(bytes.NewBuffer(body))
 			}
 
@@ -166,6 +179,14 @@ func OperationLog() gin.HandlerFunc {
 	}
 }
 
+// 是否是 multipart 请求。Content-Type 的媒体类型大小写不敏感, 原来是
+// strings.HasPrefix(..., "multipart/"): 客户端写 Multipart/Form-Data 时
+// 会走下面「读进内存」的分支, 上传 20MB 文件时按两份缓存
+func isMultipartRequest(c *gin.Context) bool {
+	mediaType, _, err := mime.ParseMediaType(c.ContentType())
+	return err == nil && strings.HasPrefix(mediaType, "multipart/")
+}
+
 // 请求体 / 响应体落库的上限, 审计看个大概就够了
 const operationLogFieldMax = 8 << 10
 
@@ -177,7 +198,7 @@ const operationLogFieldMax = 8 << 10
   - 其余先抹敏感字段再截断: 顺序不能反, 截断后的 JSON 解析不了, 只能整段打码
 */
 func logRequestBody(c *gin.Context, body []byte) string {
-	if strings.HasPrefix(c.ContentType(), "multipart/") {
+	if isMultipartRequest(c) {
 		if size := c.Request.ContentLength; size >= 0 {
 			return fmt.Sprintf("[multipart 请求体未记录, %d 字节]", size)
 		}

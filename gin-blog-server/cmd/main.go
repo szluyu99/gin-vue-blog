@@ -60,9 +60,11 @@ func main() {
 		slog.Error("可信代理网段配置有误", "trusted-proxies", conf.TrustedProxies(), "err", err)
 		os.Exit(1)
 	}
-	// 开发模式使用 gin 自带的日志和恢复中间件, 生产模式使用自定义的中间件
+	// 恢复中间件始终用自定义的: gin 自带的只会屏蔽 Authorization, 请求日志里的
+	// Cookie(含 24 小时有效的登录 token)会原样写进 stderr, 拿到日志就能冒充用户;
+	// 它 panic 时也只回一个空 body 的 500, 不是约定的 JSON 错误
 	if conf.Server.Mode == "debug" {
-		r.Use(gin.Logger(), gin.Recovery()) // gin 自带的日志和恢复中间件, 挺好用的
+		r.Use(gin.Logger(), middleware.Recovery(true))
 	} else {
 		r.Use(middleware.Recovery(true), middleware.Logger())
 	}

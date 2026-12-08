@@ -195,6 +195,19 @@ func TestOriginAllowed(t *testing.T) {
 }
 
 // panic 的值不能返回给客户端: 里面可能有路径、SQL、内部状态
+// 请求日志里的 Cookie 含 24 小时有效的登录 token, 不能原样写进日志
+func TestDumpRequestRedactedMasksCookie(t *testing.T) {
+	req := httptest.NewRequest(http.MethodGet, "/api/article/list", nil)
+	req.Header.Set("Cookie", "gvb_token=secret-token")
+	req.Header.Set("Authorization", "Bearer secret")
+
+	dump := string(dumpRequestRedacted(req))
+
+	assert.NotContains(t, dump, "secret-token")
+	assert.NotContains(t, dump, "Bearer secret")
+	assert.Contains(t, dump, "***")
+}
+
 func TestRecoveryHidesPanicValue(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
