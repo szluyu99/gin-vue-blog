@@ -342,6 +342,17 @@ async function logout() {
   a, button {
     transition: color 0.2s, opacity 0.2s;
   }
+  // 按钮和下拉面板之间有 10px 间距: 鼠标慢慢往下移时会落进空隙,
+  // .menus-item 的 hover 断开, 面板瞬间收起。桥必须挂在不会被裁的父元素上
+  // (原来放在面板里, 被面板的 overflow 裁掉, 等于没有)
+  &::before {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    width: 100%;
+    height: 12px;
+    content: "";
+  }
   .menu-btn {
     position: relative;
     cursor: pointer;
@@ -379,7 +390,12 @@ async function logout() {
   min-width: 140px;
   margin-top: 10px;
   padding: 6px;
-  overflow: hidden;
+  // 通知下拉最多 10 条, 小窗口下会超出视口底部, 「查看全部」点不到;
+  // 面板自己滚动, 不让整页跟着动
+  max-height: calc(100vh - 80px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   border: 1px solid var(--c-border);
   border-radius: 14px;
   box-shadow: 0 16px 40px -12px rgb(0 0 0 / 0.35);
@@ -393,14 +409,6 @@ async function logout() {
   color: var(--c-text);
   text-shadow: none;
 
-  &::before {
-    position: absolute;
-    top: -12px;
-    left: 0;
-    width: 100%;
-    height: 12px;
-    content: "";
-  }
   a, .submenu-btn {
     line-height: 1.8;
     color: var(--c-text) !important;

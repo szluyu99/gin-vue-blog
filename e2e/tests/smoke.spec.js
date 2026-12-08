@@ -58,6 +58,28 @@ test('文章详情输出 JSON-LD, 且不被 CSP 挡掉', async ({ page }) => {
   expect(csp, csp.join('\n')).toEqual([])
 })
 
+test('导航下拉在鼠标缓慢移入时不会消失', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  const csp = watchCsp(page)
+  await page.goto('/')
+
+  const discover = page.locator('nav button', { hasText: '发现' }).first()
+  await discover.hover()
+  const submenu = page.locator('ul.menus-submenu').filter({ hasText: '归档' })
+  await expect(submenu).toBeVisible()
+
+  // 按钮和面板之间有 10px 间距: 桥没挂对时, 鼠标经过这里 hover 就断了, 面板消失
+  const box = await discover.boundingBox()
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height + 4)
+  await expect(submenu).toBeVisible()
+
+  // 再进到面板内部, 确认子项真的可以点
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height + 40)
+  await expect(submenu).toBeVisible()
+  await expect(submenu.getByText('归档')).toBeVisible()
+  expect(csp, csp.join('\n')).toEqual([])
+})
+
 test('前台登录后 token 不进 localStorage, cookie 是 HttpOnly', async ({ page, context }) => {
   await page.goto('/')
 
