@@ -6,6 +6,7 @@ import api from '@/api'
 import BannerPage from '@/components/BannerPage.vue'
 import LoadFailed from '@/components/ui/LoadFailed.vue'
 import UPagination from '@/components/ui/UPagination.vue'
+import { clampPage, usePageQuery } from '@/composables/usePageQuery'
 import { avatarUrl } from '@/utils'
 import { latestOnly } from '@/utils/latest'
 
@@ -15,7 +16,8 @@ const loading = ref(true)
 const loadError = ref(false)
 const list = ref([])
 const total = ref(0)
-const current = ref(1)
+// 页码写进地址栏: 刷新、分享、从详情页后退都能回到原来那一页
+const current = usePageQuery()
 const pageCount = computed(() => Math.ceil(total.value / PAGE_SIZE))
 
 watch(current, () => {
@@ -37,6 +39,10 @@ async function getTalks() {
     }
     list.value = resp.data?.page_data ?? []
     total.value = resp.data?.total ?? 0
+    const last = clampPage(current.value, total.value, PAGE_SIZE)
+    if (last !== current.value) {
+      current.value = last
+    }
   }
   catch (err) {
     console.error(err)

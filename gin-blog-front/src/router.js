@@ -183,7 +183,18 @@ export const router = createRouter({
   scrollBehavior: to => (to.query.comment ? false : { left: 0, top: 0 }),
 })
 
-router.afterEach((to) => {
+/**
+ * 路由切换后更新分享元信息
+ *
+ * 同一路径只改 query(列表翻页、换搜索词)时, 页面自己维护的标题更具体,
+ * 例如「分类 - 后端」「搜索：并发」; 这里再按路由 meta 重置会把它们盖回通用标题。
+ * 首次进入(from 没有 name)仍要设置, 否则首页会留着 index.html 里的默认标题。
+ */
+export function applyRouteMeta(to, from) {
+  const samePage = to.path === from.path && from.name !== undefined
+  if (samePage) {
+    return
+  }
   // 同时清掉上一页的 description / og 标签, 详情页拿到数据后会再补全
   setPageMeta({
     title: `${to.meta?.title ?? import.meta.env.VITE_APP_TITLE}`,
@@ -191,6 +202,10 @@ router.afterEach((to) => {
     // 个人中心 / 通知 / 重置密码这类页面不该被搜索引擎收录
     robots: to.meta?.robots,
   })
+}
+
+router.afterEach((to, from) => {
+  applyRouteMeta(to, from)
   NProgress.done()
 })
 

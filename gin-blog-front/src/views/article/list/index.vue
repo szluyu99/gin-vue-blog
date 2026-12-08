@@ -7,6 +7,7 @@ import api from '@/api'
 import BannerPage from '@/components/BannerPage.vue'
 import LoadFailed from '@/components/ui/LoadFailed.vue'
 import UPagination from '@/components/ui/UPagination.vue'
+import { clampPage, usePageQuery } from '@/composables/usePageQuery'
 import { categoryArticlesPath, imageUrl, stripMarkdown, tagArticlesPath } from '@/utils'
 import { latestOnly } from '@/utils/latest'
 import { setPageMeta } from '@/utils/meta'
@@ -28,7 +29,8 @@ const notFound = ref(false)
 
 // 分页: 以前只取第一页, 分类/标签下超过一页的文章没有任何入口能看到
 const PAGE_SIZE = 9
-const current = ref(1)
+// 页码写进地址栏: 刷新、分享、从详情页后退都能回到原来那一页
+const current = usePageQuery()
 const total = ref(0)
 const pageCount = computed(() => Math.ceil(total.value / PAGE_SIZE))
 
@@ -62,6 +64,11 @@ async function getArticles() {
     }
     articleList.value = resp.data?.page_data ?? []
     total.value = resp.data?.total ?? 0
+    // 地址里的页码超过总页数(手改地址 / 文章被删): 回到最后一页重新取, 不停在空页上
+    const last = clampPage(current.value, total.value, PAGE_SIZE)
+    if (last !== current.value) {
+      current.value = last
+    }
   }
   catch (err) {
     console.error(err)

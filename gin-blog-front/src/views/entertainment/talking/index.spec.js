@@ -11,6 +11,15 @@ vi.mock('@/api', () => ({
   },
 }))
 
+const routeState = vi.hoisted(() => ({ query: {} }))
+const routerMock = vi.hoisted(() => ({ replace: vi.fn() }))
+
+vi.mock('vue-router', async importOriginal => ({
+  ...await importOriginal(),
+  useRoute: () => routeState,
+  useRouter: () => routerMock,
+}))
+
 const scrollTo = vi.fn()
 vi.stubGlobal('scrollTo', scrollTo)
 
@@ -33,6 +42,8 @@ function mountPage() {
 describe('说说列表页', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
+    routeState.query = {}
+    routerMock.replace.mockReset()
     api.getTalks.mockReset().mockResolvedValue({
       code: 0,
       data: { page_data: talks.map(e => ({ ...e })), total: 2 },
@@ -53,6 +64,15 @@ describe('说说列表页', () => {
     const links = wrapper.findAll('a')
     expect(links[0].attributes('href')).toBe('/talk/1')
     expect(links[1].attributes('href')).toBe('/talk/2')
+  })
+
+  it('地址栏带 page 时直接从那一页开始, 翻页写回地址', async () => {
+    routeState.query = { page: '2' }
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getTalks).toHaveBeenCalledWith({ page_num: 2, page_size: 10 }))
+
+    wrapper.vm.current = 3
+    await vi.waitFor(() => expect(routerMock.replace).toHaveBeenCalledWith({ query: { page: '3' } }))
   })
 
   it('翻页失败时显示失败提示, 隐藏上一页内容和分页', async () => {

@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 import api from '@/api'
 import LoadFailed from '@/components/ui/LoadFailed.vue'
 import UPagination from '@/components/ui/UPagination.vue'
+import { clampPage, usePageQuery } from '@/composables/usePageQuery'
 import { latestOnly } from '@/utils/latest'
 import { setPageMeta } from '@/utils/meta'
 import { sanitizeHtml } from '@/utils/sanitize'
@@ -17,7 +18,8 @@ const keyword = ref('')
 const input = ref('')
 const list = ref([])
 const total = ref(0)
-const page = ref(1)
+// 页码写进地址栏: 刷新、分享、从详情页后退都能回到原来那一页
+const page = usePageQuery()
 const loading = ref(false)
 const loadError = ref(false)
 const pageCount = computed(() => Math.ceil(total.value / PAGE_SIZE))
@@ -47,6 +49,10 @@ async function search() {
     }
     list.value = resp.data?.page_data ?? []
     total.value = resp.data?.total ?? 0
+    const last = clampPage(page.value, total.value, PAGE_SIZE)
+    if (last !== page.value) {
+      page.value = last
+    }
   }
   catch (err) {
     console.error(err)
@@ -70,9 +76,9 @@ function handleSubmit() {
   router.push({ path: '/search', query: { keyword: kw } })
 }
 
+// 页码变化(点分页、后退)由下面的 watcher 统一发请求, 这里只负责换页和回到顶部
 function handlePageChange(value) {
   page.value = value
-  search()
   window.scrollTo({ behavior: 'smooth', top: 0 })
 }
 
@@ -81,15 +87,17 @@ function handlePageChange(value) {
 watch(() => route.query.keyword, (value) => {
   keyword.value = String(value ?? '').trim()
   input.value = keyword.value
-  page.value = 1
   setPageMeta({
     title: keyword.value ? `搜索：${keyword.value}` : '搜索',
     description: keyword.value ? `搜索「${keyword.value}」找到的相关文章` : '搜索站内文章',
     // 搜索结果页没有收录价值, 别让搜索引擎把 ?keyword= 的无限组合都抓一遍
     robots: 'noindex,follow',
   })
-  search()
 }, { immediate: true })
+
+// 关键字和页码任意一个变了就重新搜一次; 新的关键字会把网址里的 page 去掉,
+// 页码由 usePageQuery 同步回 1, 两条路径最终都落到这里
+watch([keyword, page], () => search(), { immediate: true })
 </script>
 
 <template>

@@ -11,6 +11,8 @@ const routeState = vi.hoisted(() => ({
   meta: { title: '文章列表' },
 }))
 
+const routerMock = vi.hoisted(() => ({ replace: vi.fn() }))
+
 vi.mock('@/api', () => ({
   default: {
     getArticles: vi.fn(),
@@ -22,6 +24,7 @@ vi.mock('@/api', () => ({
 vi.mock('vue-router', async importOriginal => ({
   ...await importOriginal(),
   useRoute: () => routeState,
+  useRouter: () => routerMock,
 }))
 
 const articles = [
@@ -41,6 +44,7 @@ describe('前台文章列表', () => {
     routeState.params = { categoryId: '1' }
     routeState.query = { name: '项目' }
     routeState.meta = { title: '文章列表' }
+    routerMock.replace.mockReset()
     api.getArticles.mockReset().mockResolvedValue({ code: 0, data: { page_data: articles, total: 2 } })
     api.getCategorys.mockReset()
     api.getTags.mockReset()
@@ -135,6 +139,35 @@ describe('前台文章列表', () => {
     wrapper.vm.current = 2
     await vi.waitFor(() => expect(api.getArticles).toHaveBeenCalledWith(expect.objectContaining({ page_num: 2 })))
     expect(window.scrollTo).toHaveBeenCalled()
+  })
+
+  // 页码写进地址栏: 刷新 / 分享 / 从详情页后退都要回到原来那一页
+  it('地址栏带 page 时直接从那一页开始', async () => {
+    routeState.query = { name: '项目', page: '2' }
+    api.getArticles.mockResolvedValue({ code: 0, data: { page_data: articles, total: 25 } })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getArticles).toHaveBeenCalledWith(expect.objectContaining({ page_num: 2 })))
+
+    expect(wrapper.vm.current).toBe(2)
+  })
+
+  // 手改地址 / 文章被删后 ?page=99 会取到空列表, 不能停在一个空页上
+  it('地址里的页码超过总页数时回到最后一页', async () => {
+    routeState.query = { name: '项目', page: '99' }
+    api.getArticles.mockResolvedValue({ code: 0, data: { page_data: [], total: 25 } })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.current).toBe(3))
+
+    expect(api.getArticles).toHaveBeenCalledWith(expect.objectContaining({ page_num: 3 }))
+  })
+
+  it('翻页时把页码写回地址, 保留分类名', async () => {
+    api.getArticles.mockResolvedValue({ code: 0, data: { page_data: articles, total: 25 } })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.total).toBe(25))
+
+    wrapper.vm.current = 2
+    await vi.waitFor(() => expect(routerMock.replace).toHaveBeenCalledWith({ query: { name: '项目', page: '2' } }))
   })
 
   // 之前这里写的是 <NPagination>, 但前台没装 naive-ui, 组件解析不到,
