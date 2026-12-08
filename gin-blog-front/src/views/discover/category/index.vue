@@ -4,6 +4,7 @@ import { onMounted, ref } from 'vue'
 import api from '@/api'
 import BannerPage from '@/components/BannerPage.vue'
 import LoadFailed from '@/components/ui/LoadFailed.vue'
+import { categoryArticlesPath } from '@/utils'
 
 const loading = ref(true)
 const loadError = ref(false)
@@ -42,7 +43,7 @@ onMounted(getCategorys)
       <ul class="grid grid-cols-1 mt-6 gap-4 lg:grid-cols-3 sm:grid-cols-2">
         <li v-for="c of categoryList" :key="c.id">
           <RouterLink
-            :to="`categories/${c.id}?name=${c.name}`"
+            :to="categoryArticlesPath(c)"
             class="group theme-card theme-card-hover flex items-center justify-between gap-3 px-4 py-3"
           >
             <span class="flex items-center gap-2 truncate">

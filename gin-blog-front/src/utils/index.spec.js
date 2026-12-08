@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { apiUrl, avatarUrl, convertImgUrl, coverUrl, imageUrl, IMG_PLACEHOLDER, notificationActionText, notificationTarget, stripMarkdown } from '@/utils'
+import { apiUrl, avatarUrl, categoryArticlesPath, convertImgUrl, coverUrl, imageUrl, IMG_PLACEHOLDER, notificationActionText, notificationTarget, stripMarkdown, tagArticlesPath } from '@/utils'
 import { hasMath } from '@/utils/mathjax'
 
 describe('convertImgUrl', () => {
@@ -175,6 +175,22 @@ describe('getOneSentence', () => {
     for (let i = 0; i < 20; i++) {
       expect(FALLBACK_SENTENCES).toContain(getRandomSentence())
     }
+  })
+})
+
+describe('分类 / 标签文章列表地址', () => {
+  it('名称里的 # 和 & 会被编码, 不会被当成 hash 或另一个参数', () => {
+    expect(categoryArticlesPath({ id: 3, name: 'C#' })).toBe('/categories/3?name=C%23')
+    expect(tagArticlesPath({ id: 4, name: 'R&B' })).toBe('/tags/4?name=R%26B')
+  })
+
+  it('中文名称同样编码, 站内路由读出来是原文', () => {
+    expect(categoryArticlesPath({ id: 1, name: '项目' })).toBe(`/categories/1?name=${encodeURIComponent('项目')}`)
+  })
+
+  it('没有名称时只给列表地址', () => {
+    expect(categoryArticlesPath({ id: 1 })).toBe('/categories/1')
+    expect(tagArticlesPath({ id: 2, name: '  ' })).toBe('/tags/2')
   })
 })
 
