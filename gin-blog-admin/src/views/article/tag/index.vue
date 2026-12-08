@@ -40,7 +40,7 @@ const {
   doCreate: api.saveOrUpdateTag,
   doDelete: api.deleteTag,
   doUpdate: api.saveOrUpdateTag,
-  refresh: () => $table.value?.handleSearch(),
+  refresh: resetPage => $table.value?.refresh(resetPage),
 })
 
 const sortParams = ref({})

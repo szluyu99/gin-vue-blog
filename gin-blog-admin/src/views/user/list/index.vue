@@ -46,7 +46,7 @@ const {
 } = useCRUD({
   name: '用户',
   doUpdate: api.updateUser,
-  refresh: () => $table.value?.handleSearch(),
+  refresh: resetPage => $table.value?.refresh(resetPage),
 })
 
 const roleOptions = ref([])

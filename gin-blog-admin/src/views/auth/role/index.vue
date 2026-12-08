@@ -37,7 +37,7 @@ const {
   doCreate: api.saveOrUpdateRole,
   doDelete: api.deleteRole,
   doUpdate: api.saveOrUpdateRole,
-  refresh: () => $table.value?.handleSearch(),
+  refresh: resetPage => $table.value?.refresh(resetPage),
 })
 
 // 菜单, 资源 跳出菜单的选项不同

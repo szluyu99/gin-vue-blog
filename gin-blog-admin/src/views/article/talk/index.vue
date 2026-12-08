@@ -31,7 +31,7 @@ const {
   doCreate: api.saveOrUpdateTalk,
   doDelete: api.deleteTalks,
   doUpdate: api.saveOrUpdateTalk,
-  refresh: () => $table.value?.handleSearch(),
+  refresh: resetPage => $table.value?.refresh(resetPage),
 })
 
 onMounted(() => {

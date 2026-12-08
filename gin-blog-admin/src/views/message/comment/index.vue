@@ -62,7 +62,7 @@ const extraParams = ref({
 const { deleting, handleDelete } = useCRUD({
   name: '评论',
   doDelete: api.deleteComments,
-  refresh: () => $table.value?.handleSearch(),
+  refresh: resetPage => $table.value?.refresh(resetPage),
 })
 
 // 审核中的行: 连点「通过 / 撤下」或批量按钮时只发一次请求

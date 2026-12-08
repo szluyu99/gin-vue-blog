@@ -136,6 +136,15 @@ function handleSearch(event) {
   handleQuery()
 }
 
+// 增删改后的刷新: 默认留在当前页, 只有新增要回第 1 页 (新记录一般排在最前面)。
+// 删掉当前页最后一条时 handleQuery 会自己退一页, 不用每次都把用户送回开头
+function refresh(resetPage = false) {
+  if (resetPage) {
+    pagination.page = 1
+  }
+  return handleQuery()
+}
+
 async function handleReset() {
   const queryItems = { ...props.queryItems } // 重置搜索参数
   for (const key in queryItems) {
@@ -206,6 +215,7 @@ defineExpose({
   handleQuery,
   handleSearch,
   handleReset,
+  refresh,
   handleExport,
   exporting,
   selections,

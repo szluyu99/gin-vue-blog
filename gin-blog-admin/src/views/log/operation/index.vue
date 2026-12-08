@@ -51,7 +51,7 @@ const {
 } = useCRUD({
   name: '日志',
   doDelete: api.deleteOperationLogs,
-  refresh: () => $table.value?.handleSearch(),
+  refresh: resetPage => $table.value?.refresh(resetPage),
 })
 
 onMounted(() => {

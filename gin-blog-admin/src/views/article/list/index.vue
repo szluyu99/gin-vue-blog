@@ -60,7 +60,7 @@ const deleteConfirmText = computed(() => isRecycleBin.value
 const { deleting, handleDelete } = useCRUD({
   name: '文章',
   doDelete: updateOrDeleteArticles, // 软删除
-  refresh: () => $table.value?.handleSearch(),
+  refresh: resetPage => $table.value?.refresh(resetPage),
 })
 
 const TAB_NAMES = ['all', 'public', 'secret', 'draft', 'delete']

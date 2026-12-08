@@ -19,7 +19,7 @@ const queryItems = ref({
 const { deleting, handleDelete } = useCRUD({
   name: '登录日志',
   doDelete: api.deleteLoginLogs,
-  refresh: () => $table.value?.handleSearch(),
+  refresh: resetPage => $table.value?.refresh(resetPage),
 })
 
 onMounted(() => {

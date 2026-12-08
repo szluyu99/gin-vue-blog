@@ -51,7 +51,7 @@ const {
   doCreate: api.saveOrUpdateMenu,
   doDelete: api.deleteMenu,
   doUpdate: api.saveOrUpdateMenu,
-  refresh: () => $table.value?.handleSearch(),
+  refresh: resetPage => $table.value?.refresh(resetPage),
 })
 
 onMounted(() => {
