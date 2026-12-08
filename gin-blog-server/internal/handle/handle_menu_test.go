@@ -145,3 +145,63 @@ func TestMenuGetUserMenu(t *testing.T) {
 	assert.Len(t, menus, 1)
 	assert.Equal(t, "文章管理", menus[0].Name)
 }
+
+// 上级必须存在且不能形成环: 否则菜单保存后从树里消失, 界面上再也改不回来
+func TestMenuRejectsInvalidParent(t *testing.T) {
+	env := newTestEnv(t)
+	api := Menu{}
+	env.engine.POST("/menu", api.SaveOrUpdate)
+	env.engine.GET("/menu/list", api.GetTreeList)
+
+	root := model.Menu{Name: "文章管理", Path: "/article", Component: "Layout"}
+	assert.Nil(t, model.SaveOrUpdateMenu(env.db, &root))
+	child := model.Menu{Name: "文章列表", Path: "list", Component: "/article/list/index.vue", ParentId: root.ID}
+	assert.Nil(t, model.SaveOrUpdateMenu(env.db, &child))
+	other := model.Menu{Name: "系统管理", Path: "/system", Component: "Layout"}
+	assert.Nil(t, model.SaveOrUpdateMenu(env.db, &other))
+
+	// 上级不存在
+	resp := env.do(t, http.MethodPost, "/menu", map[string]any{
+		"name": "孤儿菜单", "path": "/orphan", "parent_id": 999999,
+	})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+	assert.Contains(t, resp.Message, "上级不存在")
+	assert.Zero(t, countRows(t, env, &model.Menu{})-3, "失败的保存不能留下菜单")
+
+	// 上级是自己
+	resp = env.do(t, http.MethodPost, "/menu", map[string]any{
+		"id": child.ID, "name": child.Name, "path": child.Path, "parent_id": child.ID,
+	})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+	assert.Contains(t, resp.Message, "上级不能是")
+
+	// 上级是自己的下级 (会形成环)
+	resp = env.do(t, http.MethodPost, "/menu", map[string]any{
+		"id": root.ID, "name": root.Name, "path": root.Path, "component": root.Component,
+		"parent_id": child.ID,
+	})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+	assert.Contains(t, resp.Message, "上级不能是")
+
+	// 树还是原来的两层, 没有节点消失
+	var tree []MenuTreeVO
+	decodeData(t, env.do(t, http.MethodGet, "/menu/list", nil).Data, &tree)
+	rootNames := make([]string, 0, len(tree))
+	for _, node := range tree {
+		rootNames = append(rootNames, node.Name)
+	}
+	assert.ElementsMatch(t, []string{"文章管理", "系统管理"}, rootNames)
+	for _, node := range tree {
+		if node.Name == "文章管理" {
+			assert.Len(t, node.Children, 1)
+			assert.Equal(t, "文章列表", node.Children[0].Name)
+		}
+	}
+
+	// 挂到另一个合法的根节点可以
+	resp = env.do(t, http.MethodPost, "/menu", map[string]any{
+		"id": child.ID, "name": child.Name, "path": child.Path, "component": child.Component,
+		"parent_id": other.ID,
+	})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+}

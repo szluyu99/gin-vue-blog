@@ -128,6 +128,11 @@ func (*Menu) SaveOrUpdate(c *gin.Context) {
 		return
 	}
 
+	// 上级必须存在且不能形成环: 否则菜单保存后从树里消失, 界面上再也改不回来
+	if returnParentCheckError(c, checkParentChain(GetDB(c), &model.Menu{}, req.ID, req.ParentId)) {
+		return
+	}
+
 	if err := model.SaveOrUpdateMenu(GetDB(c), &req); err != nil {
 		returnSaveError(c, err, "菜单")
 		return
