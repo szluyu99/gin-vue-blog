@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import api from '@/api'
+import { useUserStore } from '@/store'
 import UserListPage from './index.vue'
 
 vi.mock('@/api', () => ({
@@ -88,6 +89,21 @@ describe('用户列表', () => {
     api.updateUserDisable.mockRejectedValue(new Error('boom'))
     await wrapper.vm.handleUpdateDisable(row)
     expect(row.is_disable).toBe(true)
+  })
+
+  // 停用自己会立刻把自己踢出后台, 开关先禁用掉, 不等后端报错
+  it('当前登录账号那一行的禁用开关不可点', async () => {
+    const store = useUserStore()
+    store.userInfo = { ...store.userInfo, id: 11 }
+    const wrapper = mountPage()
+    const disableCol = wrapper.vm.columns.find(e => e.key === 'is_disable')
+
+    const self = disableCol.render({ ...user, id: 8, user_info_id: 11 })
+    expect(self.props.disabled).toBe(true)
+    expect(self.props.title).toBe('不能禁用当前登录的账号')
+
+    const other = disableCol.render({ ...user, id: 9, user_info_id: 12 })
+    expect(other.props.disabled).toBe(false)
   })
 
   it('重置密码: 打开弹窗带上用户名, 保存调用接口并关闭', async () => {

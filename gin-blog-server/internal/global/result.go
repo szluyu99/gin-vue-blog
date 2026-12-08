@@ -82,6 +82,7 @@ var (
 	ErrTokenRevoked = RegisterResult(1210, "登录状态已失效，请重新登录")
 	// 接口限流: 同一 IP 在时间窗口内请求过多
 	ErrTooManyRequests = RegisterResult(1211, "操作太频繁，请稍后再试")
+	ErrDisableSelf     = RegisterResult(1212, "不能禁用当前登录的账号")
 
 	ErrFileUpload  = RegisterResult(9100, "文件上传失败")
 	ErrFileReceive = RegisterResult(9101, "文件接收失败")

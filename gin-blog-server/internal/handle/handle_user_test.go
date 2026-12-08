@@ -150,6 +150,38 @@ func TestUserUpdateDisable(t *testing.T) {
 	assert.True(t, got.IsDisable)
 }
 
+// 不能停用自己: 禁用后自己的 token 立刻失效, 站点只有一个超管时后台再也进不去
+func TestUserUpdateDisableSelf(t *testing.T) {
+	env := newTestEnv(t)
+	env.engine.PUT("/user/disable", (&User{}).UpdateDisable)
+
+	admin := createUser(t, env, "admin", "管理员", "123456")
+	env.user = admin
+
+	resp := env.do(t, http.MethodPut, "/user/disable", map[string]any{
+		"id": admin.ID, "is_disable": true,
+	})
+	assert.Equal(t, g.ErrDisableSelf.Code(), resp.Code)
+
+	var got model.UserAuth
+	assert.Nil(t, env.db.First(&got, admin.ID).Error)
+	assert.False(t, got.IsDisable)
+
+	// 超管也不例外
+	super := createUser(t, env, "super", "超管", "123456")
+	super.IsSuper = true
+	assert.Nil(t, env.db.Model(super).Update("is_super", true).Error)
+	env.user = super
+
+	resp = env.do(t, http.MethodPut, "/user/disable", map[string]any{
+		"id": super.ID, "is_disable": true,
+	})
+	assert.Equal(t, g.ErrDisableSelf.Code(), resp.Code)
+	var gotSuper model.UserAuth
+	assert.Nil(t, env.db.First(&gotSuper, super.ID).Error)
+	assert.False(t, gotSuper.IsDisable)
+}
+
 // 获取当前用户信息: 点赞集合来自 Redis
 func TestUserGetInfo(t *testing.T) {
 	env := newTestEnv(t)
