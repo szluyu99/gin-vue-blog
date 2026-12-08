@@ -9,6 +9,7 @@ import UPagination from '@/components/ui/UPagination.vue'
 import { clampPage, usePageQuery } from '@/composables/usePageQuery'
 import { avatarUrl } from '@/utils'
 import { latestOnly } from '@/utils/latest'
+import { scrollBehavior } from '@/utils/motion'
 
 const PAGE_SIZE = 10
 
@@ -22,7 +23,7 @@ const pageCount = computed(() => Math.ceil(total.value / PAGE_SIZE))
 
 watch(current, () => {
   getTalks()
-  window.scrollTo({ behavior: 'smooth', top: 0 })
+  window.scrollTo({ behavior: scrollBehavior(), top: 0 })
 })
 
 // 快速翻页时只认最后一次请求, 见 utils/latest.js

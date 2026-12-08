@@ -11,6 +11,7 @@ import { clampPage, usePageQuery } from '@/composables/usePageQuery'
 import { categoryArticlesPath, imageUrl, stripMarkdown, tagArticlesPath } from '@/utils'
 import { latestOnly } from '@/utils/latest'
 import { setPageMeta } from '@/utils/meta'
+import { scrollBehavior } from '@/utils/motion'
 
 const route = useRoute()
 
@@ -41,7 +42,7 @@ const staggered = ref(true)
 watch(current, () => {
   staggered.value = false
   getArticles()
-  window.scrollTo({ behavior: 'smooth', top: 0 })
+  window.scrollTo({ behavior: scrollBehavior(), top: 0 })
 })
 
 // 快速翻页时只认最后一次请求, 见 utils/latest.js

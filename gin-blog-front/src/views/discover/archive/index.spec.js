@@ -75,6 +75,24 @@ describe('归档', () => {
     await vi.waitFor(() => expect(routerMock.replace).toHaveBeenCalledWith({ query: { page: '2' } }))
   })
 
+  // 系统开启「减少动态效果」时, JS 的翻页也要直接跳而不是平滑滚动
+  it('减少动态效果时翻页直接回到顶部', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.archiveList).toHaveLength(2))
+
+    const matchMedia = vi.fn().mockReturnValue({ matches: true })
+    vi.stubGlobal('matchMedia', matchMedia)
+    const scrollTo = vi.fn()
+    window.scrollTo = scrollTo
+    try {
+      wrapper.vm.current = 2
+      await vi.waitFor(() => expect(scrollTo).toHaveBeenCalledWith({ behavior: 'auto', top: 0 }))
+    }
+    finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('切换页数会重新拉取', async () => {
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.vm.archiveList).toHaveLength(2))

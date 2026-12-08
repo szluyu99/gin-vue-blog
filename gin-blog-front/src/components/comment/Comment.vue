@@ -13,6 +13,7 @@ import { useAppStore, useUserStore } from '@/store'
 
 import { avatarUrl } from '@/utils'
 import { latestOnly } from '@/utils/latest'
+import { scrollBehavior } from '@/utils/motion'
 import { safeUrl, sanitizeHtml } from '@/utils/sanitize'
 import CommentField from './CommentField.vue'
 // 评论 / 回复 框
@@ -113,7 +114,7 @@ async function locateComment(id) {
   if (!el) {
     return
   }
-  el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  el.scrollIntoView({ behavior: scrollBehavior(), block: 'center' })
   highlightId.value = id
   // 4s: 平滑滚动本身要花掉一点时间, 太短的话滚到位高亮就快没了
   highlightTimer = setTimeout(() => (highlightId.value = 0), 4000)

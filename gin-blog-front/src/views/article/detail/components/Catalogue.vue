@@ -1,6 +1,7 @@
 <script setup>
 import { useWindowScroll, watchThrottled } from '@vueuse/core'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { scrollBehavior } from '@/utils/motion'
 
 const { previewRef } = defineProps({
   previewRef: { type: Object, required: true },
@@ -73,8 +74,7 @@ function handleClickAnchor(id) {
     return
   }
   // 系统开了「减少动态效果」就不要长距离平滑滚动, 直接跳过去
-  const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
-  scrollToAnchor(anchorElement, reduceMotion ? 'auto' : 'smooth')
+  scrollToAnchor(anchorElement, scrollBehavior())
   // 地址跟着走: 复制地址就能分享到这一节, 刷新也停在这里
   updateLocationHash(id)
   setTimeout(() => selectAnchor.value = id, 600)

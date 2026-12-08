@@ -20,6 +20,7 @@ import { lazyLoadImagesInHtml } from '@/utils/article-content'
 import { addCopyButtons } from '@/utils/code-block'
 import { typesetMath } from '@/utils/mathjax'
 import { absoluteUrl, setPageMeta } from '@/utils/meta'
+import { scrollBehavior } from '@/utils/motion'
 import { clearPosition, loadPosition, savePosition } from '@/utils/readingProgress'
 import { sanitizeHtml } from '@/utils/sanitize'
 import BannerInfo from './components/BannerInfo.vue'
@@ -256,7 +257,7 @@ watchThrottled(readProgress, (percent) => {
 
 function resumeReading() {
   const total = document.documentElement.scrollHeight - windowHeight.value
-  window.scrollTo({ top: Math.max(0, (total * resumedAt.value) / 100), behavior: 'smooth' })
+  window.scrollTo({ top: Math.max(0, (total * resumedAt.value) / 100), behavior: scrollBehavior() })
   resumedAt.value = null
 }
 

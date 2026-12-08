@@ -10,6 +10,7 @@ import LoadFailed from '@/components/ui/LoadFailed.vue'
 import { useAppStore } from '@/store'
 import { stripMarkdown } from '@/utils'
 import { setPageMeta } from '@/utils/meta'
+import { scrollBehavior } from '@/utils/motion'
 import ArticleCard from './components/ArticleCard.vue'
 import HomeBanner from './components/HomeBanner.vue'
 import SiteInfoCard from './components/SiteInfoCard.vue'
@@ -74,7 +75,7 @@ async function loadFirstPage() {
 onMounted(loadFirstPage)
 
 function backTop() {
-  window.scrollTo({ behavior: 'smooth', top: 0 })
+  window.scrollTo({ behavior: scrollBehavior(), top: 0 })
 }
 </script>
 

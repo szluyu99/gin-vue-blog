@@ -8,6 +8,7 @@ import LoadFailed from '@/components/ui/LoadFailed.vue'
 import UPagination from '@/components/ui/UPagination.vue'
 import { clampPage, usePageQuery } from '@/composables/usePageQuery'
 import { latestOnly } from '@/utils/latest'
+import { scrollBehavior } from '@/utils/motion'
 
 const loading = ref(true)
 const loadError = ref(false)
@@ -22,7 +23,7 @@ const pageCount = computed(() => Math.ceil(total.value / PAGE_SIZE))
 
 watch(current, () => {
   getArchives()
-  window.scrollTo({ behavior: 'smooth', top: 0 })
+  window.scrollTo({ behavior: scrollBehavior(), top: 0 })
 })
 
 // 快速翻页时只认最后一次请求, 见 utils/latest.js
