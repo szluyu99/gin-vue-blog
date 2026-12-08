@@ -22,11 +22,11 @@ import (
 type User struct{}
 
 type UpdateCurrentUserReq struct {
-	Nickname string `json:"nickname" binding:"required"`
-	Avatar  *string `json:"avatar"`
-	Intro   *string `json:"intro"`
-	Website *string `json:"website"`
-	Email   string  `json:"email"`
+	Nickname string  `json:"nickname" binding:"required"`
+	Avatar   *string `json:"avatar"`
+	Intro    *string `json:"intro"`
+	Website  *string `json:"website"`
+	Email    string  `json:"email"`
 }
 
 func derefString(v *string) string {
