@@ -14,6 +14,9 @@ import (
 // 注册时邮箱已存在, 由 handle 层翻译成对应的业务错误码
 var ErrUsernameTaken = errors.New("该邮箱已经注册")
 
+// 角色要授予的资源 / 菜单不存在: 关联表没有外键, 不校验就会写进查不到主人的关联行
+var ErrGrantNotExist = errors.New("资源或菜单不存在")
+
 // 登录方式: 目前只有邮箱账号 + 密码, 第三方登录还没接 (后台筛选按这个值查)
 const LoginTypeEmail = 1
 
@@ -462,10 +465,11 @@ func GetRoleIdsByUserId(db *gorm.DB, userAuthId int) (ids []int, err error) {
 	return ids, result.Error
 }
 
-func SaveRole(db *gorm.DB, name, label string, resourceIds, menuIds []int) error {
+func SaveRole(db *gorm.DB, name, label string, isDisable bool, resourceIds, menuIds []int) error {
 	role := Role{
-		Name:  name,
-		Label: label,
+		Name:      name,
+		Label:     label,
+		IsDisable: isDisable,
 	}
 	return db.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Create(&role).Error; err != nil {
@@ -504,6 +508,11 @@ func replaceRoleRelations(tx *gorm.DB, roleId int, resourceIds, menuIds []int) e
 	}
 	// 去重: 前端树形选择理论上不会重复, 但重复 id 会撞 role_resource 的联合主键
 	resourceIds = dedupeIds(resourceIds)
+	// 关联表没有外键: 不先确认存在性, 被删资源的 id 会被原样写进 role_resource,
+	// 前端再把这条查不到主人的关联当成一项权限勾上
+	if err := ensureIdsExist(tx, &Resource{}, resourceIds); err != nil {
+		return err
+	}
 	if len(resourceIds) > 0 {
 		rows := make([]RoleResource, 0, len(resourceIds))
 		for _, rid := range resourceIds {
@@ -518,6 +527,9 @@ func replaceRoleRelations(tx *gorm.DB, roleId int, resourceIds, menuIds []int) e
 		return err
 	}
 	menuIds = dedupeIds(menuIds)
+	if err := ensureIdsExist(tx, &Menu{}, menuIds); err != nil {
+		return err
+	}
 	// 只勾选子菜单时补上祖先: 侧边栏的树只从 parent_id = 0 渲染, 缺父菜单时
 	// 子菜单不会出现在导航里, 看起来像没授到权
 	menuIds, err := expandMenuAncestorIds(tx, menuIds)
@@ -532,6 +544,21 @@ func replaceRoleRelations(tx *gorm.DB, roleId int, resourceIds, menuIds []int) e
 		if err := tx.Create(&rows).Error; err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+// 确认 ids 都能在表 model 里查到; 关联表没有外键, 这是插入前的最后一道检查
+func ensureIdsExist(tx *gorm.DB, model any, ids []int) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	var count int64
+	if err := tx.Model(model).Where("id IN ?", ids).Count(&count).Error; err != nil {
+		return err
+	}
+	if int(count) != len(ids) {
+		return ErrGrantNotExist
 	}
 	return nil
 }

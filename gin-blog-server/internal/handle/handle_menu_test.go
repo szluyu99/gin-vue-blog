@@ -5,6 +5,7 @@ import (
 	"gin-blog/internal/model"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -183,6 +184,14 @@ func TestMenuRejectsInvalidParent(t *testing.T) {
 	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
 	assert.Contains(t, resp.Message, "上级不能是")
 
+	// 上级自己还有上级: 三级节点在列表、侧边栏、角色分配里都渲染不出来
+	resp = env.do(t, http.MethodPost, "/menu", map[string]any{
+		"name": "三级菜单", "path": "deep", "parent_id": child.ID,
+	})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+	assert.Contains(t, resp.Message, "一级节点")
+	assert.Zero(t, countRows(t, env, &model.Menu{})-3, "三级菜单不能写进库")
+
 	// 树还是原来的两层, 没有节点消失
 	var tree []MenuTreeVO
 	decodeData(t, env.do(t, http.MethodGet, "/menu/list", nil).Data, &tree)
@@ -203,5 +212,31 @@ func TestMenuRejectsInvalidParent(t *testing.T) {
 		"id": child.ID, "name": child.Name, "path": child.Path, "component": child.Component,
 		"parent_id": other.ID,
 	})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+}
+
+// 历史数据里可能已经有挂在子菜单下的三级节点: 删除中间层也要拒绝,
+// 否则子菜单的 parent_id 指向不存在的记录, 从列表里消失且再也删不掉
+func TestMenuDeleteRejectsChildrenOfAnyLevel(t *testing.T) {
+	env := newTestEnv(t)
+	api := Menu{}
+	env.engine.DELETE("/menu/:id", api.Delete)
+
+	root := model.Menu{Name: "文章管理", Path: "/article", Component: "Layout"}
+	assert.Nil(t, model.SaveOrUpdateMenu(env.db, &root))
+	child := model.Menu{Name: "文章列表", Path: "list", Component: "list", ParentId: root.ID}
+	assert.Nil(t, model.SaveOrUpdateMenu(env.db, &child))
+	// 绕过保存接口写入一条历史三级节点
+	grand := model.Menu{Name: "三级菜单", Path: "deep", ParentId: child.ID}
+	assert.Nil(t, model.SaveOrUpdateMenu(env.db, &grand))
+
+	resp := env.do(t, http.MethodDelete, "/menu/"+strconv.Itoa(child.ID), nil)
+	assert.Equal(t, g.ErrMenuHasChildren.Code(), resp.Code)
+	assert.Nil(t, env.db.First(&model.Menu{}, child.ID).Error, "子菜单还在时不能删掉中间层")
+
+	// 删掉叶子后, 中间层可以正常删除
+	resp = env.do(t, http.MethodDelete, "/menu/"+strconv.Itoa(grand.ID), nil)
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	resp = env.do(t, http.MethodDelete, "/menu/"+strconv.Itoa(child.ID), nil)
 	assert.Equal(t, g.SUCCESS, resp.Code)
 }

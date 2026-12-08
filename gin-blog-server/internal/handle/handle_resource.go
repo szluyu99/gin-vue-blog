@@ -225,8 +225,7 @@ func (*Resource) Delete(c *gin.Context) {
 	}
 
 	// 获取该资源
-	resource, err := model.GetResourceById(db, resourceId)
-	if err != nil {
+	if _, err := model.GetResourceById(db, resourceId); err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			ReturnError(c, g.ErrResourceNotExist, nil)
 			return
@@ -235,17 +234,17 @@ func (*Resource) Delete(c *gin.Context) {
 		return
 	}
 
-	// 如果作为模块, 检查模块下是否有子资源
-	if resource.ParentId == 0 {
-		hasChild, err := model.CheckResourceHasChild(db, resourceId)
-		if err != nil {
-			ReturnError(c, g.ErrDbOp, err)
-			return
-		}
-		if hasChild {
-			ReturnError(c, g.ErrResourceHasChildren, nil)
-			return
-		}
+	// 存在子资源时不允许删除: 删除后子资源的 parent_id 指向不存在的记录,
+	// 列表从一级节点开始渲染, 这些孤儿资源在界面上再也看不到, 也删不掉。
+	// 不能只在 ParentId == 0 时检查: 历史数据里可能已经有挂在子资源下的三级节点
+	hasChild, err := model.CheckResourceHasChild(db, resourceId)
+	if err != nil {
+		ReturnError(c, g.ErrDbOp, err)
+		return
+	}
+	if hasChild {
+		ReturnError(c, g.ErrResourceHasChildren, nil)
+		return
 	}
 
 	rows, err := model.DeleteResource(db, resourceId)

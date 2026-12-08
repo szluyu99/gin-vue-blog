@@ -170,9 +170,8 @@ func (*Menu) Delete(c *gin.Context) {
 		return
 	}
 
-	// 如果是一级菜单, 检查其是否有子菜单
-	menu, err := model.GetMenuById(db, menuId)
-	if err != nil {
+	// 菜单存在性
+	if _, err := model.GetMenuById(db, menuId); err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			ReturnError(c, g.ErrMenuNotExist, nil)
 			return
@@ -181,17 +180,17 @@ func (*Menu) Delete(c *gin.Context) {
 		return
 	}
 
-	// 一级菜单下有子菜单, 不允许删除
-	if menu.ParentId == 0 {
-		has, err := model.CheckMenuHasChild(db, menuId)
-		if err != nil {
-			ReturnError(c, g.ErrDbOp, err)
-			return
-		}
-		if has {
-			ReturnError(c, g.ErrMenuHasChildren, nil)
-			return
-		}
+	// 有子菜单不允许删除: 删除后子菜单的 parent_id 指向不存在的记录,
+	// 列表从一级菜单开始渲染, 这些孤儿菜单在界面上再也看不到, 也删不掉。
+	// 不能只在 ParentId == 0 时检查: 历史数据里可能已经有挂在子菜单下的三级节点
+	has, err := model.CheckMenuHasChild(db, menuId)
+	if err != nil {
+		ReturnError(c, g.ErrDbOp, err)
+		return
+	}
+	if has {
+		ReturnError(c, g.ErrMenuHasChildren, nil)
+		return
 	}
 
 	if err = model.DeleteMenu(db, menuId); err != nil {

@@ -5,6 +5,7 @@ import (
 	"gin-blog/internal/model"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -168,6 +169,14 @@ func TestResourceRejectsInvalidParent(t *testing.T) {
 	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
 	assert.Contains(t, resp.Message, "上级不能是")
 
+	// 上级自己还有上级: 三级资源在权限树里渲染不出来
+	resp = env.do(t, http.MethodPost, "/resource", map[string]any{
+		"name": "三级资源", "url": "/deep", "request_method": "GET", "parent_id": child.ID,
+	})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+	assert.Contains(t, resp.Message, "一级节点")
+	assert.Zero(t, countRows(t, env, &model.Resource{})-3, "三级资源不能写进库")
+
 	// 树里两个根节点都还在
 	var tree []TreeOptionVO
 	decodeData(t, env.do(t, http.MethodGet, "/resource/list", nil).Data, &tree)
@@ -178,5 +187,33 @@ func TestResourceRejectsInvalidParent(t *testing.T) {
 		"id": child.ID, "name": child.Name, "url": child.Url, "request_method": child.Method,
 		"parent_id": other.ID,
 	})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+}
+
+// 历史数据里可能已经有挂在子资源下的三级节点: 删除中间层也要拒绝,
+// 否则子资源的 parent_id 指向不存在的记录, 从权限树里消失且再也删不掉
+func TestResourceDeleteRejectsChildrenOfAnyLevel(t *testing.T) {
+	env := newTestEnv(t)
+	api := Resource{}
+	env.engine.DELETE("/resource/:id", api.Delete)
+
+	root, err := model.AddResource(env.db, "文章模块", "", "", false)
+	assert.Nil(t, err)
+	child, err := model.AddResource(env.db, "文章列表", "/article/list", "GET", false)
+	assert.Nil(t, err)
+	assert.Nil(t, env.db.Model(child).Update("parent_id", root.ID).Error)
+	// 绕过保存接口写入一条历史三级资源
+	grand, err := model.AddResource(env.db, "三级资源", "/deep", "GET", false)
+	assert.Nil(t, err)
+	assert.Nil(t, env.db.Model(grand).Update("parent_id", child.ID).Error)
+
+	resp := env.do(t, http.MethodDelete, "/resource/"+strconv.Itoa(child.ID), nil)
+	assert.Equal(t, g.ErrResourceHasChildren.Code(), resp.Code)
+	assert.Nil(t, env.db.First(&model.Resource{}, child.ID).Error, "子资源还在时不能删掉中间层")
+
+	// 删掉叶子后, 中间层可以正常删除
+	resp = env.do(t, http.MethodDelete, "/resource/"+strconv.Itoa(grand.ID), nil)
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	resp = env.do(t, http.MethodDelete, "/resource/"+strconv.Itoa(child.ID), nil)
 	assert.Equal(t, g.SUCCESS, resp.Code)
 }
