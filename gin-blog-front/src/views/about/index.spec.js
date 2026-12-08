@@ -37,6 +37,21 @@ describe('关于我', () => {
     await vi.waitFor(() => expect(wrapper.vm.html).toContain('<h1'))
   })
 
+  // 关于页也可能贴参数表, 和文章正文一样不能把手机页面顶宽
+  it('正文表格包上横向滚动容器', async () => {
+    api.about.mockResolvedValue({
+      code: 0,
+      data: '| 参数 | 说明 |\n| --- | --- |\n| a | b |',
+    })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.html).toContain('table-scroll'))
+
+    const wrap = wrapper.find('.table-scroll')
+    expect(wrap.exists()).toBe(true)
+    expect(wrap.attributes('role')).toBe('region')
+    expect(wrap.find('table').exists()).toBe(true)
+  })
+
   it('接口失败或内容为空都不抛异常', async () => {
     api.about.mockRejectedValue(new Error('boom'))
     const wrapper = mountPage()

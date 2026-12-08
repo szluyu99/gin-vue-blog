@@ -16,7 +16,7 @@ import LoadFailed from '@/components/ui/LoadFailed.vue'
 import UDrawer from '@/components/ui/UDrawer.vue'
 import { useAppStore } from '@/store'
 import { convertImgUrl, coverUrl } from '@/utils'
-import { lazyLoadImagesInHtml } from '@/utils/article-content'
+import { lazyLoadImagesInHtml, wrapWideTablesInHtml } from '@/utils/article-content'
 import { addCopyButtons } from '@/utils/code-block'
 import { typesetMath } from '@/utils/mathjax'
 import { absoluteUrl, setPageMeta } from '@/utils/meta'
@@ -182,7 +182,7 @@ async function loadArticle() {
       // marked 解析 markdown 文本, 正文为空时不能直接丢给 marked
       // 解析结果必须消毒: markdown 里可以直接写 HTML, marked 不做任何过滤
       // 图片懒加载要在交给 v-html 之前补上, 插进文档后再补就晚了
-      content: lazyLoadImagesInHtml(sanitizeHtml(await marked.parse(resp.data.content ?? '', { async: true }))),
+      content: wrapWideTablesInHtml(lazyLoadImagesInHtml(sanitizeHtml(await marked.parse(resp.data.content ?? '', { async: true })))),
     }
     // 分享到微信/Twitter 和搜索引擎的结果: 纯前端只能运行时写 meta
     applyArticleMeta()

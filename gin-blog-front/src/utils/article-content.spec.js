@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { lazyLoadImages, lazyLoadImagesInHtml } from './article-content'
+import { lazyLoadImages, lazyLoadImagesInHtml, wrapWideTablesInHtml } from './article-content'
 
 function makeRoot(html) {
   const el = document.createElement('div')
@@ -49,5 +49,36 @@ describe('交给 v-html 之前补懒加载', () => {
     expect(lazyLoadImagesInHtml('<p>纯文字 &amp; 符号</p>')).toBe('<p>纯文字 &amp; 符号</p>')
     expect(lazyLoadImagesInHtml('')).toBe('')
     expect(lazyLoadImagesInHtml(null)).toBe('')
+  })
+})
+
+describe('正文表格横向滚动', () => {
+  it('给表格包一层可聚焦的滚动容器', () => {
+    const out = wrapWideTablesInHtml('<p>前文</p><table><tbody><tr><td>很宽的单元格</td></tr></tbody></table><p>后文</p>')
+    const root = makeRoot(out)
+    const wrap = root.querySelector('.table-scroll')
+
+    expect(wrap).not.toBeNull()
+    expect(wrap.getAttribute('role')).toBe('region')
+    expect(wrap.getAttribute('tabindex')).toBe('0')
+    expect(wrap.getAttribute('aria-label')).toContain('横向滚动')
+    expect(wrap.querySelector('table')).not.toBeNull()
+    // 表格前后的内容顺序不变
+    expect(root.innerHTML.indexOf('前文')).toBeLessThan(root.innerHTML.indexOf('table-scroll'))
+    expect(root.innerHTML.indexOf('table-scroll')).toBeLessThan(root.innerHTML.indexOf('后文'))
+  })
+
+  it('多个表格各自包一层, 已经包过的不重复包', () => {
+    const out = wrapWideTablesInHtml('<table><tr><td>a</td></tr></table><table><tr><td>b</td></tr></table>')
+    expect(makeRoot(out).querySelectorAll('.table-scroll')).toHaveLength(2)
+
+    const twice = wrapWideTablesInHtml(out)
+    expect(makeRoot(twice).querySelectorAll('.table-scroll')).toHaveLength(2)
+  })
+
+  it('没有表格或为空时原样返回', () => {
+    expect(wrapWideTablesInHtml('<p>纯文字</p>')).toBe('<p>纯文字</p>')
+    expect(wrapWideTablesInHtml('')).toBe('')
+    expect(wrapWideTablesInHtml(null)).toBe('')
   })
 })

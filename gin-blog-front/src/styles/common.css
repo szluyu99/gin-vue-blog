@@ -69,6 +69,22 @@ html[data-font-size='l'] .article-content {
   content: none;
 }
 
+/* 正文里的宽表格
+ * 表格宽度由列数和内容决定, 一篇参数对照表就能比手机屏幕宽出两倍, 把整页顶出
+ * 横向滚动条。渲染后会给每个 table 包一层 .table-scroll, 这里让它自己横向滚动。
+ * tabindex 在包装时补上, 键盘用户聚焦后可以用方向键滚动表格。
+ */
+.table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.table-scroll:focus-visible {
+  outline: 2px solid rgb(var(--c-primary) / 0.6);
+  outline-offset: 2px;
+}
+
 /* 系统开启「减少动态效果」时, 入场动画、悬停位移和长过渡都压到几乎立即完成。
    保留极短时长而不是 none: 依赖 transitionend 的逻辑仍然能收到事件 */
 @media (prefers-reduced-motion: reduce) {
