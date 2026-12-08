@@ -13,8 +13,12 @@ export function useContentImageZoom() {
   const imageZoom = ref(null)
 
   function openImage(img) {
+    if (!img) {
+      return
+    }
+    // data-original 是缩略图对应的原图; 外链图没有这个属性, 用实际地址
     imageZoom.value?.show(
-      img.currentSrc || img.getAttribute('src'),
+      img.dataset.original || img.currentSrc || img.getAttribute('src'),
       img.getAttribute('alt') ?? '',
     )
   }

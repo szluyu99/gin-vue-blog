@@ -1,3 +1,5 @@
+import { imageUrl } from '@/utils'
+
 /**
  * 正文图片懒加载
  *
@@ -87,10 +89,14 @@ export function wrapWideTablesInHtml(html) {
  * 补上 tabindex 和 role=button, 键盘也能聚焦后用回车/空格打开; 点击处理在各页面
  * 的正文容器上做事件委托, 见 ContentImageZoom。
  *
- * 已经包在链接里的图片跳过: 作者放链接通常是有意为之(如点图跳转), 不能被放大层截走。
+ * 本地上传的静态插图同时换成缩略图 srcset: 正文宽 800px 左右, 手机没必要下几 MB
+ * 的原图; data-original 留着原图地址, 放大层打开时仍然看原图。
+ * 外链图床和 GIF(缩略图只剩第一帧)不处理。
+ *
+ * 已经包在链接里的图片不做放大(作者的跳转意图不能被截走), 但仍会换成缩略图。
  *
  * @param {string} html 已消毒的正文 HTML
- * @returns {string} 标好可放大属性的 HTML
+ * @returns {string} 标好可放大属性和缩略图地址的 HTML
  */
 export function enhanceContentImagesInHtml(html) {
   if (!html || !html.includes('<img')) {
@@ -99,7 +105,12 @@ export function enhanceContentImagesInHtml(html) {
   const tpl = document.createElement('template')
   tpl.innerHTML = html
   tpl.content.querySelectorAll('img').forEach((img) => {
-    if (img.closest('a') || !img.getAttribute('src')) {
+    const src = img.getAttribute('src')
+    if (!src) {
+      return
+    }
+    applyContentThumbnail(img, src)
+    if (img.closest('a')) {
       return
     }
     img.classList.add('content-img-zoom')
@@ -111,14 +122,32 @@ export function enhanceContentImagesInHtml(html) {
   return tpl.innerHTML
 }
 
+// 正文插图最多按这几档宽度取缩略图, 和后台缩略图接口的档位一致
+const CONTENT_IMAGE_WIDTHS = [640, 960, 1280]
+
+// 只处理上传目录里的图片: 外链、七牛云有自己的 CDN / 图片处理
+const localUploadedImageRe = /\/uploaded\/[^/?#]+$/
+
+function applyContentThumbnail(img, src) {
+  if (!localUploadedImageRe.test(src) || /\.gif(?:[?#]|$)/i.test(src) || img.dataset.original) {
+    return
+  }
+  img.dataset.original = src
+  // src 留给不支持 srcset 的环境, 同时也是放大层识别「这是一张可放大的图」的依据
+  img.setAttribute('src', imageUrl(src, 1280))
+  img.setAttribute('srcset', CONTENT_IMAGE_WIDTHS.map(width => `${imageUrl(src, width)} ${width}w`).join(', '))
+  img.setAttribute('sizes', '(min-width: 1024px) 800px, 100vw')
+}
+
 /**
  * 从事件目标找到可放大的正文图片, 找不到(或图片没有地址)时返回 null。
+ * 换成占位图之后的图片不再可放大: 放大的只是一张占位图, 没有意义。
  * @param {EventTarget | null | undefined} target
  * @returns {HTMLImageElement | null} 可放大的图片, 不是目标或没有地址时返回 null
  */
 export function findZoomableImage(target) {
   const img = target?.closest?.('img.content-img-zoom')
-  if (!img || !(img.getAttribute('src') || img.currentSrc)) {
+  if (!img || img.dataset.fallbackApplied || !(img.getAttribute('src') || img.currentSrc)) {
     return null
   }
   return img
