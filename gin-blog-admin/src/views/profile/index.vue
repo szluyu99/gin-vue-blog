@@ -7,6 +7,7 @@ import UploadOne from '@/components//UploadOne.vue'
 import CommonPage from '@/components/common/CommonPage.vue'
 import { useUnsavedGuard } from '@/composables/useUnsavedGuard'
 import { useUserStore } from '@/store'
+import { FIELD_LIMITS } from '@/utils/limits'
 
 // 组件名必须和菜单名一致, 后台菜单的「缓存」(KeepAlive) 才会生效
 defineOptions({ name: '个人中心' })
@@ -209,6 +210,7 @@ function validatePasswordSame(rule, value) {
               <NInput
                 v-model:value="infoForm.nickname"
                 type="text"
+                :maxlength="FIELD_LIMITS.nickname"
                 placeholder="请填写昵称"
               />
             </NFormItem>
@@ -216,6 +218,7 @@ function validatePasswordSame(rule, value) {
               <NInput
                 v-model:value="infoForm.intro"
                 type="text"
+                :maxlength="FIELD_LIMITS.intro"
                 placeholder="请填写个人简介"
               />
             </NFormItem>
@@ -223,6 +226,7 @@ function validatePasswordSame(rule, value) {
               <NInput
                 v-model:value="infoForm.website"
                 type="text"
+                :maxlength="FIELD_LIMITS.website"
                 placeholder="请填写个人网站"
               />
             </NFormItem>
@@ -246,6 +250,7 @@ function validatePasswordSame(rule, value) {
             <NInput
               v-model:value="passwordForm.old_password"
               type="password"
+              :maxlength="FIELD_LIMITS.password"
               show-password-on="mousedown"
               placeholder="请输入旧密码"
             />
@@ -255,6 +260,7 @@ function validatePasswordSame(rule, value) {
               v-model:value="passwordForm.new_password"
               :disabled="!passwordForm.old_password"
               type="password"
+              :maxlength="FIELD_LIMITS.password"
               show-password-on="mousedown"
               placeholder="请输入新密码"
             />
@@ -264,6 +270,7 @@ function validatePasswordSame(rule, value) {
               v-model:value="passwordForm.confirm_password"
               :disabled="!passwordForm.new_password"
               type="password"
+              :maxlength="FIELD_LIMITS.password"
               show-password-on="mousedown"
               placeholder="请再次输入新密码"
             />

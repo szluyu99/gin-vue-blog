@@ -45,6 +45,16 @@ describe('注册框', () => {
     window.$message = { warning: vi.fn(), success: vi.fn() }
   })
 
+  // 邮箱列宽 50、密码 4-20 位: 和后端注册接口一致
+  it('邮箱和密码输入框限制在后端允许的长度内', async () => {
+    const wrapper = mount(RegisterModal, { attachTo: document.body })
+    await openModal(wrapper, appStore)
+
+    const [email, password] = inputs()
+    expect(email.getAttribute('maxlength')).toBe('50')
+    expect(password.getAttribute('maxlength')).toBe('20')
+  })
+
   // 回归: 以前没有在途保护, 连点会重复建号 / 第二次报"邮箱已存在"
   it('注册请求在途时连点只发一次, 按钮禁用并显示注册中', async () => {
     let resolve

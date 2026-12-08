@@ -12,6 +12,7 @@ import IconPicker from '@/components/icon/IconPicker.vue'
 import TheIcon from '@/components/icon/TheIcon.vue'
 import { useCRUD } from '@/composables'
 import { formatDate } from '@/utils'
+import { FIELD_LIMITS } from '@/utils/limits'
 
 defineOptions({ name: '菜单管理' })
 
@@ -335,21 +336,22 @@ function handleClickAdd() {
           </NRadioGroup>
         </NFormItem>
         <NFormItem label="菜单名称" path="name">
-          <NInput v-model:value="modalForm.name" placeholder="请输入菜单名称" />
+          <NInput v-model:value="modalForm.name" :maxlength="FIELD_LIMITS.menuName" placeholder="请输入菜单名称" />
         </NFormItem>
         <NFormItem label="菜单图标" path="icon">
           <IconPicker v-model:value="modalForm.icon" />
         </NFormItem>
         <NFormItem v-if="!modalForm.is_catalogue" label="组件路径" path="component">
-          <NInput v-model:value="modalForm.component" placeholder="请输入组件路径" />
+          <NInput v-model:value="modalForm.component" :maxlength="FIELD_LIMITS.menuText" placeholder="请输入组件路径" />
         </NFormItem>
         <NFormItem label="访问路径" path="path">
-          <NInput v-model:value="modalForm.path" placeholder="请输入访问路径" />
+          <NInput v-model:value="modalForm.path" :maxlength="FIELD_LIMITS.menuText" placeholder="请输入访问路径" />
         </NFormItem>
         <NFormItem v-if="!modalForm.is_catalogue" label="跳转路径" path="redirect">
           <NInput
             v-model:value="modalForm.redirect"
             :disabled="modalForm.parent_id !== 0"
+            :maxlength="FIELD_LIMITS.menuText"
             placeholder="只有一级菜单可以设置跳转路径"
           />
         </NFormItem>

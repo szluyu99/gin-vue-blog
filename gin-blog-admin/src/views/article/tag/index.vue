@@ -10,6 +10,7 @@ import CrudTable from '@/components/crud/CrudTable.vue'
 import QueryItem from '@/components/crud/QueryItem.vue'
 import { useCRUD } from '@/composables'
 import { formatDate } from '@/utils'
+import { FIELD_LIMITS } from '@/utils/limits'
 
 defineOptions({ name: '标签管理' })
 
@@ -204,6 +205,7 @@ async function handleSorterChange(sorter) {
         >
           <NInput
             v-model:value="modalForm.name"
+            :maxlength="FIELD_LIMITS.tagName"
             placeholder="请输入标签名称"
             clearable
           />

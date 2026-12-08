@@ -74,6 +74,24 @@ describe('个人中心', () => {
     expect(push).not.toHaveBeenCalled()
   })
 
+  // 后端按列宽拒绝超长值, 输入框上先拦住, 不用等保存后才看到「太长了」
+  it('资料字段的输入长度和后端列宽一致', async () => {
+    api.getUser.mockResolvedValue({ code: 0, data: userData })
+    const store = useUserStore()
+    store.setLoggedIn()
+
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.form.nickname).toBe('阵雨'))
+
+    const maxlength = label => wrapper.find(`input[placeholder="请输入${label}"]`).attributes('maxlength')
+    expect(maxlength('昵称')).toBe('30')
+    expect(maxlength('个人网站')).toBe('255')
+    expect(maxlength('简介')).toBe('255')
+    expect(maxlength('邮箱')).toBe('50')
+    expect(wrapper.find('input[placeholder="请输入旧密码"]').attributes('maxlength')).toBe('20')
+    expect(wrapper.find('input[placeholder="请输入新密码"]').attributes('maxlength')).toBe('20')
+  })
+
   it('提交时发送的是原始相对路径, 不是展示地址', async () => {
     api.getUser.mockResolvedValue({ code: 0, data: userData })
     const store = useUserStore()

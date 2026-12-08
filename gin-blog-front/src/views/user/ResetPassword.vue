@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 import api from '@/api'
 import { useAppStore, useUserStore } from '@/store'
+import { FIELD_LIMITS } from '@/utils/limits'
 
 const route = useRoute()
 const router = useRouter()
@@ -70,14 +71,14 @@ async function submit() {
           <label class="flex items-center">
             <span class="mr-4 inline-block w-16 text-right"> 新密码 </span>
             <input
-              v-model="form.password" type="password" required autocomplete="new-password" placeholder="至少 4 位"
+              v-model="form.password" type="password" required :maxlength="FIELD_LIMITS.password" autocomplete="new-password" placeholder="至少 4 位"
               class="block w-full border-0 rounded-md p-2 text-main shadow-sm outline-none ring-1 ring-line ring-inset placeholder:text-muted focus:ring-2 focus:ring-emerald"
             >
           </label>
           <label class="flex items-center">
             <span class="mr-4 inline-block w-16 text-right"> 确认 </span>
             <input
-              v-model="form.confirm" type="password" required autocomplete="new-password" placeholder="再输一次"
+              v-model="form.confirm" type="password" required :maxlength="FIELD_LIMITS.password" autocomplete="new-password" placeholder="再输一次"
               class="block w-full border-0 rounded-md p-2 text-main shadow-sm outline-none ring-1 ring-line ring-inset placeholder:text-muted focus:ring-2 focus:ring-emerald"
             >
           </label>

@@ -9,6 +9,7 @@ import LoadFailed from '@/components/ui/LoadFailed.vue'
 import { useUnsavedGuard } from '@/composables/useUnsavedGuard'
 
 import { useAppStore, useUserStore } from '@/store'
+import { FIELD_LIMITS } from '@/utils/limits'
 import UploadOne from './UploadOne.vue'
 
 const appStore = useAppStore()
@@ -21,6 +22,13 @@ const PROFILE_AUTOCOMPLETE = {
   website: 'url',
   intro: 'off',
   email: 'email',
+}
+// 与后端 user_info 的列宽一致 (昵称 30 / 网站 255 / 简介 255 / 邮箱 50)
+const PROFILE_MAX_LENGTH = {
+  nickname: FIELD_LIMITS.nickname,
+  website: FIELD_LIMITS.website,
+  intro: FIELD_LIMITS.intro,
+  email: FIELD_LIMITS.username,
 }
 const PASSWORD_AUTOCOMPLETE = {
   old_password: 'current-password',
@@ -236,7 +244,7 @@ async function updatePassword() {
                   {{ item.label }}
                 </span>
                 <input
-                  v-model="form[item.key]" required :placeholder="`请输入${item.label}`"
+                  v-model="form[item.key]" required :maxlength="PROFILE_MAX_LENGTH[item.key]" :placeholder="`请输入${item.label}`"
                   :readonly="item.key === 'email'"
                   :autocomplete="PROFILE_AUTOCOMPLETE[item.key]"
                   :aria-describedby="item.key === 'email' ? 'user-email-hint' : undefined"
@@ -276,7 +284,7 @@ async function updatePassword() {
               {{ item.label }}
             </span>
             <input
-              v-model="pwd[item.key]" type="password" required :autocomplete="PASSWORD_AUTOCOMPLETE[item.key]"
+              v-model="pwd[item.key]" type="password" required :maxlength="FIELD_LIMITS.password" :autocomplete="PASSWORD_AUTOCOMPLETE[item.key]"
               :placeholder="`请输入${item.label}`"
               class="block w-full border-0 rounded-md p-2 text-main shadow-sm outline-none ring-1 ring-line ring-inset placeholder:text-muted focus:ring-2 focus:ring-emerald"
             >
