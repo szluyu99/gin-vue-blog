@@ -46,6 +46,11 @@ DATA_DIRECTORY=$(get_env DATA_DIRECTORY)
 DATA_DIRECTORY=${DATA_DIRECTORY:-./gvb}
 SERVER_PORT=$(get_env SERVER_PORT)
 SERVER_PORT=${SERVER_PORT:-8765}
+# 恢复时旧的上传目录会改名留档, 每次都是全量一份, 只留最近几份避免占满磁盘
+UPLOADED_KEEP_BACKUPS=${UPLOADED_KEEP_BACKUPS:-3}
+case "$UPLOADED_KEEP_BACKUPS" in
+  ''|*[!0-9]*) UPLOADED_KEEP_BACKUPS=3 ;;
+esac
 
 WORK_DIR=$(mktemp -d)
 trap 'rm -rf "$WORK_DIR"' EXIT
@@ -77,7 +82,13 @@ $COMPOSE $COMPOSE_FILES stop gvb-server > /dev/null 2>&1 || true
 
 # 恢复是覆盖操作: 先把当前数据再备份一份, 万一拿错了备份文件还能退回来。
 # 全新空库上恢复时 backup.sh 找不到数据库会失败, 这时只告警, 不阻止恢复。
-if "$SCRIPT_DIR/backup.sh" "$SCRIPT_DIR/backups/pre-restore"; then
+# 每次恢复都会留一份快照, 只保留最近 3 份, 否则反复恢复会让 pre-restore 无限增长;
+# 要调整可以设 PRE_RESTORE_KEEP_BACKUPS, 它转成 backup.sh 的 KEEP_BACKUPS。
+PRE_RESTORE_KEEP_BACKUPS=${PRE_RESTORE_KEEP_BACKUPS:-3}
+case "$PRE_RESTORE_KEEP_BACKUPS" in
+  ''|*[!0-9]*) PRE_RESTORE_KEEP_BACKUPS=3 ;;
+esac
+if KEEP_BACKUPS=$PRE_RESTORE_KEEP_BACKUPS "$SCRIPT_DIR/backup.sh" "$SCRIPT_DIR/backups/pre-restore"; then
   echo "恢复前已备份当前数据: $SCRIPT_DIR/backups/pre-restore"
 else
   echo "[警告] 恢复前备份当前数据失败, 继续恢复" >&2
@@ -94,7 +105,7 @@ IMAGE_TAG=${IMAGE_TAG:-latest}
 SERVER_IMAGE=$(docker inspect -f '{{.Config.Image}}' gvb-server 2>/dev/null || true)
 [ -n "$SERVER_IMAGE" ] || SERVER_IMAGE="ghcr.io/szluyu99/gvb-server:$IMAGE_TAG"
 in_data() {
-  docker run --rm --entrypoint sh -e TS="$TIMESTAMP" \
+  docker run --rm --entrypoint sh -e TS="$TIMESTAMP" -e UPLOADED_KEEP_BACKUPS="$UPLOADED_KEEP_BACKUPS" \
     -v "$DATA_ABS:/data" -v "$WORK_DIR:/backup:ro" \
     "$SERVER_IMAGE" -c "$1"
 }
@@ -108,6 +119,12 @@ if [ -f "$WORK_DIR/uploads.tar.gz" ]; then
     fi
     mkdir -p /data/file
     tar -xzf /backup/uploads.tar.gz -C /data/file
+    # 留档目录同样限量: 每次恢复都全量复制一份上传目录, 不清理会一直涨
+    if [ "$UPLOADED_KEEP_BACKUPS" -gt 0 ]; then
+      ls -1dt /data/file/uploaded.bak-* 2>/dev/null \
+        | tail -n +$((UPLOADED_KEEP_BACKUPS + 1)) \
+        | while IFS= read -r old; do rm -rf "$old"; done
+    fi
   ' || exit 1
   echo "上传文件已恢复 (旧目录: $DATA_ABS/file/uploaded.bak-$TIMESTAMP)"
 fi
