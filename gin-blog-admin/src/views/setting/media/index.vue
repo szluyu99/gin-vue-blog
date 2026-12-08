@@ -88,7 +88,10 @@ async function handleDelete(id) {
 }
 
 function copyUrl(url) {
-  copy(url)
+  // 库里存的是 public/uploaded/xxx 这种相对路径 (没有前导斜杠): 原样复制,
+  // 粘到文章 / 别的页面会被当成相对当前路由的地址, 图片直接裂掉。
+  // 复制成完整地址, 直接粘到 Markdown 或浏览器里都能用
+  copy(new URL(convertImgUrl(url), window.location.origin).href)
   window.$message?.success('地址已复制')
 }
 

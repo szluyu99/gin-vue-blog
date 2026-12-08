@@ -12,6 +12,12 @@ vi.mock('@/api', () => ({
   },
 }))
 
+const clipboard = vi.hoisted(() => ({ copy: vi.fn() }))
+vi.mock('@vueuse/core', async importOriginal => ({
+  ...await importOriginal(),
+  useClipboard: () => ({ copy: clipboard.copy }),
+}))
+
 function mountPage() {
   return mount(MediaPage, {
     global: { stubs: { CommonPage: { template: '<div><slot /></div>' } } },
@@ -44,6 +50,30 @@ describe('媒体库', () => {
       page_size: 12,
     }))
     expect(wrapper.vm.total).toBe(1)
+  })
+
+  // 回归: 库里存的是不带前导斜杠的相对路径, 原样复制出去会被当成
+  // 相对当前路由的地址, 粘到文章里图片就是裂的
+  it('复制地址时补成完整 URL', async () => {
+    api.getUploads.mockResolvedValue({
+      code: 0,
+      data: {
+        page_data: [{ ...item, url: 'public/uploaded/cover.png' }],
+        total: 1,
+        page_num: 1,
+        page_size: 12,
+      },
+    })
+    clipboard.copy.mockClear()
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(1))
+
+    await wrapper.findAll('button').find(b => b.text() === '复制地址').trigger('click')
+
+    expect(clipboard.copy).toHaveBeenCalledWith(
+      new URL('/public/uploaded/cover.png', window.location.origin).href,
+    )
+    expect(window.$message.success).toHaveBeenCalledWith('地址已复制')
   })
 
   // 快速改关键词 / 翻页时, 慢回来的旧请求不能把新结果盖掉
