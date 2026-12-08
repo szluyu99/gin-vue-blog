@@ -46,17 +46,54 @@ func GetOptString(key string) string {
 // 在 gin 中获取 Response Body 内容: 对 gin 的 ResponseWriter 进行包装, 每次往请求方响应数据时, 将响应数据返回出去
 type CustomResponseWriter struct {
 	gin.ResponseWriter
-	body *bytes.Buffer // 响应体缓存
+	body *bytes.Buffer // 响应体缓存, 最多 operationLogFieldMax 字节
+	// total 是实际写出去的字节数; 和缓存长度不一致说明响应被截断了
+	total     int
+	truncated bool
 }
 
-func (w CustomResponseWriter) Write(b []byte) (int, error) {
-	w.body.Write(b) // 将响应数据存到缓存中
+// 只缓存开头一段: 导出接口会把整个 zip 写回, 原来全量复制进内存,
+// 日志字段反正只要 8KB, 没必要为审计把响应在内存里存两份
+func (w *CustomResponseWriter) capture(b []byte) {
+	w.total += len(b)
+	if w.truncated {
+		return
+	}
+	room := operationLogFieldMax - w.body.Len()
+	if room <= 0 {
+		w.truncated = true
+		return
+	}
+	if len(b) <= room {
+		w.body.Write(b)
+		return
+	}
+	// 截断点落在汉字中间时往前退到字符边界, 和 capLogField 一样
+	cut := room
+	for cut > 0 && !utf8.RuneStart(b[cut]) {
+		cut--
+	}
+	w.body.Write(b[:cut])
+	w.truncated = true
+}
+
+func (w *CustomResponseWriter) Write(b []byte) (int, error) {
+	w.capture(b)
 	return w.ResponseWriter.Write(b)
 }
 
-func (w CustomResponseWriter) WriteString(s string) (int, error) {
-	w.body.WriteString(s) // 将响应数据存到缓存中
+func (w *CustomResponseWriter) WriteString(s string) (int, error) {
+	w.capture([]byte(s))
 	return w.ResponseWriter.WriteString(s)
+}
+
+// 落库的响应文本: 被截断时注明实际长度, 否则审计会以为响应就这么点
+func responseLog(w *CustomResponseWriter) string {
+	data := maskSensitive(w.body.String())
+	if w.truncated {
+		return data + fmt.Sprintf("…[响应已截断, 共 %d 字节]", w.total)
+	}
+	return data
 }
 
 // 记录操作日志中间件
@@ -83,8 +120,13 @@ func OperationLog() gin.HandlerFunc {
 				}
 			}
 
-			body, _ := io.ReadAll(c.Request.Body)
-			c.Request.Body = io.NopCloser(bytes.NewBuffer(body))
+			// multipart 只记大小, 不把 20MB 的导入文件读进内存; 不读也就不会消费掉请求体,
+			// handler 照常流式解析。其余请求要落日志, 读完再还原给 handler
+			var body []byte
+			if !strings.HasPrefix(c.ContentType(), "multipart/") {
+				body, _ = io.ReadAll(c.Request.Body)
+				c.Request.Body = io.NopCloser(bytes.NewBuffer(body))
+			}
 
 			ipAddress := utils.IP.GetIpAddress(c)
 			ipSource := utils.IP.GetIpSource(ipAddress)
@@ -104,7 +146,7 @@ func OperationLog() gin.HandlerFunc {
 				IpSource:      ipSource,
 			}
 			c.Next()
-			operationLog.ResponseData = capLogField(maskSensitive(blw.body.String())) // 从缓存中获取响应体内容
+			operationLog.ResponseData = responseLog(blw)
 
 			db := c.MustGet(g.CTX_DB).(*gorm.DB)
 			if err := db.Create(&operationLog).Error; err != nil {
@@ -129,7 +171,10 @@ const operationLogFieldMax = 8 << 10
 */
 func logRequestBody(c *gin.Context, body []byte) string {
 	if strings.HasPrefix(c.ContentType(), "multipart/") {
-		return fmt.Sprintf("[multipart 请求体未记录, %d 字节]", len(body))
+		if size := c.Request.ContentLength; size >= 0 {
+			return fmt.Sprintf("[multipart 请求体未记录, %d 字节]", size)
+		}
+		return "[multipart 请求体未记录, 大小未知]"
 	}
 	return capLogField(maskSensitive(string(body)))
 }
