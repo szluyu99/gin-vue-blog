@@ -70,6 +70,11 @@ func (*Tag) SaveOrUpdate(c *gin.Context) {
 		return
 	}
 
+	if err := requireTrimmed("标签名称", &form.Name); err != nil {
+		ReturnError(c, g.ErrRequest, err)
+		return
+	}
+
 	// 标签名存 varchar(20), 超长时 MySQL 报「数据库错误」
 	if msg := tooLong(map[string]fieldLimit{"标签名称": {form.Name, tagNameMax}}); msg != "" {
 		ReturnError(c, g.ErrRequest, userErr(msg))

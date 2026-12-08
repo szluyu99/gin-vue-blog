@@ -102,6 +102,20 @@ func (*Article) SaveOrUpdate(c *gin.Context) {
 		return
 	}
 
+	if err := requireTrimmed("标题", &req.Title); err != nil {
+		ReturnError(c, g.ErrRequest, err)
+		return
+	}
+	if err := requireNotBlank("正文", req.Content); err != nil {
+		ReturnError(c, g.ErrRequest, err)
+		return
+	}
+	// 分类 / 标签按名称关联, 带首尾空白会造出「前端」和「前端 」两个分类
+	req.CategoryName = strings.TrimSpace(req.CategoryName)
+	for i := range req.TagNames {
+		req.TagNames[i] = strings.TrimSpace(req.TagNames[i])
+	}
+
 	// 标题 varchar(100)、分类 / 标签名 varchar(20): 超长时 MySQL 报「数据库错误」,
 	// 保存到一半才失败还不好说是哪个字段, 在入口按列宽拦下来
 	if msg := tooLong(map[string]fieldLimit{

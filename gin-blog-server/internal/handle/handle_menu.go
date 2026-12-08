@@ -91,6 +91,15 @@ func (*Menu) SaveOrUpdate(c *gin.Context) {
 		return
 	}
 
+	if err := requireTrimmed("菜单名称", &req.Name); err != nil {
+		ReturnError(c, g.ErrRequest, err)
+		return
+	}
+	if err := requireTrimmed("路由地址", &req.Path); err != nil {
+		ReturnError(c, g.ErrRequest, err)
+		return
+	}
+
 	// 菜单各字段都有列宽, 超长时 MySQL 报「数据库错误」
 	if msg := tooLong(map[string]fieldLimit{
 		"菜单名称": {req.Name, menuNameMax},
