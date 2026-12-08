@@ -234,7 +234,64 @@ func GetMenuList(db *gorm.DB, keyword string) (list []Menu, total int64, err err
 		db = db.Where("name like ? ESCAPE '!'", containsLike(keyword))
 	}
 	result := db.Count(&total).Find(&list)
-	return list, total, result.Error
+	if result.Error != nil {
+		return list, total, result.Error
+	}
+	// 关键字命中子菜单时把父菜单一起返回: 后台按 parent_id == 0 建树,
+	// 只给子菜单的话它挂不到任何父节点上, 搜「文章列表」会得到一张空表。
+	// total 仍然是命中的行数, 不含补回来的祖先。
+	if keyword != "" {
+		list, err = withAncestors(db, &Menu{}, list, func(m Menu) (int, int) { return m.ID, m.ParentId })
+	}
+	return list, total, err
+}
+
+/*
+给一批命中关键字的记录补上它们的祖先
+
+树形列表(菜单 / 接口)返回的是树, 前端只从 parent_id == 0 的根开始往下挂。
+关键字只过滤命中行时, 命中的子项因为父项不在结果里会被整棵丢掉。
+这里按 parent_id 一路向上补齐; 只用于菜单 / 接口这种只有一两层的表,
+循环次数就是层数。找不到的父 id(脏数据)直接停下, 不无限循环。
+*/
+func withAncestors[T any](db *gorm.DB, table *T, list []T, ids func(T) (int, int)) ([]T, error) {
+	seen := make(map[int]bool, len(list))
+	for _, item := range list {
+		id, _ := ids(item)
+		seen[id] = true
+	}
+
+	for {
+		missing := make(map[int]bool)
+		for _, item := range list {
+			_, parentId := ids(item)
+			if parentId != 0 && !seen[parentId] {
+				missing[parentId] = true
+			}
+		}
+		if len(missing) == 0 {
+			return list, nil
+		}
+
+		parentIds := make([]int, 0, len(missing))
+		for id := range missing {
+			parentIds = append(parentIds, id)
+		}
+
+		var parents []T
+		if err := db.Session(&gorm.Session{NewDB: true}).Model(table).
+			Where("id in ?", parentIds).Find(&parents).Error; err != nil {
+			return list, err
+		}
+		if len(parents) == 0 {
+			return list, nil
+		}
+		for _, parent := range parents {
+			id, _ := ids(parent)
+			seen[id] = true
+		}
+		list = append(list, parents...)
+	}
 }
 
 func DeleteMenu(db *gorm.DB, id int) error {
@@ -285,7 +342,11 @@ func GetResourceList(db *gorm.DB, keyword string) (list []Resource, err error) {
 	}
 
 	result := db.Find(&list)
-	return list, result.Error
+	if result.Error != nil || keyword == "" {
+		return list, result.Error
+	}
+	// 和菜单一样: 只返回命中的子接口时, 建树的父模块不在结果里, 整棵会被丢掉
+	return withAncestors(db, &Resource{}, list, func(r Resource) (int, int) { return r.ID, r.ParentId })
 }
 
 func GetResourceListByIds(db *gorm.DB, ids []int) (list []Resource, err error) {

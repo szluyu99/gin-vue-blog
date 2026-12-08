@@ -35,8 +35,9 @@ func TestMenuCRUD(t *testing.T) {
 
 	list, total, err := GetMenuList(db, "文章")
 	assert.Nil(t, err)
+	// total 是命中关键字的行数; 返回列表补上了父菜单, 否则建树时子菜单会被丢掉
 	assert.Equal(t, int64(1), total)
-	assert.Equal(t, child.ID, list[0].ID)
+	assert.Len(t, list, 2)
 
 	hasChild, err := CheckMenuHasChild(db, parent.ID)
 	assert.Nil(t, err)
@@ -102,12 +103,20 @@ func TestResourceCRUD(t *testing.T) {
 
 	list, err = GetResourceList(db, "文章列")
 	assert.Nil(t, err)
-	assert.Len(t, list, 1)
-	assert.Equal(t, "/article/list", list[0].Url)
+	// 命中子接口时把父模块一起返回: 后台按 parent_id == 0 建树,
+	// 只给子接口的话它挂不到任何父节点, 搜索结果是空表
+	assert.Len(t, list, 2)
+	var childId int
+	for _, r := range list {
+		if r.Url == "/article/list" {
+			childId = r.ID
+		}
+	}
+	assert.NotZero(t, childId)
 
 	// id > 0 走更新
-	assert.Nil(t, SaveOrUpdateResource(db, list[0].ID, parent.ID, "文章分页列表", "/article/list", "GET"))
-	got, err := GetResourceById(db, list[0].ID)
+	assert.Nil(t, SaveOrUpdateResource(db, childId, parent.ID, "文章分页列表", "/article/list", "GET"))
+	got, err := GetResourceById(db, childId)
 	assert.Nil(t, err)
 	assert.Equal(t, "文章分页列表", got.Name)
 

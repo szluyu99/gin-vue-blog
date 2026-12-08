@@ -4,6 +4,7 @@ import (
 	g "gin-blog/internal/global"
 	"gin-blog/internal/model"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -71,6 +72,14 @@ func TestMenuAPI(t *testing.T) {
 	assert.Len(t, tree[0].Children, 1)
 
 	child := tree[0].Children[0]
+
+	// 关键字命中子菜单: 父菜单要跟着返回, 否则建树时子项挂不上去, 搜索结果是空表
+	resp = env.do(t, http.MethodGet, "/menu/list?keyword="+url.QueryEscape("文章列表"), nil)
+	decodeData(t, resp.Data, &tree)
+	assert.Len(t, tree, 1)
+	assert.Equal(t, "文章管理", tree[0].Name)
+	assert.Len(t, tree[0].Children, 1)
+	assert.Equal(t, child.ID, tree[0].Children[0].ID)
 
 	// 选项列表
 	resp = env.do(t, http.MethodGet, "/menu/option", nil)

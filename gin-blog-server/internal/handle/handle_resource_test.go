@@ -4,6 +4,7 @@ import (
 	g "gin-blog/internal/global"
 	"gin-blog/internal/model"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -49,6 +50,14 @@ func TestResourceAPI(t *testing.T) {
 	// 树形列表: 模块下带一个子资源
 	resp = env.do(t, http.MethodGet, "/resource/list", nil)
 	var tree []ResourceTreeVO
+	decodeData(t, resp.Data, &tree)
+	assert.Len(t, tree, 1)
+	assert.Equal(t, "文章模块", tree[0].Name)
+	assert.Len(t, tree[0].Children, 1)
+	assert.Equal(t, "/article/list", tree[0].Children[0].Url)
+
+	// 关键字命中子接口: 父模块要跟着返回, 否则建树时整棵被丢掉
+	resp = env.do(t, http.MethodGet, "/resource/list?keyword="+url.QueryEscape("文章列表"), nil)
 	decodeData(t, resp.Data, &tree)
 	assert.Len(t, tree, 1)
 	assert.Equal(t, "文章模块", tree[0].Name)
