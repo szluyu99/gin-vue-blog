@@ -570,6 +570,24 @@ jobs:
           curl -s http://127.0.0.1:8765/api/config | tee /tmp/gvb-config.json
           grep -q 'before-backup' /tmp/gvb-config.json
 
+          # 恢复前快照只留最近 3 份: 造 3 份旧快照再恢复一次, 最旧的那份要被裁掉
+          pre=backups/pre-restore
+          mkdir -p "$pre"
+          for day in 1 2 3; do
+            touch -d "2020-01-0$day" "$pre/gvb-backup-2020010$day-000000.tar.gz"
+          done
+          ./restore.sh "$archive" -y > /dev/null
+          [ "$(ls -1 "$pre"/gvb-backup-*.tar.gz | wc -l)" -eq 3 ]
+          [ -f "$pre/gvb-backup-20200103-000000.tar.gz" ]
+          [ ! -f "$pre/gvb-backup-20200101-000000.tar.gz" ]
+
+          # 上传目录的留档也是全量复制, 同样只留最近 3 份
+          for ts in 20200101-000000 20200102-000000 20200103-000000; do
+            docker exec gvb-server mkdir -p "/gvb/public/uploaded.bak-$ts"
+          done
+          ./restore.sh "$archive" -y > /dev/null
+          [ "$(docker exec gvb-server sh -c 'ls -1d /gvb/public/uploaded.bak-* | wc -l')" -eq 3 ]
+
       - name: Dump logs
         if: failure()
         working-directory: deploy/start
@@ -720,6 +738,15 @@ jobs:
           # sudo: sqlite 文件由容器内的 root 创建, WAL 模式下读也需要目录权限
           sudo python3 ../.github/scripts/check-proxy-client-ip.py \
             start/gvb/data/sqlite ci-real-ip-check "$caddy_ip"
+
+      # Caddy 模式的容器也要被 clean_docker.sh 收掉, 漏掉的话它继续占着 80/443,
+      # 下次 bootstrap 会直接起不来
+      - name: clean_docker.sh removes the caddy container too
+        working-directory: deploy
+        run: |
+          chmod +x clean_docker.sh
+          ./clean_docker.sh
+          test -z "$(docker ps -a --format '{{.Names}}' | grep '^gvb-' || true)"
 
       - name: Dump logs
         if: failure()

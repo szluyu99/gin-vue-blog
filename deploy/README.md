@@ -5,7 +5,7 @@
 - `bootstrap.sh caddy`：叠加 Caddy 自动 HTTPS（可以叠加 `lite` / `pull`）
 - `bootstrap.sh dev`：一键部署，改用本机的 pnpm 打包前端静态资源（内部会调 `build_web.sh`）
 - `build_web.sh`：用本机的 pnpm 打包两个前端项目，产物分别放到 `build/web/dist_blog` 和 `build/web/dist_admin`
-- `clean_docker.sh`：手动清理本项目相关的旧 Docker 容器（`bootstrap.sh` 不再自动调用，`docker compose up` 会自己重建变化的服务）
+- `clean_docker.sh`：手动清理本项目相关的旧 Docker 容器（含 Caddy 模式；`bootstrap.sh` 不再自动调用，`docker compose up` 会自己重建变化的服务）
 
 一般来说，直接运行 `bootstrap.sh` 即可，打包最新代码并构建/启动容器。第一次会比较耗时，但后面有缓存会快很多：
 - 只是想快速看效果、不想跑 MySQL：`./bootstrap.sh lite`
@@ -235,11 +235,11 @@ cd deploy
 ./restore.sh <archive> -y   # 跳过确认, CI / 脚本里用
 ```
 
-备份里同时包含数据库和 `file/uploaded` 上传文件。MySQL 用 `mysqldump`，SQLite 有 `sqlite3` 时用 `.backup`，没有就复制 db + WAL（建议低峰期跑）。恢复会先停 `gvb-server`，替换数据后启动整站；旧的 `uploaded` 目录会改名成 `uploaded.bak-<时间>` 留档。
+备份里同时包含数据库和 `file/uploaded` 上传文件。MySQL 用 `mysqldump`，SQLite 有 `sqlite3` 时用 `.backup`，没有就复制 db + WAL（建议低峰期跑）。恢复会先停 `gvb-server`，替换数据后启动整站；旧的 `uploaded` 目录会改名成 `uploaded.bak-<时间>` 留档，默认只留最近 3 份（`UPLOADED_KEEP_BACKUPS` 可调，0 关闭清理）。
 
 恢复前会先用 `backup.sh` 把当前数据再备份到 `deploy/backups/pre-restore/`，拿错备份文件时还能退回来；全新空库恢复时这步会失败，只告警，不影响恢复。`deploy/backups/` 已在 `.gitignore` 里，不要提交。
 
-`backup.sh` 默认只保留最近 10 份（`KEEP_BACKUPS=10`），适合直接放 cron；`KEEP_BACKUPS=0` 关闭清理。`pre-restore/` 下的恢复前快照不受这个限制。
+`backup.sh` 默认只保留最近 10 份（`KEEP_BACKUPS=10`），适合直接放 cron；`KEEP_BACKUPS=0` 关闭清理。`pre-restore/` 下的恢复前快照默认只留最近 3 份（`PRE_RESTORE_KEEP_BACKUPS` 可调，0 关闭清理）。
 
 > 恢复是覆盖操作，先确认备份文件对应的是 MySQL 还是 SQLite 模式（`backup.info` 里有 `mode`），不要拿 MySQL 备份往三容器 SQLite 栈上恢复。
 
