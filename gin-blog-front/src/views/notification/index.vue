@@ -80,7 +80,8 @@ async function open(item, event) {
   // 要在点击事件里同步 window.open: 等标记已读的请求回来再开, 弹窗会被拦截
   const newTab = !!(event?.metaKey || event?.ctrlKey || event?.shiftKey)
   if (newTab && target) {
-    window.open(target, '_blank', 'noopener,noreferrer')
+    // 走 router.resolve: 演示站的 hash 路由和子路径部署都要带上前缀
+    window.open(router.resolve(target).href, '_blank', 'noopener,noreferrer')
   }
   if (!item.is_read) {
     // 不能等标记完再跳: read() 里还有一次取未读数, 弱网下点一条通知

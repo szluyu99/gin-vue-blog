@@ -140,7 +140,9 @@ function openArticle(item, event) {
   // 结果选项不是 <a>, 但 Ctrl / Cmd / Shift+点击沿用浏览器的习惯:
   // 新标签打开, 当前弹窗不关
   if (event?.metaKey || event?.ctrlKey || event?.shiftKey) {
-    window.open(`/article/${item.id}`, '_blank', 'noopener,noreferrer')
+    // 用 router.resolve 拼出带 base / hash 的地址: 直接写 /article/x 在
+    // GitHub Pages 演示站或子路径部署下会 404
+    window.open(router.resolve(`/article/${item.id}`).href, '_blank', 'noopener,noreferrer')
     return
   }
   searchFlag.value = false

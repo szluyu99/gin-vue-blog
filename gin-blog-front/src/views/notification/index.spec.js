@@ -21,7 +21,8 @@ const routeState = vi.hoisted(() => ({ query: {} }))
 vi.mock('vue-router', async importOriginal => ({
   ...await importOriginal(),
   useRoute: () => routeState,
-  useRouter: () => ({ push, replace }),
+  // 模拟演示站的 hash + 子路径: 新标签打开的地址必须来自 resolve
+  useRouter: () => ({ push, replace, resolve: to => ({ href: `/gin-vue-blog/#${to}` }) }),
 }))
 
 const items = [
@@ -167,7 +168,7 @@ describe('站内通知页', () => {
     await card.trigger('click', { ctrlKey: true })
 
     // window.open 必须同步发生在点击里, 否则等标记已读的请求回来会被弹窗拦截
-    expect(openSpy).toHaveBeenCalledWith('/article/3', '_blank', 'noopener,noreferrer')
+    expect(openSpy).toHaveBeenCalledWith('/gin-vue-blog/#/article/3', '_blank', 'noopener,noreferrer')
     await vi.waitFor(() => expect(api.readNotifications).toHaveBeenCalledWith([1]))
     expect(push).not.toHaveBeenCalled()
     openSpy.mockRestore()
