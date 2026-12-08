@@ -70,7 +70,8 @@ const latest = latestOnly()
 async function handleQuery() {
   const isLatest = latest()
   selections.value = [] // 重置选中
-  loadError.value = false
+  // loadError 留到请求成功再清: 失败后点「重新加载」时先清掉会立刻切回
+  // 空表格和「共 0 条」的分页, 看起来像数据真的没了
 
   try {
     loading.value = true
@@ -93,6 +94,7 @@ async function handleQuery() {
     // data 为 null 时原来会在 data.length 上抛 TypeError, 又被下面的空 catch 吞掉,
     // 表现是「点了搜索什么都没发生」。这里显式当成空列表处理
     const list = data?.page_data ?? data ?? []
+    loadError.value = false
     tableData.value = Array.isArray(list) ? list : []
     pagination.itemCount = data?.total ?? tableData.value.length
 
@@ -109,7 +111,7 @@ async function handleQuery() {
       return
     }
     console.error(err)
-    window.$message?.error('数据加载失败, 请重试')
+    // 全局拦截器已经弹过一次错误提示, 这里只保留常驻的错误条
     loadError.value = true
     tableData.value = []
     pagination.itemCount = 0
@@ -230,12 +232,13 @@ defineExpose({
   <NAlert v-if="loadError" type="error" class="mb-4" title="数据加载失败">
     <div class="flex items-center justify-between gap-4">
       <span>请检查网络或服务状态后重试。</span>
-      <NButton size="small" @click="handleQuery">
-        重新加载
+      <NButton size="small" :loading="loading" :disabled="loading" @click="handleQuery">
+        {{ loading ? '加载中' : '重新加载' }}
       </NButton>
     </div>
   </NAlert>
   <NDataTable
+    v-if="!loadError"
     :remote="remote"
     :loading="loading"
     :scroll-x="scrollX"
