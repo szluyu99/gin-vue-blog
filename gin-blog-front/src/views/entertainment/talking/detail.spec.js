@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -98,5 +98,35 @@ describe('说说详情页', () => {
     })
     await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(false))
     expect(wrapper.text()).toContain('重试后拿到的说说')
+  })
+
+  // 已经离开说说页: 晚到的成功响应不能改标题, 晚到的 6002 也不能把人跳到 404
+  it('卸载后晚到的响应不再改 meta 或跳 404', async () => {
+    let resolve
+    api.getTalk.mockImplementationOnce(() => new Promise((r) => {
+      resolve = r
+    }))
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getTalk).toHaveBeenCalled())
+
+    wrapper.unmount()
+    document.title = '别的页面'
+    resolve({ code: 0, data: { id: 7, content: '已经离开的说说', created_at: '2026-09-06T00:00:00Z' } })
+    await flushPromises()
+
+    expect(document.title).toBe('别的页面')
+    expect(replace).not.toHaveBeenCalled()
+
+    let reject
+    api.getTalk.mockImplementationOnce(() => new Promise((_, rj) => {
+      reject = rj
+    }))
+    const wrapper2 = mountPage()
+    await vi.waitFor(() => expect(api.getTalk).toHaveBeenCalledTimes(2))
+    wrapper2.unmount()
+    reject({ code: 6002 })
+    await flushPromises()
+
+    expect(replace).not.toHaveBeenCalled()
   })
 })

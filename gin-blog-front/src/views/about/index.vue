@@ -5,16 +5,18 @@ import go from 'highlight.js/lib/languages/go'
 import javascript from 'highlight.js/lib/languages/javascript'
 import json from 'highlight.js/lib/languages/json'
 import { marked } from 'marked'
-import { nextTick, onMounted, ref } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import api from '@/api'
 
 import BannerPage from '@/components/BannerPage.vue'
 import ContentImageZoom from '@/components/content/ContentImageZoom.vue'
+import LoadFailed from '@/components/ui/LoadFailed.vue'
 import { useContentImageZoom } from '@/composables/useContentImageZoom'
 import { useAppStore } from '@/store'
 import { avatarUrl } from '@/utils'
 import { enhanceContentImagesInHtml, lazyLoadImagesInHtml, wrapWideTablesInHtml } from '@/utils/article-content'
 import { addCopyButtons } from '@/utils/code-block'
+import { latestOnly } from '@/utils/latest'
 import { typesetMath } from '@/utils/mathjax'
 import { setPageMeta } from '@/utils/meta'
 import { sanitizeHtml } from '@/utils/sanitize'
@@ -31,11 +33,27 @@ const appStore = useAppStore()
 const html = ref('')
 const { imageZoom, handleContentClick, handleContentKeydown } = useContentImageZoom()
 
-onMounted(async () => {
+const loading = ref(true)
+// 请求失败和「博主还没填」要分开: 断网时不能显示成「还没有填写关于信息」
+const loadError = ref(false)
+const latest = latestOnly()
+
+async function loadAbout() {
+  const isLatest = latest()
+  loading.value = true
+  // loadError 只在成功时清: 重试期间保持失败提示和按钮加载态
   try {
     const { data } = await api.about()
+    if (!isLatest()) {
+      return
+    }
     // marked 解析 markdown 文本, 内容为空时不能直接丢给 marked
-    html.value = wrapWideTablesInHtml(enhanceContentImagesInHtml(lazyLoadImagesInHtml(sanitizeHtml(await marked.parse(data ?? '', { async: true })))))
+    const parsed = wrapWideTablesInHtml(enhanceContentImagesInHtml(lazyLoadImagesInHtml(sanitizeHtml(await marked.parse(data ?? '', { async: true })))))
+    if (!isLatest()) {
+      return
+    }
+    loadError.value = false
+    html.value = parsed
     // 关于页也带一份摘要, 分享时不是空白卡片
     setPageMeta({
       title: `关于 - ${import.meta.env.VITE_APP_TITLE}`,
@@ -43,21 +61,41 @@ onMounted(async () => {
     })
   }
   catch (err) {
+    if (!isLatest()) {
+      return
+    }
     console.error(err)
+    html.value = ''
+    loadError.value = true
+  }
+  finally {
+    if (isLatest()) {
+      loading.value = false
+    }
+  }
+
+  if (!isLatest()) {
     return
   }
   await nextTick()
+  if (!isLatest()) {
+    return
+  }
   // higlight.js 代码高亮
   document.querySelectorAll('pre code').forEach(el => hljs.highlightElement(el))
   // 代码块加「复制」按钮, 和文章详情页一致
   addCopyButtons(document.querySelector('article'))
   // 内容里有公式才加载 MathJax
   await typesetMath(html.value)
-})
+}
+
+onMounted(loadAbout)
+// 卸载后晚到的响应不能改新页面的标题/描述
+onBeforeUnmount(() => latest())
 </script>
 
 <template>
-  <BannerPage label="about" title="关于我" card>
+  <BannerPage label="about" title="关于我" card :loading="loading">
     <!-- 名片区: 原来这页只有一张头像加一段正文, 空得慌。
          这里用的都是已有数据(站点配置 + 首页那个统计接口), 没有新增请求 -->
     <div class="flex flex-col items-center">
@@ -129,7 +167,8 @@ onMounted(async () => {
 
     <hr class="my-8 border-color-divider border-dashed">
 
-    <div class="flex justify-center">
+    <LoadFailed v-if="loadError" :loading="loading" title="关于我的内容没加载出来" @retry="loadAbout" />
+    <div v-else class="flex justify-center">
       <article
         class="max-w-none prose prose-truegray dark:prose-invert"
         @click="handleContentClick"
@@ -139,7 +178,7 @@ onMounted(async () => {
       </article>
     </div>
     <!-- 后台还没填「关于我」时, 分隔线下面空空的, 看着像坏了 -->
-    <p v-if="!html" class="py-4 text-center text-muted">
+    <p v-if="!loading && !loadError && !html" class="py-4 text-center text-muted">
       博主还没有填写关于信息
     </p>
   </BannerPage>
