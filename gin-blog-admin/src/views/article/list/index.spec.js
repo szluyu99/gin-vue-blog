@@ -354,6 +354,8 @@ describe('文章列表', () => {
 
     expect(api.softDeleteArticle).toHaveBeenCalledTimes(1)
     expect(wrapper.vm.deleting).toBe(true)
+    // 行内删除按钮没有 loading: 被守卫吞掉时至少要让用户知道
+    expect(window.$message.info).toHaveBeenCalledWith('正在删除，请稍候')
 
     resolveDelete({ code: 0 })
     await Promise.all([first, second])
