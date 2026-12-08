@@ -159,6 +159,25 @@ export function getOneSentence() {
   return sentencePromise
 }
 
+// 分类 / 标签文章列表的地址: 名称放在 query 里, 列表页首屏就能显示标题。
+// 名称是用户起的, 直接拼字符串的话「C#」「R&B」会被当成 hash / 另一个参数,
+// 所以统一走 encodeURIComponent; id 也编码, 免得以后换成 slug 时漏掉。
+function taxonomyArticlesPath(segment, item) {
+  const base = `/${segment}/${encodeURIComponent(item.id)}`
+  const name = String(item?.name ?? '').trim()
+  return name ? `${base}?name=${encodeURIComponent(name)}` : base
+}
+
+/** 分类文章列表地址, 例如 /categories/1?name=%E9%A1%B9%E7%9B%AE */
+export function categoryArticlesPath(category) {
+  return taxonomyArticlesPath('categories', category)
+}
+
+/** 标签文章列表地址, 例如 /tags/1?name=Go */
+export function tagArticlesPath(tag) {
+  return taxonomyArticlesPath('tags', tag)
+}
+
 /**
  * 通知点进去的目标地址: 带上 comment 参数, 页面会自动定位并高亮那条评论
  *

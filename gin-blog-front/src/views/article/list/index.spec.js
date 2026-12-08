@@ -245,6 +245,32 @@ describe('前台文章列表', () => {
     expect(document.title).toContain('Go')
   })
 
+  // 分享链接可能带着改名前的旧名字: 地址栏里的 name 只用于首屏, 以库里的名字为准
+  it('地址里的 name 和接口不一致时显示接口里的名字', async () => {
+    routeState.query = { name: '改名前的分类' }
+    api.getCategorys.mockResolvedValue({ code: 0, data: [{ id: 1, name: '项目' }] })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.name).toBe('项目'))
+
+    expect(wrapper.vm.notFound).toBe(false)
+    expect(document.title).toContain('项目')
+    expect(document.title).not.toContain('改名前')
+  })
+
+  // 分类被删除后旧链接还可能带着 ?name=, 以前会显示「这里还没有文章」而看不出分类已不在
+  it('带 name 但分类已不存在时仍然给出不存在提示', async () => {
+    routeState.params = { categoryId: '999' }
+    routeState.query = { name: '已经删掉的分类' }
+    routeState.meta = { title: '分类' }
+    api.getCategorys.mockResolvedValue({ code: 0, data: [{ id: 1, name: '项目' }] })
+    api.getArticles.mockResolvedValue({ code: 0, data: { page_data: [], total: 0 } })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.notFound).toBe(true))
+
+    expect(wrapper.text()).toContain('这个分类不存在')
+    expect(wrapper.text()).not.toContain('这里还没有文章')
+  })
+
   it('快速翻页时慢回来的旧页不会盖掉新页', async () => {
     window.scrollTo = vi.fn()
     const wrapper = mountPage()

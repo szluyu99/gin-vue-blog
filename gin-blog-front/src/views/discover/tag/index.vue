@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import api from '@/api'
 import BannerPage from '@/components/BannerPage.vue'
 import LoadFailed from '@/components/ui/LoadFailed.vue'
+import { tagArticlesPath } from '@/utils'
 
 const loading = ref(true)
 const loadError = ref(false)
@@ -76,7 +77,7 @@ function color(tag) {
            会把相邻标签挤开; 悬停色用主色而不是强调色: 15px 的标签按小字算,
            强调色在白底上不到 4.5:1, 主色则每种风格都守住了这条线 -->
         <RouterLink
-          v-for="t of tagList" :key="t.id" :to="`tags/${t.id}?name=${t.name}`"
+          v-for="t of tagList" :key="t.id" :to="tagArticlesPath(t)"
           :style="{ 'font-size': `${fontSize(t)}px`, 'color': color(t) }"
           :title="`${t.name} - ${t.article_count ?? 0} 篇`"
           class="inline-block px-2 leading-11 transition-300 hover:scale-110 !hover:text-primary"

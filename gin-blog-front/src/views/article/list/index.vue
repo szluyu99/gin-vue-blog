@@ -7,7 +7,7 @@ import api from '@/api'
 import BannerPage from '@/components/BannerPage.vue'
 import LoadFailed from '@/components/ui/LoadFailed.vue'
 import UPagination from '@/components/ui/UPagination.vue'
-import { imageUrl, stripMarkdown } from '@/utils'
+import { categoryArticlesPath, imageUrl, stripMarkdown, tagArticlesPath } from '@/utils'
 import { latestOnly } from '@/utils/latest'
 import { setPageMeta } from '@/utils/meta'
 
@@ -76,14 +76,17 @@ async function getArticles() {
   }
 }
 
-// 直接打开 /categories/:id 或 /tags/:id 时不带 ?name=, 从列表接口补名称
+// ?name= 只用来首屏立刻显示标题, 随后仍从接口确认一次:
+// 分享链接可能带着改名前的旧名字, 或者 id 对应的分类已经被删了,
+// 只信地址栏的话这两种情况都会一直显示错的名字, 后者还会停在「这里还没有文章」。
 async function resolveName() {
-  if (name.value || (!route.params.categoryId && !route.params.tagId)) {
+  const isCategory = !!route.params.categoryId
+  if (!isCategory && !route.params.tagId) {
     return
   }
   const id = route.params.categoryId ?? route.params.tagId
   try {
-    const resp = route.params.categoryId ? await api.getCategorys() : await api.getTags()
+    const resp = isCategory ? await api.getCategorys() : await api.getTags()
     const found = (resp.data ?? []).find(e => String(e.id) === String(id))
     if (found?.name) {
       name.value = found.name
@@ -153,10 +156,10 @@ onMounted(() => {
         <div class="min-w-0 flex-1 space-y-2">
           <div class="flex flex-wrap items-center text-xs color-muted">
             <span class="mr-2 tabular-nums md:hidden">{{ dayjs(article.created_at).format('YYYY-MM-DD') }}</span>
-            <RouterLink v-if="article.category?.name" :to="`/categories/${article.category_id}?name=${article.category.name}`" class="mr-2 transition-colors hover:text-primary">
+            <RouterLink v-if="article.category?.name" :to="categoryArticlesPath({ id: article.category_id, name: article.category.name })" class="mr-2 transition-colors hover:text-primary">
               {{ article.category.name }}
             </RouterLink>
-            <RouterLink v-for="tag of article.tags" :key="tag.id" :to="`/tags/${tag.id}?name=${tag.name}`" class="mr-2 transition-colors hover:text-primary">
+            <RouterLink v-for="tag of article.tags" :key="tag.id" :to="tagArticlesPath(tag)" class="mr-2 transition-colors hover:text-primary">
               #{{ tag.name }}
             </RouterLink>
           </div>
