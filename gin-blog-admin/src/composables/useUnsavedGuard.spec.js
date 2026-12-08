@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
-import { useUnsavedGuard } from './useUnsavedGuard'
+import { resetSkipUnsavedGuard, skipUnsavedGuard, useUnsavedGuard } from './useUnsavedGuard'
 
 const leaveGuards = []
 vi.mock('vue-router', () => ({ onBeforeRouteLeave: fn => leaveGuards.push(fn) }))
@@ -44,5 +44,25 @@ describe('useUnsavedGuard', () => {
     const after = new Event('beforeunload', { cancelable: true })
     window.dispatchEvent(after)
     expect(after.defaultPrevented).toBe(false)
+  })
+
+  // 退出登录 / 强制下线时登录态已经清掉, 不能停在编辑页;
+  // 否则用户取消确认框后会卡在「已登出但页面还在」的状态
+  it('退出登录跳过未保存确认, 之后恢复', async () => {
+    const isDirty = ref(true)
+    const confirm = vi.fn()
+    window.$dialog = { confirm }
+    const { wrapper } = mountWith(isDirty)
+
+    skipUnsavedGuard()
+    expect(await leaveGuards.at(-1)()).toBe(true)
+    expect(confirm).not.toHaveBeenCalled()
+
+    // 标记只在退出跳转期间生效, 复位后普通跳转照常确认
+    resetSkipUnsavedGuard()
+    const result = leaveGuards.at(-1)()
+    confirm.mock.calls[0][0].cancel()
+    await expect(result).resolves.toBe(false)
+    wrapper.unmount()
   })
 })
