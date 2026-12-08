@@ -96,7 +96,7 @@ func (*Tag) SaveOrUpdate(c *gin.Context) {
 
 	tag, err := model.SaveOrUpdateTag(GetDB(c), form.ID, form.Name)
 	if err != nil {
-		ReturnError(c, g.ErrDbOp, err)
+		returnSaveError(c, err, "标签")
 		return
 	}
 

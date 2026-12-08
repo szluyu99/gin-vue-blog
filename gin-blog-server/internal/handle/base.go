@@ -201,6 +201,32 @@ func (e *userError) Error() string { return e.msg }
 // userErr 构造一条给用户看的提示
 func userErr(msg string) error { return &userError{msg: msg} }
 
+// returnNotFound 记录已经不在了时返回参数错误, 提示「xxx不存在或已被删除」;
+// 以前 ErrRecordNotFound 一路落到 ErrDbOp, 用户只看到「数据库操作异常」
+func returnNotFound(c *gin.Context, err error, subject string) bool {
+	if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return false
+	}
+	ReturnError(c, g.ErrRequest, userErr(subject+"不存在或已被删除"))
+	return true
+}
+
+// returnSaveError 保存 / 编辑接口的统一错误出口
+func returnSaveError(c *gin.Context, err error, subject string) {
+	if !returnNotFound(c, err, subject) {
+		ReturnError(c, g.ErrDbOp, err)
+	}
+}
+
+// returnDetailError 详情接口的统一错误出口: 记录不在了按「资源不存在」返回
+func returnDetailError(c *gin.Context, err error) {
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		ReturnError(c, g.ErrResourceNotExist, nil)
+		return
+	}
+	ReturnError(c, g.ErrDbOp, err)
+}
+
 /*
 名称 / 标题类字段的空白校验
 

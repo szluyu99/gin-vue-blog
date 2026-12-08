@@ -126,7 +126,11 @@ type RoleVO struct {
 func SaveOrUpdateMenu(db *gorm.DB, menu *Menu) error {
 	var result *gorm.DB
 
-	if menu.ID > 0 {
+	if menu.ID != 0 {
+		// 菜单可能已经被别的后台删了: 不先确认就会返回成功, 改动却丢了
+		if err := EnsureExists(db, &Menu{}, menu.ID); err != nil {
+			return err
+		}
 		result = db.Model(menu).
 			Select("name", "path", "component", "icon", "redirect", "parent_id", "order_num", "catalogue", "hidden", "keep_alive", "external").
 			Updates(menu)
@@ -250,7 +254,11 @@ func SaveOrUpdateResource(db *gorm.DB, id, pid int, name, url, method string) er
 	}
 
 	var result *gorm.DB
-	if id > 0 {
+	if id != 0 {
+		// 资源可能已经被别的后台删了: 不先确认就会返回成功, 改动却丢了
+		if err := EnsureExists(db, &Resource{}, id); err != nil {
+			return err
+		}
 		result = db.Updates(&resource)
 	} else {
 		result = db.Create(&resource)
@@ -407,6 +415,11 @@ func UpdateRole(db *gorm.DB, id int, name, label string, isDisable bool, resourc
 	}
 
 	return db.Transaction(func(tx *gorm.DB) error {
+		// 角色可能已经被删了: 不先确认就只更新 0 行, 却照样给不存在的角色
+		// 写 role_resource / role_menu 关联, 留下查不到主人的脏数据
+		if err := EnsureExists(tx, &Role{}, role.ID); err != nil {
+			return err
+		}
 		if err := tx.Model(&role).Select("name", "label", "is_disable").Updates(&role).Error; err != nil {
 			return err
 		}

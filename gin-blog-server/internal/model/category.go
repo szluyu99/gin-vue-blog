@@ -118,7 +118,11 @@ func SaveOrUpdateCategory(db *gorm.DB, id int, name string) (*Category, error) {
 	}
 
 	var result *gorm.DB
-	if id > 0 {
+	if id != 0 {
+		// 分类可能已经被别的后台删了: 不先确认就会返回成功和一份不存在的数据
+		if err := EnsureExists(db, &Category{}, id); err != nil {
+			return nil, err
+		}
 		result = db.Updates(category)
 	} else {
 		result = db.Create(&category)

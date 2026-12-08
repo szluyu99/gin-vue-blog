@@ -36,7 +36,11 @@ func SaveOrUpdateLink(db *gorm.DB, id int, name, avatar, address, intro string) 
 	}
 
 	var result *gorm.DB
-	if id > 0 {
+	if id != 0 {
+		// 友链可能已经被别的后台删了: 不先确认就会返回成功和一份不存在的数据
+		if err := EnsureExists(db, &FriendLink{}, id); err != nil {
+			return nil, err
+		}
 		result = db.Updates(&link)
 	} else {
 		result = db.Create(&link)

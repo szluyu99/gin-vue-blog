@@ -99,7 +99,7 @@ func (*Link) SaveOrUpdate(c *gin.Context) {
 
 	link, err := model.SaveOrUpdateLink(GetDB(c), req.ID, req.Name, req.Avatar, req.Address, req.Intro)
 	if err != nil {
-		ReturnError(c, g.ErrDbOp, err)
+		returnSaveError(c, err, "友链")
 		return
 	}
 

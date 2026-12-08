@@ -102,7 +102,11 @@ func SaveOrUpdateTag(db *gorm.DB, id int, name string) (*Tag, error) {
 	}
 
 	var result *gorm.DB
-	if id > 0 {
+	if id != 0 {
+		// 标签可能已经被别的后台删了: 不先确认就会返回成功和一份不存在的数据
+		if err := EnsureExists(db, &Tag{}, id); err != nil {
+			return nil, err
+		}
 		result = db.Updates(tag)
 	} else {
 		result = db.Create(&tag)
