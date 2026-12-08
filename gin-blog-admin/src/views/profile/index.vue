@@ -1,10 +1,11 @@
 <script setup>
 import { NAlert, NButton, NForm, NFormItem, NInput, NTabPane, NTabs } from 'naive-ui'
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 
 import api from '@/api'
 import UploadOne from '@/components//UploadOne.vue'
 import CommonPage from '@/components/common/CommonPage.vue'
+import { useUnsavedGuard } from '@/composables/useUnsavedGuard'
 import { useUserStore } from '@/store'
 
 // 组件名必须和菜单名一致, 后台菜单的「缓存」(KeepAlive) 才会生效
@@ -41,6 +42,7 @@ async function loadProfile() {
     intro: userStore.intro,
     website: userStore.website,
   }
+  markSaved()
 }
 
 onMounted(loadProfile)
@@ -60,6 +62,8 @@ async function updateProfile() {
     try {
       await api.updateCurrent(infoForm.value)
       $message.success('更新成功!')
+      // 更新成功就以当前表单为新基准, 后面刷新用户信息失败也不该一直提示「有未保存的修改」
+      markSaved()
       await userStore.getUserInfo()
     }
     catch (err) {
@@ -87,6 +91,30 @@ const passwordForm = ref({
   new_password: '',
   confirm_password: '',
 })
+
+// 未保存提醒: 资料和改密都是手填的长表单, 切菜单 / 关页签前提醒一句。
+// 改密只要填过任何一格就算有未保存的输入 (改成功后表单会清空, 自然回到干净状态)
+const savedInfo = ref('')
+function infoSnapshot() {
+  const f = infoForm.value
+  return JSON.stringify({
+    avatar: f.avatar ?? '',
+    nickname: f.nickname ?? '',
+    intro: f.intro ?? '',
+    website: f.website ?? '',
+  })
+}
+const passwordDirty = computed(() => {
+  const f = passwordForm.value
+  return !!(f.old_password || f.new_password || f.confirm_password)
+})
+const isDirty = computed(() => (savedInfo.value !== '' && infoSnapshot() !== savedInfo.value) || passwordDirty.value)
+const { confirmLeave } = useUnsavedGuard(isDirty)
+defineExpose({ confirmLeave })
+
+function markSaved() {
+  savedInfo.value = infoSnapshot()
+}
 
 function updatePassword() {
   passwordFormRef.value?.validate(async (err) => {

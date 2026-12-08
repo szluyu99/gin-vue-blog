@@ -77,6 +77,8 @@ onMounted(async () => {
 // 配置没拉下来时不能展示默认表单: 直接点保存会把默认值写回库,
 // 站名、简介、审核开关都会被覆盖, 比单纯少显示几项严重得多
 const loadError = ref(false)
+// 保存请求在途时按钮显示 loading 并禁用, 连点不会重复提交同一份配置
+const saving = ref(false)
 
 // 一组配置几十项, 改完忘了点「确认」就切走会全丢; 和文章编辑页用同一套提醒。
 // 加载失败时不置快照: 表单还是默认值, 不能算成「有改动」
@@ -111,17 +113,22 @@ async function fetchData() {
 // 参数是表单实例本身(模板里的 basicFormRef 会自动解包), 不是 ref 对象
 function handleSave(formInst) {
   formInst?.validate(async (err) => {
-    if (!err) {
-      try {
-        $loadingBar?.start()
-        await api.updateConfig(form.value)
-        $loadingBar?.finish()
-        $message.success('博客信息更新成功')
-        markSaved()
-      }
-      catch {
-        $loadingBar?.error()
-      }
+    if (err || saving.value) {
+      return
+    }
+    saving.value = true
+    try {
+      $loadingBar?.start()
+      await api.updateConfig(form.value)
+      $loadingBar?.finish()
+      $message.success('博客信息更新成功')
+      markSaved()
+    }
+    catch {
+      $loadingBar?.error()
+    }
+    finally {
+      saving.value = false
     }
   })
 }
@@ -190,7 +197,7 @@ function handleSave(formInst) {
               </n-space>
             </n-checkbox-group>
           </n-form-item> -->
-          <NButton type="primary" @click="handleSave(basicFormRef)">
+          <NButton type="primary" :loading="saving" :disabled="saving" @click="handleSave(basicFormRef)">
             确认
           </NButton>
         </NForm>
@@ -213,7 +220,7 @@ function handleSave(formInst) {
           <NFormItem label="Gitee" path="gitee">
             <NInput v-model:value="form.gitee" placeholder="请输入 Gitee" />
           </NFormItem>
-          <NButton type="primary" @click="handleSave(socialFormRef)">
+          <NButton type="primary" :loading="saving" :disabled="saving" @click="handleSave(socialFormRef)">
             确认
           </NButton>
         </NForm>
@@ -284,7 +291,7 @@ function handleSave(formInst) {
               需要先在 config.yml 配好 SMTP；只发给留了邮箱的接收者
             </template>
           </NFormItem>
-          <NButton type="primary" @click="handleSave(otherFormRef)">
+          <NButton type="primary" :loading="saving" :disabled="saving" @click="handleSave(otherFormRef)">
             确认
           </NButton>
         </NForm>
@@ -399,7 +406,7 @@ function handleSave(formInst) {
               打开后桌宠上会出现换装按钮，访客可以在看板娘 / 小猫 / Live2D 之间切换（存本地，不影响其他人）
             </template>
           </NFormItem>
-          <NButton type="primary" @click="handleSave(petFormRef)">
+          <NButton type="primary" :loading="saving" :disabled="saving" @click="handleSave(petFormRef)">
             确认
           </NButton>
         </NForm>

@@ -41,6 +41,7 @@ describe('个人中心', () => {
     api.updateCurrent.mockReset().mockResolvedValue({ code: 0 })
     api.updateCurrentPassword.mockReset().mockResolvedValue({ code: 0 })
     window.$message = { success: vi.fn(), error: vi.fn(), info: vi.fn() }
+    window.$dialog = { confirm: vi.fn() }
   })
 
   it('挂载后用接口数据同步表单', async () => {
@@ -134,5 +135,43 @@ describe('个人中心', () => {
 
     expect(window.$message.success).not.toHaveBeenCalled()
     expect(wrapper.vm.passwordForm.old_password).toBe('123456')
+  })
+
+  // 资料和改密都是手填的, 切菜单 / 关页签前要提醒; 保存成功后回到干净状态
+  it('资料有未保存修改时离开会确认, 保存后不再提示', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.infoForm.nickname).toBe('管理员'))
+    expect(wrapper.vm.confirmLeave()).toBe(true)
+
+    wrapper.vm.infoForm.nickname = '新昵称'
+    await wrapper.vm.$nextTick()
+    let options
+    window.$dialog.confirm = vi.fn((o) => {
+      options = o
+    })
+    const leaving = wrapper.vm.confirmLeave()
+    expect(window.$dialog.confirm).toHaveBeenCalled()
+    options.cancel()
+    await expect(leaving).resolves.toBe(false)
+
+    await wrapper.vm.updateProfile()
+    await vi.waitFor(() => expect(api.updateCurrent).toHaveBeenCalled())
+    expect(wrapper.vm.confirmLeave()).toBe(true)
+  })
+
+  it('改密表单填过内容也算未保存', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.infoForm.nickname).toBe('管理员'))
+
+    wrapper.vm.passwordForm.new_password = 'abcdef'
+    await wrapper.vm.$nextTick()
+    let options
+    window.$dialog.confirm = vi.fn((o) => {
+      options = o
+    })
+    const leaving = wrapper.vm.confirmLeave()
+    expect(window.$dialog.confirm).toHaveBeenCalled()
+    options.confirm()
+    await expect(leaving).resolves.toBe(true)
   })
 })
