@@ -75,6 +75,26 @@ describe('前台评论列表', () => {
     expect(content.element.closest('.min-w-0')).not.toBeNull()
   })
 
+  // 弱网下首屏请求还没回来时不能先显示「暂无评论」
+  it('首屏加载中显示加载提示而不是暂无评论', async () => {
+    let resolve
+    api.getComments.mockImplementationOnce(() => new Promise((r) => {
+      resolve = r
+    }))
+    const wrapper = mount(Comment, { props: { type: 1 } })
+    await vi.advanceTimersByTimeAsync(900)
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.vm.listLoading).toBe(true)
+    expect(wrapper.text()).toContain('评论加载中…')
+    expect(wrapper.text()).not.toContain('暂无评论')
+
+    resolve({ code: 0, data: { page_data: [makeComment(1)], total: 1 } })
+    await vi.advanceTimersByTimeAsync(0)
+    await wrapper.vm.$nextTick()
+    expect(wrapper.text()).toContain('评论 1')
+  })
+
   // 首屏接口挂了不能显示「暂无评论」, 要能和真的没有评论区分开
   it('评论加载失败显示失败提示, 重试后恢复', async () => {
     api.getComments.mockRejectedValue(new Error('boom'))

@@ -544,6 +544,10 @@ const isLike = computed(() => id => userStore.commentLikeSet.includes(id))
         <ULoading :show="listLoading" />
       </div>
     </div>
+    <!-- 首屏请求还没回来: 不能直接显示「暂无评论」, 否则弱网下内容会突然冒出来 -->
+    <div v-else-if="listLoading" class="mb-10 mt-30 text-center color-muted" role="status">
+      评论加载中…
+    </div>
     <!-- 没有评论的提示 -->
     <div v-else class="mb-10 mt-30 text-center color-muted">
       暂无评论，来发评论吧~
