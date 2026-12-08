@@ -552,6 +552,7 @@ function renderTag(tag, index) {
             <UploadOne
               v-model:preview="formModel.img"
               :width="220"
+              alt="文章封面"
             />
           </NFormItem>
           <NFormItem label="置顶" path="is_top">

@@ -167,6 +167,7 @@ function handleSave(formInst) {
             <UploadOne
               v-model:preview="form.website_avatar"
               :width="120"
+              alt="博主头像"
             />
           </NFormItem>
           <NFormItem label="网站名称" path="website_name">
@@ -250,12 +251,14 @@ function handleSave(formInst) {
               <UploadOne
                 v-model:preview="form.user_avatar"
                 :width="120"
+                alt="默认用户头像"
               />
             </NFormItem>
             <NFormItem label="游客头像" path="tourist_avatar">
               <UploadOne
                 v-model:preview="form.tourist_avatar"
                 :width="120"
+                alt="游客头像"
               />
             </NFormItem>
           </div>
@@ -263,6 +266,7 @@ function handleSave(formInst) {
             <UploadOne
               v-model:preview="form.article_cover"
               :width="300"
+              alt="默认文章封面"
             />
           </NFormItem>
           <!-- 值的含义反着读: is_comment_review = true 表示免审核(直接展示) -->

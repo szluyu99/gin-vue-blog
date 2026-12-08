@@ -181,6 +181,7 @@ function refreshImg(img) {
               ref="uploadOneRef"
               v-model:preview="modalForm.cover"
               :width="300"
+              alt="页面封面"
               @finish="val => (modalForm.cover = val)"
             />
 

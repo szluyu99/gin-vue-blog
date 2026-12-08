@@ -220,6 +220,7 @@ function validatePasswordSame(rule, value) {
             <UploadOne
               v-model:preview="infoForm.avatar"
               :width="130"
+              alt="头像"
             />
           </div>
           <NForm
