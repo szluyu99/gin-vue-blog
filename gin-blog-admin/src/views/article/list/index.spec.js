@@ -403,4 +403,17 @@ describe('文章列表', () => {
     expect(fetchMock).not.toHaveBeenCalled()
     expect(window.$message.info).toHaveBeenCalledWith('请选择要导出的数据')
   })
+
+  // 分类/标签选项加载失败原来只有一闪而过的全局 toast, 下拉框静默为空
+  it('分类选项加载失败时可重试', async () => {
+    api.getCategoryOption.mockRejectedValueOnce(new Error('boom'))
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.categoryError).toBe(true))
+
+    api.getCategoryOption.mockResolvedValueOnce({ code: 0, data: [{ value: 1, label: '项目' }] })
+    await wrapper.vm.loadCategoryOptions()
+
+    expect(wrapper.vm.categoryError).toBe(false)
+    expect(wrapper.vm.categoryOptions).toEqual([{ value: 1, label: '项目' }])
+  })
 })

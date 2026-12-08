@@ -176,4 +176,17 @@ describe('用户列表', () => {
     expect(api.updateUserPassword).not.toHaveBeenCalled()
     expect(wrapper.vm.passwordModalVisible).toBe(true)
   })
+
+  // 角色选项加载失败: 编辑弹窗不能只剩空列表, 要能重试
+  it('角色选项加载失败时可重试', async () => {
+    api.getRoleOption.mockRejectedValueOnce(new Error('boom'))
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.roleError).toBe(true))
+
+    api.getRoleOption.mockResolvedValueOnce({ code: 0, data: [{ value: 2, label: 'guest' }] })
+    await wrapper.vm.loadRoleOptions()
+
+    expect(wrapper.vm.roleError).toBe(false)
+    expect(wrapper.vm.roleOptions).toEqual([{ value: 2, label: 'guest' }])
+  })
 })

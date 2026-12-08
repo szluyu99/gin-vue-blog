@@ -40,6 +40,9 @@ config({ codeMirrorExtensions })
 
 const categoryOptions = ref([]) // 分类选项
 const tagOptions = ref([]) // 标签选项
+// 选项加载失败: 发布弹窗里给「点击重试」, 否则用户看不到已有分类/标签
+const categoryError = ref(false)
+const tagError = ref(false)
 let backTagOptions = [] // 备份标签选项
 
 // 解决同时查看多篇文章, 切换标签不刷新的问题
@@ -55,16 +58,36 @@ onActivated(async () => {
   fetchData()
 })
 
-async function fetchData() {
-  getArticleInfo()
-  // 拦截器已经弹过错误提示, 这里补 catch 只是别留下 unhandled rejection
-  api.getCategoryOption().then((resp) => {
+async function loadCategoryOptions() {
+  try {
+    const resp = await api.getCategoryOption()
     categoryOptions.value = resp.data.map(e => ({ value: e.label, label: e.label }))
-  }).catch(err => console.error(err))
-  api.getTagOption().then((resp) => {
+    categoryError.value = false
+  }
+  catch (err) {
+    console.error(err)
+    categoryError.value = true
+  }
+}
+
+async function loadTagOptions() {
+  try {
+    const resp = await api.getTagOption()
     tagOptions.value = resp.data.map(e => ({ value: e.label, label: e.label }))
     backTagOptions = tagOptions.value
-  }).catch(err => console.error(err))
+    tagError.value = false
+  }
+  catch (err) {
+    console.error(err)
+    tagError.value = true
+  }
+}
+
+async function fetchData() {
+  getArticleInfo()
+  // 拦截器已经弹过错误提示, 这里只维护下拉框自己的失败态
+  loadCategoryOptions()
+  loadTagOptions()
   await nextTick()
 }
 
@@ -431,8 +454,9 @@ function renderTag(tag, index) {
               v-model:value="formModel.category_name"
               style="width: 50%"
               clearable filterable tag
-              placeholder="关键字搜索，enter 添加"
+              :placeholder="categoryError ? '分类加载失败，点击重试' : '关键字搜索，enter 添加'"
               :options="categoryOptions"
+              @focus="categoryError && loadCategoryOptions()"
             />
           </NFormItem>
           <NFormItem label="文章标签" path="tag_names">
@@ -446,7 +470,8 @@ function renderTag(tag, index) {
                   v-model:value="newTag"
                   size="small" filterable tag clearable
                   :options="tagOptions"
-                  placeholder="标签名称"
+                  :placeholder="tagError ? '标签加载失败，点击重试' : '标签名称'"
+                  @focus="tagError && loadTagOptions()"
                   @update:value="{
                     submit($event);
                     newTag = null;

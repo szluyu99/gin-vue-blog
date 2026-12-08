@@ -29,6 +29,9 @@ const authStore = useAuthStore()
 
 const categoryOptions = ref([])
 const tagOptions = ref([])
+// 选项加载失败: 下拉框不能只是空的, 提示里给一个点击重试的入口
+const categoryError = ref(false)
+const tagError = ref(false)
 
 const $table = ref(null)
 // 批量恢复 / 导出在途: 防止确认后又快速点一次, 重复发同一批请求
@@ -61,9 +64,8 @@ const { deleting, handleDelete } = useCRUD({
 })
 
 onMounted(() => {
-  // 拦截器已经弹过错误提示, 这里补 catch 只是别留下 unhandled rejection
-  api.getCategoryOption().then(res => (categoryOptions.value = res.data)).catch(err => console.error(err))
-  api.getTagOption().then(res => (tagOptions.value = res.data)).catch(err => console.error(err))
+  loadCategoryOptions()
+  loadTagOptions()
   handleChangeTab('all') // 默认查看全部
 })
 
@@ -72,6 +74,31 @@ onActivated(() => {
   const { needRefresh } = route.query
   needRefresh && ($table.value?.handleSearch())
 })
+
+// 拦截器已经弹过一次错误提示, 这里只维护下拉框自己的失败态
+async function loadCategoryOptions() {
+  try {
+    const res = await api.getCategoryOption()
+    categoryOptions.value = res.data
+    categoryError.value = false
+  }
+  catch (err) {
+    console.error(err)
+    categoryError.value = true
+  }
+}
+
+async function loadTagOptions() {
+  try {
+    const res = await api.getTagOption()
+    tagOptions.value = res.data
+    tagError.value = false
+  }
+  catch (err) {
+    console.error(err)
+    tagError.value = true
+  }
+}
 
 const columns = [
   { type: 'selection', width: 20, fixed: 'left' },
@@ -575,8 +602,9 @@ function afterUploadError({ event }) {
             v-model:value="queryItems.category_id"
             clearable
             filterable
-            placeholder="请选择文章分类"
+            :placeholder="categoryError ? '分类加载失败，点击重试' : '请选择文章分类'"
             :options="categoryOptions"
+            @focus="categoryError && loadCategoryOptions()"
             @update:value="$table?.handleSearch()"
           />
         </QueryItem>
@@ -585,8 +613,9 @@ function afterUploadError({ event }) {
             v-model:value="queryItems.tag_id"
             clearable
             filterable
-            placeholder="请选择文章标签"
+            :placeholder="tagError ? '标签加载失败，点击重试' : '请选择文章标签'"
             :options="tagOptions"
+            @focus="tagError && loadTagOptions()"
             @update:value="$table?.handleSearch()"
           />
         </QueryItem>
