@@ -1,3 +1,5 @@
+import { apiUrl } from './api-base'
+
 // 图片占位图: 内联 SVG, 不走网络。
 // 原来空地址返回 https://dummyimage.com/400x400 —— 外网图床挂掉时, 兜底图也跟着裂开
 export const IMG_PLACEHOLDER = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><rect width="80" height="80" fill="%23f3f4f6"/><circle cx="30" cy="30" r="7" fill="%23d1d5db"/><path d="M16 60l16-20 11 13 9-9 12 16z" fill="%23d1d5db"/></svg>'
@@ -62,7 +64,7 @@ export function imageUrl(imgUrl, width = 640) {
   if (!match) {
     return url
   }
-  return `${import.meta.env.VITE_API || '/api'}/thumb?name=${encodeURIComponent(match[1])}&w=${width}`
+  return `${apiUrl('/thumb')}?name=${encodeURIComponent(match[1])}&w=${width}`
 }
 
 /**
@@ -185,4 +187,5 @@ export function notificationActionText(type) {
   }
 }
 
+export * from './api-base'
 export * from './http'

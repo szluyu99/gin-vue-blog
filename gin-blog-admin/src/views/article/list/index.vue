@@ -10,7 +10,7 @@ import CommonPage from '@/components/common/CommonPage.vue'
 import CrudTable from '@/components/crud/CrudTable.vue'
 import QueryItem from '@/components/crud/QueryItem.vue'
 import { useCRUD } from '@/composables'
-import { convertImgUrl, downloadBlob, formatDate, IMG_PLACEHOLDER, parseJson } from '@/utils'
+import { apiUrl, convertImgUrl, downloadBlob, formatDate, IMG_PLACEHOLDER, parseJson } from '@/utils'
 
 // 需要 KeepAlive 必须写 name 属性, 并且和 router 中 name 对应
 defineOptions({ name: '文章列表' })
@@ -322,7 +322,7 @@ async function exportArticles(ids) {
   }
   try {
     // zip 是二进制响应, 不能走 axios 拦截器(它按 JSON 解析业务码), 这里直接用 fetch
-    const resp = await fetch(`${import.meta.env.VITE_BASE_API}/article/export`, {
+    const resp = await fetch(apiUrl('/article/export'), {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
@@ -466,7 +466,7 @@ function afterUpload({ event }) {
       </NButton>
       <div class="inline-block">
         <NUpload
-          action="/api/article/import"
+          :action="apiUrl('/article/import')"
           accept=".md,.markdown,.xml"
           :show-file-list="false"
           multiple

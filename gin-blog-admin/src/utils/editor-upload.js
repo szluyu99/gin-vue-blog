@@ -1,4 +1,4 @@
-import { convertImgUrl } from './index'
+import { apiUrl, convertImgUrl } from './index'
 import { IMAGE_TOO_LARGE_TEXT, imageTooLarge, uploadErrorText } from './upload-limit'
 
 /**
@@ -17,7 +17,7 @@ export async function uploadEditorImages(files, callback) {
     const urls = await Promise.all(files.map(async (file) => {
       const formData = new FormData()
       formData.append('file', file)
-      const resp = await fetch('/api/upload', {
+      const resp = await fetch(apiUrl('/upload'), {
         method: 'POST',
         body: formData,
         credentials: 'include',

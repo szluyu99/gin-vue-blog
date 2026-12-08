@@ -1,7 +1,7 @@
 <script setup>
 import { NIcon, NText, NUpload, NUploadDragger } from 'naive-ui'
 import { computed, ref, watch } from 'vue'
-import { convertImgUrl, parseJson } from '@/utils'
+import { apiUrl, convertImgUrl, parseJson } from '@/utils'
 import { IMAGE_TOO_LARGE_TEXT, imageTooLarge, uploadErrorText } from '@/utils/upload-limit'
 
 const props = defineProps({
@@ -53,7 +53,7 @@ defineExpose({ previewImg })
 <template>
   <div>
     <NUpload
-      action="/api/upload"
+      :action="apiUrl('/upload')"
       accept="image/jpeg,image/png,image/gif,image/webp,image/bmp"
       :show-file-list="false"
       @before-upload="beforeUpload"
