@@ -217,4 +217,28 @@ describe('crudTable', () => {
     expect(wrapper.vm.exporting).toBe(false)
     click.mockRestore()
   })
+
+  // 回归: 临时链接没挂进文档 (Firefox 不下载) 且 click 后立即释放 blob 地址,
+  // 慢一点的浏览器会拿到已经释放的地址, 导出直接失败
+  it('导出链接先挂进文档再点击, 等浏览器拿到文件后才释放地址', async () => {
+    URL.createObjectURL = vi.fn(() => 'blob:mock')
+    URL.revokeObjectURL = vi.fn()
+    let attachedAtClick = false
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function () {
+      attachedAtClick = document.body.contains(this)
+    })
+    const wrapper = mountTable(makeGetData())
+    await wrapper.vm.handleQuery()
+
+    await wrapper.vm.handleExport()
+
+    expect(click).toHaveBeenCalledTimes(1)
+    expect(attachedAtClick).toBe(true)
+    // 点击时不能已经释放
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled()
+    await vi.waitFor(() => expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:mock'))
+    // 临时链接用完要摘掉, 不留一串看不见的 <a>
+    expect(document.querySelectorAll('a[download]')).toHaveLength(0)
+    click.mockRestore()
+  })
 })
