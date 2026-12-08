@@ -75,6 +75,20 @@ describe('侧边信息卡', () => {
     expect(wrapper.text()).not.toContain('公告')
   })
 
+  // 没配置的社交账号渲染成 <a href="">, 点了只会刷新当前页; 只留下真的有的
+  it('未配置的社交账号不渲染图标', async () => {
+    fillStore({ blogConfig: { qq: '', github: '', gitee: '' } })
+    const wrapper = mountCard()
+    await wrapper.vm.$nextTick()
+    const social = () => wrapper.findAll('a').filter(a => ['QQ', 'GitHub', 'Gitee'].includes(a.attributes('title')))
+    expect(social()).toHaveLength(0)
+
+    fillStore({ blogConfig: { qq: '', github: 'https://github.com/x', gitee: '' } })
+    await wrapper.vm.$nextTick()
+    expect(social()).toHaveLength(1)
+    expect(social()[0].attributes('title')).toBe('GitHub')
+  })
+
   /*
     运行时间必须用 asDays 算总天数
 

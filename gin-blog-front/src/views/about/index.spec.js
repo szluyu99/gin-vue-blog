@@ -104,11 +104,32 @@ describe('关于我', () => {
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.vm.html).toContain('<h1'))
 
+    // 没配置的社交账号现在不渲染图标, 先补上三个再检查外链属性
+    const appStore = useAppStore()
+    appStore.blog_config = {
+      github: 'https://github.com/szluyu99',
+      gitee: 'https://gitee.com/szluyu99',
+      qq: '123456789',
+    }
+    await wrapper.vm.$nextTick()
+
     const external = wrapper.findAll('a').filter(a => a.attributes('target') === '_blank')
     expect(external.length).toBe(3)
     for (const a of external) {
       expect(a.attributes('rel')).toContain('noopener')
     }
+  })
+
+  // 没配置的社交账号原来渲染成 <a href="">, 点了只会刷新当前页
+  it('未配置社交账号时不渲染图标', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.html).toContain('<h1'))
+
+    const appStore = useAppStore()
+    appStore.blog_config = {}
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.findAll('a').filter(a => a.attributes('target') === '_blank')).toHaveLength(0)
   })
 
   // 回归: 以前是 const { blogConfig } = useAppStore(), blogConfig 是 getter 且
