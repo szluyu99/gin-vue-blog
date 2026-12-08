@@ -1,7 +1,8 @@
 <script setup>
-import { defineAsyncComponent, onMounted, reactive, watchEffect } from 'vue'
+import { onMounted, reactive, watchEffect } from 'vue'
 
 import { useAppStore } from '@/store'
+import { lazyComponent } from '@/utils/lazy-component'
 
 /*
 全局弹窗按需加载
@@ -10,6 +11,8 @@ import { useAppStore } from '@/store'
 首页什么都没点也要先下载解析这些代码。现在第一次打开时才挂载对应组件,
 挂上之后就一直留着, 关闭动画、Esc、焦点归还都和以前一样。
 空闲时预取一次 chunk, 真正点开时基本不用等网络。
+发版后旧标签页里的 chunk 已经不存在, 点开时会走 lazyComponent 的
+chunk 错误处理刷新, 不再是一点反应都没有。
 */
 const loaders = {
   search: () => import('@/components/modal/SearchModal.vue'),
@@ -18,10 +21,10 @@ const loaders = {
   forgot: () => import('@/components/modal/ForgotPasswordModal.vue'),
 }
 
-const SearchModal = defineAsyncComponent(loaders.search)
-const LoginModal = defineAsyncComponent(loaders.login)
-const RegisterModal = defineAsyncComponent(loaders.register)
-const ForgotPasswordModal = defineAsyncComponent(loaders.forgot)
+const SearchModal = lazyComponent(loaders.search)
+const LoginModal = lazyComponent(loaders.login)
+const RegisterModal = lazyComponent(loaders.register)
+const ForgotPasswordModal = lazyComponent(loaders.forgot)
 
 const appStore = useAppStore()
 const mounted = reactive({ search: false, login: false, register: false, forgot: false })
