@@ -3,6 +3,7 @@ package model
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -19,6 +20,7 @@ const wxr12Sample = `<?xml version="1.0" encoding="UTF-8"?>
       <content:encoded><![CDATA[<p>正文 <strong>加粗</strong></p>]]></content:encoded>
       <excerpt:encoded><![CDATA[这是摘要]]></excerpt:encoded>
       <wp:post_date>2023-05-01 10:20:30</wp:post_date>
+      <wp:post_date_gmt>2023-05-01 02:20:30</wp:post_date_gmt>
       <wp:status>publish</wp:status>
       <wp:post_type>post</wp:post_type>
       <wp:post_id>11</wp:post_id>
@@ -74,7 +76,8 @@ func TestImportWordPress(t *testing.T) {
 	// 设置了特色图像 (postmeta._thumbnail_id) 的文章用附件地址, 不用默认封面
 	assert.Equal(t, "https://old.blog/wp-content/uploads/2023/05/cover.jpg", first.Img)
 	assert.Contains(t, first.Content, "<strong>加粗</strong>")
-	assert.Equal(t, 2023, first.CreatedAt.Year())
+	// 优先用 post_date_gmt(UTC): 导出站点是 UTC+8 时, 10:20 的正文对应 02:20 UTC
+	assert.Equal(t, "2023-05-01T02:20:30Z", first.CreatedAt.UTC().Format(time.RFC3339))
 
 	// 没有特色图像的第二篇退回调用方给的默认封面
 	assert.Equal(t, "cover.png", articles[1].Img)
@@ -142,4 +145,18 @@ func TestImportWordPressRejectsBrokenXML(t *testing.T) {
 	db := newModelDB(t)
 	_, err := ImportWordPress(db, 1, strings.NewReader("<rss><channel>"), "")
 	assert.NotNil(t, err)
+}
+
+// 没有 post_date_gmt(或还是 0000-00-00)时退回 post_date, 按本地时区解释
+func TestParseWXRTimeFallback(t *testing.T) {
+	// 两个字段故意给不同的值: 只要读了 post_date_gmt, 结果就与服务器时区无关
+	gmt := parseWXRTime("2023-05-01 02:20:30", "2020-01-01 00:00:00")
+	assert.Equal(t, "2023-05-01T02:20:30Z", gmt.UTC().Format(time.RFC3339))
+
+	local := parseWXRTime("0000-00-00 00:00:00", "2023-05-01 10:20:30")
+	assert.Equal(t, 2023, local.Year())
+	assert.Equal(t, 10, local.Hour())
+	assert.Equal(t, 20, local.Minute())
+
+	assert.True(t, parseWXRTime("", "").IsZero())
 }

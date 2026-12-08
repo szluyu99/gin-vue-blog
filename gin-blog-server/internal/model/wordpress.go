@@ -25,14 +25,15 @@ type wxrRSS struct {
 }
 
 type wxrItem struct {
-	Title    string `xml:"title"`
-	Link     string `xml:"link"`
-	Content  string `xml:"http://purl.org/rss/1.0/modules/content/ encoded"`
-	Excerpt  string `xml:"http://wordpress.org/export/1.2/excerpt/ encoded"`
-	PostDate string `xml:"http://wordpress.org/export/1.2/ post_date"`
-	Status   string `xml:"http://wordpress.org/export/1.2/ status"`
-	PostType string `xml:"http://wordpress.org/export/1.2/ post_type"`
-	PostId   string `xml:"http://wordpress.org/export/1.2/ post_id"`
+	Title       string `xml:"title"`
+	Link        string `xml:"link"`
+	Content     string `xml:"http://purl.org/rss/1.0/modules/content/ encoded"`
+	Excerpt     string `xml:"http://wordpress.org/export/1.2/excerpt/ encoded"`
+	PostDate    string `xml:"http://wordpress.org/export/1.2/ post_date"`
+	PostDateGMT string `xml:"http://wordpress.org/export/1.2/ post_date_gmt"`
+	Status      string `xml:"http://wordpress.org/export/1.2/ status"`
+	PostType    string `xml:"http://wordpress.org/export/1.2/ post_type"`
+	PostId      string `xml:"http://wordpress.org/export/1.2/ post_id"`
 	// 附件(attachment)才有: 图片的真实地址
 	AttachmentUrl string `xml:"http://wordpress.org/export/1.2/ attachment_url"`
 	// 文章的 _thumbnail_id 指向附件的 post_id
@@ -41,6 +42,7 @@ type wxrItem struct {
 	// 老版本 WordPress 导出的是 WXR 1.1, 命名空间不同, 同一字段再收一份
 	Excerpt11       string        `xml:"http://wordpress.org/export/1.1/excerpt/ encoded"`
 	PostDate11      string        `xml:"http://wordpress.org/export/1.1/ post_date"`
+	PostDateGMT11   string        `xml:"http://wordpress.org/export/1.1/ post_date_gmt"`
 	Status11        string        `xml:"http://wordpress.org/export/1.1/ status"`
 	PostType11      string        `xml:"http://wordpress.org/export/1.1/ post_type"`
 	PostId11        string        `xml:"http://wordpress.org/export/1.1/ post_id"`
@@ -130,7 +132,11 @@ func ImportWordPress(db *gorm.DB, userId int, r io.Reader, img string) (*WordPre
 			OriginalUrl: item.Link,
 			UserId:      userId,
 		}
-		if created := parseWXRTime(firstNonEmpty(item.PostDate, item.PostDate11)); !created.IsZero() {
+		created := parseWXRTime(
+			firstNonEmpty(item.PostDateGMT, item.PostDateGMT11),
+			firstNonEmpty(item.PostDate, item.PostDate11),
+		)
+		if !created.IsZero() {
 			article.CreatedAt = created
 		}
 
@@ -197,10 +203,30 @@ func splitWordPressTerms(categories []wxrCategory) (category string, tags []stri
 	return category, tags
 }
 
-func parseWXRTime(s string) time.Time {
+/*
+WXR 的发布时间有两个字段:
+
+  - post_date: 站点本地时间, 不带时区; 用它解析时只能猜一个时区
+  - post_date_gmt: UTC 时间, 草稿等还没发布时可能是 0000-00-00 00:00:00
+
+优先用 post_date_gmt; 没有(或还是零值)时再退回 post_date, 按服务器本地时区
+解释。之前只读 post_date, 服务器时区与导出站点不一致时, 导入后的发布时间会
+整体偏移几个小时, 靠近月初月末还会落到别的月份。
+*/
+func parseWXRTime(gmt, local string) time.Time {
+	if t := parseWXRTimeIn(gmt, time.UTC); !t.IsZero() {
+		return t
+	}
+	return parseWXRTimeIn(local, time.Local)
+}
+
+func parseWXRTimeIn(s string, loc *time.Location) time.Time {
 	s = strings.TrimSpace(s)
+	if s == "" || strings.HasPrefix(s, "0000-00-00") {
+		return time.Time{}
+	}
 	for _, layout := range []string{"2006-01-02 15:04:05", "2006-01-02 15:04", time.RFC3339} {
-		if t, err := time.ParseInLocation(layout, s, time.Local); err == nil {
+		if t, err := time.ParseInLocation(layout, s, loc); err == nil {
 			return t
 		}
 	}
