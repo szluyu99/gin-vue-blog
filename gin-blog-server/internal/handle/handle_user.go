@@ -225,6 +225,12 @@ func (*User) Update(c *gin.Context) {
 	if !ok {
 		return
 	}
+	// 和禁用 / 重置密码 / 强制下线同一条原则: 非超管不能改超管账号。
+	// 否则拿到「用户管理」权限的管理员可以给超管换角色 / 改昵称, 进而接管超管
+	if target.IsSuper && !current.IsSuper {
+		ReturnError(c, g.ErrPermission, nil)
+		return
+	}
 	if req.UserAuthId == current.ID && !current.IsSuper && !sameIdSet(roleIdsOf(target.Roles), req.RoleIds) {
 		ReturnError(c, g.ErrUpdateSelfRoles, nil)
 		return

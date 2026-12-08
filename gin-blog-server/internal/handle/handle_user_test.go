@@ -335,6 +335,44 @@ func TestUserUpdate(t *testing.T) {
 	assert.Contains(t, resp.Message, "用户不存在")
 }
 
+// 非超管不能修改超管: 和禁用 / 重置密码 / 强制下线同一条原则,
+// 否则拿到「用户管理」权限的管理员可以给超管换角色、改昵称
+func TestUserCannotUpdateSuper(t *testing.T) {
+	env := newTestEnv(t)
+	env.engine.PUT("/user", (&User{}).Update)
+
+	super := createUser(t, env, "super", "超管", "123456")
+	assert.Nil(t, env.db.Model(super).Update("is_super", true).Error)
+	admin := createUser(t, env, "admin", "管理员", "123456")
+	env.user = admin
+
+	role := model.Role{Name: "role1", Label: "角色1"}
+	assert.Nil(t, env.db.Create(&role).Error)
+
+	resp := env.do(t, http.MethodPut, "/user", map[string]any{
+		"id":       super.ID,
+		"nickname": "被改名",
+		"role_ids": []int{role.ID},
+	})
+	assert.Equal(t, g.ErrPermission.Code(), resp.Code)
+
+	var got model.UserAuth
+	assert.Nil(t, env.db.Preload("UserInfo").First(&got, super.ID).Error)
+	assert.Equal(t, "超管", got.UserInfo.Nickname)
+	roleIds, err := model.GetRoleIdsByUserId(env.db, super.ID)
+	assert.Nil(t, err)
+	assert.NotContains(t, roleIds, role.ID)
+
+	// 超管自己改自己不受限制
+	env.user = super
+	resp = env.do(t, http.MethodPut, "/user", map[string]any{
+		"id":       super.ID,
+		"nickname": "超管新名",
+		"role_ids": []int{role.ID},
+	})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+}
+
 // 改昵称: 撞了别人的昵称要给出明确提示, 改回自己原来的不算; 全空格、超长都拒绝; 前后空格去掉
 func TestUserUpdateCurrentNicknameRules(t *testing.T) {
 	env := newTestEnv(t)

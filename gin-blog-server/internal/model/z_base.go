@@ -16,7 +16,7 @@ func MakeMigrate(db *gorm.DB) error {
 	db.SetupJoinTable(&Role{}, "Users", &UserAuthRole{})
 	db.SetupJoinTable(&UserAuth{}, "Roles", &UserAuthRole{})
 
-	return db.AutoMigrate(
+	if err := db.AutoMigrate(
 		&Article{},         // 文章
 		&ArticleRevision{}, // 文章修订历史
 		&Category{},        // 分类
@@ -45,7 +45,26 @@ func MakeMigrate(db *gorm.DB) error {
 		&RoleMenu{},     // 角色-菜单 关联
 		&RoleResource{}, // 角色-资源 关联
 		&UserAuthRole{}, // 用户-角色 关联
-	)
+	); err != nil {
+		return err
+	}
+
+	return backfillLoginType(db)
+}
+
+/*
+回填登录方式
+
+早期版本从来没写过 user_auth.login_type, 存量账号全是 0, 后台用户列表的
+「登录方式」列只能显示未知, 按邮箱筛选也查不到任何人。
+
+注册只支持邮箱, 所以用户名里带 @ 的就是邮箱账号; 管理员 / 演示账号是
+手写的用户名, 保持 0 不动。每轮启动都跑一次, 幂等。
+*/
+func backfillLoginType(db *gorm.DB) error {
+	return db.Model(&UserAuth{}).
+		Where("username LIKE ? AND (login_type IS NULL OR login_type = 0)", "%@%").
+		Update("login_type", LoginTypeEmail).Error
 }
 
 // 通用模型

@@ -54,8 +54,14 @@ export function convertImgUrl(imgUrl) {
 
 /**
  * 格式化时间
+ *
+ * 空值返回空串: 接口里的可空时间 (如从没登录过的 last_login_time) 是 null,
+ * dayjs(null) 会得到 Invalid Date, 表格里直接显示 "Invalid Date"
  */
-export function formatDate(date = undefined, format = 'YYYY-MM-DD') {
+export function formatDate(date, format = 'YYYY-MM-DD') {
+  if (date === null || date === undefined || date === '') {
+    return ''
+  }
   return dayjs(date).format(format)
 }
 
