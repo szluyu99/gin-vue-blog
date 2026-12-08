@@ -6,13 +6,14 @@ import api from '@/api'
 import UploadOne from '@/components//UploadOne.vue'
 import CommonPage from '@/components/common/CommonPage.vue'
 import { useUnsavedGuard } from '@/composables/useUnsavedGuard'
-import { useUserStore } from '@/store'
+import { useAuthStore, useUserStore } from '@/store'
 import { FIELD_LIMITS } from '@/utils/limits'
 
 // 组件名必须和菜单名一致, 后台菜单的「缓存」(KeepAlive) 才会生效
 defineOptions({ name: '个人中心' })
 
 const userStore = useUserStore()
+const authStore = useAuthStore()
 
 const infoFormRef = ref(null)
 const infoForm = ref({
@@ -125,9 +126,14 @@ function updatePassword() {
     passwordLoading.value = true
     try {
       await api.updateCurrentPassword(passwordForm.value)
-      $message.success('修改成功!')
+      // 后端改密后会撤销所有已签发的 token: 不主动退出, 用户下一次点菜单才会
+      // 被 1210 踢回登录页, 根本联想不到是改密导致的
+      $message.success('密码已修改，请重新登录')
       // 改成功后清空, 否则旧密码留在框里, 再点一次会用已经失效的旧密码请求
       passwordForm.value = { old_password: '', new_password: '', confirm_password: '' }
+      // 资料表单若有未保存的修改, 不先标记干净的话离开确认会卡住这次强制退出
+      markSaved()
+      authStore.forceOffline()
     }
     catch (err) {
       console.error(err)

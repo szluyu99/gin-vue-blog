@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import api from '@/api'
-import { useUserStore } from '@/store'
+import { useAuthStore, useUserStore } from '@/store'
 import ProfilePage from './index.vue'
 
 vi.mock('@/api', () => ({
@@ -35,8 +35,11 @@ function passValidation(wrapper) {
 }
 
 describe('个人中心', () => {
+  let forceOffline
+
   beforeEach(() => {
     setActivePinia(createPinia())
+    forceOffline = vi.spyOn(useAuthStore(), 'forceOffline').mockImplementation(() => {})
     api.getUserInfo.mockReset().mockResolvedValue({ code: 0, data: { ...remoteUser } })
     api.updateCurrent.mockReset().mockResolvedValue({ code: 0 })
     api.updateCurrentPassword.mockReset().mockResolvedValue({ code: 0 })
@@ -121,6 +124,9 @@ describe('个人中心', () => {
       expect.objectContaining({ old_password: '123456', new_password: 'abcdef' }),
     )
     expect(wrapper.vm.passwordForm.old_password).toBe('')
+    // 后端改密会撤销所有 token: 主动退出并提示原因, 不让下一次点击才被踢
+    expect(window.$message.success).toHaveBeenCalledWith('密码已修改，请重新登录')
+    expect(forceOffline).toHaveBeenCalled()
   })
 
   it('改密码失败不提示成功也不清空表单', async () => {
@@ -134,6 +140,7 @@ describe('个人中心', () => {
     await vi.waitFor(() => expect(api.updateCurrentPassword).toHaveBeenCalled())
 
     expect(window.$message.success).not.toHaveBeenCalled()
+    expect(forceOffline).not.toHaveBeenCalled()
     expect(wrapper.vm.passwordForm.old_password).toBe('123456')
   })
 
