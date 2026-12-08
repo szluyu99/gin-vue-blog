@@ -3,6 +3,21 @@ import { NDataTable } from 'naive-ui'
 import { describe, expect, it, vi } from 'vitest'
 import CrudTable from './CrudTable.vue'
 
+// 导出要动态 import exceljs, 测试里换成轻量实现, 只关心会不会生成两份文件
+vi.mock('exceljs', () => ({
+  default: {
+    Workbook: class {
+      constructor() {
+        this.xlsx = { writeBuffer: async () => new ArrayBuffer(8) }
+      }
+
+      addWorksheet() {
+        return { addRows: () => {} }
+      }
+    },
+  },
+}))
+
 const columns = [{ title: '标题', key: 'title' }]
 
 function makeGetData() {
@@ -185,5 +200,21 @@ describe('crudTable', () => {
 
     expect(getData).toHaveBeenCalledTimes(1)
     expect(wrapper.vm.pagination.page).toBe(3)
+  })
+
+  it('导出在途时重复点击只生成一份文件', async () => {
+    URL.createObjectURL = vi.fn(() => 'blob:mock')
+    URL.revokeObjectURL = vi.fn()
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    const wrapper = mountTable(makeGetData())
+    await wrapper.vm.handleQuery()
+
+    const first = wrapper.vm.handleExport()
+    const second = wrapper.vm.handleExport()
+    await Promise.all([first, second])
+
+    expect(click).toHaveBeenCalledTimes(1)
+    expect(wrapper.vm.exporting).toBe(false)
+    click.mockRestore()
   })
 })

@@ -136,7 +136,7 @@ async function handleSorterChange(sorter) {
 <template>
   <CommonPage title="分类管理">
     <template #action>
-      <NButton type="primary" secondary @click="$table?.handleExport()">
+      <NButton type="primary" secondary :loading="$table?.exporting" @click="$table?.handleExport()">
         <template #icon>
           <i class="i-mdi:download" />
         </template>
