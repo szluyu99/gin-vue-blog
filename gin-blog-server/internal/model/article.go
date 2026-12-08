@@ -475,6 +475,10 @@ func SaveOrUpdateArticle(db *gorm.DB, article *Article, categoryName string, tag
 }
 
 func UpdateArticleTop(db *gorm.DB, id int, isTop bool) error {
+	// 文章可能已经被别的后台删了: 不先确认就会返回成功, 开关看着变了实际没改
+	if err := EnsureExists(db, &Article{}, id); err != nil {
+		return err
+	}
 	result := db.Model(&Article{Model: Model{ID: id}}).Update("is_top", isTop)
 	return result.Error
 }

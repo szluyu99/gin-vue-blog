@@ -54,6 +54,10 @@ func GetResourcesByRole(db *gorm.DB, rid int) (resources []Resource, err error) 
 }
 
 func UpdateResourceAnonymous(db *gorm.DB, id int, anonymous bool) error {
+	// 资源可能已经被别的后台删了: 不先确认就会返回成功, 开关看着变了实际没改
+	if err := EnsureExists(db, &Resource{}, id); err != nil {
+		return err
+	}
 	result := db.Model(&Resource{}).Where("id = ?", id).Update("anonymous", anonymous)
 	return result.Error
 }

@@ -412,7 +412,7 @@ func (*Article) UpdateTop(c *gin.Context) {
 
 	err := model.UpdateArticleTop(GetDB(c), req.ID, req.IsTop)
 	if err != nil {
-		ReturnError(c, g.ErrDbOp, err)
+		returnSaveError(c, err, "文章")
 		return
 	}
 

@@ -228,6 +228,10 @@ func UpdateUserInfo(db *gorm.DB, id int, upd UserInfoUpdate) error {
 }
 
 func UpdateUserDisable(db *gorm.DB, id int, isDisable bool) error {
+	// 用户可能已经被别的后台删了: 不先确认就会返回成功, 开关看着变了实际没改
+	if err := EnsureExists(db, &UserAuth{}, id); err != nil {
+		return err
+	}
 	userAuth := UserAuth{
 		Model:     Model{ID: id},
 		IsDisable: isDisable,
