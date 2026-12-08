@@ -272,3 +272,41 @@ func TestOperationLogAPI(t *testing.T) {
 	decodeData(t, resp.Data, &page)
 	assert.Equal(t, int64(0), page.Total)
 }
+
+// 通知定位接口: 回复返回父评论与页码, 顶级评论 parent_id=0, 不存在的返回 null
+func TestFrontLocateCommentAPI(t *testing.T) {
+	env := newTestEnv(t)
+	env.engine.GET("/front/comment/locate/:comment_id", (&Front{}).LocateComment)
+
+	user := model.UserAuth{Username: "locate", Password: "123456", UserInfo: &model.UserInfo{Nickname: "locate"}}
+	assert.Nil(t, env.db.Create(&user).Error)
+	article := model.Article{Title: "定位"}
+	assert.Nil(t, env.db.Create(&article).Error)
+
+	root, err := model.AddComment(env.db, user.ID, model.TYPE_ARTICLE, article.ID, "顶级", true)
+	assert.Nil(t, err)
+
+	replies := make([]*model.Comment, 0, 6)
+	for i := 0; i < 6; i++ {
+		reply, err := model.ReplyComment(env.db, user.ID, user.ID, root.ID, "回复", true)
+		assert.Nil(t, err)
+		replies = append(replies, reply)
+	}
+
+	resp := env.do(t, http.MethodGet, "/front/comment/locate/"+itoa(root.ID)+"?page_size=5", nil)
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	var loc model.CommentLocateVO
+	decodeData(t, resp.Data, &loc)
+	assert.Equal(t, 0, loc.ParentId)
+
+	resp = env.do(t, http.MethodGet, "/front/comment/locate/"+itoa(replies[0].ID)+"?page_size=5", nil)
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	decodeData(t, resp.Data, &loc)
+	assert.Equal(t, root.ID, loc.ParentId)
+	assert.Equal(t, 2, loc.PageNum)
+
+	// 已删除 / 不存在的 id: 前台安静地放弃定位
+	resp = env.do(t, http.MethodGet, "/front/comment/locate/999999?page_size=5", nil)
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	assert.Nil(t, resp.Data)
+}

@@ -1402,6 +1402,41 @@ const docTemplate = `{
                 }
             }
         },
+        "/front/comment/locate/{comment_id}": {
+            "get": {
+                "description": "站内通知需要知道一条回复挂在哪个顶级评论下、在第几页回复里; 只返回审核通过的评论",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Front"
+                ],
+                "summary": "定位评论所在的回复页",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "评论 ID",
+                        "name": "comment_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "回复每页数量",
+                        "name": "page_size",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "0": {
+                        "description": "",
+                        "schema": {
+                            "$ref": "#/definitions/handle.Response-model_CommentLocateVO"
+                        }
+                    }
+                }
+            }
+        },
         "/front/comment/replies/{comment_id}": {
             "get": {
                 "description": "根据评论 ID 分页查询其回复",
@@ -6324,6 +6359,27 @@ const docTemplate = `{
                 }
             }
         },
+        "handle.Response-model_CommentLocateVO": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "description": "业务状态码",
+                    "type": "integer"
+                },
+                "data": {
+                    "description": "响应数据",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/model.CommentLocateVO"
+                        }
+                    ]
+                },
+                "message": {
+                    "description": "响应消息",
+                    "type": "string"
+                }
+            }
+        },
         "handle.Response-model_FriendLink": {
             "type": "object",
             "properties": {
@@ -7039,6 +7095,19 @@ const docTemplate = `{
                 },
                 "user_id": {
                     "description": "评论者",
+                    "type": "integer"
+                }
+            }
+        },
+        "model.CommentLocateVO": {
+            "type": "object",
+            "properties": {
+                "page_num": {
+                    "description": "回复列表按 id 倒序分页后的页码, 从 1 开始",
+                    "type": "integer"
+                },
+                "parent_id": {
+                    "description": "0 表示本身就是顶级评论",
                     "type": "integer"
                 }
             }

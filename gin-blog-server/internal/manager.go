@@ -307,6 +307,7 @@ func registerBlogHandler(r *gin.Engine) {
 	{
 		comment.GET("/list", frontAPI.GetCommentList)                         // 前台评论列表
 		comment.GET("/replies/:comment_id", frontAPI.GetReplyListByCommentId) // 根据评论 id 查询回复
+		comment.GET("/locate/:comment_id", frontAPI.LocateComment)            // 通知定位: 回复挂在哪个顶级评论、第几页
 	}
 	talk := base.Group("/talk")
 	{

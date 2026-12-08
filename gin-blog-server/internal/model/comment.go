@@ -384,6 +384,57 @@ func GetCommentVOList(db *gorm.DB, page, size, topic, typ int) (data []CommentVO
 	return data, total, nil
 }
 
+// 站内通知定位用的最小信息: 这条回复挂在哪个顶级评论下、在该评论的第几页回复里
+type CommentLocateVO struct {
+	ParentId int `json:"parent_id"` // 0 表示本身就是顶级评论
+	PageNum  int `json:"page_num"`  // 回复列表按 id 倒序分页后的页码, 从 1 开始
+}
+
+// 定位某条评论: 只认审核通过的评论, 私密 / 未审核的当作不存在
+//
+// 评论列表每条顶级评论只预带最新 3 条回复, 站内通知指向更早的回复时,
+// 前台光翻顶级评论页永远找不到它; 有了 parent_id 和页码就能直接展开对应的一页。
+func LocateComment(db *gorm.DB, id, size int) (*CommentLocateVO, error) {
+	if id <= 0 {
+		return nil, gorm.ErrRecordNotFound
+	}
+
+	var current struct {
+		ParentId int
+		IsReview bool
+	}
+	err := db.Model(&Comment{}).
+		Select("parent_id", "is_review").
+		Where("id = ?", id).
+		Take(&current).Error
+	if err != nil {
+		return nil, err
+	}
+	if !current.IsReview {
+		return nil, gorm.ErrRecordNotFound
+	}
+
+	vo := &CommentLocateVO{}
+	if current.ParentId == 0 {
+		return vo, nil
+	}
+	if size <= 0 {
+		size = CommentReplyPreview
+	}
+
+	// 回复按 id 倒序分页, 比目标新的回复越多, 目标所在的页码越靠后
+	var newer int64
+	if err := db.Model(&Comment{}).
+		Where("parent_id = ? AND is_review = ? AND id > ?", current.ParentId, true, id).
+		Count(&newer).Error; err != nil {
+		return nil, err
+	}
+
+	vo.ParentId = current.ParentId
+	vo.PageNum = int(newer)/size + 1
+	return vo, nil
+}
+
 // 根据 [评论id] 获取 [回复列表], 同样只返回审核通过的
 func GetCommentReplyList(db *gorm.DB, id, page, size int) (data []Comment, err error) {
 	result := db.Model(&Comment{}).

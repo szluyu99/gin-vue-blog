@@ -47,6 +47,8 @@ const loadError = ref(false)
 const loadMoreError = ref(false)
 const highlightId = ref(0) // 通知定位到的评论, 高亮几秒后自动褪去
 const params = reactive({ type, page_size: 10, page_num: 1, topic_id: topicId }) // 加载评论的参数
+// 回复列表每页条数, 要和后端定位接口算页码时用的值一致
+const REPLY_PAGE_SIZE = 5
 
 // 延时定时器: 卸载时清掉, 否则会在组件销毁后改状态
 let highlightTimer = null
@@ -119,7 +121,9 @@ function isLoaded(id) {
 翻页上限防的是 id 对不上的情况(评论被删、或者手改 url), 否则会一直翻到底。
 找不到就静默放弃, 停在文章页顶部, 不比原来更差。
 */
+let locateToken = 0
 async function locateComment(id) {
+  const token = ++locateToken
   for (let i = 0; i < 10; i++) {
     if (isLoaded(id) || commentList.value.length >= commentCount.value) {
       break
@@ -130,6 +134,15 @@ async function locateComment(id) {
     if (!ok) {
       break
     }
+  }
+  if (token !== locateToken) {
+    return
+  }
+  if (!isLoaded(id)) {
+    await expandReplyForTarget(id)
+  }
+  if (token !== locateToken) {
+    return
   }
 
   await nextTick()
@@ -169,6 +182,64 @@ watch(() => route.query.comment, (val) => {
 const activeReply = ref(null) // 当前打开的回复框 { commentId, nickname, replyUserId, parentId }
 const expandedIds = reactive(new Set()) // 已经点过"查看更多回复"的评论 id
 const replyPages = reactive({}) // 评论 id -> 回复列表当前页
+
+/*
+通知指向的回复不在顶级评论预带的 3 条回复里时, 光翻顶级评论页是找不到的
+
+问后端这条回复挂在哪个顶级评论下、按 id 倒序在第几页, 再把那一页展开。
+父评论本身可能在后几页顶级评论里, 找不到时先跟着翻, 上限和上面一样。
+找不到父评论 / 页码已经因为并发新增漂移时安静放弃, 不比现在更差。
+*/
+async function expandReplyForTarget(id) {
+  let loc
+  try {
+    const resp = await api.locateComment(id, { page_size: REPLY_PAGE_SIZE })
+    loc = resp?.data
+  }
+  catch (err) {
+    console.error(err)
+    return false
+  }
+  if (!loc?.parent_id) {
+    return false
+  }
+
+  for (let i = 0; i < 10; i++) {
+    if (commentList.value.some(c => c.id === loc.parent_id)
+      || commentList.value.length >= commentCount.value) {
+      break
+    }
+    const ok = await getComments()
+    if (!ok) {
+      break
+    }
+  }
+
+  const parent = commentList.value.find(c => c.id === loc.parent_id)
+  if (!parent) {
+    return false
+  }
+
+  const page = Math.max(1, loc.page_num || 1)
+  try {
+    const { data } = await api.getCommentReplies(parent.id, {
+      page_size: REPLY_PAGE_SIZE,
+      page_num: page,
+    })
+    // 算好页码到取回之间又有人回复时目标会挪到下一页: 这一页没有就别硬猜
+    if (!(data ?? []).some(r => r.id === id)) {
+      return false
+    }
+    parent.reply_list = data
+    replyPages[parent.id] = page
+    expandedIds.add(parent.id)
+    return true
+  }
+  catch (err) {
+    console.error(err)
+    return false
+  }
+}
 
 // 回复评论: target 可能是评论本身, 也可能是某条回复
 function replyComment(comment, target) {
@@ -231,7 +302,7 @@ async function reloadReplies(comment, created) {
   try {
     const { data } = await api.getCommentReplies(
       comment.id,
-      { page_size: 5, page_num: replyPages[comment.id] ?? 1 },
+      { page_size: REPLY_PAGE_SIZE, page_num: replyPages[comment.id] ?? 1 },
     )
     if (!isLatest()) {
       return
@@ -266,7 +337,7 @@ async function checkReplies(comment) {
   replyError.delete(comment.id)
   try {
     // 查第一页 (5 条数据)
-    const { data } = await api.getCommentReplies(comment.id, { page_num: 1, page_size: 5 })
+    const { data } = await api.getCommentReplies(comment.id, { page_num: 1, page_size: REPLY_PAGE_SIZE })
     if (!isLatest()) {
       return
     }
@@ -296,7 +367,7 @@ async function changeReplyCurrent(comment, pageNum) {
   replyError.delete(comment.id)
   replyRetryPages[comment.id] = pageNum
   try {
-    const { data } = await api.getCommentReplies(comment.id, { page_num: pageNum, page_size: 5 })
+    const { data } = await api.getCommentReplies(comment.id, { page_num: pageNum, page_size: REPLY_PAGE_SIZE })
     if (!isLatest()) {
       return
     }
