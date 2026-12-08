@@ -96,6 +96,9 @@ describe('文章详情', () => {
     await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
 
     expect(wrapper.vm.styleVal).toContain('/public/uploaded/a.png')
+    // 封面加载失败时下面还有一层渐变, 不会只剩黑底
+    expect(wrapper.vm.styleVal).toContain('linear-gradient')
+    expect(wrapper.vm.styleVal).toContain('--c-primary')
 
     api.getArticleDetail.mockResolvedValue({ code: 0, data: { ...article, img: '' } })
     const wrapper2 = mountPage()

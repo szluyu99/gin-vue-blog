@@ -1,12 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { avatarUrl, convertImgUrl, coverUrl, imageUrl, notificationActionText, notificationTarget, stripMarkdown } from '@/utils'
+import { avatarUrl, convertImgUrl, coverUrl, imageUrl, IMG_PLACEHOLDER, notificationActionText, notificationTarget, stripMarkdown } from '@/utils'
 import { hasMath } from '@/utils/mathjax'
 
 describe('convertImgUrl', () => {
-  it('没有图片时返回占位图', () => {
-    expect(convertImgUrl('')).toBe('https://dummyimage.com/400x400')
-    expect(convertImgUrl(null)).toBe('https://dummyimage.com/400x400')
-    expect(convertImgUrl(undefined)).toBe('https://dummyimage.com/400x400')
+  it('没有图片时返回内联占位图', () => {
+    // 原来指向 dummyimage.com, 外网图床挂掉时兜底图也跟着裂
+    expect(convertImgUrl('')).toBe(IMG_PLACEHOLDER)
+    expect(convertImgUrl(null)).toBe(IMG_PLACEHOLDER)
+    expect(convertImgUrl(undefined)).toBe(IMG_PLACEHOLDER)
+    expect(IMG_PLACEHOLDER.startsWith('data:image/svg+xml')).toBe(true)
   })
 
   it('网络图片原样返回', () => {

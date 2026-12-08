@@ -3,7 +3,7 @@ import App from './App.vue'
 
 import { setupRouter } from './router'
 import { setupStore } from './store'
-import { setupErrorReport, setupMock, setupNaiveDiscreteApi, setupNaiveUnocss, setupThemeSync } from './utils'
+import { installImageFallback, setupErrorReport, setupMock, setupNaiveDiscreteApi, setupNaiveUnocss, setupThemeSync } from './utils'
 import { dropLegacyRememberedPassword, sanitizePersistedLogin } from './utils/legacy-storage'
 import '@unocss/reset/tailwind.css'
 // 放在 uno.css 前面: 组件类 (.header-btn 的 display) 要能被 lt-sm:hidden 这类工具类覆盖
@@ -16,6 +16,7 @@ async function bootstrap() {
   dropLegacyRememberedPassword()
   await setupMock() // mock 模式下需要在发出请求前装上适配器
   setupErrorReport('admin') // 越早挂越好, 启动过程里的异常也要收得到
+  installImageFallback() // 图片失效时换成占位图
   const app = createApp(App)
   setupStore(app) // 优先级最高
   setupNaiveUnocss()
