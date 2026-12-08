@@ -18,11 +18,15 @@ const props = defineProps({
 const emit = defineEmits(['update:preview'])
 
 const previewImg = ref(props.preview)
+// 上传在途: NUpload 只在 2xx 触发 finish, 非 2xx / 超时 / 网络错误走 error;
+// 两种情况都要复位并提示, 在途时禁用再次选择
+const uploading = ref(false)
 
 watch(() => props.preview, val => previewImg.value = val)
 
 // 上传图片
 function handleImgUpload({ event }) {
+  uploading.value = false
   // 网关拦截或鉴权失败时响应不是 JSON, 不能直接 JSON.parse
   const res = parseJson(event?.target?.response)
   const errText = uploadErrorText(event?.target?.status, res)
@@ -32,6 +36,14 @@ function handleImgUpload({ event }) {
   }
   previewImg.value = res.data
   emit('update:preview', previewImg.value)
+}
+
+// NUpload 对非 2xx / 网络错误只触发 error, 不触发 finish;
+// 原来没绑这个事件, 超时和 413 都完全没有提示
+function handleImgUploadError({ event }) {
+  uploading.value = false
+  const res = parseJson(event?.target?.response)
+  $message?.error(uploadErrorText(event?.target?.status, res))
 }
 
 // 选完图先看大小, 超过上限不发请求
@@ -47,7 +59,7 @@ function beforeUpload({ file }) {
 // 开发环境可以使用本地文件上传, 生产环境建议使用云存储
 const imgUrl = computed(() => convertImgUrl(previewImg.value))
 
-defineExpose({ previewImg })
+defineExpose({ previewImg, uploading })
 </script>
 
 <template>
@@ -56,8 +68,11 @@ defineExpose({ previewImg })
       :action="apiUrl('/upload')"
       accept="image/jpeg,image/png,image/gif,image/webp,image/bmp"
       :show-file-list="false"
+      :disabled="uploading"
       @before-upload="beforeUpload"
+      @start="uploading = true"
       @finish="handleImgUpload"
+      @error="handleImgUploadError"
     >
       <template v-if="previewImg">
         <img
