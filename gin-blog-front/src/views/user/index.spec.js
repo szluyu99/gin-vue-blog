@@ -181,6 +181,67 @@ describe('个人中心', () => {
     expect(wrapper.text()).toContain('个人信息没加载出来')
   })
 
+  // 已登录时资料接口失败同样不能显示空表单, 否则一点保存就把资料清空
+  it('已登录时资料拉取失败也不渲染空表单', async () => {
+    api.getUser.mockRejectedValue(new Error('network'))
+    const store = useUserStore()
+    store.setLoggedIn()
+    store.userInfo = { ...store.userInfo, id: 7 }
+    const wrapper = mountPage()
+
+    await vi.waitFor(() => expect(wrapper.vm.profileError).toBe(true))
+    expect(wrapper.text()).toContain('个人信息没加载出来')
+    expect(wrapper.find('input[placeholder="请输入昵称"]').exists()).toBe(false)
+    expect(push).not.toHaveBeenCalled()
+  })
+
+  // 资料没回来前表单是空壳: 不能渲染, 也不能提交
+  it('资料没加载出来前不渲染空表单, 保存按钮不可用', async () => {
+    let resolve
+    api.getUser.mockImplementation(() => new Promise((r) => {
+      resolve = r
+    }))
+    useUserStore().setLoggedIn()
+    const wrapper = mountPage()
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.text()).toContain('加载中…')
+    expect(wrapper.find('button[type="submit"]').exists()).toBe(false)
+    await wrapper.vm.updateUserInfo()
+    expect(api.updateUser).not.toHaveBeenCalled()
+
+    resolve({ code: 0, data: userData })
+    await vi.waitFor(() => expect(wrapper.vm.form.nickname).toBe('阵雨'))
+    const save = wrapper.findAll('button[type="submit"]').find(b => b.text() === '修改')
+    expect(save.attributes('disabled')).toBeUndefined()
+  })
+
+  // 重试资料时先清 profileError 会先闪回空表单
+  it('重试资料时保持失败提示和加载态', async () => {
+    api.getUser.mockRejectedValueOnce(new Error('network'))
+    const store = useUserStore()
+    store.setLoggedIn()
+    store.userInfo = { ...store.userInfo, id: 7 }
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.profileError).toBe(true))
+
+    let resolveRetry
+    api.getUser.mockImplementationOnce(() => new Promise((r) => {
+      resolveRetry = r
+    }))
+    await wrapper.findAll('button').find(b => b.text() === '重新加载').trigger('click')
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.vm.profileLoading).toBe(true)
+    expect(wrapper.vm.profileError).toBe(true)
+    expect(wrapper.text()).toContain('个人信息没加载出来')
+    expect(wrapper.text()).not.toContain('重新加载')
+
+    resolveRetry({ code: 0, data: userData })
+    await vi.waitFor(() => expect(wrapper.vm.profileReady).toBe(true))
+    expect(wrapper.vm.profileError).toBe(false)
+  })
+
   it('修改密码成功后退出登录并打开登录框', async () => {
     api.getUser.mockResolvedValue({ code: 0, data: userData })
     const store = useUserStore()
