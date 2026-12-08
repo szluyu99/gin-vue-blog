@@ -296,6 +296,28 @@ describe('写文章', () => {
     expect(wrapper.vm.formModel.id).toBe(21)
   })
 
+  // 校验回调是异步的: 连点「确定」以前两个回调都会往下走, 新建出两篇一样的文章
+  it('确认发布连点只提交一次', async () => {
+    api.saveOrUpdateArticle.mockResolvedValue({ code: 0, data: { id: 21 } })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getCategoryOption).toHaveBeenCalled())
+    wrapper.vm.formModel.title = '标题'
+    const callbacks = []
+    wrapper.vm.formRef = { validate: cb => callbacks.push(cb) }
+
+    const first = wrapper.vm.handleSave()
+    const second = wrapper.vm.handleSave()
+    expect(wrapper.vm.btnLoading).toBe(true)
+    // 第二次点击不应该再进入校验, 否则两个回调都会各自保存一次
+    expect(callbacks).toHaveLength(1)
+    callbacks[0](null)
+    await Promise.all([first, second])
+    await vi.waitFor(() => expect(api.saveOrUpdateArticle).toHaveBeenCalled())
+
+    expect(api.saveOrUpdateArticle).toHaveBeenCalledTimes(1)
+    expect(wrapper.vm.btnLoading).toBe(false)
+  })
+
   it('编辑已有草稿时保存不跳转', async () => {
     routeState.params = { id: '4' }
     api.getArticleById.mockResolvedValue({

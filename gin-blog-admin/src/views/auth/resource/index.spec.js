@@ -49,6 +49,26 @@ describe('接口管理', () => {
     await vi.waitFor(() => expect(api.getResources).toHaveBeenCalled())
   })
 
+  // 校验是异步的: 连点「确定」以前会重复新增模块
+  it('模块保存连点只提交一次', async () => {
+    const wrapper = mountPage()
+    wrapper.vm.handleAddModule()
+    await wrapper.vm.$nextTick()
+    wrapper.vm.modalForm.name = '新模块'
+    const resolvers = []
+    wrapper.vm.modalFormRef = { validate: () => new Promise(r => resolvers.push(r)) }
+
+    const first = wrapper.vm.handleModuleSave()
+    const second = wrapper.vm.handleModuleSave()
+    expect(wrapper.vm.modalLoading).toBe(true)
+    expect(resolvers).toHaveLength(1)
+    resolvers.forEach(r => r())
+    await Promise.all([first, second])
+    await vi.waitFor(() => expect(api.saveOrUpdateResource).toHaveBeenCalled())
+
+    expect(api.saveOrUpdateResource).toHaveBeenCalledTimes(1)
+  })
+
   // 回归: 以前 handleSave() 不 await 就把弹窗关掉, 保存失败也会关
   it('模块保存失败时弹窗不关, 也不提示成功', async () => {
     api.saveOrUpdateResource.mockRejectedValue(new Error('boom'))

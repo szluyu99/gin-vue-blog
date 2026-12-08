@@ -1,7 +1,7 @@
 <script setup>
 import { useClipboard } from '@vueuse/core'
 import { NAlert, NButton, NEmpty, NImage, NInput, NPagination, NPopconfirm } from 'naive-ui'
-import { onMounted, ref } from 'vue'
+import { onMounted, reactive, ref } from 'vue'
 
 import api from '@/api'
 import CommonPage from '@/components/common/CommonPage.vue'
@@ -80,7 +80,15 @@ function handlePageChange(value) {
   fetchList()
 }
 
+// 删除中: 同一条连点「确定」以前会发两次 DELETE, 两个响应都按旧列表长度
+// 判断「删的是本页最后一条」, 页码会连退两页
+const deleting = reactive(new Set())
+
 async function handleDelete(id) {
+  if (deleting.has(id)) {
+    return
+  }
+  deleting.add(id)
   try {
     await api.deleteUploads([id])
     window.$message?.success('已删除')
@@ -92,6 +100,9 @@ async function handleDelete(id) {
   }
   catch (err) {
     console.error(err)
+  }
+  finally {
+    deleting.delete(id)
   }
 }
 
@@ -174,7 +185,7 @@ onMounted(fetchList)
           </NButton>
           <NPopconfirm @positive-click="handleDelete(item.id)">
             <template #trigger>
-              <NButton size="small" type="error" ghost>
+              <NButton size="small" type="error" ghost :loading="deleting.has(item.id)" :disabled="deleting.has(item.id)">
                 删除
               </NButton>
             </template>

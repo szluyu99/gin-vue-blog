@@ -213,6 +213,25 @@ describe('用户列表', () => {
     offline.mockRestore()
   })
 
+  // 校验是异步的: 连点「确定」以前会发两次重置密码
+  it('重置密码连点只发一次请求', async () => {
+    const wrapper = mountPage()
+    wrapper.vm.passwordForm = { id: 3, username: 'u', password: '654321' }
+    const resolvers = []
+    wrapper.vm.passwordFormRef = { validate: () => new Promise(r => resolvers.push(r)) }
+
+    const first = wrapper.vm.handleSavePassword()
+    const second = wrapper.vm.handleSavePassword()
+    expect(wrapper.vm.passwordSaving).toBe(true)
+    expect(resolvers).toHaveLength(1)
+    resolvers.forEach(r => r())
+    await Promise.all([first, second])
+    await vi.waitFor(() => expect(api.updateUserPassword).toHaveBeenCalled())
+
+    expect(api.updateUserPassword).toHaveBeenCalledTimes(1)
+    expect(wrapper.vm.passwordSaving).toBe(false)
+  })
+
   it('新密码不合法时不发请求', async () => {
     const wrapper = mountPage()
     const actions = wrapper.vm.columns.find(e => e.key === 'actions')

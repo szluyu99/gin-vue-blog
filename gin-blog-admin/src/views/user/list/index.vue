@@ -299,12 +299,17 @@ function handleResetPassword(row) {
 }
 
 async function handleSavePassword() {
-  const valid = await passwordFormRef.value?.validate().then(() => true).catch(() => false)
-  if (!valid) {
+  // 校验是异步的: 连点「确定」时两个调用都能通过前面的判断, 会发两次重置密码。
+  // 在 await 之前同步占位, 第二次直接忽略
+  if (passwordSaving.value) {
     return
   }
   passwordSaving.value = true
   try {
+    const valid = await passwordFormRef.value?.validate().then(() => true).catch(() => false)
+    if (!valid) {
+      return
+    }
     await api.updateUserPassword(passwordForm.value.id, passwordForm.value.password)
     passwordModalVisible.value = false
     // 重置自己的密码会让后端立刻吊销当前 token, 和「个人中心改密」一样主动退出,

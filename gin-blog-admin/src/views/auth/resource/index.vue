@@ -211,6 +211,11 @@ function handleEditModule(row) {
 // 以前是 handleSave() 不 await 紧接着关掉弹窗: 请求还没回来弹窗就关了,
 // 保存失败也一样关, 用户以为成功了
 async function handleModuleSave() {
+  // 校验是异步的: 连点「确定」时两个调用都能进来, 会重复新增 / 覆盖保存。
+  // 在 await 之前同步占位, 第二次直接忽略
+  if (modalLoading.value) {
+    return
+  }
   try {
     modalLoading.value = true
     await modalFormRef.value?.validate()
