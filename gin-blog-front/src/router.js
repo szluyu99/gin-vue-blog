@@ -1,6 +1,7 @@
 import NProgress from 'nprogress'
 import { createRouter, createWebHashHistory, createWebHistory } from 'vue-router'
 
+import { reloadOnChunkError } from '@/utils/chunk-reload'
 import { setPageMeta } from '@/utils/meta'
 import './styles/nprogress.css'
 
@@ -202,6 +203,8 @@ router.beforeEach(() => {
   NProgress.start()
 })
 
-router.onError(() => {
+router.onError((err) => {
   NProgress.done()
+  // 发版后旧标签页里的 chunk 已经不存在, 刷新一次拿新的 index.html
+  reloadOnChunkError(err)
 })

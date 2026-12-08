@@ -1,6 +1,7 @@
 import { createRouter, createWebHashHistory, createWebHistory } from 'vue-router'
 
 import { useAuthStore, usePermissionStore, useUserStore } from '@/store'
+import { reloadOnChunkError } from '@/utils/chunk-reload'
 import { setupRouterGuard } from './guard'
 
 import { basicRoutes } from './routes'
@@ -13,6 +14,9 @@ export const router = createRouter({
   routes: basicRoutes,
   scrollBehavior: () => ({ left: 0, top: 0 }),
 })
+
+// 发版后旧标签页里的 chunk 已经不存在, 点菜单会报动态导入失败, 刷新一次拿新的
+router.onError(reloadOnChunkError)
 
 /**
  * 初始化路由
