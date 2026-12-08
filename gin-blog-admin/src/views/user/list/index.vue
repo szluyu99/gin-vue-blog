@@ -50,6 +50,8 @@ const {
 })
 
 const roleOptions = ref([])
+// 角色选项加载失败: 编辑弹窗里只剩空列表, 要给重试而不是静默
+const roleError = ref(false)
 
 // 重置密码的独立弹窗, 和编辑用户资料不是一套表单
 const passwordModalVisible = ref(false)
@@ -57,9 +59,21 @@ const passwordSaving = ref(false)
 const passwordFormRef = ref(null)
 const passwordForm = ref({ id: 0, username: '', password: '' })
 
+async function loadRoleOptions() {
+  try {
+    const resp = await api.getRoleOption()
+    roleOptions.value = resp.data
+    roleError.value = false
+  }
+  catch (err) {
+    console.error(err)
+    roleError.value = true
+  }
+}
+
 onMounted(() => {
   // 拦截器已经弹过错误提示, 这里补 catch 只是别留下 unhandled rejection
-  api.getRoleOption().then(resp => roleOptions.value = resp.data).catch(err => console.error(err))
+  loadRoleOptions()
   $table.value?.handleSearch()
 })
 
@@ -359,6 +373,12 @@ async function handleSavePassword() {
               />
             </NSpace>
           </NCheckboxGroup>
+          <p v-if="roleError" class="mt-1 text-xs color-gray-500">
+            角色选项加载失败
+            <NButton text size="tiny" type="primary" @click="loadRoleOptions">
+              重试
+            </NButton>
+          </p>
           <p v-if="roleEditLocked" class="mt-1 text-xs color-gray-500">
             不能修改自己的角色，请让其他管理员操作
           </p>

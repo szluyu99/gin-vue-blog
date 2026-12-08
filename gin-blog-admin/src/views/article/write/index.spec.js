@@ -404,4 +404,17 @@ describe('写文章', () => {
     expect(wrapper.vm.isDirty).toBe(false)
     expect(wrapper.vm.confirmLeave()).toBe(true)
   })
+
+  // 标签选项加载失败时发布弹窗要能重试, 否则只能手打名字造重复标签
+  it('标签选项加载失败时可重试', async () => {
+    api.getTagOption.mockRejectedValueOnce(new Error('boom'))
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.tagError).toBe(true))
+
+    api.getTagOption.mockResolvedValueOnce({ code: 0, data: [{ label: 'Go' }] })
+    await wrapper.vm.loadTagOptions()
+
+    expect(wrapper.vm.tagError).toBe(false)
+    expect(wrapper.vm.tagOptions).toEqual([{ value: 'Go', label: 'Go' }])
+  })
 })
