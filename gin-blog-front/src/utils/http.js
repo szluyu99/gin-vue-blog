@@ -74,8 +74,12 @@ function responseSuccess(response) {
       const userStore = useUserStore()
       userStore.resetLoginState()
     }
-    // $message 在 App.vue 的 onMounted 里才挂上, 早期失败的请求可能取不到
-    window.$message?.error(message)
+    // silent: 后台同步类请求 (未读数、资料刷新) 失败不应伪装成用户刚做的操作失败,
+    // 页面自己有错误状态或下次刷新会重试
+    if (!response.config?.silent) {
+      // $message 在 App.vue 的 onMounted 里才挂上, 早期失败的请求可能取不到
+      window.$message?.error(message)
+    }
     return Promise.reject(responseData)
   }
   return Promise.resolve(responseData)
@@ -87,9 +91,12 @@ function responseSuccess(response) {
  */
 function responseFail(error) {
   const { code, message } = error
+  const silent = !!error.config?.silent
   // 401 只可能来自 requestSuccess 里自己构造的 AxiosError(没有 token)
   if (code === 401) {
-    window.$message?.error(message)
+    if (!silent) {
+      window.$message?.error(message)
+    }
     // 移除 token
     const userStore = useUserStore()
     userStore.resetLoginState()
@@ -97,7 +104,7 @@ function responseFail(error) {
     const appStore = useAppStore()
     appStore.setLoginFlag(true)
   }
-  else {
+  else if (!silent) {
     // 超时(ECONNABORTED)、断网(ERR_NETWORK)、5xx 等以前只进 console, 用户看不到任何反馈
     window.$message?.error(networkErrorText(error))
   }

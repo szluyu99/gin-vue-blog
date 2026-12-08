@@ -112,6 +112,33 @@ describe('http 拦截器', () => {
     expect(window.$message.error).toHaveBeenCalledWith('请求失败 (502)')
   })
 
+  // 后台同步类请求失败不该伪装成用户刚做的操作失败
+  it('silent 请求业务失败时不弹提示, 但照常 reject', async () => {
+    responseBody = { code: 9004, message: '数据库操作异常', data: null }
+
+    await expect(baseRequest.get('/notification/unread', { silent: true })).rejects.toEqual(responseBody)
+    expect(window.$message.error).not.toHaveBeenCalled()
+  })
+
+  it('silent 请求遇到 token 失效仍会清掉登录态', async () => {
+    const userStore = useUserStore()
+    userStore.setLoggedIn()
+    responseBody = { code: 1203, message: 'token 已失效', data: null }
+
+    await expect(baseRequest.get('/notification/unread', { silent: true })).rejects.toMatchObject({ code: 1203 })
+    expect(userStore.loggedIn).toBe(false)
+    expect(window.$message.error).not.toHaveBeenCalled()
+  })
+
+  it('silent 请求网络失败时不弹提示', async () => {
+    // 真实 axios 的网络错误会带上请求 config, 这里手工补上以模拟 silent 请求
+    baseRequest.defaults.adapter = config =>
+      Promise.reject(Object.assign(new Error('offline'), { code: 'ERR_NETWORK', config }))
+
+    await expect(baseRequest.get('/notification/unread', { silent: true })).rejects.toThrow('offline')
+    expect(window.$message.error).not.toHaveBeenCalled()
+  })
+
   it('$message 还没挂载时不会抛 TypeError', async () => {
     window.$message = undefined
     responseBody = { code: 9004, message: '数据库操作异常', data: null }

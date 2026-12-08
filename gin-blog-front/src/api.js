@@ -52,7 +52,7 @@ export default {
 
   // ! 需要 Token 的接口
   /** 根据 token 获取当前用户信息 */
-  getUser: () => request.get('/user/info', { needToken: true }),
+  getUser: (config = {}) => request.get('/user/info', { needToken: true, ...config }),
   /** 修改当前用户信息 */
   updateUser: data => request.put('/user/info', data, { needToken: true }),
   /** 修改当前用户密码(需要旧密码, 成功后该用户所有 token 失效) */
@@ -72,9 +72,9 @@ export default {
   /** 我收藏的文章 */
   getFavorites: (params = {}) => request.get('/favorite/list', { params, needToken: true }),
   /** 站内通知列表 */
-  getNotifications: (params = {}) => request.get('/notification/list', { params, needToken: true }),
+  getNotifications: (params = {}, config = {}) => request.get('/notification/list', { params, needToken: true, ...config }),
   /** 未读通知数 */
-  getUnreadNotificationCount: () => request.get('/notification/unread', { needToken: true }),
+  getUnreadNotificationCount: (config = {}) => request.get('/notification/unread', { needToken: true, ...config }),
   /** 标记通知已读, ids 为空表示全部已读 */
   readNotifications: (ids = []) => request.put('/notification/read', { ids }, { needToken: true }),
   /** 删除通知 */
