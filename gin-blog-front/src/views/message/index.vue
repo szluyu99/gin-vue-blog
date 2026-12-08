@@ -39,11 +39,13 @@ async function loadMessages() {
     return
   }
   loadingMessages.value = true
-  loadError.value = false
   try {
     const resp = await api.getMessages()
     await nextTick()
     danmus.value = [WELCOME_DANMU, ...(resp.data ?? [])]
+    // 成功后才清错误: 在请求开始时清, 重试期间错误块 (含「重试中…」) 会立刻消失,
+    // 慢请求看起来毫无反应; 失败时错误块也跟着弹回来
+    loadError.value = false
   }
   catch (err) {
     console.error(err)

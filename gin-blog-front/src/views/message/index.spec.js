@@ -87,6 +87,29 @@ describe('留言板', () => {
     expect(wrapper.text()).not.toContain('留言没加载出来')
   })
 
+  // 重试在途时错误块和「重试中…」都要留着: 请求一开始就清 loadError 的话,
+  // 整块立刻消失, 慢请求看起来像没反应
+  it('重试在途时保留错误提示和重试中状态', async () => {
+    api.getMessages.mockRejectedValueOnce(new Error('boom'))
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(true))
+
+    let resolveRetry
+    api.getMessages.mockImplementationOnce(() => new Promise((r) => {
+      resolveRetry = r
+    }))
+    await wrapper.findAll('button').find(b => b.text().includes('点此重试')).trigger('click')
+
+    expect(wrapper.vm.loadError).toBe(true)
+    expect(wrapper.text()).toContain('留言没加载出来')
+    const retry = wrapper.findAll('button').find(b => b.text().includes('重试中…'))
+    expect(retry).toBeTruthy()
+    expect(retry.attributes('disabled')).toBeDefined()
+
+    resolveRetry({ code: 0, data: messages })
+    await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(false))
+  })
+
   it('留言输入框长度上限与后端列宽一致', () => {
     const wrapper = mountPage()
     const input = wrapper.find('input[placeholder="说点什么吧？"]')

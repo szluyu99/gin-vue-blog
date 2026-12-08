@@ -109,6 +109,33 @@ describe('个人中心', () => {
     expect(wrapper.vm.profileReady).toBe(false)
   })
 
+  // 会话失效 / 被踢下线时登录态已经清掉, 不能再让「未保存的修改」拦住离开:
+  // 取消的话会停在已登出但表单还在、保存必然 401 的半截状态
+  it('会话失效时不再拦截未保存确认', async () => {
+    api.getUser.mockResolvedValue({ code: 0, data: userData })
+    const store = useUserStore()
+    store.setLoggedIn()
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.profileReady).toBe(true))
+
+    wrapper.vm.form.nickname = '改到一半'
+    window.confirm.mockReturnValue(false) // 只要弹出确认就当作被拦住
+
+    let leftWithoutPrompt = false
+    push.mockImplementationOnce(() => {
+      // 模拟真实路由在 push 期间同步调用离开守卫
+      leftWithoutPrompt = routeLeave.fn()
+      return Promise.resolve()
+    })
+
+    store.resetLoginState()
+    await flushPromises()
+
+    expect(push).toHaveBeenCalledWith('/')
+    expect(leftWithoutPrompt).toBe(true)
+    expect(window.confirm).not.toHaveBeenCalled()
+  })
+
   // 后端按列宽拒绝超长值, 输入框上先拦住, 不用等保存后才看到「太长了」
   it('资料字段的输入长度和后端列宽一致', async () => {
     api.getUser.mockResolvedValue({ code: 0, data: userData })

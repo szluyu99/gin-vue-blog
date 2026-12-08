@@ -67,6 +67,14 @@ function handleSearch(event) {
   fetchList()
 }
 
+// 清空按钮的 clear 事件早于 v-model 更新 (naive-ui 先 emit clear 再改值),
+// 直接调 handleSearch 会拿着旧关键词再查一次; 这里显式清掉再查
+function handleClear() {
+  keyword.value = ''
+  page.value = 1
+  fetchList()
+}
+
 function handlePageChange(value) {
   page.value = value
   fetchList()
@@ -120,7 +128,7 @@ onMounted(fetchList)
         clearable
         class="max-w-80"
         @keyup.enter="handleSearch"
-        @clear="handleSearch"
+        @clear="handleClear"
       />
       <NButton type="primary" @click="handleSearch">
         搜索
