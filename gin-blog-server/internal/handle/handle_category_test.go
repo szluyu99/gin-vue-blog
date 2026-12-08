@@ -43,6 +43,15 @@ func TestCategoryAPI(t *testing.T) {
 	assert.Equal(t, int64(1), page.Total)
 	assert.Len(t, page.List, 1)
 
+	// 后台列表的文章数含草稿 / 私密(删除守卫数的就是这些), 回收站里的不算;
+	// 只数公开文章会出现「列表显示 0 篇, 却删不掉」
+	assert.Nil(t, env.db.Create(&model.Article{Title: "已发布", CategoryId: created.ID, Status: 1}).Error)
+	assert.Nil(t, env.db.Create(&model.Article{Title: "草稿", CategoryId: created.ID, Status: 3}).Error)
+	assert.Nil(t, env.db.Create(&model.Article{Title: "回收站", CategoryId: created.ID, Status: 1, IsDelete: true}).Error)
+	resp = env.do(t, http.MethodGet, "/category/list", nil)
+	decodeData(t, resp.Data, &page)
+	assert.Equal(t, 2, page.List[0].ArticleCount)
+
 	// 关键字过滤: 不匹配时为空
 	resp = env.do(t, http.MethodGet, "/category/list?keyword=不存在", nil)
 	decodeData(t, resp.Data, &page)
@@ -138,6 +147,17 @@ func TestTagAPI(t *testing.T) {
 	resp = env.do(t, http.MethodGet, "/tag/list", nil)
 	decodeData(t, resp.Data, &page)
 	assert.Equal(t, int64(0), page.Total)
+
+	// 后台列表的文章数含草稿, 回收站不算; 删除守卫数的也是这些文章
+	live := model.Tag{Name: "Rust"}
+	assert.Nil(t, env.db.Create(&live).Error)
+	assert.Nil(t, env.db.Create(&model.Article{Title: "已发布", Status: 1, Tags: []*model.Tag{&live}}).Error)
+	assert.Nil(t, env.db.Create(&model.Article{Title: "草稿", Status: 3, Tags: []*model.Tag{&live}}).Error)
+	assert.Nil(t, env.db.Create(&model.Article{Title: "回收站", Status: 1, IsDelete: true, Tags: []*model.Tag{&live}}).Error)
+	resp = env.do(t, http.MethodGet, "/tag/list", nil)
+	decodeData(t, resp.Data, &page)
+	assert.Equal(t, int64(1), page.Total)
+	assert.Equal(t, 2, page.List[0].ArticleCount)
 }
 
 // 标签下还有未删除的文章时不能删; 回收站里的文章不挡删除, 关联一起清掉

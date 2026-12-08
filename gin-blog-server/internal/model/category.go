@@ -26,7 +26,11 @@ var categorySortColumns = map[string]string{
 	"updated_at":    "c.updated_at",
 }
 
-func GetCategoryList(db *gorm.DB, num, size int, keyword, orderBy, order string) ([]CategoryVO, int64, error) {
+// GetCategoryList 分类列表。
+// includeUnpublished 为 true 时文章数统计所有未删除的文章(含草稿 / 私密), 后台管理页用它:
+// 删除守卫数的也是这些文章, 只统计公开文章会出现「列表显示 0 篇, 却删不掉」。
+// 前台分类页传 false, 只统计公开文章, 和访客看到的数量一致。
+func GetCategoryList(db *gorm.DB, num, size int, keyword, orderBy, order string, includeUnpublished bool) ([]CategoryVO, int64, error) {
 	var list = make([]CategoryVO, 0)
 	var total int64
 
@@ -39,9 +43,15 @@ func GetCategoryList(db *gorm.DB, num, size int, keyword, orderBy, order string)
 		direction = "ASC"
 	}
 
+	join := "LEFT JOIN article a ON c.id = a.category_id AND a.is_delete = 0"
+	var args []any
+	if !includeUnpublished {
+		join += " AND a.status = ?"
+		args = append(args, STATUS_PUBLIC)
+	}
+
 	// 总数按分类去重: 一个分类下多篇文章会让 join 出多行
-	countDB := db.Table("category c").
-		Joins("LEFT JOIN article a ON c.id = a.category_id AND a.is_delete = 0 AND a.status = ?", STATUS_PUBLIC)
+	countDB := db.Table("category c").Joins(join, args...)
 	if keyword != "" {
 		countDB = countDB.Where("c.name LIKE ? ESCAPE '!'", containsLike(keyword))
 	}
@@ -51,7 +61,7 @@ func GetCategoryList(db *gorm.DB, num, size int, keyword, orderBy, order string)
 
 	findDB := db.Table("category c").
 		Select("c.id", "c.name", "COUNT(a.id) AS article_count", "c.created_at", "c.updated_at").
-		Joins("LEFT JOIN article a ON c.id = a.category_id AND a.is_delete = 0 AND a.status = ?", STATUS_PUBLIC)
+		Joins(join, args...)
 	if keyword != "" {
 		findDB = findDB.Where("c.name LIKE ? ESCAPE '!'", containsLike(keyword))
 	}
