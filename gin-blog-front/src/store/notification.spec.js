@@ -52,13 +52,70 @@ describe('useNotificationStore', () => {
     expect(store.unreadCount).toBe(5)
   })
 
-  it('列表接口失败时不抛出, loading 复位', async () => {
+  it('列表接口失败时不抛出, loading 复位并标记失败', async () => {
     const store = useNotificationStore()
-    api.getNotifications.mockRejectedValue(new Error('boom'))
+    await store.fetchList()
+    expect(store.list).toHaveLength(2)
 
+    api.getNotifications.mockRejectedValue(new Error('boom'))
     await store.fetchList()
 
     expect(store.list).toEqual([])
+    expect(store.total).toBe(0)
+    expect(store.loading).toBe(false)
+    // 下拉里据此显示「加载失败 + 重试」, 而不是「还没有通知」或旧列表
+    expect(store.listError).toBe(true)
+  })
+
+  it('重试成功后清掉失败状态', async () => {
+    const store = useNotificationStore()
+    api.getNotifications.mockRejectedValue(new Error('boom'))
+    await store.fetchList()
+    expect(store.listError).toBe(true)
+
+    api.getNotifications.mockResolvedValue({ code: 0, data: { page_data: list.map(e => ({ ...e })), total: 2 } })
+    await store.fetchList()
+
+    expect(store.listError).toBe(false)
+    expect(store.list).toHaveLength(2)
+  })
+
+  // 下拉的 mouseenter 和 focus 会连着发两次, 旧请求晚回来不能把新结果盖掉
+  it('旧的失败晚回来不覆盖新的成功结果', async () => {
+    const store = useNotificationStore()
+    const pending = []
+    api.getNotifications.mockReset().mockImplementation(() => new Promise((resolve, reject) => {
+      pending.push({ resolve, reject })
+    }))
+
+    const first = store.fetchList()
+    const second = store.fetchList()
+    pending[1].resolve({ code: 0, data: { page_data: list.map(e => ({ ...e })), total: 2 } })
+    await second
+    pending[0].reject(new Error('boom'))
+    await first
+
+    expect(store.list).toHaveLength(2)
+    expect(store.listError).toBe(false)
+    expect(store.loading).toBe(false)
+  })
+
+  it('旧的成功晚回来不覆盖新的失败结果', async () => {
+    const store = useNotificationStore()
+    const pending = []
+    api.getNotifications.mockReset().mockImplementation(() => new Promise((resolve, reject) => {
+      pending.push({ resolve, reject })
+    }))
+
+    const first = store.fetchList()
+    const second = store.fetchList()
+    pending[1].reject(new Error('boom'))
+    await second
+    pending[0].resolve({ code: 0, data: { page_data: list.map(e => ({ ...e })), total: 2 } })
+    await first
+
+    expect(store.list).toEqual([])
+    expect(store.listError).toBe(true)
     expect(store.loading).toBe(false)
   })
 

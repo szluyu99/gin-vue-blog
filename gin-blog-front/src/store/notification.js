@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import api from '@/api'
+import { latestOnly } from '@/utils/latest'
 
 /*
 站内通知
@@ -13,6 +14,9 @@ import api from '@/api'
 // 同一批 id 的标记请求还没回来时, 再点不重复发: 页面上「全部标为已读」
 // 和头部下拉都会走到这里, 以前连点会发出多条一样的请求
 const readingKeys = new Set()
+// 下拉同时绑了 mouseenter 和 focus, 又可能和重试一起发;
+// 只认最新一次列表请求, 旧响应(尤其是旧的失败)不能盖掉新结果
+const latestList = latestOnly()
 
 export const useNotificationStore = defineStore('notification', {
   state: () => ({
@@ -20,6 +24,8 @@ export const useNotificationStore = defineStore('notification', {
     list: [],
     total: 0,
     loading: false,
+    // 列表加载失败: 下拉不能再显示成「还没有通知」, 要给出重试
+    listError: false,
     // 「全部标为已读」是否在请求中, 给按钮做禁用/文案用
     reading: false,
   }),
@@ -38,17 +44,31 @@ export const useNotificationStore = defineStore('notification', {
       }
     },
     async fetchList(pageSize = 10) {
+      const isLatest = latestList()
       this.loading = true
+      this.listError = false
       try {
         const resp = await api.getNotifications({ page_num: 1, page_size: pageSize })
+        if (!isLatest()) {
+          return
+        }
         this.list = resp.data?.page_data ?? []
         this.total = resp.data?.total ?? 0
       }
       catch (err) {
         console.error(err)
+        if (!isLatest()) {
+          return
+        }
+        // 失败不能留下上一次的列表 + 显示成正常状态: 下拉里给出明确的失败提示
+        this.list = []
+        this.total = 0
+        this.listError = true
       }
       finally {
-        this.loading = false
+        if (isLatest()) {
+          this.loading = false
+        }
       }
     },
     // ids 为空表示全部已读, 与后端一致
