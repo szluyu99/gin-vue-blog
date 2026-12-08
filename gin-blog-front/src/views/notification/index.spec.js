@@ -16,9 +16,12 @@ vi.mock('@/api', () => ({
 }))
 
 const push = vi.fn()
+const replace = vi.fn()
+const routeState = vi.hoisted(() => ({ query: {} }))
 vi.mock('vue-router', async importOriginal => ({
   ...await importOriginal(),
-  useRouter: () => ({ push }),
+  useRoute: () => routeState,
+  useRouter: () => ({ push, replace }),
 }))
 
 const items = [
@@ -46,6 +49,8 @@ describe('站内通知页', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     push.mockReset()
+    replace.mockReset()
+    routeState.query = {}
     api.getNotifications.mockReset().mockResolvedValue({
       code: 0,
       data: { page_data: items.map(e => ({ ...e })), total: 2 },
@@ -73,6 +78,38 @@ describe('站内通知页', () => {
     expect(wrapper.text()).toContain('回复了你')
     expect(wrapper.text()).toContain('评论了你的文章')
     expect(wrapper.text()).toContain('来自《某篇文章》')
+  })
+
+  // 从通知点进文章再后退, 应该回到原来那一页, 而不是从头翻
+  it('地址栏带 page 时直接请求那一页, 翻页写回地址', async () => {
+    login()
+    routeState.query = { page: '3' }
+    api.getNotifications.mockResolvedValue({
+      code: 0,
+      data: { page_data: items.map(e => ({ ...e })), total: 25 },
+    })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getNotifications).toHaveBeenCalledWith({ page_num: 3, page_size: 10 }))
+    expect(wrapper.vm.current).toBe(3)
+
+    wrapper.vm.current = 2
+    await vi.waitFor(() => expect(api.getNotifications).toHaveBeenCalledWith({ page_num: 2, page_size: 10 }))
+    expect(replace).toHaveBeenCalledWith({ query: { page: '2' } })
+  })
+
+  // 手动改地址或删掉通知后 ?page=9 会请求到空页, 看起来像「还没有通知」
+  it('地址里的页码超过总页数时收回最后一页', async () => {
+    login()
+    routeState.query = { page: '9' }
+    api.getNotifications.mockResolvedValue({
+      code: 0,
+      data: { page_data: items.map(e => ({ ...e })), total: 25 },
+    })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.current).toBe(3))
+
+    expect(replace).toHaveBeenCalledWith({ query: { page: '3' } })
+    await vi.waitFor(() => expect(api.getNotifications).toHaveBeenCalledWith({ page_num: 3, page_size: 10 }))
   })
 
   // 手机上日期原来会从中间的连字符断开, 变成「2024-01-」换行「05 18:00」
