@@ -6,6 +6,7 @@ import vueDanmaku from 'vue-danmaku'
 import api from '@/api'
 import { useAppStore, useUserStore } from '@/store'
 import { avatarUrl } from '@/utils'
+import { FIELD_LIMITS } from '@/utils/limits'
 import { decodeHtml } from '@/utils/sanitize'
 
 const userStore = useUserStore()
@@ -18,23 +19,42 @@ const dmRef = ref(null) // 弹幕 ref 对象
 const isHide = ref(false) // 隐藏弹幕
 const isLoop = ref(false) // 循环播放
 
-// 弹幕列表
-const danmus = ref([{
+// 作者的欢迎弹幕: 重试加载时从它开始重建列表, 不能一条条往上叠
+const WELCOME_DANMU = {
   avatar: 'https://raw.githubusercontent.com/szluyu99/gin-vue-blog/main/images/config/user_avatar.jpeg',
   content: '大家好，我是作者，欢迎给我点一颗 Star!',
   nickname: '阵、雨',
-}])
+}
 
-onMounted(async () => {
+// 弹幕列表
+const danmus = ref([WELCOME_DANMU])
+
+// 留言加载失败时页面上只剩作者欢迎语, 看起来像「还没有人留言」;
+// 给一个重试入口, 用户不用刷新整页
+const loadError = ref(false)
+const loadingMessages = ref(false)
+
+async function loadMessages() {
+  if (loadingMessages.value) {
+    return
+  }
+  loadingMessages.value = true
+  loadError.value = false
   try {
     const resp = await api.getMessages()
     await nextTick()
-    danmus.value = [...danmus.value, ...(resp.data ?? [])]
+    danmus.value = [WELCOME_DANMU, ...(resp.data ?? [])]
   }
   catch (err) {
     console.error(err)
+    loadError.value = true
   }
-})
+  finally {
+    loadingMessages.value = false
+  }
+}
+
+onMounted(loadMessages)
 
 // 发送中: 连按回车 / 连点「发送」以前会发出重复留言
 const sending = ref(false)
@@ -102,7 +122,7 @@ const coverStyle = computed(() => {
       <div class="mt-6 h-9 flex justify-center lg:mt-6">
         <input
           v-model="content"
-          maxlength="200"
+          :maxlength="FIELD_LIMITS.messageContent"
           class="w-3/4 border-1 rounded-2xl bg-transparent px-4 text-sm text-#eee outline-none"
           placeholder="说点什么吧？"
           aria-label="留言内容"
@@ -120,6 +140,18 @@ const coverStyle = computed(() => {
           发送
         </button>
       </div>
+      <!-- 加载失败时弹幕里只剩作者欢迎语, 看起来像没人留言; 给一个重试出口 -->
+      <p v-if="loadError" class="mt-3 text-sm text-#eee" role="status">
+        留言没加载出来，
+        <button
+          type="button"
+          class="underline disabled:opacity-60"
+          :disabled="loadingMessages"
+          @click="loadMessages"
+        >
+          {{ loadingMessages ? '重试中…' : '点此重试' }}
+        </button>
+      </p>
       <ul class="ml-5 text-left text-white space-y-3">
         <!-- 用 <label> 包住文字和勾选框: 原来只有一行裸文字, 读屏不知道勾选框是干什么的,
              点文字也勾不上 -->

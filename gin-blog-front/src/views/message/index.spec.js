@@ -70,6 +70,30 @@ describe('留言板', () => {
     expect(wrapper.vm.danmus).toHaveLength(1)
   })
 
+  // 加载失败时弹幕里只剩作者欢迎语, 以前只在 console 里报, 页面看起来像没人留言
+  it('留言加载失败给出重试, 重试后恢复列表', async () => {
+    api.getMessages.mockRejectedValueOnce(new Error('boom'))
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(true))
+
+    expect(wrapper.text()).toContain('留言没加载出来')
+    expect(wrapper.vm.danmus).toHaveLength(1)
+
+    api.getMessages.mockResolvedValueOnce({ code: 0, data: messages })
+    await wrapper.findAll('button').find(b => b.text().includes('点此重试')).trigger('click')
+    await vi.waitFor(() => expect(wrapper.vm.danmus).toHaveLength(2))
+
+    expect(wrapper.vm.loadError).toBe(false)
+    expect(wrapper.text()).not.toContain('留言没加载出来')
+  })
+
+  it('留言输入框长度上限与后端列宽一致', () => {
+    const wrapper = mountPage()
+    const input = wrapper.find('input[placeholder="说点什么吧？"]')
+
+    expect(input.attributes('maxlength')).toBe('255')
+  })
+
   it('内容为空时不发请求', async () => {
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.vm.danmus).toHaveLength(2))
