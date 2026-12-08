@@ -305,6 +305,9 @@ func TestUserUpdate(t *testing.T) {
 	role2 := model.Role{Name: "role2", Label: "角色2"}
 	assert.Nil(t, env.db.Create(&role1).Error)
 	assert.Nil(t, env.db.Create(&role2).Error)
+	// 操作人拥有这两个角色: 只能授予 / 撤销自己拥有的角色, 见 TestUserCannotGrantUnownedRole
+	assert.Nil(t, env.db.Create(&model.UserAuthRole{UserAuthId: env.user.ID, RoleId: role1.ID}).Error)
+	assert.Nil(t, env.db.Create(&model.UserAuthRole{UserAuthId: env.user.ID, RoleId: role2.ID}).Error)
 
 	user := model.UserAuth{Username: "tester", Password: "x", UserInfo: &model.UserInfo{Nickname: "老昵称"}}
 	assert.Nil(t, env.db.Create(&user).Error)
@@ -565,7 +568,9 @@ func TestUserCannotUpdateSelfRoles(t *testing.T) {
 func TestUserUpdateRejectsEmptyOrMissingRoles(t *testing.T) {
 	env := newTestEnv(t)
 	env.engine.PUT("/user", (&User{}).Update)
+	// 这里只验证参数校验, 角色边界另有用例, 用超管隔离
 	env.user = createUser(t, env, "operator", "操作人", "123456")
+	env.user.IsSuper = true
 
 	role := model.Role{Name: "editor", Label: "编辑"}
 	assert.Nil(t, env.db.Create(&role).Error)
@@ -589,4 +594,135 @@ func TestUserUpdateRejectsEmptyOrMissingRoles(t *testing.T) {
 	roleIds, err := model.GetRoleIdsByUserId(env.db, user.ID)
 	assert.Nil(t, err)
 	assert.Equal(t, []int{role.ID}, roleIds, "失败的更新不能丢掉原角色")
+}
+
+// 只能授予 / 撤销自己拥有的角色: 否则拿到「用户管理」一项权限,
+// 就能给自己控制的账号挂上 admin 角色, 绕过整套资源鉴权
+func TestUserCannotGrantUnownedRole(t *testing.T) {
+	env := newTestEnv(t)
+	env.engine.PUT("/user", (&User{}).Update)
+
+	own := model.Role{Name: "operator-role", Label: "操作人角色"}
+	adminRole := model.Role{Name: model.AdminRoleName, Label: "管理员"}
+	userRole := model.Role{Name: model.FrontUserRoleName, Label: "普通用户"}
+	assert.Nil(t, env.db.Create(&own).Error)
+	assert.Nil(t, env.db.Create(&adminRole).Error)
+	assert.Nil(t, env.db.Create(&userRole).Error)
+
+	// 操作人拥有文章列表; admin 角色额外拥有评论审核, 是操作人没有的权限
+	r1, err := model.AddResource(env.db, "文章列表", "/article/list", "GET", false)
+	assert.Nil(t, err)
+	r2, err := model.AddResource(env.db, "评论审核", "/comment/review", "PUT", false)
+	assert.Nil(t, err)
+	assert.Nil(t, env.db.Create(&model.RoleResource{RoleId: own.ID, ResourceId: r1.ID}).Error)
+	assert.Nil(t, env.db.Create(&model.RoleResource{RoleId: adminRole.ID, ResourceId: r2.ID}).Error)
+
+	operator := createUser(t, env, "operator", "操作人", "123456")
+	assert.Nil(t, env.db.Create(&model.UserAuthRole{UserAuthId: operator.ID, RoleId: own.ID}).Error)
+	env.user = operator
+
+	target := createUser(t, env, "target", "目标用户", "123456")
+	assert.Nil(t, env.db.Create(&model.UserAuthRole{UserAuthId: target.ID, RoleId: userRole.ID}).Error)
+
+	// 授予权限比自己大的 admin 角色: 拒绝, 角色保持不变
+	resp := env.do(t, http.MethodPut, "/user", map[string]any{
+		"id":       target.ID,
+		"nickname": "目标用户",
+		"role_ids": []int{adminRole.ID},
+	})
+	assert.Equal(t, g.ErrPermission.Code(), resp.Code)
+	roleIds, err := model.GetRoleIdsByUserId(env.db, target.ID)
+	assert.Nil(t, err)
+	assert.Equal(t, []int{userRole.ID}, roleIds)
+
+	// 也不能从别人身上撤销权限比自己大的 admin 角色 (否则可以把管理员降权)
+	adminUser := createUser(t, env, "admin-user", "管理员甲", "123456")
+	assert.Nil(t, env.db.Create(&model.UserAuthRole{UserAuthId: adminUser.ID, RoleId: adminRole.ID}).Error)
+	resp = env.do(t, http.MethodPut, "/user", map[string]any{
+		"id":       adminUser.ID,
+		"nickname": "管理员甲",
+		"role_ids": []int{userRole.ID},
+	})
+	assert.Equal(t, g.ErrPermission.Code(), resp.Code)
+
+	// 把自己权限范围内的角色加进目标 (保留它原有的 user 角色): 可以
+	resp = env.do(t, http.MethodPut, "/user", map[string]any{
+		"id":       target.ID,
+		"nickname": "目标用户",
+		"role_ids": []int{own.ID, userRole.ID},
+	})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	roleIds, err = model.GetRoleIdsByUserId(env.db, target.ID)
+	assert.Nil(t, err)
+	assert.ElementsMatch(t, []int{own.ID, userRole.ID}, roleIds)
+
+	// user 角色本身没有后台资源, 撤销它不算越权
+	resp = env.do(t, http.MethodPut, "/user", map[string]any{
+		"id":       target.ID,
+		"nickname": "目标用户",
+		"role_ids": []int{own.ID},
+	})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+
+	// 目标本来就有权限比自己大的角色、但这次原样保留: 不算越权授予, 允许
+	assert.Nil(t, env.db.Create(&model.UserAuthRole{UserAuthId: target.ID, RoleId: adminRole.ID}).Error)
+	resp = env.do(t, http.MethodPut, "/user", map[string]any{
+		"id":       target.ID,
+		"nickname": "目标用户",
+		"role_ids": []int{own.ID, adminRole.ID},
+	})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+}
+
+// 非超管不能重置 / 禁用 / 强制下线角色范围比自己大的账号。
+// admin 角色持有全部后台资源, 但它不是 is_super, 只拦超管会留下接管入口
+func TestUserCannotManageHigherRoleAccount(t *testing.T) {
+	env := newTestEnv(t)
+	env.engine.PUT("/user/password", (&User{}).UpdatePassword)
+	env.engine.PUT("/user/disable", (&User{}).UpdateDisable)
+	env.engine.POST("/user/offline/:id", (&User{}).ForceOffline)
+
+	own := model.Role{Name: "operator-role", Label: "操作人角色"}
+	adminRole := model.Role{Name: model.AdminRoleName, Label: "管理员"}
+	assert.Nil(t, env.db.Create(&own).Error)
+	assert.Nil(t, env.db.Create(&adminRole).Error)
+
+	// admin 角色比操作人多一项评论审核权限
+	r1, err := model.AddResource(env.db, "文章列表", "/article/list", "GET", false)
+	assert.Nil(t, err)
+	r2, err := model.AddResource(env.db, "评论审核", "/comment/review", "PUT", false)
+	assert.Nil(t, err)
+	assert.Nil(t, env.db.Create(&model.RoleResource{RoleId: own.ID, ResourceId: r1.ID}).Error)
+	assert.Nil(t, env.db.Create(&model.RoleResource{RoleId: adminRole.ID, ResourceId: r2.ID}).Error)
+
+	operator := createUser(t, env, "operator", "操作人", "123456")
+	assert.Nil(t, env.db.Create(&model.UserAuthRole{UserAuthId: operator.ID, RoleId: own.ID}).Error)
+	env.user = operator
+
+	adminUser := createUser(t, env, "admin-user", "管理员甲", "123456")
+	assert.Nil(t, env.db.Create(&model.UserAuthRole{UserAuthId: adminUser.ID, RoleId: adminRole.ID}).Error)
+
+	resp := env.do(t, http.MethodPut, "/user/password", map[string]any{
+		"id": adminUser.ID, "password": "654321",
+	})
+	assert.Equal(t, g.ErrPermission.Code(), resp.Code)
+	resp = env.do(t, http.MethodPut, "/user/disable", map[string]any{
+		"id": adminUser.ID, "is_disable": true,
+	})
+	assert.Equal(t, g.ErrPermission.Code(), resp.Code)
+	resp = env.do(t, http.MethodPost, "/user/offline/"+itoa(adminUser.ID), nil)
+	assert.Equal(t, g.ErrPermission.Code(), resp.Code)
+
+	var got model.UserAuth
+	assert.Nil(t, env.db.First(&got, adminUser.ID).Error)
+	assert.False(t, got.IsDisable)
+	assert.True(t, utils.BcryptCheck("123456", got.Password), "密码不能被改掉")
+	assert.Equal(t, adminUser.TokenVersion, got.TokenVersion, "token 不能被撤销")
+
+	// 角色范围内的账号照常可以操作
+	guest := createUser(t, env, "guest", "访客", "123456")
+	resp = env.do(t, http.MethodPut, "/user/password", map[string]any{
+		"id": guest.ID, "password": "654321",
+	})
+	assert.Equal(t, g.SUCCESS, resp.Code)
 }

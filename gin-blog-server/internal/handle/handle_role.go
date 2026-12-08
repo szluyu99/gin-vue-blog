@@ -117,14 +117,32 @@ func (*Role) SaveOrUpdate(c *gin.Context) {
 	}
 
 	db := GetDB(c)
+	current, ok := MustCurrentUserAuth(c)
+	if !ok {
+		return
+	}
+
+	// 内置角色不接受修改: user 是注册流程依赖的前台角色, 给它加资源等于让
+	// 所有注册用户都拿到后台权限; admin 是持有全部资源的内置角色, 只允许超管改
+	if req.ID != 0 {
+		var existing model.Role
+		if err := db.First(&existing, req.ID).Error; err != nil {
+			returnSaveError(c, err, "角色")
+			return
+		}
+		if existing.Name == model.FrontUserRoleName {
+			ReturnError(c, g.ErrRequest, userErr("普通用户角色是系统内置的，不能修改"))
+			return
+		}
+		if existing.Name == model.AdminRoleName && !current.IsSuper {
+			ReturnError(c, g.ErrPermission, nil)
+			return
+		}
+	}
 
 	// 不能禁用自己正在用的角色: 停用后该角色不参与鉴权, 自己的后台权限会一起消失,
 	// 而且再也进不了这个页面把它打开。超管不靠角色鉴权, 不受影响
 	if req.ID != 0 && req.IsDisable {
-		current, ok := MustCurrentUserAuth(c)
-		if !ok {
-			return
-		}
 		if !current.IsSuper {
 			ids, err := model.GetRoleIdsByUserId(db, current.ID)
 			if err != nil {
@@ -150,6 +168,18 @@ func (*Role) SaveOrUpdate(c *gin.Context) {
 	}
 	if dup > 0 {
 		ReturnError(c, g.ErrRequest, userErr("角色名称或标识已存在"))
+		return
+	}
+
+	// 只能授予 / 收回自己拥有的资源与菜单, 否则拿到「角色管理」一项权限
+	// 就能新建一个全权角色再挂到自己账号上
+	allowed, err := canChangeRoleGrants(db, current, req.ID, req.ResourceIds, req.MenuIds)
+	if err != nil {
+		ReturnError(c, g.ErrDbOp, err)
+		return
+	}
+	if !allowed {
+		ReturnError(c, g.ErrPermission, nil)
 		return
 	}
 
@@ -209,17 +239,17 @@ func (*Role) Delete(c *gin.Context) {
 		}
 	}
 
-	// 前台用户角色是注册流程依赖的内置角色: 删掉之后新用户注册会直接失败,
-	// 已有用户也会失去角色, 这里直接挡下来
+	// 内置角色不能删: user 是注册流程依赖的前台角色, 删掉之后新用户注册会直接失败;
+	// admin 持有全部后台资源, 删掉后用它登录的管理员会失去所有权限
 	var builtin int64
 	if err := db.Model(&model.Role{}).
-		Where("id IN ? AND name = ?", ids, model.FrontUserRoleName).
+		Where("id IN ? AND name IN ?", ids, []string{model.FrontUserRoleName, model.AdminRoleName}).
 		Count(&builtin).Error; err != nil {
 		ReturnError(c, g.ErrDbOp, err)
 		return
 	}
 	if builtin > 0 {
-		ReturnError(c, g.ErrRequest, userErr("普通用户角色是系统内置的，不能删除"))
+		ReturnError(c, g.ErrRequest, userErr("系统内置角色不能删除"))
 		return
 	}
 

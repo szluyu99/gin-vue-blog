@@ -485,3 +485,34 @@ func TestMakeMigrateBackfillsLoginType(t *testing.T) {
 	assert.Equal(t, LoginTypeEmail, gotEmail.LoginType)
 	assert.Zero(t, gotAdmin.LoginType)
 }
+
+// 只返回该用户自己的角色: 以前查询里写成 Model(&UserAuthRole{UserAuthId: id}),
+// 结构体字段不会变成 WHERE, 实际把整张 user_auth_role 的 role_id 都返回了
+func TestGetRoleIdsByUserIdOnlyOwn(t *testing.T) {
+	db := newModelDB(t)
+
+	r1 := Role{Name: "role-1", Label: "角色1"}
+	r2 := Role{Name: "role-2", Label: "角色2"}
+	assert.Nil(t, db.Create(&r1).Error)
+	assert.Nil(t, db.Create(&r2).Error)
+
+	u1 := UserAuth{Username: "u1", Password: "x"}
+	u2 := UserAuth{Username: "u2", Password: "x"}
+	assert.Nil(t, db.Create(&u1).Error)
+	assert.Nil(t, db.Create(&u2).Error)
+
+	assert.Nil(t, db.Create(&UserAuthRole{UserAuthId: u1.ID, RoleId: r1.ID}).Error)
+	assert.Nil(t, db.Create(&UserAuthRole{UserAuthId: u2.ID, RoleId: r2.ID}).Error)
+
+	ids, err := GetRoleIdsByUserId(db, u1.ID)
+	assert.Nil(t, err)
+	assert.Equal(t, []int{r1.ID}, ids)
+
+	ids, err = GetRoleIdsByUserId(db, u2.ID)
+	assert.Nil(t, err)
+	assert.Equal(t, []int{r2.ID}, ids)
+
+	ids, err = GetRoleIdsByUserId(db, 9999)
+	assert.Nil(t, err)
+	assert.Empty(t, ids)
+}

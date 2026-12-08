@@ -217,3 +217,117 @@ func TestRoleCannotDisableOrDeleteSelfRole(t *testing.T) {
 	})
 	assert.Equal(t, g.SUCCESS, resp.Code)
 }
+
+// 内置角色不能改也不能删: user 是注册流程依赖的角色, 给它加资源等于
+// 给所有注册用户发后台权限; admin 持有全部后台资源, 只允许超管动
+func TestRoleCannotModifyBuiltin(t *testing.T) {
+	env := newTestEnv(t)
+	api := Role{}
+	env.engine.POST("/role", api.SaveOrUpdate)
+	env.engine.DELETE("/role", api.Delete)
+
+	userRole := model.Role{Name: model.FrontUserRoleName, Label: "普通用户"}
+	adminRole := model.Role{Name: model.AdminRoleName, Label: "管理员"}
+	assert.Nil(t, env.db.Create(&userRole).Error)
+	assert.Nil(t, env.db.Create(&adminRole).Error)
+
+	super := &model.UserAuth{Model: model.Model{ID: 1}, Username: "super", IsSuper: true}
+	env.user = super
+
+	resp := env.do(t, http.MethodPost, "/role", map[string]any{
+		"id": userRole.ID, "name": userRole.Name, "label": userRole.Label,
+	})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+
+	// 超管可以改 admin 角色本身
+	resp = env.do(t, http.MethodPost, "/role", map[string]any{
+		"id": adminRole.ID, "name": adminRole.Name, "label": adminRole.Label,
+	})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+
+	// 普通管理员不能改
+	env.user = createUser(t, env, "operator", "操作人", "123456")
+	resp = env.do(t, http.MethodPost, "/role", map[string]any{
+		"id": adminRole.ID, "name": adminRole.Name, "label": adminRole.Label, "is_disable": true,
+	})
+	assert.Equal(t, g.ErrPermission.Code(), resp.Code)
+	var got model.Role
+	assert.Nil(t, env.db.First(&got, adminRole.ID).Error)
+	assert.False(t, got.IsDisable)
+
+	// 内置角色都不能删
+	env.user = super
+	for _, id := range []int{userRole.ID, adminRole.ID} {
+		resp = env.do(t, http.MethodDelete, "/role", []int{id})
+		assert.Equal(t, g.ErrRequest.Code(), resp.Code, "内置角色 %d 不能删", id)
+		assert.Nil(t, env.db.First(&model.Role{}, id).Error)
+	}
+}
+
+// 非超管只能授予 / 收回自己拥有的资源与菜单, 否则可以新建全权角色再挂到自己账号上
+func TestRoleCannotGrantUnowned(t *testing.T) {
+	env := newTestEnv(t)
+	api := Role{}
+	env.engine.POST("/role", api.SaveOrUpdate)
+
+	r1, err := model.AddResource(env.db, "文章列表", "/article/list", "GET", false)
+	assert.Nil(t, err)
+	r2, err := model.AddResource(env.db, "评论审核", "/comment/review", "PUT", false)
+	assert.Nil(t, err)
+	m1 := model.Menu{Name: "文章管理", Path: "/article"}
+	m2 := model.Menu{Name: "评论管理", Path: "/comment"}
+	assert.Nil(t, env.db.Create(&m1).Error)
+	assert.Nil(t, env.db.Create(&m2).Error)
+
+	own := model.Role{Name: "operator-role", Label: "操作人角色"}
+	assert.Nil(t, env.db.Create(&own).Error)
+	assert.Nil(t, env.db.Create(&[]model.RoleResource{
+		{RoleId: own.ID, ResourceId: r1.ID},
+	}).Error)
+	assert.Nil(t, env.db.Create(&model.RoleMenu{RoleId: own.ID, MenuId: m1.ID}).Error)
+
+	operator := createUser(t, env, "operator", "操作人", "123456")
+	assert.Nil(t, env.db.Create(&model.UserAuthRole{UserAuthId: operator.ID, RoleId: own.ID}).Error)
+	env.user = operator
+
+	// 拥有的资源 / 菜单可以授出
+	resp := env.do(t, http.MethodPost, "/role", map[string]any{
+		"name": "new-role", "label": "新角色",
+		"resource_ids": []int{r1.ID}, "menu_ids": []int{m1.ID},
+	})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+
+	// 没有的资源 / 菜单不能授出
+	resp = env.do(t, http.MethodPost, "/role", map[string]any{
+		"name": "escalate", "label": "越权角色", "resource_ids": []int{r1.ID, r2.ID},
+	})
+	assert.Equal(t, g.ErrPermission.Code(), resp.Code)
+	resp = env.do(t, http.MethodPost, "/role", map[string]any{
+		"name": "escalate2", "label": "越权角色2", "menu_ids": []int{m1.ID, m2.ID},
+	})
+	assert.Equal(t, g.ErrPermission.Code(), resp.Code)
+	// 失败的请求不能留下角色
+	var count int64
+	env.db.Model(&model.Role{}).Where("name IN ?", []string{"escalate", "escalate2"}).Count(&count)
+	assert.Equal(t, int64(0), count)
+
+	// 编辑一个本来就持有更高权限的角色: 原样提交可以, 但撤销自己没有的权限不行
+	privileged := model.Role{Name: "privileged", Label: "高权角色"}
+	assert.Nil(t, env.db.Create(&privileged).Error)
+	assert.Nil(t, env.db.Create(&[]model.RoleResource{
+		{RoleId: privileged.ID, ResourceId: r2.ID},
+	}).Error)
+	resp = env.do(t, http.MethodPost, "/role", map[string]any{
+		"id": privileged.ID, "name": privileged.Name, "label": privileged.Label,
+		"resource_ids": []int{r2.ID},
+	})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+
+	resp = env.do(t, http.MethodPost, "/role", map[string]any{
+		"id": privileged.ID, "name": privileged.Name, "label": privileged.Label,
+	})
+	assert.Equal(t, g.ErrPermission.Code(), resp.Code)
+	ids, err := model.GetResourceIdsByRoleId(env.db, privileged.ID)
+	assert.Nil(t, err)
+	assert.Equal(t, []int{r2.ID}, ids)
+}
