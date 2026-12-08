@@ -35,7 +35,7 @@ const {
   doCreate: api.saveOrUpdateResource,
   doDelete: api.deleteResource,
   doUpdate: api.saveOrUpdateResource,
-  refresh: () => $table.value?.handleSearch(),
+  refresh: resetPage => $table.value?.refresh(resetPage),
 })
 
 onMounted(() => {

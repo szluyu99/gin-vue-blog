@@ -40,7 +40,7 @@ const {
   doCreate: api.saveOrUpdateLink,
   doDelete: api.deleteLinks,
   doUpdate: api.saveOrUpdateLink,
-  refresh: () => $table.value?.handleSearch(),
+  refresh: resetPage => $table.value?.refresh(resetPage),
 })
 
 onMounted(() => {

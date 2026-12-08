@@ -87,11 +87,13 @@ export function useCRUD({ name, initForm = {}, doCreate, doDelete, doUpdate, ref
       }
       const action = actions[modalAction.value]
 
+      // 新增后回第 1 页看新记录; 编辑留在当前页, 不要把人送回开头
+      const resetPage = modalAction.value === 'add'
       modalLoading.value = true
       const data = await action.api()
       action.cb()
       modalVisible.value = false
-      data && refresh(data)
+      data && refresh(resetPage)
     }
     catch (error) {
       console.error(error)
@@ -140,7 +142,8 @@ export function useCRUD({ name, initForm = {}, doCreate, doDelete, doUpdate, ref
           window.$message.success('删除成功')
         }
         modalLoading.value = false
-        refresh(data)
+        // 删除后留在当前页; 当前页空了 CrudTable 会自己退一页
+        refresh(false)
       }
       catch (error) {
         console.error(error)

@@ -242,3 +242,28 @@ describe('crudTable', () => {
     click.mockRestore()
   })
 })
+
+// 增删改后的刷新默认留在当前页, 只有新增会回第 1 页
+describe('crudTable 刷新后的分页位置', () => {
+  it('refresh(false) 拿当前页重新请求', async () => {
+    const getData = makeGetData()
+    const wrapper = mountTable(getData)
+    wrapper.vm.pagination.page = 3
+
+    await wrapper.vm.refresh()
+
+    expect(getData).toHaveBeenLastCalledWith(expect.objectContaining({ page_num: 3 }))
+    expect(wrapper.vm.pagination.page).toBe(3)
+  })
+
+  it('refresh(true) 回第 1 页', async () => {
+    const getData = makeGetData()
+    const wrapper = mountTable(getData)
+    wrapper.vm.pagination.page = 3
+
+    await wrapper.vm.refresh(true)
+
+    expect(getData).toHaveBeenLastCalledWith(expect.objectContaining({ page_num: 1 }))
+    expect(wrapper.vm.pagination.page).toBe(1)
+  })
+})
