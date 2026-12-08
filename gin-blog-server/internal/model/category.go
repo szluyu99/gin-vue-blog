@@ -84,12 +84,21 @@ func GetCategoryByName(db *gorm.DB, name string) (*Category, error) {
 	return &category, result.Error
 }
 
-func DeleteCategory(db *gorm.DB, ids []int) (int64, error) {
-	result := db.Where("id IN ?", ids).Delete(Category{})
-	if result.Error != nil {
-		return 0, result.Error
+// DeleteCategory 删除分类, 并把引用它的文章移到未分类(含回收站里的文章)。
+// 回收站里的文章之后恢复时, 不会指向一个已经不存在的分类
+func DeleteCategory(db *gorm.DB, ids []int) (rows int64, err error) {
+	if len(ids) == 0 {
+		return 0, nil
 	}
-	return result.RowsAffected, nil
+	err = db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Model(&Article{}).Where("category_id IN ?", ids).Update("category_id", 0).Error; err != nil {
+			return err
+		}
+		result := tx.Where("id IN ?", ids).Delete(Category{})
+		rows = result.RowsAffected
+		return result.Error
+	})
+	return rows, err
 }
 
 func SaveOrUpdateCategory(db *gorm.DB, id int, name string) (*Category, error) {

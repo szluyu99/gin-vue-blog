@@ -119,7 +119,11 @@ const columns = [
               { size: 'small', type: 'error', style: 'margin-left: 15px;' },
               { default: () => '删除', icon: () => h('i', { class: 'i-material-symbols:delete-outline' }) },
             ),
-            default: () => h('div', {}, '确定删除该标签吗?'),
+            default: () => h('div', {}, [
+              h('div', {}, '确定删除该标签吗?'),
+              // 回收站里的文章不挡删除, 标签关联会被清掉, 删除前说清楚
+              h('div', { class: 'mt-1 text-xs text-gray-500' }, '回收站里的文章会去掉这个标签'),
+            ]),
           },
         ),
       ]

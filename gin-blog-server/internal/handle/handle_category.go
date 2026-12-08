@@ -106,7 +106,7 @@ func (*Category) SaveOrUpdate(c *gin.Context) {
 }
 
 // @Summary 删除分类（批量）
-// @Description 分类下存在文章时不允许删除
+// @Description 分类下存在未删除的文章时不允许删除; 回收站里的文章会变成未分类
 // @Tags Category
 // @Accept json
 // @Produce json
@@ -123,8 +123,9 @@ func (*Category) Delete(c *gin.Context) {
 
 	db := GetDB(c)
 
-	// 检查分类下是否存在文章
-	count, err := model.Count(db, &model.Article{}, "category_id in ?", ids)
+	// 只数未删除的文章: 回收站里的文章在前台和后台列表都不显示,
+	// 原来它们也会挡住删除, 分类列表显示 0 篇却删不掉, 管理员找不到原因
+	count, err := model.Count(db, &model.Article{}, "category_id in ? AND is_delete = ?", ids, false)
 	if err != nil {
 		ReturnError(c, g.ErrDbOp, err)
 		return

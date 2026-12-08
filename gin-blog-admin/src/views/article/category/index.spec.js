@@ -79,7 +79,10 @@ describe('分类管理', () => {
     await vi.waitFor(() => expect(api.deleteCategory).toHaveBeenCalled())
 
     expect(api.deleteCategory).toHaveBeenCalledWith(JSON.stringify([3]))
-    expect(actions.render(category)[1].children.default().children).toBe('确定删除该分类吗?')
+    const confirm = actions.render(category)[1].children.default()
+    expect(confirm.children[0].children).toBe('确定删除该分类吗?')
+    // 回收站里的文章会被移到未分类, 删除前要说清楚
+    expect(confirm.children[1].children).toContain('未分类')
   })
 
   it('批量删除为空时只提示不发请求', async () => {
