@@ -233,7 +233,8 @@ const handlers = [
     article.view_count++
     return ok({
       ...toListItem(article),
-      comment_count: state.comments.filter(e => e.type === 1 && e.topic_id === article.id).length,
+      // 和后端一致: 只算顶级评论, 不含回复
+      comment_count: state.comments.filter(e => e.type === 1 && e.topic_id === article.id && !e.parent_id).length,
       like_count: article.like_count,
       view_count: article.view_count,
       // 列表按时间倒序, 所以下一篇在前, 上一篇在后

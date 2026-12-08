@@ -85,6 +85,20 @@ describe('文章详情', () => {
     expect(wrapper.vm.data.content).toContain('<code')
   })
 
+  // 发完评论 / 评论区首次加载完成后, 页头的评论数要跟着更新,
+  // 不能停在进页面时文章接口返回的快照
+  it('评论区回传总数时页头评论数同步更新', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
+
+    const comment = wrapper.findComponent({ name: 'Comment' })
+    expect(comment.exists()).toBe(true)
+    comment.vm.$emit('count-change', 5)
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.vm.data.comment_count).toBe(5)
+  })
+
   // 侧边栏在窄屏隐藏, 需要一个能打开目录的入口
   it('窄屏目录按钮打开抽屉', async () => {
     const wrapper = mountPage()

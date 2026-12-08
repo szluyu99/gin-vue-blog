@@ -64,6 +64,13 @@ describe('前台评论列表', () => {
     vi.useRealTimers()
   })
 
+  // 页头的「评论数」要跟评论区一致: 列表加载 / 发完评论刷新后回传顶级评论总数
+  it('评论总数加载后通知父组件', async () => {
+    const wrapper = await mountComment([makeComment(1), makeComment(2)])
+
+    expect(wrapper.emitted('countChange')?.at(-1)).toEqual([2])
+  })
+
   // 回归: 原来按 v-for 下标取模板 ref 数组, Vue 不保证顺序与源数组一致,
   // 点第二条评论的「回复」可能打开别人的回复框
   // 长链接 / 长单词没有空格, 评论正文的 flex 列要允许收缩, 否则整页横向滚动

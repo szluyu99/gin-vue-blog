@@ -73,6 +73,12 @@ const data = ref({
   recommend_articles: [],
 })
 
+// 页头的评论数和评论区保持同步: 子组件拉完评论、发完评论都会回传顶级评论总数,
+// 不用等下次刷新文章接口
+function onCommentCountChange(count) {
+  data.value.comment_count = count
+}
+
 // JSON-LD: 让搜索引擎把详情页识别成文章, 并给出「首页 > 分类 > 文章」的面包屑
 function articleStructuredData(article) {
   const site = appStore.blogConfig ?? {}
@@ -402,7 +408,7 @@ const styleVal = computed(() =>
         <!-- 分隔线 -->
         <hr class="my-10 border-0 border-t border-divider lg:mx-5">
         <!-- 文章评论 -->
-        <Comment :type="1" class="lg:mx-5" />
+        <Comment :type="1" class="lg:mx-5" @count-change="onCommentCountChange" />
       </div>
       <!-- 文章侧边栏 -->
       <div class="col-span-0 lg:col-span-3">
