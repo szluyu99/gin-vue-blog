@@ -44,6 +44,8 @@ const loading = ref(false) // 加载
 const loadError = ref(false)
 const selections = ref([]) // 多选的 rowKey
 const tableData = ref([]) // 表格数据
+// 导出在途: exceljs 首次触发要动态 import, 慢网下连点会生成两份文件
+const exporting = ref(false)
 const initQuery = { ...props.queryItems }
 
 // 分页配置
@@ -162,9 +164,13 @@ function onSorterChange(sorter) {
 }
 
 async function handleExport(columns = props.columns, data = tableData.value) {
+  if (exporting.value) {
+    return
+  }
   if (!data?.length) {
     return window.$message.warning('没有数据')
   }
+  exporting.value = true
   const columnsData = columns.filter(item => !!item.title && !item.hideInExcel)
   const thData = columnsData.map(item => item.title)
   // 列上可以给 exportValue(row): 值是对象 (如 article) 时导出成可读文本, 不然表格里是 [object Object]
@@ -193,6 +199,9 @@ async function handleExport(columns = props.columns, data = tableData.value) {
   catch {
     window.$message.error('导出失败')
   }
+  finally {
+    exporting.value = false
+  }
 }
 
 defineExpose({
@@ -200,6 +209,7 @@ defineExpose({
   handleSearch,
   handleReset,
   handleExport,
+  exporting,
   selections,
   tableData,
 })
