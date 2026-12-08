@@ -22,7 +22,7 @@ function createPageLoadingGuard(router) {
 function createPermissionGuard(router) {
   // const base = import.meta.env.VITE_BASE_URL
   // 路由前置守卫: 根据有没有登录判断前往哪个页面
-  router.beforeEach(async (to) => {
+  router.beforeEach(async (to, from) => {
     const { loggedIn } = useAuthStore()
 
     // 没有登录
@@ -52,7 +52,7 @@ function createPermissionGuard(router) {
     // await refreshAccessToken()
 
     // TODO: 判断是无权限还是 404
-    return { name: '404', query: { path: to.fullPath } }
+    return { name: '404', query: { path: to.fullPath, from: from.fullPath } }
   })
 }
 
