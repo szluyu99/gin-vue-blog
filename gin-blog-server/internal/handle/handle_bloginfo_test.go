@@ -85,7 +85,7 @@ func TestUpdateAboutClearsConfigCache(t *testing.T) {
 	// 先读一次把缓存建起来
 	resp := env.do(t, http.MethodGet, "/config", nil)
 	assert.Equal(t, g.SUCCESS, resp.Code)
-	cached, err := getConfigCache(env.rdb)
+	cached, err := getConfigCache(env.rdb, cacheGen(env.rdb, g.CONFIG))
 	assert.Nil(t, err)
 	assert.Equal(t, "旧的关于我", cached[g.CONFIG_ABOUT])
 
@@ -93,7 +93,7 @@ func TestUpdateAboutClearsConfigCache(t *testing.T) {
 	resp = env.do(t, http.MethodPut, "/setting/about", map[string]any{"content": "新的关于我"})
 	assert.Equal(t, g.SUCCESS, resp.Code)
 
-	cached, err = getConfigCache(env.rdb)
+	cached, err = getConfigCache(env.rdb, cacheGen(env.rdb, g.CONFIG))
 	assert.Nil(t, err)
 	assert.Empty(t, cached, "写完 about 要清掉 config 缓存")
 
