@@ -1,6 +1,22 @@
 import { onBeforeUnmount } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 
+/*
+退出登录 / 被强制下线时, 登录态已经清掉、必须离开当前页面。
+这时如果编辑页的「有未保存的修改」还能取消, 会停在「已经登出但页面
+还在」的半截状态: 菜单和页签都没了, 点哪里都被踢回登录页。
+这里给退出流程一个跳过标记, 只在跳转登录页期间生效。
+*/
+let skipGuard = false
+
+export function skipUnsavedGuard() {
+  skipGuard = true
+}
+
+export function resetSkipUnsavedGuard() {
+  skipGuard = false
+}
+
 /**
  * 编辑页的「未保存提醒」
  *
@@ -11,7 +27,7 @@ import { onBeforeRouteLeave } from 'vue-router'
  */
 export function useUnsavedGuard(isDirty) {
   function confirmLeave() {
-    if (!isDirty.value) {
+    if (!isDirty.value || skipGuard) {
       return true
     }
     return new Promise((resolve) => {
