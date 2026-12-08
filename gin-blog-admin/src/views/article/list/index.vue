@@ -63,14 +63,26 @@ const { deleting, handleDelete } = useCRUD({
   refresh: () => $table.value?.handleSearch(),
 })
 
+const TAB_NAMES = ['all', 'public', 'secret', 'draft', 'delete']
+// 仪表盘的「回收站文章」带着 ?tab=delete 进来, 直接落在回收站
+const initialTab = TAB_NAMES.includes(route.query.tab) ? route.query.tab : 'all'
+let currentTab = initialTab
+
 onMounted(() => {
   loadCategoryOptions()
   loadTagOptions()
-  handleChangeTab('all') // 默认查看全部
+  handleChangeTab(initialTab)
 })
 
 // ! 切换页面时, 如果是 [写文章] 页面跳转过来, 会携带 needRefresh 参数
 onActivated(() => {
+  // keep-alive 会把上次看的标签页一起缓存: 从仪表盘点「回收站文章」进来时,
+  // 地址里的 tab 变了要跟着切, 否则还停在「全部」
+  const wanted = TAB_NAMES.includes(route.query.tab) ? route.query.tab : ''
+  if (wanted && wanted !== currentTab) {
+    handleChangeTab(wanted)
+    return
+  }
   const { needRefresh } = route.query
   needRefresh && ($table.value?.handleSearch())
 })
@@ -412,6 +424,7 @@ async function exportArticles(ids) {
 
 // 切换标签页: [全部, 公开, 私密, 草稿箱, 回收站]
 function handleChangeTab(value) {
+  currentTab = value
   switch (value) {
     case 'all':
       extraParams.value.is_delete = 0
@@ -560,15 +573,35 @@ function afterUploadError({ event }) {
       </div>
     </template>
 
-    <NTabs type="line" animated @update:value="handleChangeTab">
+    <NTabs type="line" animated :default-value="initialTab" @update:value="handleChangeTab">
       <template #prefix>
         状态
       </template>
-      <NTabPane name="all" tab="全部" />
-      <NTabPane name="public" tab="公开" />
-      <NTabPane name="secret" tab="私密" />
-      <NTabPane name="draft" tab="草稿箱" />
-      <NTabPane name="delete" tab="回收站" />
+      <NTabPane name="all">
+        <template #tab>
+          全部
+        </template>
+      </NTabPane>
+      <NTabPane name="public">
+        <template #tab>
+          公开
+        </template>
+      </NTabPane>
+      <NTabPane name="secret">
+        <template #tab>
+          私密
+        </template>
+      </NTabPane>
+      <NTabPane name="draft">
+        <template #tab>
+          草稿箱
+        </template>
+      </NTabPane>
+      <NTabPane name="delete">
+        <template #tab>
+          回收站
+        </template>
+      </NTabPane>
     </NTabs>
 
     <CrudTable

@@ -1,7 +1,7 @@
 <script setup>
 import { NButton, NImage, NInput, NPopconfirm, NSelect, NTabPane, NTabs, NTag } from 'naive-ui'
 import { h, onActivated, onMounted, reactive, ref } from 'vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRoute } from 'vue-router'
 
 import api from '@/api'
 import { commentTypeMap, commentTypeOptions } from '@/assets/config'
@@ -22,8 +22,13 @@ function topicText(row) {
   return row.type === 3 ? `说说 #${row.topic_id}` : '友链页'
 }
 
+const route = useRoute()
+const TAB_NAMES = ['all', 'has_review', 'not_review']
+// 仪表盘的「待审核评论」带着 ?tab=not_review 进来, 直接落在审核中
+const initialTab = TAB_NAMES.includes(route.query.tab) ? route.query.tab : 'all'
+
 onMounted(() => {
-  handleChangeTab('all') // 默认查看全部
+  handleChangeTab(initialTab)
 })
 
 const $table = ref(null)
@@ -31,9 +36,18 @@ const $table = ref(null)
 // keep-alive 页面: 切回时重新查一次, 期间新增的待审核评论/留言才会出现。
 // 首次挂载之后 activated 也会触发一次, 用标记避免首屏请求两遍
 let activatedOnce = false
+// keep-alive 会把上一个标签页一起缓存下来; 从仪表盘再点待办进来时,
+// 地址里的 tab 变了要跟着切, 否则还停在上次看的「全部」
+let currentTab = initialTab
 onActivated(() => {
   if (activatedOnce) {
-    $table.value?.handleSearch()
+    const wanted = TAB_NAMES.includes(route.query.tab) ? route.query.tab : ''
+    if (wanted && wanted !== currentTab) {
+      handleChangeTab(wanted)
+    }
+    else {
+      $table.value?.handleSearch()
+    }
   }
   activatedOnce = true
 })
@@ -252,6 +266,7 @@ async function handleUpdateReview(ids, is_review) {
 
 // 切换标签页: [全部, 通过, 审核中]
 function handleChangeTab(value) {
+  currentTab = value
   switch (value) {
     case 'all':
       extraParams.value.is_review = null
@@ -296,14 +311,27 @@ function handleChangeTab(value) {
     <NTabs
       type="line"
       animated
+      :default-value="initialTab"
       @update:value="handleChangeTab"
     >
       <template #prefix>
         状态
       </template>
-      <NTabPane name="all" tab="全部" />
-      <NTabPane name="has_review" tab="通过" />
-      <NTabPane name="not_review" tab="审核中" />
+      <NTabPane name="all">
+        <template #tab>
+          全部
+        </template>
+      </NTabPane>
+      <NTabPane name="has_review">
+        <template #tab>
+          通过
+        </template>
+      </NTabPane>
+      <NTabPane name="not_review">
+        <template #tab>
+          审核中
+        </template>
+      </NTabPane>
     </NTabs>
     <CrudTable
       ref="$table"

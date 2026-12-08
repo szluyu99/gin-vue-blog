@@ -16,8 +16,10 @@ vi.mock('@/api', () => ({
 }))
 
 const push = vi.fn()
+const routeQuery = vi.hoisted(() => ({}))
 vi.mock('vue-router', async importOriginal => ({
   ...await importOriginal(),
+  useRoute: () => ({ query: routeQuery }),
   useRouter: () => ({ push }),
 }))
 
@@ -30,9 +32,19 @@ function mountPage() {
 describe('评论管理', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
+    delete routeQuery.tab
     api.getComments.mockReset().mockResolvedValue({ code: 0, data: { page_data: [], total: 0 } })
     api.updateCommentReview.mockReset().mockResolvedValue({ code: 0 })
     window.$message = { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() }
+  })
+
+  // naive-ui 2.45.3 的 NTabPane 用 tab prop 渲染不出文字, 标签栏只剩 0 宽的
+  // 可点击区域; 页面改用 #tab 插槽后这里要有真实文字
+  it('状态标签显示全部 / 通过 / 审核中', () => {
+    const wrapper = mountPage()
+    const labels = wrapper.findAll('.n-tabs-tab__label').map(e => e.text())
+
+    expect(labels).toEqual(['全部', '通过', '审核中'])
   })
 
   // 回归 A16: 「评论类型」和「来源」渲染的是同一个 type 字段, 前者 key 还是空串
@@ -142,6 +154,54 @@ describe('评论管理', () => {
     await wrapper.vm.$nextTick()
     wrapper.vm.show = true
     await vi.waitFor(() => expect(handleSearch).toHaveBeenCalledTimes(2))
+    wrapper.unmount()
+  })
+
+  // 仪表盘的「待审核评论」数字是按 is_review=false 统计的, 点进来要落在「审核中」
+  // 标签上, 否则显示的是「全部」, 和刚看到的数字对不上
+  it('从仪表盘待审核入口进来直接落在审核中', () => {
+    routeQuery.tab = 'not_review'
+    const wrapper = mountPage()
+
+    expect(wrapper.vm.extraParams.is_review).toBe(false)
+  })
+
+  // keep-alive 会保留上次看的标签页: 已经缓存过本页时再从仪表盘点进来,
+  // 只在 activated 里刷新列表不够, 要按地址里的 tab 切过去
+  it('缓存的页面从仪表盘带 tab 再进来时切到审核中', async () => {
+    const handleSearch = vi.fn()
+    const CrudTableStub = defineComponent({
+      setup(_, { expose }) {
+        expose({ handleSearch, selections: [], tableData: [] })
+        return () => h('div')
+      },
+    })
+    const Host = defineComponent({
+      components: { CommentPage },
+      setup() {
+        const show = ref(true)
+        return { show }
+      },
+      template: '<KeepAlive><CommentPage v-if="show" /></KeepAlive>',
+    })
+    const wrapper = mount(Host, {
+      global: {
+        stubs: {
+          CrudTable: CrudTableStub,
+          CommonPage: { template: '<div><slot name="action" /><slot /></div>' },
+        },
+      },
+    })
+    await vi.waitFor(() => expect(handleSearch).toHaveBeenCalledTimes(1))
+    expect(wrapper.findComponent(CommentPage).vm.extraParams.is_review).toBe(null)
+
+    routeQuery.tab = 'not_review'
+    wrapper.vm.show = false
+    await wrapper.vm.$nextTick()
+    wrapper.vm.show = true
+    await vi.waitFor(() => expect(handleSearch).toHaveBeenCalledTimes(2))
+
+    expect(wrapper.findComponent(CommentPage).vm.extraParams.is_review).toBe(false)
     wrapper.unmount()
   })
 })

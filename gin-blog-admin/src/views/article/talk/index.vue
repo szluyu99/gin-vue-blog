@@ -159,9 +159,21 @@ function handleChangeTab(value) {
       <template #prefix>
         状态
       </template>
-      <NTabPane name="0" tab="全部" />
-      <NTabPane name="1" tab="公开" />
-      <NTabPane name="2" tab="私密" />
+      <NTabPane name="0">
+        <template #tab>
+          全部
+        </template>
+      </NTabPane>
+      <NTabPane name="1">
+        <template #tab>
+          公开
+        </template>
+      </NTabPane>
+      <NTabPane name="2">
+        <template #tab>
+          私密
+        </template>
+      </NTabPane>
     </NTabs>
 
     <CrudTable

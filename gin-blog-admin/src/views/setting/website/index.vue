@@ -154,7 +154,10 @@ function handleSave(formInst) {
       站点配置加载中…
     </div>
     <NTabs v-else type="line" animated>
-      <NTabPane name="website" tab="网站信息">
+      <NTabPane name="website">
+        <template #tab>
+          网站信息
+        </template>
         <NForm
           ref="basicFormRef"
           label-placement="left"
@@ -212,7 +215,10 @@ function handleSave(formInst) {
           </NButton>
         </NForm>
       </NTabPane>
-      <NTabPane name="contact" tab="社交信息">
+      <NTabPane name="contact">
+        <template #tab>
+          社交信息
+        </template>
         <NForm
           ref="socialFormRef"
           label-placement="left"
@@ -235,7 +241,10 @@ function handleSave(formInst) {
           </NButton>
         </NForm>
       </NTabPane>
-      <NTabPane name="other" tab="其他设置">
+      <NTabPane name="other">
+        <template #tab>
+          其他设置
+        </template>
         <NForm
           ref="otherFormRef"
           label-placement="left"
@@ -309,7 +318,10 @@ function handleSave(formInst) {
           </NButton>
         </NForm>
       </NTabPane>
-      <NTabPane name="pet" tab="桌宠">
+      <NTabPane name="pet">
+        <template #tab>
+          桌宠
+        </template>
         <NForm
           ref="petFormRef"
           label-placement="left"
