@@ -1,6 +1,7 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { defineComponent, h } from 'vue'
 
 import api from '@/api'
 import { useAuthStore, useUserStore } from '@/store'
@@ -43,6 +44,43 @@ describe('用户列表', () => {
   it('挂载时拉取角色选项', async () => {
     mountPage()
     await vi.waitFor(() => expect(api.getRoleOption).toHaveBeenCalled())
+  })
+
+  // 页面在 KeepAlive 里: 从角色管理新建角色再切回来时,
+  // 角色选项和列表都要重新拉, 否则编辑弹窗里勾不到新角色
+  it('keep-alive 再次激活时重新拉取列表和角色选项', async () => {
+    // 用桩替掉 CrudTable: naive-ui 的表格在 jsdom 的 KeepAlive 激活时会调
+    // container.scrollTo, 抛错会打断后续 hook; 这里只关心有没有触发查询
+    let table
+    const CrudTableStub = defineComponent({
+      name: 'CrudTable',
+      setup(_, { expose }) {
+        table = { handleSearch: vi.fn() }
+        expose(table)
+        return () => h('div')
+      },
+    })
+    const Host = {
+      components: { UserListPage },
+      template: '<KeepAlive><UserListPage v-if="show" /></KeepAlive>',
+      data: () => ({ show: true }),
+    }
+    const wrapper = mount(Host, {
+      global: {
+        stubs: {
+          CommonPage: { template: '<div><slot name="action" /><slot /></div>' },
+          CrudTable: CrudTableStub,
+        },
+      },
+    })
+    await vi.waitFor(() => expect(api.getRoleOption).toHaveBeenCalledTimes(1))
+    expect(table.handleSearch).toHaveBeenCalledTimes(1)
+
+    wrapper.vm.show = false
+    await flushPromises()
+    wrapper.vm.show = true
+    await vi.waitFor(() => expect(api.getRoleOption).toHaveBeenCalledTimes(2))
+    expect(table.handleSearch).toHaveBeenCalledTimes(2)
   })
 
   it('拉取角色选项失败不抛出', async () => {

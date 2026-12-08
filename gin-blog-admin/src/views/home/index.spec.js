@@ -58,6 +58,28 @@ describe('后台首页', () => {
     window.$message = { success: vi.fn(), error: vi.fn(), info: vi.fn() }
   })
 
+  // 页面在 KeepAlive 里: 从评论 / 留言页处理完待办切回来时要重新拉数据
+  it('keep-alive 再次激活时刷新首页数据', async () => {
+    const Host = {
+      components: { HomePage },
+      template: '<KeepAlive><HomePage v-if="show" /></KeepAlive>',
+      data: () => ({ show: true }),
+    }
+    const wrapper = mount(Host, {
+      global: {
+        plugins: [router],
+        stubs: { AppPage: { template: '<div><slot /></div>' } },
+      },
+    })
+    await vi.waitFor(() => expect(wrapper.findComponent(HomePage).vm.loading).toBe(false))
+    expect(api.getHomeInfo).toHaveBeenCalledTimes(1)
+
+    wrapper.vm.show = false
+    await flushPromises()
+    wrapper.vm.show = true
+    await vi.waitFor(() => expect(api.getHomeInfo).toHaveBeenCalledTimes(2))
+  })
+
   // 待处理项 / 最新文章原来是 div + router.push: 不可聚焦, 也没法中键新开或复制链接
   it('待处理项和最新文章渲染成带地址的链接', async () => {
     api.getArticles.mockImplementation(({ is_delete: deleted }) => Promise.resolve(

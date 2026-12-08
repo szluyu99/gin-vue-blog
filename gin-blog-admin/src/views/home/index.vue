@@ -12,7 +12,7 @@ import {
   NStatistic,
   NTag,
 } from 'naive-ui'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onActivated, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import api from '@/api'
@@ -149,6 +149,18 @@ async function refresh() {
 
 onMounted(() => {
   getOneSentence()
+  refresh()
+})
+
+// 页面在 KeepAlive 里: 从评论 / 留言页处理完待办切回来时, 不刷新的话
+// 待审核数、最新文章、统计一直是首次进入时的快照。首次激活紧跟在
+// onMounted 后面, 跳过; 手动「刷新」按钮仍然保留
+let activatedOnce = false
+onActivated(() => {
+  if (!activatedOnce) {
+    activatedOnce = true
+    return
+  }
   refresh()
 })
 
