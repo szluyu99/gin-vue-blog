@@ -173,6 +173,10 @@ const tocOpen = ref(false)
 // 站点配置(作者、头像)是异步加载的, 比文章晚回来时补一次结构化数据
 watch(() => appStore.blogConfig, applyArticleMeta, { deep: true })
 
+// 首屏是否已经带着登录态拉过详情。强刷时资料加载完成 (userId '' → 真实 id)
+// 不是换账号, 不能把 onMounted 的请求再发一遍并把结果丢掉
+let loadedWithSession = false
+
 // 登录 / 退出会重新拉文章, 和切文章、点重试也可能同时在途: 只认最后一次
 const latest = latestOnly()
 
@@ -191,6 +195,7 @@ async function loadArticle() {
       return
     }
     loadError.value = false
+    loadedWithSession = userStore.loggedIn
     // 后端这些字段可能是 null(未分类、没有上一篇、没有推荐), 子组件里直接取 .length / .name,
     // 所以在这里统一退化成默认值, 而不是把 resp.data 整个盖上去
     data.value = {
@@ -250,7 +255,10 @@ onMounted(loadArticle)
 
 // is_favorite / favorite_count 是按当前登录用户返回的: 登录、退出或换账号后
 // 要重新拉一次, 否则收藏按钮沿用上一个账号的状态, 点一下还会把收藏数算错
-watch(() => userStore.userId, () => {
+watch(() => userStore.userId, (id, prevId) => {
+  if (!prevId && id && loadedWithSession) {
+    return
+  }
   if (route.params.id) {
     loadArticle()
   }

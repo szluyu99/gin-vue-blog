@@ -308,6 +308,21 @@ describe('文章详情', () => {
     await vi.waitFor(() => expect(api.getArticleDetail).toHaveBeenCalledTimes(2))
   })
 
+  // 强刷时资料加载完成 (userId '' → 真实 id) 不是换账号: 首屏已经拉过详情,
+  // 再拉一次只会丢掉第一个响应
+  it('资料加载完成时不再重复拉取文章', async () => {
+    const store = useUserStore()
+    store.setLoggedIn()
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
+    expect(api.getArticleDetail).toHaveBeenCalledTimes(1)
+
+    store.userInfo = { ...store.userInfo, id: 7 }
+    await flushPromises()
+
+    expect(api.getArticleDetail).toHaveBeenCalledTimes(1)
+  })
+
   // 登录触发的重新请求和首屏请求可能同时在途: 先发的旧响应晚回来不能覆盖新数据
   it('登录后旧的首屏响应晚回来不覆盖新数据', async () => {
     const { useUserStore } = await import('@/store')

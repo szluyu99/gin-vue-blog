@@ -55,6 +55,19 @@ describe('顶部导航', () => {
     api.logout.mockReset().mockResolvedValue({ code: 0 })
   })
 
+  // 强刷时资料加载完成 (userId '' → 真实 id) 不是换账号, 首屏已经拉过未读数
+  it('资料加载完成时不重复拉取未读数', async () => {
+    const userStore = useUserStore()
+    userStore.setLoggedIn()
+    mountHeader()
+    await vi.waitFor(() => expect(api.getUnreadNotificationCount).toHaveBeenCalledTimes(1))
+
+    userStore.userInfo = { ...userStore.userInfo, id: 7 }
+    await flushPromises()
+
+    expect(api.getUnreadNotificationCount).toHaveBeenCalledTimes(1)
+  })
+
   // 头像原来是一张 img, 下拉菜单靠 :focus-within 展开, 它自己却不可聚焦:
   // 键盘用户打不开「个人中心 / 退出登录」
   it('登录后的头像是一个可聚焦的菜单按钮', () => {

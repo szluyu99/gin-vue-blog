@@ -40,7 +40,9 @@ export function usePageQuery() {
     }
   })
 
-  // 第 1 页不带参数, 地址保持干净; 其余参数(分类名、关键字)原样保留
+  // 第 1 页不带参数, 地址保持干净; 其余参数(分类名、关键字)原样保留。
+  // immediate: 初始值非法 (page=abc / 0 / 3.5) 时本地已按合法页处理,
+  // 地址栏还留着原值, 打开时同步一次, 分享出去的链接和实际看到的页一致
   watch(page, (value) => {
     const next = value > 1 ? String(value) : undefined
     const current = route.query.page === undefined ? '' : String(route.query.page)
@@ -48,7 +50,7 @@ export function usePageQuery() {
       return
     }
     router.replace({ query: { ...route.query, page: next } })
-  })
+  }, { immediate: true })
 
   return page
 }

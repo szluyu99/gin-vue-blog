@@ -17,17 +17,26 @@ const route = useRoute()
 
 // 未读数只在登录后才有意义; 退出登录要连列表一起清掉, 否则下一个人登录
 // 会先看到上一个人的通知
+// 首屏已经按 cookie 拉过一次未读数; 强刷时资料加载完成 (userId '' → 真实 id)
+// 不是换账号, 不能再拉一遍
+let fetchedOnLoad = false
 onMounted(() => {
   if (userStore.loggedIn) {
+    fetchedOnLoad = true
     notificationStore.fetchUnreadCount()
   }
 })
 
-watch(() => userStore.userId, (id) => {
+watch(() => userStore.userId, (id, prevId) => {
   if (id) {
+    if (!prevId && fetchedOnLoad) {
+      return
+    }
+    fetchedOnLoad = true
     notificationStore.fetchUnreadCount()
   }
   else {
+    fetchedOnLoad = false
     notificationStore.reset()
   }
 })

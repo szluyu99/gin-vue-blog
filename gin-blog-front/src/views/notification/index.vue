@@ -36,6 +36,9 @@ watch(current, () => {
 
 // 快速翻页、或请求在途时退出登录, 都只认最后一次, 见 utils/latest.js
 const latest = latestOnly()
+// 首屏是否已经带着登录态拉过列表: 强刷时资料加载完成 (userId '' → 真实 id)
+// 不是换账号, 不能清空列表、把页码打回第 1 页
+let loadedWithSession = false
 
 async function getNotifications() {
   const isLatest = latest()
@@ -45,6 +48,7 @@ async function getNotifications() {
     return
   }
   loading.value = true
+  loadedWithSession = true
   // loadError 只在成功时清: 失败后点「重新加载」时继续显示失败提示和
   // 按钮加载态, 不让旧一页内容顶着新页码出现
   try {
@@ -140,9 +144,13 @@ async function remove(item) {
     if (!item.is_read) {
       await notificationStore.fetchUnreadCount()
     }
-    // 删掉当前页最后一条时回到上一页, 别停在空页
+    // 删掉当前页最后一条时回到上一页; 否则重新拉当前页: 下一页的第一条会
+    // 补上来, 页边界和后端一致 (只从本地列表去掉一条会让这一页少一条)
     if (!list.value.length && current.value > 1) {
       current.value -= 1
+    }
+    else {
+      await getNotifications()
     }
   }
   catch (err) {
@@ -156,7 +164,12 @@ async function remove(item) {
 onMounted(getNotifications)
 
 // 未登录时进这个页面: 直接弹登录框, 登录成功后再拉数据
-watch(() => userStore.userId, (id) => {
+watch(() => userStore.userId, (id, prevId) => {
+  // 强刷时资料才加载出来 ('' → 真实 id): onMounted 已经按 cookie 拉过列表,
+  // 保持当前页, 不要把地址栏里的 ?page=N 冲掉
+  if (!prevId && id && loadedWithSession) {
+    return
+  }
   // 换账号后列表、总数、页码都属于上一个账号: 先清空并从第 1 页重拉,
   // 否则新账号的请求回来前会短暂显示上一个账号的通知, 页码也可能停在
   // 新账号没有的那一页
@@ -175,6 +188,7 @@ watch(() => userStore.userId, (id) => {
     // 退出登录: 让在途请求的结果失效, 旧账号的通知晚回来也不能再填进列表
     latest()
     loading.value = false
+    loadedWithSession = false
   }
 }, { immediate: false })
 </script>
