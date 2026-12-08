@@ -73,6 +73,13 @@ async function getNotifications() {
 
 // 点一条: 先标已读再跳到文章里的那条评论
 async function open(item, event) {
+  const target = notificationTarget(item)
+  // 打开区域是 role=button 而不是 <a>, Ctrl / Cmd / Shift+点击仍按浏览器习惯新标签打开。
+  // 要在点击事件里同步 window.open: 等标记已读的请求回来再开, 弹窗会被拦截
+  const newTab = !!(event?.metaKey || event?.ctrlKey || event?.shiftKey)
+  if (newTab && target) {
+    window.open(target, '_blank', 'noopener,noreferrer')
+  }
   if (!item.is_read) {
     // 标记失败就别把本地条目改成已读, 否则下次刷新又变回未读
     const ok = await notificationStore.read([item.id])
@@ -80,13 +87,7 @@ async function open(item, event) {
       item.is_read = true
     }
   }
-  const target = notificationTarget(item)
-  if (!target) {
-    return
-  }
-  // 打开区域是 role=button 而不是 <a>, Ctrl / Cmd / Shift+点击仍按浏览器习惯新标签打开
-  if (event?.metaKey || event?.ctrlKey || event?.shiftKey) {
-    window.open(target, '_blank', 'noopener,noreferrer')
+  if (newTab || !target) {
     return
   }
   router.push(target)
