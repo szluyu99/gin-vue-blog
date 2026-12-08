@@ -72,7 +72,8 @@ server {
         gzip_min_length 1k;
         gzip_comp_level 9;
         gzip_types text/css application/javascript application/json;
-        expires 7d;
+        # 文件名带内容哈希, 缓存一年; 字体也走这里, 不再每次回源
+        expires 1y;
     }
     # 根路径直接带到后台入口, 免得访客以为域名挂了
     location = / {

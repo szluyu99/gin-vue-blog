@@ -244,12 +244,21 @@ test('首页响应头: 安全头与入口不缓存', async ({ request }) => {
   // 入口 HTML 不能缓存: 发版后它引用的资源名会变, 缓存旧页面等于白屏
   expect(headers['cache-control'] || '').toContain('no-cache')
 
-  // 带内容哈希的 js/css 仍然是长缓存
+  // 带内容哈希的 js/css 仍然是长缓存 (字体也一样, 见下)
   const html = await resp.text()
   const asset = html.match(/src="(\/assets\/[^"]+\.js)"/)?.[1]
   expect(asset, '首页应引用 /assets 下的脚本').toBeTruthy()
   const assetResp = await request.get(asset)
-  expect(assetResp.headers()['cache-control'] || '').toContain('max-age=604800')
+  expect(assetResp.headers()['cache-control'] || '').toContain('max-age=31536000')
+
+  // 字体文件名同样带哈希, 原来不匹配 js|css 的正则, 每次访问都要回源协商
+  const css = html.match(/href="(\/assets\/[^"]+\.css)"/)?.[1]
+  expect(css, '首页应引用 /assets 下的样式').toBeTruthy()
+  const cssBody = await (await request.get(css)).text()
+  const font = cssBody.match(/url\(["']?(\/assets\/[^)"']+\.woff2)/)?.[1]
+  expect(font, '样式里应引用 /assets 下的字体').toBeTruthy()
+  const fontResp = await request.get(font)
+  expect(fontResp.headers()['cache-control'] || '').toContain('max-age=31536000')
 })
 
 test('sitemap / RSS / robots.txt 可访问', async ({ request }) => {
