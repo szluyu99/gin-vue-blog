@@ -220,6 +220,22 @@ describe('站内通知页', () => {
     expect(wrapper.vm.list.every(e => e.is_read)).toBe(true)
   })
 
+  // 头部下拉的「全部已读」只改 store 里那份名单: 这一页是独立列表,
+  // 以前点完页面上还是一堆红点和可按的「全部标为已读」
+  it('头部下拉点全部已读后, 本页条目也跟着置为已读', async () => {
+    login()
+    const notificationStore = useNotificationStore()
+    notificationStore.unreadCount = 1
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(2))
+    expect(wrapper.text()).toContain('全部标为已读')
+
+    await notificationStore.read()
+
+    await vi.waitFor(() => expect(wrapper.vm.list.every(e => e.is_read)).toBe(true))
+    expect(wrapper.text()).not.toContain('全部标为已读')
+  })
+
   // 标记接口失败时不要把条目说成已读; 跳转不受影响
   it('标记已读失败时保持未读并照常跳转', async () => {
     login()
@@ -404,6 +420,35 @@ describe('站内通知页', () => {
 
     resolveB({ code: 0, data: { page_data: [{ ...items[0], id: 9, from_nickname: 'B 的通知' }], total: 1 } })
     await vi.waitFor(() => expect(wrapper.vm.list.map(e => e.id)).toEqual([9]))
+  })
+
+  // 删除请求在途时换了账号: 旧账号的删除响应不能减新账号的总数、过滤新账号的列表
+  it('换账号后旧账号的删除响应不改新账号的列表和总数', async () => {
+    login()
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(2))
+
+    let resolveDel
+    api.deleteNotifications.mockReset().mockImplementation(() => new Promise((r) => {
+      resolveDel = r
+    }))
+    const pending = wrapper.vm.remove(wrapper.vm.list[0])
+
+    api.getNotifications.mockResolvedValue({
+      code: 0,
+      data: { page_data: [{ ...items[0], id: 9, from_nickname: 'B 的通知' }], total: 5 },
+    })
+    const userStore = useUserStore()
+    userStore.resetLoginState()
+    userStore.userInfo = { ...userStore.userInfo, id: 2, nickname: 'B' }
+    userStore.setLoggedIn()
+    await vi.waitFor(() => expect(wrapper.vm.total).toBe(5))
+
+    resolveDel({ code: 0, data: 1 })
+    await pending
+
+    expect(wrapper.vm.total).toBe(5)
+    expect(wrapper.vm.list.map(e => e.id)).toEqual([9])
   })
 
   // 退出登录时在途的请求晚回来, 也不能把上一个账号的通知填回列表
