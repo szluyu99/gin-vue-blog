@@ -6,6 +6,7 @@ import { useRouter } from 'vue-router'
 import api from '@/api'
 import BannerPage from '@/components/BannerPage.vue'
 import LoadFailed from '@/components/ui/LoadFailed.vue'
+import { useUnsavedGuard } from '@/composables/useUnsavedGuard'
 
 import { useAppStore, useUserStore } from '@/store'
 import UploadOne from './UploadOne.vue'
@@ -100,6 +101,7 @@ async function initPage() {
     website: userStore.website,
     email: userStore.email,
   })
+  markSaved()
   loadFavorites()
 }
 
@@ -121,6 +123,8 @@ async function updateUserInfo() {
     delete payload.email
     await api.updateUser(payload)
     window.$message?.success('修改成功!')
+    // 更新成功就以当前表单为新基准; 后面刷新资料失败也不该一直提示「有未保存的修改」
+    markSaved()
     // 等资料刷新完再放开按钮, 免得刚保存完看到的还是旧昵称/头像
     await userStore.getUserInfo()
   }
@@ -138,6 +142,27 @@ const pwd = reactive({
   new_password: '',
   confirm: '',
 })
+
+// 未保存提醒: 资料和改密都是手填的, 切菜单 / 关页签前提醒一句。
+// 改密只要填过任何一格就算有输入; 改成功后会清空 (并直接退出登录), 不会误拦
+const savedInfo = ref('')
+function infoSnapshot() {
+  return JSON.stringify({
+    avatar: form.avatar ?? '',
+    nickname: form.nickname ?? '',
+    intro: form.intro ?? '',
+    website: form.website ?? '',
+  })
+}
+function markSaved() {
+  savedInfo.value = infoSnapshot()
+}
+const isDirty = computed(() =>
+  (savedInfo.value !== '' && infoSnapshot() !== savedInfo.value)
+  || !!(pwd.old_password || pwd.new_password || pwd.confirm),
+)
+const { confirmLeave } = useUnsavedGuard(isDirty)
+defineExpose({ confirmLeave })
 
 async function updatePassword() {
   if (passwordSaving.value) {
