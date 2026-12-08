@@ -174,10 +174,26 @@ function latestReply(commentId) {
   return replyLatest.get(commentId)()
 }
 
+// 回复的加载 / 失败状态按评论 id 记: 失败只在 console 里时, 点「点击查看」毫无反应
+const replyLoading = reactive(new Set())
+const replyError = reactive(new Set())
+// 翻页失败时记下想去的页码, 重试还是去那一页, 而不是退回当前页
+const replyRetryPages = reactive({})
+
+// 提交回复后重新加载这条评论的回复失败, 也可以从这里重试
+function retryReplies(comment) {
+  if (expandedIds.has(comment.id)) {
+    return changeReplyCurrent(comment, replyRetryPages[comment.id] ?? replyPages[comment.id] ?? 1)
+  }
+  return checkReplies(comment)
+}
+
 // 提交回复后, 重新加载该评论的回复
 // created: 刚发的回复; 需要审核时前端列表里拿不到它, 回复数也不能 +1
 async function reloadReplies(comment, created) {
   const isLatest = latestReply(comment.id)
+  replyLoading.add(comment.id)
+  replyError.delete(comment.id)
   try {
     const { data } = await api.getCommentReplies(
       comment.id,
@@ -195,12 +211,25 @@ async function reloadReplies(comment, created) {
   }
   catch (err) {
     console.error(err)
+    if (isLatest()) {
+      replyError.add(comment.id)
+    }
+  }
+  finally {
+    if (isLatest()) {
+      replyLoading.delete(comment.id)
+    }
   }
 }
 
 // "点击查看" 显示更多回复
 async function checkReplies(comment) {
+  if (replyLoading.has(comment.id)) {
+    return
+  }
   const isLatest = latestReply(comment.id)
+  replyLoading.add(comment.id)
+  replyError.delete(comment.id)
   try {
     // 查第一页 (5 条数据)
     const { data } = await api.getCommentReplies(comment.id, { page_num: 1, page_size: 5 })
@@ -213,12 +242,25 @@ async function checkReplies(comment) {
   }
   catch (err) {
     console.error(err)
+    if (isLatest()) {
+      replyError.add(comment.id)
+    }
+  }
+  finally {
+    if (isLatest()) {
+      replyLoading.delete(comment.id)
+    }
   }
 }
 
 // 修改回复分页中当前页数
+// 连续点页码时不能像「点击查看」那样直接丢掉后一次: 用户想去的是新页,
+// 两次请求都发出去, 由 latestReply 保证慢回来的旧页不覆盖新页
 async function changeReplyCurrent(comment, pageNum) {
   const isLatest = latestReply(comment.id)
+  replyLoading.add(comment.id)
+  replyError.delete(comment.id)
+  replyRetryPages[comment.id] = pageNum
   try {
     const { data } = await api.getCommentReplies(comment.id, { page_num: pageNum, page_size: 5 })
     if (!isLatest()) {
@@ -226,9 +268,18 @@ async function changeReplyCurrent(comment, pageNum) {
     }
     comment.reply_list = data
     replyPages[comment.id] = pageNum
+    delete replyRetryPages[comment.id]
   }
   catch (err) {
     console.error(err)
+    if (isLatest()) {
+      replyError.add(comment.id)
+    }
+  }
+  finally {
+    if (isLatest()) {
+      replyLoading.delete(comment.id)
+    }
   }
 }
 
@@ -406,8 +457,13 @@ const isLike = computed(() => id => userStore.commentLikeSet.includes(id))
             class="mt-4 text-[13px] color-muted"
           >
             共 <b> {{ comment.reply_count }} </b>  条回复
-            <button class="text-primary" data-action="check-replies" @click="checkReplies(comment)">
-              ，点击查看
+            <button
+              class="text-primary"
+              data-action="check-replies"
+              :disabled="replyLoading.has(comment.id)"
+              @click="checkReplies(comment)"
+            >
+              {{ replyLoading.has(comment.id) ? '，加载中…' : '，点击查看' }}
             </button>
           </div>
           <!-- 回复分页: 展开后且回复超过 5 条才有分页 -->
@@ -417,6 +473,25 @@ const isLike = computed(() => id => userStore.commentLikeSet.includes(id))
             :current="replyPages[comment.id] ?? 1"
             @change-current="page => changeReplyCurrent(comment, page)"
           />
+          <!-- 回复加载中 / 失败: 以前失败只在 console 里, 点了没有任何反应 -->
+          <div
+            v-if="replyLoading.has(comment.id) && expandedIds.has(comment.id)"
+            class="mt-2 text-[13px] color-muted"
+            role="status"
+          >
+            回复加载中…
+          </div>
+          <div v-if="!replyLoading.has(comment.id) && replyError.has(comment.id)" class="mt-2 text-[13px]" role="status">
+            <span class="color-muted">回复没加载出来，</span>
+            <button
+              type="button"
+              class="text-primary"
+              data-action="retry-replies"
+              @click="retryReplies(comment)"
+            >
+              点此重试
+            </button>
+          </div>
           <!-- 回复框: 同一时刻只打开一个 -->
           <CommentField
             v-if="activeReply?.commentId === comment.id"
