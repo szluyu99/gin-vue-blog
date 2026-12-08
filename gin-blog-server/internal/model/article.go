@@ -417,6 +417,15 @@ func SaveOrUpdateArticle(db *gorm.DB, article *Article, categoryName string, tag
 		if article.ID == 0 {
 			result = tx.Create(&article)
 		} else {
+			// 更新前先确认文章存在: RowsAffected 区分不出「值没变」和「id 不存在」,
+			// 不存在时直接创建关联 / 修订记录会留下孤儿数据
+			var count int64
+			if err := tx.Model(&Article{}).Where("id = ?", article.ID).Count(&count).Error; err != nil {
+				return err
+			}
+			if count == 0 {
+				return gorm.ErrRecordNotFound
+			}
 			// 用 Select 显式列出可写字段: struct Updates 会跳过零值,
 			// 取消置顶(is_top=false)、清空简介/原文链接都写不进去。
 			// 也不能更新 user_id: 管理员编辑别人的文章时 handler 会把自己的 id 放进来,

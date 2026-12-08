@@ -2,6 +2,7 @@ package handle
 
 import (
 	"archive/zip"
+	"errors"
 	"bytes"
 	"fmt"
 	g "gin-blog/internal/global"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/redis/go-redis/v9"
+	"gorm.io/gorm"
 )
 
 type Article struct{}
@@ -50,7 +52,7 @@ type SoftDeleteReq struct {
 }
 
 type AddOrEditArticleReq struct {
-	ID          int    `json:"id"`
+	ID          int    `json:"id" binding:"omitempty,min=0"`
 	Title       string `json:"title" binding:"required"`
 	Desc        string `json:"desc"`
 	Content     string `json:"content" binding:"required"`
@@ -163,6 +165,11 @@ func (*Article) SaveOrUpdate(c *gin.Context) {
 
 	err := model.SaveOrUpdateArticle(db, &article, req.CategoryName, req.TagNames)
 	if err != nil {
+		// 更新一个不存在的 id 原来会返回成功, 还留下孤儿修订记录
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			ReturnError(c, g.ErrRequest, userErr("文章不存在或已被删除"))
+			return
+		}
 		ReturnError(c, g.ErrDbOp, err)
 		return
 	}
@@ -374,6 +381,11 @@ func (*Article) GetDetail(c *gin.Context) {
 
 	article, err := model.GetArticle(GetDB(c), id)
 	if err != nil {
+		// 不存在是 404 语义, 不能报成「数据库错误」
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			ReturnError(c, g.ErrResourceNotExist, userErr("文章不存在或已被删除"))
+			return
+		}
 		ReturnError(c, g.ErrDbOp, err)
 		return
 	}
