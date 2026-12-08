@@ -12,6 +12,7 @@ vi.mock('@/api', () => ({
   default: {
     getComments: vi.fn(),
     getCommentReplies: vi.fn(),
+    locateComment: vi.fn(),
     saveComment: vi.fn().mockResolvedValue({ code: 0 }),
     saveLikeComment: vi.fn().mockResolvedValue({ code: 0 }),
   },
@@ -57,6 +58,7 @@ describe('前台评论列表', () => {
     route.query = {}
     api.getComments.mockReset()
     api.getCommentReplies.mockReset().mockResolvedValue({ code: 0, data: [] })
+    api.locateComment.mockReset().mockResolvedValue({ code: 0, data: null })
     window.$message = { success: vi.fn(), error: vi.fn(), info: vi.fn() }
   })
 
@@ -506,6 +508,56 @@ describe('前台评论列表', () => {
     // 高亮几秒后自己褪去, 不然一直挂着很吵
     await vi.advanceTimersByTimeAsync(4100)
     expect(wrapper.find('#comment-22').classes()).not.toContain('ring-primary/40')
+  })
+
+  // 顶级评论只预带最新 3 条回复, 通知指向更早的回复时翻顶级评论页永远找不到;
+  // 定位接口告诉我们是哪个评论、第几页, 展开那一页后再滚过去
+  it('目标回复不在预览里时按定位接口展开对应页', async () => {
+    route.query = { comment: '42' }
+    const scrollIntoView = vi.fn()
+    Element.prototype.scrollIntoView = scrollIntoView
+
+    const makeReply = id => ({
+      id,
+      user_id: 99,
+      reply_user_id: 10,
+      content: `回复 ${id}`,
+      created_at: '2026-09-01T00:00:00Z',
+      like_count: 0,
+      user: { info: { nickname: 'admin', avatar: '' } },
+      reply_user: { info: { nickname: 'guest', avatar: '' } },
+    })
+
+    const root = makeComment(1, 6)
+    root.reply_list = [makeReply(47), makeReply(46), makeReply(45)]
+    api.getComments.mockResolvedValue({ code: 0, data: { page_data: [root], total: 1 } })
+    api.locateComment.mockResolvedValue({ code: 0, data: { parent_id: 1, page_num: 2 } })
+    api.getCommentReplies.mockResolvedValue({
+      code: 0,
+      data: [makeReply(44), makeReply(43), makeReply(42), makeReply(41), makeReply(40)],
+    })
+
+    const wrapper = mount(Comment, { props: { type: 1 }, attachTo: document.body })
+    await vi.advanceTimersByTimeAsync(900)
+    await wrapper.vm.$nextTick()
+
+    expect(api.locateComment).toHaveBeenCalledWith(42, { page_size: 5 })
+    expect(api.getCommentReplies).toHaveBeenCalledWith(1, { page_size: 5, page_num: 2 })
+    expect(scrollIntoView).toHaveBeenCalled()
+    expect(wrapper.find('#comment-42').classes()).toContain('ring-primary/40')
+  })
+
+  // 评论被删 / 没审核时定位接口返回空: 安静放弃, 不再继续发请求
+  it('定位接口找不到目标时放弃展开, 不报错', async () => {
+    route.query = { comment: '42' }
+    api.getComments.mockResolvedValue({ code: 0, data: { page_data: [makeComment(1)], total: 1 } })
+
+    const wrapper = mount(Comment, { props: { type: 1 } })
+    await vi.advanceTimersByTimeAsync(900)
+    await wrapper.vm.$nextTick()
+
+    expect(api.locateComment).toHaveBeenCalledWith(42, { page_size: 5 })
+    expect(api.getCommentReplies).not.toHaveBeenCalled()
   })
 
   it('目标 id 不存在时停止翻页, 不报错', async () => {

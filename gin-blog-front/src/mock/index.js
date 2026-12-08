@@ -312,8 +312,27 @@ const handlers = [
   }],
 
   ['GET', /^\/front\/comment\/replies\/(\d+)$/, (params, body, [id]) => {
-    const list = state.comments.filter(e => e.parent_id === Number(id))
+    const list = state.comments
+      .filter(e => e.parent_id === Number(id))
+      .sort((a, b) => b.id - a.id)
     return ok(paginate(list, params).page_data.map(toReply))
+  }],
+
+  // 通知定位: 回复挂在哪个顶级评论下、按 id 倒序在第几页
+  ['GET', /^\/front\/comment\/locate\/(\d+)$/, (params, body, [id]) => {
+    const comment = state.comments.find(e => e.id === Number(id))
+    if (!comment) {
+      return ok(null)
+    }
+    if (!comment.parent_id) {
+      return ok({ parent_id: 0, page_num: 0 })
+    }
+    const size = Math.max(1, Number(params.page_size) || 5)
+    const replies = state.comments
+      .filter(e => e.parent_id === comment.parent_id)
+      .sort((a, b) => b.id - a.id)
+    const index = replies.findIndex(e => e.id === comment.id)
+    return ok({ parent_id: comment.parent_id, page_num: Math.floor(Math.max(0, index) / size) + 1 })
   }],
 
   ['POST', /^\/front\/comment$/, (params, body) => {

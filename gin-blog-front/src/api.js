@@ -49,6 +49,8 @@ export default {
   getComments: (params = {}) => request.get('/comment/list', { params }),
   /** 评论回复列表 */
   getCommentReplies: (id, params = {}) => request.get(`/comment/replies/${id}`, { params }),
+  /** 通知定位: 回复挂在哪个顶级评论下、在第几页 */
+  locateComment: (id, params = {}) => request.get(`/comment/locate/${id}`, { params }),
 
   // ! 需要 Token 的接口
   /** 根据 token 获取当前用户信息 */

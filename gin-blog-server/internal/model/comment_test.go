@@ -306,3 +306,48 @@ func TestGetCommentVOListOnlyReviewed(t *testing.T) {
 	assert.Len(t, replies, 1)
 	assert.Equal(t, "已审核的回复", replies[0].Content)
 }
+
+// 通知定位: 顶级评论返回 parent_id=0; 回复给出父评论和它所在的回复页码
+func TestLocateComment(t *testing.T) {
+	db := newModelDB(t)
+
+	user := UserAuth{Username: "locator", Password: "123456", UserInfo: &UserInfo{Nickname: "locator"}}
+	assert.Nil(t, db.Create(&user).Error)
+	article := Article{Title: "定位"}
+	assert.Nil(t, db.Create(&article).Error)
+
+	root, err := AddComment(db, user.ID, TYPE_ARTICLE, article.ID, "顶级", true)
+	assert.Nil(t, err)
+
+	replies := make([]*Comment, 0, 6)
+	for i := 0; i < 6; i++ {
+		reply, err := ReplyComment(db, user.ID, user.ID, root.ID, "回复", true)
+		assert.Nil(t, err)
+		replies = append(replies, reply)
+	}
+
+	// 顶级评论本身: parent_id 为 0, 前台按顶级评论页继续翻
+	loc, err := LocateComment(db, root.ID, 5)
+	assert.Nil(t, err)
+	assert.Equal(t, 0, loc.ParentId)
+
+	// 最新一条回复在第 1 页; 最早一条前面有 5 条更新的, 落到第 2 页
+	loc, err = LocateComment(db, replies[5].ID, 5)
+	assert.Nil(t, err)
+	assert.Equal(t, root.ID, loc.ParentId)
+	assert.Equal(t, 1, loc.PageNum)
+
+	loc, err = LocateComment(db, replies[0].ID, 5)
+	assert.Nil(t, err)
+	assert.Equal(t, root.ID, loc.ParentId)
+	assert.Equal(t, 2, loc.PageNum)
+
+	// 未审核的回复前台看不见, 当作不存在
+	hidden, err := ReplyComment(db, user.ID, user.ID, root.ID, "待审核", false)
+	assert.Nil(t, err)
+	_, err = LocateComment(db, hidden.ID, 5)
+	assert.ErrorIs(t, err, gorm.ErrRecordNotFound)
+
+	_, err = LocateComment(db, 0, 5)
+	assert.ErrorIs(t, err, gorm.ErrRecordNotFound)
+}

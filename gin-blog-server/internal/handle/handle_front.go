@@ -595,6 +595,41 @@ func (*Front) GetReplyListByCommentId(c *gin.Context) {
 	ReturnSuccess(c, data)
 }
 
+// @Summary 定位评论所在的回复页
+// @Description 站内通知需要知道一条回复挂在哪个顶级评论下、在第几页回复里; 只返回审核通过的评论
+// @Tags Front
+// @Produce json
+// @Param comment_id path int true "评论 ID"
+// @Param page_size query int false "回复每页数量"
+// @Success 0 {object} Response[model.CommentLocateVO]
+// @Router /front/comment/locate/{comment_id} [get]
+func (*Front) LocateComment(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("comment_id"))
+	if err != nil {
+		ReturnError(c, g.ErrRequest, err)
+		return
+	}
+
+	var query PageQuery
+	if err := c.ShouldBindQuery(&query); err != nil {
+		ReturnError(c, g.ErrRequest, err)
+		return
+	}
+
+	vo, err := model.LocateComment(GetDB(c), id, query.Size)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		// 评论被删 / 未审核: 返回空, 前台放弃定位, 不当作错误弹提示
+		ReturnSuccess(c, nil)
+		return
+	}
+	if err != nil {
+		ReturnError(c, g.ErrDbOp, err)
+		return
+	}
+
+	ReturnSuccess(c, vo)
+}
+
 // @Summary 点赞评论
 // @Description 点赞/取消点赞评论, 需要登录
 // @Tags Front
