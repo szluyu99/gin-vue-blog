@@ -42,6 +42,15 @@ describe('登录页', () => {
     api.login.mockResolvedValue({ code: 0, data: { token: 'tk' } })
   })
 
+  // 用户名最长 50、密码 4-20 位: 和后端一致, 超出长度在输入框里就输不进去
+  it('用户名和密码输入框带上长度上限', () => {
+    const wrapper = mountPage()
+
+    const byLabel = label => wrapper.find(`input[aria-label="${label}"]`)
+    expect(byLabel('用户名').attributes('maxlength')).toBe('50')
+    expect(byLabel('密码').attributes('maxlength')).toBe('20')
+  })
+
   it('不勾选记住我时不会保存账号', async () => {
     // 回归 A8: isRemember 是 useStorage 返回的 Ref, 少写 .value 会恒为真,
     // 取消勾选也照样写进 localStorage

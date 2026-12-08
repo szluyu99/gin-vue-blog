@@ -11,6 +11,7 @@ import CrudTable from '@/components/crud/CrudTable.vue'
 import QueryItem from '@/components/crud/QueryItem.vue'
 import { useCRUD } from '@/composables'
 import { convertImgUrl, formatDate, IMG_PLACEHOLDER } from '@/utils'
+import { FIELD_LIMITS } from '@/utils/limits'
 
 defineOptions({ name: '友链管理' })
 
@@ -208,28 +209,28 @@ const columns = [
           path="name"
           :rule="{ required: true, message: '请输入友链名称', trigger: ['input', 'blur'] }"
         >
-          <NInput v-model:value="modalForm.name" placeholder="请输入友链名称" />
+          <NInput v-model:value="modalForm.name" :maxlength="FIELD_LIMITS.linkName" placeholder="请输入友链名称" />
         </NFormItem>
         <NFormItem
           label="链接头像"
           path="avatar"
           :rule="{ required: true, message: '请输入友链头像', trigger: ['input', 'blur'] }"
         >
-          <NInput v-model:value="modalForm.avatar" placeholder="请输入链接头像" />
+          <NInput v-model:value="modalForm.avatar" :maxlength="FIELD_LIMITS.linkText" placeholder="请输入链接头像" />
         </NFormItem>
         <NFormItem
           label="链接地址"
           path="address"
           :rule="{ required: true, message: '请输入友链地址', trigger: ['input', 'blur'] }"
         >
-          <NInput v-model:value="modalForm.address" placeholder="请输入链接地址" />
+          <NInput v-model:value="modalForm.address" :maxlength="FIELD_LIMITS.linkText" placeholder="请输入链接地址" />
         </NFormItem>
         <NFormItem
           label="链接介绍"
           path="intro"
           :rule="{ required: true, message: '请输入友链介绍', trigger: ['input', 'blur'] }"
         >
-          <NInput v-model:value="modalForm.intro" placeholder="请输入友链地址" />
+          <NInput v-model:value="modalForm.intro" :maxlength="FIELD_LIMITS.linkText" placeholder="请输入友链地址" />
         </NFormItem>
       </NForm>
     </CrudModal>

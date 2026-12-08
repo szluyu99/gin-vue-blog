@@ -10,6 +10,7 @@ import CrudTable from '@/components/crud/CrudTable.vue'
 import QueryItem from '@/components/crud/QueryItem.vue'
 import { useCRUD } from '@/composables'
 import { formatDate } from '@/utils'
+import { FIELD_LIMITS } from '@/utils/limits'
 
 defineOptions({ name: '接口管理' })
 
@@ -273,10 +274,10 @@ async function handleModuleSave() {
         :model="modalForm"
       >
         <NFormItem label="资源名" path="name">
-          <NInput v-model:value="modalForm.name" placeholder="请输入资源名" />
+          <NInput v-model:value="modalForm.name" :maxlength="FIELD_LIMITS.resourceName" placeholder="请输入资源名" />
         </NFormItem>
         <NFormItem label="资源路径" path="url">
-          <NInput v-model:value="modalForm.url" placeholder="请输入资源路径" />
+          <NInput v-model:value="modalForm.url" :maxlength="FIELD_LIMITS.resourceUrl" placeholder="请输入资源路径" />
         </NFormItem>
         <NFormItem label="请求方式" path="request_method">
           <NRadioGroup v-model:value="modalForm.request_method" name="radiogroup">

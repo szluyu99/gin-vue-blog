@@ -10,6 +10,7 @@ import CrudModal from '@/components/crud/CrudModal.vue'
 import { useCRUD } from '@/composables'
 import { convertImgUrl } from '@/utils'
 import { latestOnly } from '@/utils/latest'
+import { FIELD_LIMITS } from '@/utils/limits'
 
 // 组件名必须和菜单名一致, 后台菜单的「缓存」(KeepAlive) 才会生效
 defineOptions({ name: '页面管理' })
@@ -159,14 +160,14 @@ function refreshImg(img) {
           path="name"
           :rule="{ required: true, message: '请输入页面名称', trigger: ['input', 'blur'] }"
         >
-          <NInput v-model:value="modalForm.name" placeholder="页面名称" />
+          <NInput v-model:value="modalForm.name" :maxlength="FIELD_LIMITS.pageName" placeholder="页面名称" />
         </NFormItem>
         <NFormItem
           label="页面标签"
           path="label"
           :rule="{ required: true, message: '请输入页面标签', trigger: ['input', 'blur'] }"
         >
-          <NInput v-model:value="modalForm.label" placeholder="页面标签" />
+          <NInput v-model:value="modalForm.label" :maxlength="FIELD_LIMITS.pageLabel" placeholder="页面标签" />
         </NFormItem>
         <NFormItem
           label="页面封面"
@@ -196,6 +197,7 @@ function refreshImg(img) {
           <NInput
             v-model:value="modalForm.cover"
             type="textarea"
+            :maxlength="FIELD_LIMITS.pageCover"
             placeholder="图片上传成功自动生成，或者直接复制外链"
           />
         </NFormItem>

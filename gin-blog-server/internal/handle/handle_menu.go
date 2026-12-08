@@ -17,6 +17,8 @@ type Menu struct{}
 const (
 	menuNameMax = 20
 	menuTextMax = 50
+	// 外链地址 varchar(255), 和页面封面、友链地址一样
+	menuLinkMax = 255
 )
 
 type MenuTreeVO struct {
@@ -107,6 +109,7 @@ func (*Menu) SaveOrUpdate(c *gin.Context) {
 		"组件路径": {req.Component, menuTextMax},
 		"图标":   {req.Icon, menuTextMax},
 		"重定向":  {req.Redirect, menuTextMax},
+		"外链地址": {req.ExternalLink, menuLinkMax},
 	}); msg != "" {
 		ReturnError(c, g.ErrRequest, userErr(msg))
 		return

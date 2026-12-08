@@ -11,6 +11,7 @@ import { addDynamicRoutes } from '@/router'
 import { useAuthStore, useUserStore } from '@/store'
 import { getLocal, removeLocal, setLocal } from '@/utils'
 import { isImeComposing } from '@/utils/ime'
+import { FIELD_LIMITS } from '@/utils/limits'
 
 const title = import.meta.env.VITE_TITLE // 环境变量中读取
 
@@ -156,7 +157,7 @@ async function handleLogin(event) {
           size="large"
           autofocus
           placeholder="用户名"
-          :maxlength="20"
+          :maxlength="FIELD_LIMITS.username"
           :input-props="{ 'autocomplete': 'username', 'aria-label': '用户名' }"
         >
           <template #prefix>
@@ -169,7 +170,7 @@ async function handleLogin(event) {
           type="password"
           show-password-on="mousedown"
           placeholder="密码"
-          :maxlength="20"
+          :maxlength="FIELD_LIMITS.password"
           :input-props="{ 'autocomplete': 'current-password', 'aria-label': '密码' }"
           @keydown.enter="handleLogin"
         >

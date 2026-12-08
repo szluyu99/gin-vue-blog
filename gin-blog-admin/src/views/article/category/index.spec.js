@@ -44,6 +44,20 @@ describe('分类管理', () => {
     expect(window.$message.success).toHaveBeenCalledWith('新增成功')
   })
 
+  // 分类名 varchar(20): 超长后端会拒绝, 输入框先拦住
+  it('分类名称输入框限制在列宽内', async () => {
+    const wrapper = mountPage()
+    wrapper.vm.handleAdd()
+    await wrapper.vm.$nextTick()
+
+    const input = await vi.waitFor(() => {
+      const el = document.querySelector('input[placeholder="请输入分类名称"]')
+      expect(el).not.toBeNull()
+      return el
+    })
+    expect(input.getAttribute('maxlength')).toBe('20')
+  })
+
   it('编辑带上原行数据, 保存调更新接口', async () => {
     const wrapper = mountPage()
     const actions = wrapper.vm.columns.find(e => e.key === 'actions')

@@ -54,6 +54,13 @@ func TestMenuAPI(t *testing.T) {
 		"name": "超长路由", "path": "/" + strings.Repeat("p", menuTextMax),
 	})
 	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+	// 外链地址 varchar(255): 以前漏在校验之外, MySQL 上会直接报数据库错误
+	resp = env.do(t, http.MethodPost, "/menu", map[string]any{
+		"name": "超长外链", "path": "/ext", "is_external": true,
+		"external_link": "https://example.com/" + strings.Repeat("x", menuLinkMax),
+	})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+	assert.Contains(t, resp.Message, "外链地址")
 
 	// 树形列表
 	resp = env.do(t, http.MethodGet, "/menu/list", nil)

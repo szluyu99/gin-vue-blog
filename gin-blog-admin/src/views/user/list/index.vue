@@ -12,6 +12,7 @@ import QueryItem from '@/components/crud/QueryItem.vue'
 import { useCRUD } from '@/composables'
 import { useUserStore } from '@/store'
 import { convertImgUrl, formatDate, IMG_PLACEHOLDER } from '@/utils'
+import { FIELD_LIMITS } from '@/utils/limits'
 
 defineOptions({ name: '用户列表' })
 
@@ -334,6 +335,7 @@ async function handleSavePassword() {
         <NFormItem label="用户昵称" path="name">
           <NInput
             v-model:value="modalForm.nickname"
+            :maxlength="FIELD_LIMITS.nickname"
             clearable
             placeholder="请输入用户昵称"
           />
@@ -387,6 +389,7 @@ async function handleSavePassword() {
           <NInput
             v-model:value="passwordForm.password"
             type="password"
+            :maxlength="FIELD_LIMITS.password"
             show-password-on="click"
             clearable
             placeholder="请输入新密码"

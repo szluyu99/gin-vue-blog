@@ -15,6 +15,7 @@ import { useUnsavedGuard } from '@/composables/useUnsavedGuard'
 import { useTagStore, useThemeStore } from '@/store'
 import { formatDate } from '@/utils'
 import { uploadEditorImages } from '@/utils/editor-upload'
+import { FIELD_LIMITS } from '@/utils/limits'
 import 'md-editor-v3/lib/style.css'
 
 defineOptions({ name: '发布文章' })
@@ -320,6 +321,7 @@ function renderTag(tag, index) {
         <NInput
           v-model:value="formModel.title"
           type="text"
+          :maxlength="FIELD_LIMITS.articleTitle"
           class="mr-5 flex-1 py-1 text-lg color-primary font-bold"
           placeholder="输入文章标题..."
         />

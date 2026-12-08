@@ -4,6 +4,7 @@ import { computed, ref, watch } from 'vue'
 import api from '@/api'
 import UModal from '@/components/ui/UModal.vue'
 import { useAppStore, useUserStore } from '@/store'
+import { FIELD_LIMITS } from '@/utils/limits'
 
 const appStore = useAppStore()
 const userStore = useUserStore()
@@ -70,7 +71,7 @@ function backToLogin() {
         <label class="flex items-center">
           <span class="mr-4 inline-block w-16 text-right"> 邮箱 </span>
           <input
-            v-model="email" type="email" required placeholder="注册邮箱" autocomplete="email"
+            v-model="email" type="email" required :maxlength="FIELD_LIMITS.username" placeholder="注册邮箱" autocomplete="email"
             class="block w-full border-0 rounded-md p-2 text-main shadow-sm outline-none ring-1 ring-line ring-inset placeholder:text-muted focus:ring-2 focus:ring-emerald"
           >
         </label>
