@@ -67,6 +67,8 @@ func main() {
 		r.Use(middleware.Recovery(true), middleware.Logger())
 	}
 	r.Use(middleware.CORS())
+	// 请求体上限: 防止超大请求把内存/临时目录打满, 见 MaxBodyBytes
+	r.Use(middleware.MaxBodySize(middleware.MaxBodyBytes))
 	r.Use(middleware.WithGormDB(db))
 	r.Use(middleware.WithRedisDB(rdb))
 	r.Use(middleware.WithCookieStore(conf.Session.Name, conf.Session.Salt))

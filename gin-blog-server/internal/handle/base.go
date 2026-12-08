@@ -74,11 +74,16 @@ func ReturnError(c *gin.Context, r g.Result, data any) {
 		switch v := data.(type) {
 		case error:
 			slog.Error(v.Error()) // 日志记全量, 排障要用
-			// 只有写给用户看的错误才把原文返回给客户端, 其余一律只给错误码自带的文案。
-			// 以前是黑名单, 只拦了 ErrDbOp: Redis / SMTP 的原文里有内网地址
-			// (dial tcp 10.x.x.x:465), ErrUserNotExist / ErrUserExist 带的其实是数据库错误,
-			// 都原样返回了。
-			if ue != nil || exposeErrDetail[r.Code()] {
+			// 请求体超过 MaxBodySize 时, 绑定的错误是 "http: request body too large":
+			// 这句话写给用户看不懂, 换成和中间件提前拒绝时一样的文案
+			var maxBytesErr *http.MaxBytesError
+			if errors.As(v, &maxBytesErr) {
+				msg, val = "请求内容过大", "请求内容过大"
+			} else if ue != nil || exposeErrDetail[r.Code()] {
+				// 只有写给用户看的错误才把原文返回给客户端, 其余一律只给错误码自带的文案。
+				// 以前是黑名单, 只拦了 ErrDbOp: Redis / SMTP 的原文里有内网地址
+				// (dial tcp 10.x.x.x:465), ErrUserNotExist / ErrUserExist 带的其实是数据库错误,
+				// 都原样返回了。
 				val = v.Error()
 			}
 		case string:
