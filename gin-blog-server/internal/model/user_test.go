@@ -62,7 +62,10 @@ func TestUpdateUserInfo(t *testing.T) {
 	db.Create(&userInfo)
 
 	// 测试正常修改
-	err := UpdateUserInfo(db, userInfo.ID, "update_nickname", "update_avatar", "intro", "website")
+	avatar, intro, website := "update_avatar", "intro", "website"
+	err := UpdateUserInfo(db, userInfo.ID, UserInfoUpdate{
+		Nickname: "update_nickname", Avatar: &avatar, Intro: &intro, Website: &website,
+	})
 	assert.Nil(t, err)
 
 	db.First(&userInfo, userInfo.ID)

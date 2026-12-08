@@ -271,6 +271,24 @@ func TestUserUpdateCurrent(t *testing.T) {
 	got, _ = model.GetUserInfoById(env.db, info.ID)
 	assert.Equal(t, "https://test.com", got.Website)
 
+	// 显式传空串表示主动清空简介 / 个人网站
+	resp = env.do(t, http.MethodPut, "/user/current", map[string]any{
+		"nickname": "新昵称",
+		"avatar":   "avatar.png",
+		"intro":    "",
+		"website":  "",
+	})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	got, _ = model.GetUserInfoById(env.db, info.ID)
+	assert.Empty(t, got.Intro)
+	assert.Empty(t, got.Website)
+
+	// 没传的可选字段保持原值
+	resp = env.do(t, http.MethodPut, "/user/current", map[string]any{"nickname": "再改一次"})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	got, _ = model.GetUserInfoById(env.db, info.ID)
+	assert.Equal(t, "avatar.png", got.Avatar)
+
 	// 未登录
 	env.user = nil
 	resp = env.do(t, http.MethodPut, "/user/current", map[string]any{"nickname": "匿名"})

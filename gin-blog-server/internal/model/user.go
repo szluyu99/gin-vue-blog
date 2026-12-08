@@ -181,16 +181,28 @@ func IsNicknameTaken(db *gorm.DB, nickname string, exceptInfoId int) (bool, erro
 	return count > 0, err
 }
 
-func UpdateUserInfo(db *gorm.DB, id int, nickname, avatar, intro, website string) error {
+type UserInfoUpdate struct {
+	Nickname string
+	Avatar   *string
+	Intro    *string
+	Website  *string
+}
+
+// 可选字段用指针区分「没传」和「传了空串」:
+// nil 表示不修改, 指向 "" 表示用户主动清空。直接按空串跳过的话,
+// 个人中心清空简介 / 个人网站会提示成功, 刷新后旧值又回来。
+func UpdateUserInfo(db *gorm.DB, id int, upd UserInfoUpdate) error {
 	updates := map[string]any{}
-	for column, value := range map[string]string{
-		"nickname": nickname,
-		"avatar":   avatar,
-		"intro":    intro,
-		"website":  website,
+	if upd.Nickname != "" {
+		updates["nickname"] = upd.Nickname
+	}
+	for column, value := range map[string]*string{
+		"avatar":  upd.Avatar,
+		"intro":   upd.Intro,
+		"website": upd.Website,
 	} {
-		if value != "" {
-			updates[column] = value
+		if value != nil {
+			updates[column] = *value
 		}
 	}
 	if len(updates) == 0 {
