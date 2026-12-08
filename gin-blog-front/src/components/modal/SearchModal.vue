@@ -6,6 +6,7 @@ import { useRouter } from 'vue-router'
 import api from '@/api'
 import UModal from '@/components/ui/UModal.vue'
 import { useAppStore } from '@/store'
+import { FIELD_LIMITS } from '@/utils/limits'
 import { sanitizeHtml } from '@/utils/sanitize'
 import { addHistory, clearHistory, loadHistory } from '@/utils/searchHistory'
 
@@ -19,6 +20,8 @@ const searchFlag = computed({
 
 // 搜索关键字
 const keyword = ref('')
+// 真正拿去搜的词: 首尾空白不算内容, 只敲空格时不该发请求, 也不该显示「找不到」
+const trimmedKeyword = computed(() => keyword.value.trim())
 // 搜索结果
 const articleList = ref([])
 // 请求进行中: 防抖的 300ms 加上网络时间, 不能先闪一下「找不到」
@@ -66,7 +69,7 @@ let searchSeq = 0
 debouncedWatch(
   keyword,
   () => {
-    if (keyword.value) {
+    if (trimmedKeyword.value) {
       handleSearch()
     }
     else {
@@ -81,11 +84,15 @@ debouncedWatch(
 )
 
 async function handleSearch() {
+  const word = trimmedKeyword.value
+  if (!word) {
+    return
+  }
   const seq = ++searchSeq
   searching.value = true
   searchError.value = false
   try {
-    const resp = await api.searchArticles({ keyword: keyword.value })
+    const resp = await api.searchArticles({ keyword: word })
     if (seq !== searchSeq) {
       return
     }
@@ -136,8 +143,8 @@ function openArticle(item) {
 
 // 只在真的打开了结果时才记: 边打字边搜索会把半截词也存进来
 function rememberKeyword() {
-  if (keyword.value.trim())
-    history.value = addHistory(keyword.value)
+  if (trimmedKeyword.value)
+    history.value = addHistory(trimmedKeyword.value)
 }
 
 function viewAll() {
@@ -178,6 +185,7 @@ function handleKeydown(e) {
           </div>
           <input
             v-model="keyword"
+            :maxlength="FIELD_LIMITS.searchKeyword"
             class="block w-full border-0 rounded-full py-2 pl-8 pr-5 text-main outline-none ring-1 ring-line ring-inset placeholder:text-muted focus:ring-2 focus:ring-primary/60"
             placeholder="输入文章标题或内容..."
             aria-label="搜索文章标题或内容"
@@ -220,8 +228,8 @@ function handleKeydown(e) {
               重试
             </button>
           </div>
-          <div v-else-if="keyword" role="status">
-            找不到您查询的内容：{{ keyword }}
+          <div v-else-if="trimmedKeyword" role="status">
+            找不到您查询的内容：{{ trimmedKeyword }}
           </div>
           <!-- 没输入内容且搜过东西: 显示最近搜过的词 -->
           <div v-else-if="history.length" class="space-y-2">
@@ -246,8 +254,8 @@ function handleKeydown(e) {
         </div>
         <!-- 弹窗最多显示 20 条, 长尾结果去独立搜索页翻页 -->
         <RouterLink
-          v-if="keyword"
-          :to="{ path: '/search', query: { keyword } }"
+          v-if="trimmedKeyword"
+          :to="{ path: '/search', query: { keyword: trimmedKeyword } }"
           class="mt-3 block text-center text-sm text-primary hover:underline"
           @click="viewAll"
         >

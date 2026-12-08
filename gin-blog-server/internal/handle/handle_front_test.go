@@ -507,6 +507,54 @@ func TestFrontSearchArticleEscapesHTML(t *testing.T) {
 	assert.Contains(t, result[0].Content, "&lt;script&gt;alert(1)&lt;/script&gt;")
 }
 
+// 关键字首尾空白不算内容: 带空格也要命中, 只敲空格等于没输关键字
+func TestFrontSearchArticleTrimsKeyword(t *testing.T) {
+	env := newTestEnv(t)
+	env.engine.GET("/front/article/search", (&Front{}).SearchArticle)
+	env.engine.GET("/front/article/search/page", (&Front{}).SearchArticlePage)
+
+	assert.Nil(t, env.db.Create(&model.Article{
+		Title: "Go 并发编程", Content: "goroutine", Status: model.STATUS_PUBLIC,
+	}).Error)
+
+	var result []ArticleSearchVO
+	decodeData(t, env.do(t, http.MethodGet, "/front/article/search?keyword="+url.QueryEscape("  并发  "), nil).Data, &result)
+	assert.Len(t, result, 1)
+	assert.Contains(t, result[0].Title, "<mark>并发</mark>")
+
+	// 纯空白按空关键字处理: 不查库, 直接返回空列表
+	decodeData(t, env.do(t, http.MethodGet, "/front/article/search?keyword="+url.QueryEscape("   "), nil).Data, &result)
+	assert.Empty(t, result)
+
+	var page PageResult[ArticleSearchVO]
+	decodeData(t, env.do(t, http.MethodGet,
+		"/front/article/search/page?keyword="+url.QueryEscape(" 并发 "), nil).Data, &page)
+	assert.Equal(t, int64(1), page.Total)
+	assert.Len(t, page.List, 1)
+}
+
+// 超长关键字直接拒绝, 不给 LIKE 和高亮逻辑送一个几 MB 的字符串
+func TestFrontSearchArticleRejectsLongKeyword(t *testing.T) {
+	env := newTestEnv(t)
+	env.engine.GET("/front/article/search", (&Front{}).SearchArticle)
+	env.engine.GET("/front/article/search/page", (&Front{}).SearchArticlePage)
+
+	// 刚好到上限只是照常搜(没有命中), 不算错
+	var result []ArticleSearchVO
+	resp := env.do(t, http.MethodGet,
+		"/front/article/search?keyword="+url.QueryEscape(strings.Repeat("字", searchKeywordMaxRunes)), nil)
+	assert.Equal(t, g.OkResult.Code(), resp.Code)
+	decodeData(t, resp.Data, &result)
+	assert.Empty(t, result)
+
+	long := url.QueryEscape(strings.Repeat("字", searchKeywordMaxRunes+1))
+	for _, path := range []string{"/front/article/search?keyword=", "/front/article/search/page?keyword="} {
+		resp := env.do(t, http.MethodGet, path+long, nil)
+		assert.Equal(t, g.ErrRequest.Code(), resp.Code, path)
+		assert.Equal(t, "搜索关键字不能超过 100 个字", resp.Message, path)
+	}
+}
+
 // 登录用户的昵称等信息, 生产环境由 JWTAuth 预加载
 func (e *testEnv) loginAsFullUser(id int, username, nickname string) *model.UserAuth {
 	e.user = &model.UserAuth{
