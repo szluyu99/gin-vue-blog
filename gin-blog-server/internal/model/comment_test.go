@@ -120,7 +120,7 @@ func TestGetCommentVOList(t *testing.T) {
 
 	user := UserAuth{Username: "username", Password: "123456", UserInfo: &UserInfo{Nickname: "nickname"}}
 	assert.Nil(t, db.Create(&user).Error)
-	article := Article{Title: "title"}
+	article := Article{Title: "title", Status: STATUS_PUBLIC}
 	assert.Nil(t, db.Create(&article).Error)
 	other := Article{Title: "other"}
 	assert.Nil(t, db.Create(&other).Error)
@@ -170,7 +170,7 @@ func TestGetCommentVOListReplyPreview(t *testing.T) {
 	db := newModelDB(t)
 	user := UserAuth{Username: "username", Password: "123456", UserInfo: &UserInfo{Nickname: "nickname"}}
 	assert.Nil(t, db.Create(&user).Error)
-	article := Article{Title: "title"}
+	article := Article{Title: "title", Status: STATUS_PUBLIC}
 	assert.Nil(t, db.Create(&article).Error)
 
 	hot, err := AddComment(db, user.ID, TYPE_ARTICLE, article.ID, "热门", true)
@@ -210,7 +210,7 @@ func TestGetCommentVOListMarksBlogger(t *testing.T) {
 	guest := UserAuth{Username: "guest", Password: "123456", UserInfo: &UserInfo{Nickname: "游客"}}
 	assert.Nil(t, db.Create(&author).Error)
 	assert.Nil(t, db.Create(&guest).Error)
-	article := Article{Title: "title", UserId: author.ID}
+	article := Article{Title: "title", UserId: author.ID, Status: STATUS_PUBLIC}
 	assert.Nil(t, db.Create(&article).Error)
 
 	root, err := AddComment(db, guest.ID, TYPE_ARTICLE, article.ID, "游客的评论", true)
@@ -240,7 +240,7 @@ func TestGetCommentRepliesPreloadReplyUser(t *testing.T) {
 	assert.Nil(t, db.Create(&guest).Error)
 	admin := UserAuth{Username: "admin", Password: "123456", UserInfo: &UserInfo{Nickname: "admin"}}
 	assert.Nil(t, db.Create(&admin).Error)
-	article := Article{Title: "title"}
+	article := Article{Title: "title", Status: STATUS_PUBLIC}
 	assert.Nil(t, db.Create(&article).Error)
 
 	// guest 发评论, admin 回复 guest
@@ -272,7 +272,7 @@ func TestGetCommentVOListOnlyReviewed(t *testing.T) {
 
 	user := UserAuth{Username: "username", Password: "123456", UserInfo: &UserInfo{Nickname: "nickname"}}
 	assert.Nil(t, db.Create(&user).Error)
-	article := Article{Title: "title"}
+	article := Article{Title: "title", Status: STATUS_PUBLIC}
 	assert.Nil(t, db.Create(&article).Error)
 
 	reviewed, err := AddComment(db, user.ID, TYPE_ARTICLE, article.ID, "已审核", true)
@@ -313,7 +313,7 @@ func TestLocateComment(t *testing.T) {
 
 	user := UserAuth{Username: "locator", Password: "123456", UserInfo: &UserInfo{Nickname: "locator"}}
 	assert.Nil(t, db.Create(&user).Error)
-	article := Article{Title: "定位"}
+	article := Article{Title: "定位", Status: STATUS_PUBLIC}
 	assert.Nil(t, db.Create(&article).Error)
 
 	root, err := AddComment(db, user.ID, TYPE_ARTICLE, article.ID, "顶级", true)
@@ -350,4 +350,21 @@ func TestLocateComment(t *testing.T) {
 
 	_, err = LocateComment(db, 0, 5)
 	assert.ErrorIs(t, err, gorm.ErrRecordNotFound)
+
+	// 文章转为私密后, 已有评论也不能再被定位
+	assert.Nil(t, db.Model(&article).Update("status", STATUS_SECRET).Error)
+	_, err = LocateComment(db, root.ID, 5)
+	assert.ErrorIs(t, err, gorm.ErrRecordNotFound)
+	assert.Nil(t, db.Model(&article).Update("status", STATUS_PUBLIC).Error)
+
+	// 父评论待审时, 它下面已过审的回复同样不可见
+	hiddenRoot, err := AddComment(db, user.ID, TYPE_ARTICLE, article.ID, "待审的楼", false)
+	assert.Nil(t, err)
+	visibleReply, err := ReplyComment(db, user.ID, user.ID, hiddenRoot.ID, "过审的回复", true)
+	assert.Nil(t, err)
+	_, err = LocateComment(db, visibleReply.ID, 5)
+	assert.ErrorIs(t, err, gorm.ErrRecordNotFound)
+	hiddenReplies, err := GetCommentReplyList(db, hiddenRoot.ID, 1, 10)
+	assert.Nil(t, err)
+	assert.Empty(t, hiddenReplies)
 }
