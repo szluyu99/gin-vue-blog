@@ -76,15 +76,36 @@ func TestFrontLikeComment(t *testing.T) {
 
 	likeSetKey := g.COMMENT_USER_LIKE_SET + strconv.Itoa(user.ID)
 
-	// 评论要存在才允许点赞
+	// 评论要存在且前台可见 (已过审、主题公开) 才允许点赞
+	assert.Nil(t, env.db.Create(&model.Article{
+		Model: model.Model{ID: 1}, Title: "公开文章", Status: model.STATUS_PUBLIC,
+	}).Error)
+	assert.Nil(t, env.db.Create(&model.Article{
+		Model: model.Model{ID: 2}, Title: "私密文章", Status: model.STATUS_SECRET,
+	}).Error)
 	assert.Nil(t, env.db.Create(&model.Comment{
-		Model: model.Model{ID: 3}, Content: "评论", Type: 1, TopicId: 1, UserId: user.ID,
+		Model: model.Model{ID: 3}, Content: "评论", Type: 1, TopicId: 1, UserId: user.ID, IsReview: true,
+	}).Error)
+	// 待审评论 / 私密文章下的评论 / 父评论待审的回复: 前台都看不到, 不能点赞
+	assert.Nil(t, env.db.Create(&[]model.Comment{
+		{Model: model.Model{ID: 4}, Content: "待审", Type: 1, TopicId: 1, UserId: user.ID},
+		{Model: model.Model{ID: 5}, Content: "私密下", Type: 1, TopicId: 2, UserId: user.ID, IsReview: true},
+		{Model: model.Model{ID: 6}, Content: "待审的楼", Type: 1, TopicId: 1, UserId: user.ID},
+		{Model: model.Model{ID: 7}, Content: "待审楼下的回复", Type: 1, TopicId: 1, ParentId: 6, UserId: user.ID, IsReview: true},
 	}).Error)
 
 	resp := env.do(t, http.MethodPost, "/front/comment/like/3", nil)
 	assert.Equal(t, g.SUCCESS, resp.Code)
 	assert.True(t, env.rdb.SIsMember(rctx, likeSetKey, 3).Val())
 	assert.Equal(t, "1", env.rdb.HGet(rctx, g.COMMENT_LIKE_COUNT, "3").Val())
+
+	// 不可见的评论一律当作不存在, 不写点赞集合和计数
+	for _, hidden := range []int{4, 5, 7} {
+		resp = env.do(t, http.MethodPost, "/front/comment/like/"+strconv.Itoa(hidden), nil)
+		assert.Equal(t, g.ErrRequest.Code(), resp.Code, strconv.Itoa(hidden))
+		assert.False(t, env.rdb.SIsMember(rctx, likeSetKey, hidden).Val(), strconv.Itoa(hidden))
+		assert.False(t, env.rdb.HExists(rctx, g.COMMENT_LIKE_COUNT, strconv.Itoa(hidden)).Val(), strconv.Itoa(hidden))
+	}
 
 	// 文章点赞的计数不应受影响
 	assert.Empty(t, env.rdb.HGetAll(rctx, g.ARTICLE_LIKE_COUNT).Val())

@@ -158,6 +158,55 @@ func IsCommentTopicOpen(db *gorm.DB, commentId int) (bool, error) {
 	return IsTopicOpen(db, parent.Type, parent.TopicId)
 }
 
+/*
+GetVisibleComment 取一条前台可以展示的评论
+
+存在 + 已过审 + 所属主题开放; 回复还要求父评论已过审。评论列表是按父评论分页的,
+审核过滤只在父评论那一层做, 但回复接口 / 通知定位接口 / 点赞接口都是拿单条评论 id
+直接进来的 —— 不在这里统一兜住, 未过审的楼可以绕过父评论被读到、被点赞。
+*/
+func GetVisibleComment(db *gorm.DB, id int) (*Comment, error) {
+	if id <= 0 {
+		return nil, gorm.ErrRecordNotFound
+	}
+
+	var comment Comment
+	if err := db.
+		Select("id", "parent_id", "type", "topic_id", "is_review").
+		First(&comment, id).Error; err != nil {
+		return nil, err
+	}
+	if !comment.IsReview {
+		return nil, gorm.ErrRecordNotFound
+	}
+	if open, err := IsTopicOpen(db, comment.Type, comment.TopicId); err != nil {
+		return nil, err
+	} else if !open {
+		return nil, gorm.ErrRecordNotFound
+	}
+
+	// 回复: 父评论未过审 / 不存在时整条楼都不可见
+	if comment.ParentId != 0 {
+		var parent struct {
+			IsReview bool
+		}
+		err := db.Model(&Comment{}).
+			Select("is_review").
+			Where("id = ?", comment.ParentId).
+			Take(&parent).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, gorm.ErrRecordNotFound
+		}
+		if err != nil {
+			return nil, err
+		}
+		if !parent.IsReview {
+			return nil, gorm.ErrRecordNotFound
+		}
+	}
+	return &comment, nil
+}
+
 // 新增评论
 func AddComment(db *gorm.DB, userId, typ, topicId int, content string, isReview bool) (*Comment, error) {
 	comment := Comment{
@@ -390,28 +439,16 @@ type CommentLocateVO struct {
 	PageNum  int `json:"page_num"`  // 回复列表按 id 倒序分页后的页码, 从 1 开始
 }
 
-// 定位某条评论: 只认审核通过的评论, 私密 / 未审核的当作不存在
+// 定位某条评论: 只认前台可见的评论, 私密主题 / 未审核的楼当作不存在
 //
 // 评论列表每条顶级评论只预带最新 3 条回复, 站内通知指向更早的回复时,
 // 前台光翻顶级评论页永远找不到它; 有了 parent_id 和页码就能直接展开对应的一页。
+// 这里不能只查目标行自己的 is_review: 私密文章下的评论、父评论待审的回复
+// 都在前台不可见, 返回定位结果等于告诉任何人这条评论存在、挂在哪个楼。
 func LocateComment(db *gorm.DB, id, size int) (*CommentLocateVO, error) {
-	if id <= 0 {
-		return nil, gorm.ErrRecordNotFound
-	}
-
-	var current struct {
-		ParentId int
-		IsReview bool
-	}
-	err := db.Model(&Comment{}).
-		Select("parent_id", "is_review").
-		Where("id = ?", id).
-		Take(&current).Error
+	current, err := GetVisibleComment(db, id)
 	if err != nil {
 		return nil, err
-	}
-	if !current.IsReview {
-		return nil, gorm.ErrRecordNotFound
 	}
 
 	vo := &CommentLocateVO{}
@@ -437,6 +474,19 @@ func LocateComment(db *gorm.DB, id, size int) (*CommentLocateVO, error) {
 
 // 根据 [评论id] 获取 [回复列表], 同样只返回审核通过的
 func GetCommentReplyList(db *gorm.DB, id, page, size int) (data []Comment, err error) {
+	// 父评论必须前台可见: 未过审 / 私密主题的楼不能靠回复接口单独读出来
+	parent, err := GetVisibleComment(db, id)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return []Comment{}, nil
+		}
+		return data, err
+	}
+	// 只有顶级评论才有回复; 传一条回复的 id 进来返回空
+	if parent.ParentId != 0 {
+		return []Comment{}, nil
+	}
+
 	result := db.Model(&Comment{}).
 		Where("parent_id = ? AND is_review = ?", id, true).
 		Preload("User").Preload("User.UserInfo").
@@ -448,13 +498,10 @@ func GetCommentReplyList(db *gorm.DB, id, page, size int) (data []Comment, err e
 		return data, result.Error
 	}
 
-	// 回复的博主标记: 父评论可能已经被删, 查不到就只是不打标记, 不影响返回列表
-	var parent Comment
-	if err := db.Select("id", "type", "topic_id").First(&parent, id).Error; err == nil {
-		if authorId := GetTopicAuthorId(db, parent.Type, parent.TopicId); authorId > 0 {
-			for i := range data {
-				data[i].IsBlogger = data[i].UserId == authorId
-			}
+	// 回复的博主标记
+	if authorId := GetTopicAuthorId(db, parent.Type, parent.TopicId); authorId > 0 {
+		for i := range data {
+			data[i].IsBlogger = data[i].UserId == authorId
 		}
 	}
 	return data, nil

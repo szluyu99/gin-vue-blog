@@ -91,7 +91,7 @@ func TestFrontCommentListHidesClosedTopics(t *testing.T) {
 	secret := model.Article{Title: "私密", Status: model.STATUS_SECRET}
 	assert.Nil(t, env.db.Create(&public).Error)
 	assert.Nil(t, env.db.Create(&secret).Error)
-	_, err := model.AddComment(env.db, 2, model.TYPE_ARTICLE, public.ID, "公开文章的评论", true)
+	publicRoot, err := model.AddComment(env.db, 2, model.TYPE_ARTICLE, public.ID, "公开文章的评论", true)
 	assert.Nil(t, err)
 	secretRoot, err := model.AddComment(env.db, 2, model.TYPE_ARTICLE, secret.ID, "私密文章的评论", true)
 	assert.Nil(t, err)
@@ -111,4 +111,19 @@ func TestFrontCommentListHidesClosedTopics(t *testing.T) {
 	var replies []model.CommentVO
 	decodeData(t, env.do(t, http.MethodGet, "/front/comment/replies/"+strconv.Itoa(secretRoot.ID)+"?page_num=1&page_size=10", nil).Data, &replies)
 	assert.Empty(t, replies)
+
+	// 顶级评论待审时, 它下面已过审的回复也不能从回复接口单独读出来
+	hiddenRoot, err := model.AddComment(env.db, 2, model.TYPE_ARTICLE, public.ID, "待审的楼", false)
+	assert.Nil(t, err)
+	_, err = model.ReplyComment(env.db, 3, 2, hiddenRoot.ID, "楼里的回复", true)
+	assert.Nil(t, err)
+	decodeData(t, env.do(t, http.MethodGet, "/front/comment/replies/"+strconv.Itoa(hiddenRoot.ID)+"?page_num=1&page_size=10", nil).Data, &replies)
+	assert.Empty(t, replies, "父评论未过审时回复不能露出来")
+
+	// 公开且已过审的楼照常返回它的回复
+	_, err = model.ReplyComment(env.db, 3, 2, publicRoot.ID, "公开楼的回复", true)
+	assert.Nil(t, err)
+	var visible []model.CommentVO
+	decodeData(t, env.do(t, http.MethodGet, "/front/comment/replies/"+strconv.Itoa(publicRoot.ID)+"?page_num=1&page_size=10", nil).Data, &visible)
+	assert.Len(t, visible, 1)
 }

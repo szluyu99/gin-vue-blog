@@ -280,7 +280,7 @@ func TestFrontLocateCommentAPI(t *testing.T) {
 
 	user := model.UserAuth{Username: "locate", Password: "123456", UserInfo: &model.UserInfo{Nickname: "locate"}}
 	assert.Nil(t, env.db.Create(&user).Error)
-	article := model.Article{Title: "定位"}
+	article := model.Article{Title: "定位", Status: model.STATUS_PUBLIC}
 	assert.Nil(t, env.db.Create(&article).Error)
 
 	root, err := model.AddComment(env.db, user.ID, model.TYPE_ARTICLE, article.ID, "顶级", true)
@@ -309,4 +309,19 @@ func TestFrontLocateCommentAPI(t *testing.T) {
 	resp = env.do(t, http.MethodGet, "/front/comment/locate/999999?page_size=5", nil)
 	assert.Equal(t, g.SUCCESS, resp.Code)
 	assert.Nil(t, resp.Data)
+
+	// 私密文章下的评论 / 父评论待审的回复: 前台看不到, 不能让定位接口泄露它们的存在
+	secret := model.Article{Title: "私密", Status: model.STATUS_SECRET}
+	assert.Nil(t, env.db.Create(&secret).Error)
+	secretComment, err := model.AddComment(env.db, user.ID, model.TYPE_ARTICLE, secret.ID, "私密下", true)
+	assert.Nil(t, err)
+	hiddenRoot, err := model.AddComment(env.db, user.ID, model.TYPE_ARTICLE, article.ID, "待审的楼", false)
+	assert.Nil(t, err)
+	hiddenReply, err := model.ReplyComment(env.db, user.ID, user.ID, hiddenRoot.ID, "楼里的回复", true)
+	assert.Nil(t, err)
+	for _, id := range []int{secretComment.ID, hiddenRoot.ID, hiddenReply.ID} {
+		resp = env.do(t, http.MethodGet, "/front/comment/locate/"+itoa(id)+"?page_size=5", nil)
+		assert.Equal(t, g.SUCCESS, resp.Code)
+		assert.Nil(t, resp.Data, "不可见的评论 %d", id)
+	}
 }

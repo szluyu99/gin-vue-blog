@@ -651,12 +651,15 @@ func (*Front) LikeComment(c *gin.Context) {
 		return
 	}
 
-	// 评论必须存在: 以前不校验, 一个账号循环请求就能把 Redis 和备份表撑大
-	if ok, err := model.IsCommentExists(GetDB(c), id); err != nil {
+	// 评论必须前台可见 (存在 + 已过审 + 主题开放, 回复还要求父评论过审):
+	// 以前只校验存在, 未过审的评论可以先被点上赞, 审核通过时直接带着刷好的
+	// 点赞数出现在前台; 私密文章下的评论也会被写进点赞集合
+	if _, err := model.GetVisibleComment(GetDB(c), id); err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			ReturnError(c, g.ErrRequest, userErr("评论不存在"))
+			return
+		}
 		ReturnError(c, g.ErrDbOp, err)
-		return
-	} else if !ok {
-		ReturnError(c, g.ErrRequest, userErr("评论不存在"))
 		return
 	}
 
