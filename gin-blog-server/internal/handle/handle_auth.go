@@ -22,7 +22,8 @@ import (
 
 type UserAuth struct{}
 
-// username 列宽; 注册时用来当邮箱, 超长时 MySQL 直接报「数据库错误」
+// username 列宽; 注册时用来当邮箱, 超长时 MySQL 直接报「数据库错误」。
+// user_info.email 也按这个宽度建列 (varchar(50)), 31-50 位的合法邮箱才存得下
 const usernameMax = 50
 
 type LoginReq struct {

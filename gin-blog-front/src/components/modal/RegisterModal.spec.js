@@ -82,16 +82,31 @@ describe('注册框', () => {
     expect(appStore.prefillUsername).toBe('new@example.com')
   })
 
+  // 原正则不允许 . / + 和多级域名, 合法邮箱被前端直接拒掉
+  it('带点、加号和多级域名的合法邮箱能提交', async () => {
+    const wrapper = mount(RegisterModal, { attachTo: document.body })
+    await openModal(wrapper, appStore)
+    for (const email of ['john.doe@example.com', 'user+tag@example.com', 'a@b.com', 'user@mail.example.com']) {
+      api.register.mockClear()
+      await fill(email, 'pwd')
+      await wrapper.vm.$nextTick()
+      registerButton().click()
+      await vi.waitFor(() => expect(api.register).toHaveBeenCalledWith({ email, password: 'pwd' }))
+    }
+  })
+
   it('邮箱格式不对时不发请求', async () => {
     const wrapper = mount(RegisterModal, { attachTo: document.body })
     await openModal(wrapper, appStore)
-    await fill('not-an-email', 'pwd')
-    await wrapper.vm.$nextTick()
+    for (const email of ['not-an-email', 'a@b', 'a@@b.com', 'a@.com', 'a@b.', 'a b@c.com']) {
+      api.register.mockClear()
+      await fill(email, 'pwd')
+      await wrapper.vm.$nextTick()
+      registerButton().click()
+      await wrapper.vm.$nextTick()
+      expect(api.register).not.toHaveBeenCalled()
+    }
 
-    registerButton().click()
-    await wrapper.vm.$nextTick()
-
-    expect(api.register).not.toHaveBeenCalled()
     expect(window.$message.warning).toHaveBeenCalledWith('请输入正确的邮箱格式')
   })
 
