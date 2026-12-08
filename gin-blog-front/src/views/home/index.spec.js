@@ -77,6 +77,27 @@ describe('前台首页', () => {
     expect(wrapper.text()).toContain('文章没加载出来')
   })
 
+  // 回归: 重试时先清 loadError 会让失败提示闪没, 页面中间只剩一个空列表
+  it('重试在途时保持失败提示和按钮加载态', async () => {
+    api.getArticles.mockRejectedValueOnce(new Error('boom'))
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(true))
+
+    let resolveRetry
+    api.getArticles.mockImplementationOnce(() => new Promise((r) => {
+      resolveRetry = r
+    }))
+    await wrapper.findAll('button').find(b => b.text() === '重新加载').trigger('click')
+    await vi.waitFor(() => expect(wrapper.vm.loading).toBe(true))
+
+    expect(wrapper.text()).toContain('文章没加载出来')
+    expect(wrapper.findAll('button').find(b => b.text().includes('加载中')).attributes('disabled')).toBeDefined()
+
+    resolveRetry({ code: 0, data: { page_data: articles, total: 2 } })
+    await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(false))
+    expect(wrapper.text()).not.toContain('文章没加载出来')
+  })
+
   it('后端返回空数据时不抛异常', async () => {
     api.getArticles.mockResolvedValue({ code: 0, data: null })
     const wrapper = mountPage()

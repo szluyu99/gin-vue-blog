@@ -80,8 +80,12 @@ async function getArticlesInfinite($state) {
 
 async function loadFirstPage() {
   loading.value = true
-  loadError.value = false
+  // loadError 留到成功再清: 重试时先清掉会让失败提示闪没, 页面中间只剩
+  // 一个「加载中」的空列表
   firstLoad = appendPage()
+    .then(() => {
+      loadError.value = false
+    })
     .catch((err) => {
       console.error(err)
       loadError.value = true
@@ -121,7 +125,7 @@ function backTop() {
         <!-- distance: 提前 600px 就开始取下一页, 等滚到底才发请求必然会看到等待 -->
         <!-- firstload=false: 首屏由 onMounted 负责, 不让组件挂载时再打一次 -->
         <div class="min-h-10 f-c-c">
-          <LoadFailed v-if="loadError && !articleList.length" title="文章没加载出来" @retry="loadFirstPage" />
+          <LoadFailed v-if="loadError && !articleList.length" title="文章没加载出来" :loading="loading" @retry="loadFirstPage" />
           <InfiniteLoading
             v-else
             class="mt-2 lg:mt-5"
