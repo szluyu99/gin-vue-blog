@@ -417,7 +417,7 @@ const styleVal = computed(() =>
   <!-- 窄屏目录: 侧边栏在手机上不显示, 长文章只能靠抽屉里的目录跳转 -->
   <button
     v-if="!loading"
-    class="fixed bottom-24 left-4 z-10 btn-primary px-4 py-2 text-sm shadow-lg lg:hidden"
+    class="fixed bottom-44 left-4 z-30 btn-primary px-4 py-2 text-sm shadow-lg lg:hidden"
     aria-haspopup="dialog"
     aria-controls="article-toc"
     @click="tocOpen = true"

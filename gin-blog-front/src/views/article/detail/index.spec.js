@@ -472,4 +472,15 @@ describe('阅读位置写到当前文章', () => {
 
     expect(routerMock.replace).not.toHaveBeenCalled()
   })
+
+  // 桌宠默认停在左下角 (left:16 bottom:16, 高约 140, z-20), 会盖住移动端目录按钮:
+  // 按钮要抬到桌宠上方, 且层级更高
+  it('移动端目录按钮不会被桌宠盖住', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
+
+    const toc = wrapper.findAll('button').find(b => b.text().includes('目录'))
+    expect(toc.classes()).toContain('bottom-44')
+    expect(toc.classes()).toContain('z-30')
+  })
 })
