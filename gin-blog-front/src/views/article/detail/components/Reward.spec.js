@@ -75,6 +75,31 @@ describe('文章点赞', () => {
     expect(window.$message.success).not.toHaveBeenCalled()
   })
 
+  // 强刷后资料还没回来时 userId 是 '': 点赞成功不能被当成「换了账号」丢掉,
+  // 否则按钮还是未点赞、服务器已经点上, 再点一次反而变成取消
+  it('资料未返回时点赞, 成功结果照常更新', async () => {
+    const store = useUserStore()
+    store.userInfo = { id: '', articleLikeSet: [], commentLikeSet: [] }
+    store.setLoggedIn()
+    let resolve
+    api.saveLikeArticle.mockReset().mockImplementation(() => new Promise((r) => {
+      resolve = r
+    }))
+    const wrapper = mount(Reward, { props: { articleId: 3, likeCount: 5 } })
+    const like = wrapper.find('button[aria-pressed]')
+
+    const pending = like.trigger('click')
+    // 点赞请求在途时资料才回来
+    store.userInfo = { id: 7, articleLikeSet: [], commentLikeSet: [] }
+    resolve({ code: 0 })
+    await pending
+    await flushPromises()
+
+    expect(like.text()).toContain('6')
+    expect(like.attributes('aria-pressed')).toBe('true')
+    expect(window.$message.success).toHaveBeenCalledWith('已点赞')
+  })
+
   // 详情还在加载时 articleId 是 0, 这时点赞会请求一篇不存在的文章
   it('文章 id 还没加载出来时按钮不可点', () => {
     const wrapper = mount(Reward, { props: { articleId: 0, likeCount: 5 } })

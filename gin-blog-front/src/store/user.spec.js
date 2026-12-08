@@ -1,5 +1,6 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { computed } from 'vue'
 import { useUserStore } from '@/store/user'
 
 // store 里的 action 会调后端接口, 这里替换成假实现
@@ -27,6 +28,31 @@ describe('useUserStore', () => {
 
     store.resetLoginState()
     expect(store.loggedIn).toBe(false)
+  })
+
+  // 组件靠比较登录代际判断响应属于哪个会话。它必须随登录 / 退出单调变化,
+  // 而且要能触发依赖它的 computed: 以前是读模块变量的 getter, computed 没有
+  // 响应式依赖, 第一次取值后就再也不变, 比较永远相等, 等于没有保护
+  it('登录代际随登录和退出自增, 并且是响应式的', async () => {
+    api.logout.mockResolvedValue({ code: 0 })
+    const store = useUserStore()
+    const seen = computed(() => store.authEpoch)
+    const before = seen.value
+
+    store.setLoggedIn()
+    expect(seen.value).toBeGreaterThan(before)
+    const afterLogin = seen.value
+
+    store.resetLoginState()
+    expect(seen.value).toBeGreaterThan(afterLogin)
+    const afterReset = seen.value
+
+    store.setLoggedIn()
+    expect(seen.value).toBeGreaterThan(afterReset)
+    const beforeLogout = seen.value
+
+    await store.logout()
+    expect(seen.value).toBeGreaterThan(beforeLogout)
   })
 
   it('未登录时 getUserInfo 直接返回, 不发请求', async () => {

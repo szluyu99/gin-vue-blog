@@ -121,7 +121,7 @@ describe('文章收藏按钮', () => {
 
     const pending = wrapper.find('button').trigger('click')
     await wrapper.vm.$nextTick()
-    store.userInfo = {}
+    store.resetLoginState()
     resolve({ code: 0 })
     await pending
 
@@ -144,5 +144,27 @@ describe('文章收藏按钮', () => {
 
     expect(useAppStore().loginFlag).toBe(false)
     expect(api.saveFavorite).toHaveBeenCalledWith(3)
+  })
+
+  // 资料在请求在途时才回来: 收藏成功不能被空 userId 误判成换账号而丢弃
+  it('资料未返回时收藏, 成功结果照常更新', async () => {
+    const store = useUserStore()
+    store.userInfo = { id: '' }
+    store.setLoggedIn()
+    let resolve
+    api.saveFavorite.mockImplementationOnce(() => new Promise((r) => {
+      resolve = r
+    }))
+    const wrapper = mountButton({ favoriteCount: 5 })
+    const btn = wrapper.find('button')
+
+    const pending = btn.trigger('click')
+    store.userInfo = { id: 7 }
+    resolve({ code: 0 })
+    await pending
+
+    expect(btn.text()).toContain('取消收藏')
+    expect(btn.text()).toContain('6')
+    expect(window.$message.success).toHaveBeenCalled()
   })
 })
