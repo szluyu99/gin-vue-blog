@@ -166,6 +166,26 @@ describe('媒体库', () => {
     await vi.waitFor(() => expect(api.getUploads).toHaveBeenCalledTimes(before + 1))
   })
 
+  // 清空按钮的 clear 事件早于 v-model 更新, 直接拿旧关键词再查一次的话,
+  // 输入框空了但列表还停在旧结果里
+  it('清空搜索框后按空关键词重新查询', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getUploads).toHaveBeenCalled())
+
+    wrapper.vm.keyword = 'logo'
+    wrapper.vm.handleSearch({})
+    await vi.waitFor(() => expect(api.getUploads).toHaveBeenLastCalledWith(
+      expect.objectContaining({ keyword: 'logo', page_num: 1 }),
+    ))
+
+    const input = wrapper.findComponent({ name: 'Input' })
+    input.vm.$emit('clear')
+    await vi.waitFor(() => expect(api.getUploads).toHaveBeenLastCalledWith(
+      expect.objectContaining({ keyword: '', page_num: 1 }),
+    ))
+    expect(wrapper.vm.keyword).toBe('')
+  })
+
   it('删除当前页最后一条时回退到上一页', async () => {
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(1))

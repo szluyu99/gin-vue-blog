@@ -6,7 +6,7 @@ import { useRouter } from 'vue-router'
 import api from '@/api'
 import BannerPage from '@/components/BannerPage.vue'
 import LoadFailed from '@/components/ui/LoadFailed.vue'
-import { useUnsavedGuard } from '@/composables/useUnsavedGuard'
+import { resetSkipUnsavedGuard, skipUnsavedGuard, useUnsavedGuard } from '@/composables/useUnsavedGuard'
 
 import { useAppStore, useUserStore } from '@/store'
 import { FIELD_LIMITS } from '@/utils/limits'
@@ -137,10 +137,14 @@ watch(() => userStore.userId, (id) => {
     return
   }
   if (!id) {
-    // 退出登录 / 会话失效: 这个页面只属于登录用户
+    // 退出登录 / 会话失效: 这个页面只属于登录用户。
+    // 登录态已经清掉, 离开时不能再弹「未保存的修改」—— 取消的话会停在
+    // 已登出但表单还在、保存必然 401 的半截状态; 和 AppHeader 的退出流程一致
     loadedUserId = ''
     profileReady.value = false
-    router.push('/')
+    skipUnsavedGuard()
+    // 导航期间保持跳过标记, 离开完成后复位; 用 Promise.resolve 兼容测试里返回 undefined 的 push
+    Promise.resolve(router.push('/')).finally(resetSkipUnsavedGuard)
     return
   }
   // 首次加载中已经会把表单同步成当前账号, 不重复请求
