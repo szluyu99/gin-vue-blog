@@ -10,6 +10,7 @@ import CrudTable from '@/components/crud/CrudTable.vue'
 import QueryItem from '@/components/crud/QueryItem.vue'
 import { useCRUD } from '@/composables'
 import { formatDate } from '@/utils'
+import { latestOnly } from '@/utils/latest'
 
 defineOptions({ name: '角色管理' })
 
@@ -63,13 +64,25 @@ async function loadOptions() {
 //
 // 选项拉不回来时绝对不能照常打开: 保存走的是「整体替换角色关联」(见 handleUpdateDisable
 // 上方的注释), 树是空的时候用户点确定就把这个角色的权限清空了
+//
+// 每次打开都要先等 loadOptions, 只认最后一次点击: 先点 A 再点 B 时,
+// 如果 A 的选项后回来还照常 handleEdit(A), 弹窗会变成 A, 保存就会
+// 整体替换 A 的权限, 而用户以为在改 B
+const latestPermissionOpen = latestOnly()
+
 async function openPermission(row, menuMode) {
+  const isLatest = latestPermissionOpen()
   try {
     await loadOptions()
   }
   catch (err) {
     console.error(err)
-    $message?.error('权限选项加载失败, 请重试')
+    if (isLatest()) {
+      $message?.error('权限选项加载失败, 请重试')
+    }
+    return
+  }
+  if (!isLatest()) {
     return
   }
   showMenu.value = menuMode
@@ -79,11 +92,15 @@ async function openPermission(row, menuMode) {
 // 新建角色: 后端 SaveRole 已经支持一并写入 role_resource / role_menu,
 // 所以这里把两棵树都给出来, 不用再走「先建角色, 再编辑权限」两趟
 async function handleAddRole() {
+  const isLatest = latestPermissionOpen()
   try {
     await loadOptions()
   }
   catch (err) {
     console.error(err)
+    return
+  }
+  if (!isLatest()) {
     return
   }
   handleAdd()
