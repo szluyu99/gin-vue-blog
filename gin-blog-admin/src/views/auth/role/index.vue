@@ -301,7 +301,7 @@ const columns = [
             <NTree
               :data="menuOption"
               :checked-keys="modalForm.menu_ids"
-              checkable expand-on-click block-line
+              checkable cascade expand-on-click block-line
               @update:checked-keys="(v) => (modalForm.menu_ids = v)"
             />
           </NFormItem>
@@ -320,7 +320,7 @@ const columns = [
               :data="menuOption"
               :checked-keys="modalForm.menu_ids"
 
-              checkable expand-on-click block-line
+              checkable cascade expand-on-click block-line
               @update:checked-keys="(v) => (modalForm.menu_ids = v)"
             />
           </NFormItem>

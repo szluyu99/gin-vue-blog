@@ -183,11 +183,45 @@ func GetMenuListByUserId(db *gorm.DB, id int) (menus []Menu, err error) {
 		}
 	}
 
+	// 历史数据里可能只存了子菜单: 侧边栏的树只从 parent_id = 0 开始渲染,
+	// 缺父菜单时整条链都看不到, 这里把祖先补齐, 已有的角色不用重新保存
+	if err := addMenuAncestors(db, set); err != nil {
+		return nil, err
+	}
+
 	for _, menu := range set {
 		menus = append(menus, menu)
 	}
 
 	return menus, nil
+}
+
+// 给角色已有的菜单补上所有祖先菜单, 原地修改 set
+func addMenuAncestors(db *gorm.DB, set map[int]Menu) error {
+	if len(set) == 0 {
+		return nil
+	}
+	var all []Menu
+	if err := db.Find(&all).Error; err != nil {
+		return err
+	}
+	byID := make(map[int]Menu, len(all))
+	for _, menu := range all {
+		byID[menu.ID] = menu
+	}
+	for _, menu := range set {
+		for pid := menu.ParentId; pid != 0; pid = byID[pid].ParentId {
+			if _, ok := set[pid]; ok {
+				break
+			}
+			parent, ok := byID[pid]
+			if !ok {
+				break
+			}
+			set[pid] = parent
+		}
+	}
+	return nil
 }
 
 func GetMenuList(db *gorm.DB, keyword string) (list []Menu, total int64, err error) {
@@ -401,6 +435,12 @@ func replaceRoleRelations(tx *gorm.DB, roleId int, resourceIds, menuIds []int) e
 		return err
 	}
 	menuIds = dedupeIds(menuIds)
+	// 只勾选子菜单时补上祖先: 侧边栏的树只从 parent_id = 0 渲染, 缺父菜单时
+	// 子菜单不会出现在导航里, 看起来像没授到权
+	menuIds, err := expandMenuAncestorIds(tx, menuIds)
+	if err != nil {
+		return err
+	}
 	if len(menuIds) > 0 {
 		rows := make([]RoleMenu, 0, len(menuIds))
 		for _, mid := range menuIds {
@@ -428,6 +468,34 @@ func dedupeIds(ids []int) []int {
 		out = append(out, id)
 	}
 	return out
+}
+
+// 给菜单 id 列表补上所有祖先 id, 保持原顺序, 祖先追加在后面
+func expandMenuAncestorIds(db *gorm.DB, ids []int) ([]int, error) {
+	if len(ids) == 0 {
+		return ids, nil
+	}
+	var menus []Menu
+	if err := db.Select("id", "parent_id").Find(&menus).Error; err != nil {
+		return nil, err
+	}
+	parents := make(map[int]int, len(menus))
+	for _, menu := range menus {
+		parents[menu.ID] = menu.ParentId
+	}
+	// seen 同时用来兜底异常数据: 父子关系若成环, 不会在这里无限循环
+	seen := make(map[int]bool, len(ids))
+	for _, id := range ids {
+		seen[id] = true
+	}
+	out := append([]int(nil), ids...)
+	for _, id := range ids {
+		for pid := parents[id]; pid != 0 && !seen[pid]; pid = parents[pid] {
+			seen[pid] = true
+			out = append(out, pid)
+		}
+	}
+	return out, nil
 }
 
 // 删除角色: 事务删除 role, role_resource, role_menu, user_auth_role

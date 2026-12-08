@@ -203,6 +203,61 @@ func TestUpdateRoleWithResourceAndMenu(t *testing.T) {
 	assert.Zero(t, linkCount, "用户-角色关联要一起删掉")
 }
 
+// 只勾选子菜单时要补上父菜单: 侧边栏只从 parent_id = 0 开始建树,
+// 只存子菜单的角色登录后导航里一片空白
+func TestSaveRoleExpandsMenuAncestors(t *testing.T) {
+	db := newModelDB(t)
+	parent := seedMenu(t, db, "文章管理", "/article", 0)
+	child := seedMenu(t, db, "文章列表", "/article/list", parent.ID)
+
+	assert.Nil(t, SaveRole(db, "editor", "编辑", nil, []int{child.ID}))
+
+	var role Role
+	assert.Nil(t, db.Where("name = ?", "editor").First(&role).Error)
+	menuIds, err := GetMenuIdsByRoleId(db, role.ID)
+	assert.Nil(t, err)
+	assert.ElementsMatch(t, []int{child.ID, parent.ID}, menuIds)
+}
+
+// 修复前保存的关联里可能只有子菜单, 读取时也要补上祖先, 不用让管理员重新保存角色
+func TestGetMenuListByUserIdAddsAncestors(t *testing.T) {
+	db := newModelDB(t)
+	parent := seedMenu(t, db, "文章管理", "/article", 0)
+	child := seedMenu(t, db, "文章列表", "/article/list", parent.ID)
+
+	role := Role{Name: "legacy", Label: "历史角色"}
+	assert.Nil(t, db.Create(&role).Error)
+	// 绕过 SaveRole 直接写关联, 模拟修复前保存的数据
+	assert.Nil(t, db.Create(&RoleMenu{RoleId: role.ID, MenuId: child.ID}).Error)
+
+	info := UserInfo{Nickname: "历史用户"}
+	assert.Nil(t, db.Create(&info).Error)
+	user := UserAuth{Username: "legacy-user", Password: "x", UserInfoId: info.ID}
+	assert.Nil(t, db.Create(&user).Error)
+	assert.Nil(t, db.Create(&UserAuthRole{UserAuthId: user.ID, RoleId: role.ID}).Error)
+
+	menus, err := GetMenuListByUserId(db, user.ID)
+	assert.Nil(t, err)
+	ids := make([]int, 0, len(menus))
+	for _, menu := range menus {
+		ids = append(ids, menu.ID)
+	}
+	assert.ElementsMatch(t, []int{child.ID, parent.ID}, ids)
+}
+
+// 父子关系异常成环时不能卡死: 补祖先时用 seen 兜底
+func TestExpandMenuAncestorIdsHandlesCycle(t *testing.T) {
+	db := newModelDB(t)
+	a := seedMenu(t, db, "菜单A", "/a", 0)
+	b := seedMenu(t, db, "菜单B", "/b", 0)
+	assert.Nil(t, db.Model(a).Update("parent_id", b.ID).Error)
+	assert.Nil(t, db.Model(b).Update("parent_id", a.ID).Error)
+
+	ids, err := expandMenuAncestorIds(db, []int{a.ID})
+	assert.Nil(t, err)
+	assert.ElementsMatch(t, []int{a.ID, b.ID}, ids)
+}
+
 func TestCreateNewUser(t *testing.T) {
 	db := newModelDB(t)
 	// 注册的用户默认挂到 id 为 2 的角色上, 先把角色造出来
