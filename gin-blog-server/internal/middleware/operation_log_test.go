@@ -3,6 +3,7 @@ package middleware
 import (
 	"fmt"
 	"gin-blog/internal/model"
+	"io"
 	"net/http"
 	"strings"
 	"testing"
@@ -163,7 +164,6 @@ func TestOperationLogSkipsMultipartBody(t *testing.T) {
 	w := e.request(http.MethodPost, "/api/article/import", body,
 		map[string]string{"Content-Type": "multipart/form-data; boundary=x"})
 	assert.Equal(t, http.StatusOK, w.Code)
-
 	var log model.OperationLog
 	assert.Nil(t, e.db.First(&log).Error)
 	assert.Equal(t, fmt.Sprintf("[multipart 请求体未记录, %d 字节]", len(body)), log.RequestParam)
@@ -206,4 +206,62 @@ func TestOperationLogMasksBeforeCapping(t *testing.T) {
 	var log model.OperationLog
 	assert.Nil(t, e.db.First(&log).Error)
 	assert.NotContains(t, log.RequestParam, "S3cret!pw")
+}
+
+// 导出接口把整个 zip 写回响应: 日志只该留开头一段, 不能把几十 MB 在内存里再存一份
+func TestOperationLogCapsLargeResponse(t *testing.T) {
+	e := newMwEnv(t)
+	api := e.engine.Group("/api")
+	api.Use(OperationLog())
+	api.POST("/article/export", func(c *gin.Context) {
+		c.String(http.StatusOK, strings.Repeat("x", 1<<20))
+	})
+
+	w := e.request(http.MethodPost, "/api/article/export", "{}", nil)
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Equal(t, 1<<20, w.Body.Len(), "客户端仍然拿到完整响应")
+
+	var log model.OperationLog
+	assert.Nil(t, e.db.First(&log).Error)
+	assert.LessOrEqual(t, len(log.ResponseData), operationLogFieldMax+100)
+	assert.True(t, strings.HasPrefix(log.ResponseData, "xxxx"), "留下的是响应开头")
+	assert.Contains(t, log.ResponseData, "响应已截断")
+	assert.Contains(t, log.ResponseData, fmt.Sprintf("共 %d 字节", 1<<20))
+}
+
+// 截断点不能切在汉字中间, 否则落库的是一段非法 UTF-8
+func TestOperationLogCapsLargeResponseOnRuneBoundary(t *testing.T) {
+	e := newMwEnv(t)
+	api := e.engine.Group("/api")
+	api.Use(OperationLog())
+	api.POST("/article/export", func(c *gin.Context) {
+		c.String(http.StatusOK, strings.Repeat("中文", 20000))
+	})
+
+	e.request(http.MethodPost, "/api/article/export", "{}", nil)
+
+	var log model.OperationLog
+	assert.Nil(t, e.db.First(&log).Error)
+	assert.True(t, utf8.ValidString(log.ResponseData))
+	assert.LessOrEqual(t, len(log.ResponseData), operationLogFieldMax+100)
+}
+
+// multipart 的请求体不读进内存, 也就不能把流消费掉: handler 要能完整读完
+func TestOperationLogLeavesMultipartBodyForHandler(t *testing.T) {
+	e := newMwEnv(t)
+	var gotLen int
+	api := e.engine.Group("/api")
+	api.Use(OperationLog())
+	api.POST("/article/import", func(c *gin.Context) {
+		b, _ := io.ReadAll(c.Request.Body)
+		gotLen = len(b)
+		c.JSON(http.StatusOK, gin.H{"code": 0})
+	})
+
+	body := "--x\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.md\"\r\n\r\n" +
+		strings.Repeat("正文", 50000) + "\r\n--x--\r\n"
+	e.request(http.MethodPost, "/api/article/import", body,
+		map[string]string{"Content-Type": "multipart/form-data; boundary=x"})
+
+	assert.Equal(t, len(body), gotLen, "handler 读到的请求体是完整的")
 }
