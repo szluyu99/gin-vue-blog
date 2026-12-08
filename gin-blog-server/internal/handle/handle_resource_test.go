@@ -132,3 +132,51 @@ func TestResourceAnonymousRequiresSuper(t *testing.T) {
 	assert.Nil(t, env.db.First(&got, resource.ID).Error)
 	assert.True(t, got.Anonymous)
 }
+
+// 资源的上级同样要校验: 不存在的上级或环会让节点从权限树里消失
+func TestResourceRejectsInvalidParent(t *testing.T) {
+	env := newTestEnv(t)
+	api := Resource{}
+	env.engine.POST("/resource", api.SaveOrUpdate)
+	env.engine.GET("/resource/list", api.GetTreeList)
+
+	root, err := model.AddResource(env.db, "文章模块", "", "", false)
+	assert.Nil(t, err)
+	child, err := model.AddResource(env.db, "文章列表", "/article/list", "GET", false)
+	assert.Nil(t, err)
+	assert.Nil(t, env.db.Model(child).Update("parent_id", root.ID).Error)
+	other, err := model.AddResource(env.db, "系统模块", "", "", false)
+	assert.Nil(t, err)
+
+	resp := env.do(t, http.MethodPost, "/resource", map[string]any{
+		"name": "孤儿资源", "url": "/orphan", "request_method": "GET", "parent_id": 999999,
+	})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+	assert.Contains(t, resp.Message, "上级不存在")
+	assert.Zero(t, countRows(t, env, &model.Resource{})-3)
+
+	resp = env.do(t, http.MethodPost, "/resource", map[string]any{
+		"id": child.ID, "name": child.Name, "url": child.Url, "request_method": child.Method,
+		"parent_id": child.ID,
+	})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+	assert.Contains(t, resp.Message, "上级不能是")
+
+	resp = env.do(t, http.MethodPost, "/resource", map[string]any{
+		"id": root.ID, "name": root.Name, "parent_id": child.ID,
+	})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+	assert.Contains(t, resp.Message, "上级不能是")
+
+	// 树里两个根节点都还在
+	var tree []TreeOptionVO
+	decodeData(t, env.do(t, http.MethodGet, "/resource/list", nil).Data, &tree)
+	assert.Len(t, tree, 2)
+
+	// 换成另一个合法上级可以
+	resp = env.do(t, http.MethodPost, "/resource", map[string]any{
+		"id": child.ID, "name": child.Name, "url": child.Url, "request_method": child.Method,
+		"parent_id": other.ID,
+	})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+}

@@ -142,6 +142,12 @@ func (*Resource) SaveOrUpdate(c *gin.Context) {
 	}
 
 	db := GetDB(c)
+
+	// 上级必须存在且不能形成环: 否则资源保存后从树里消失, 界面上再也改不回来
+	if returnParentCheckError(c, checkParentChain(db, &model.Resource{}, req.ID, req.ParentId)) {
+		return
+	}
+
 	err := model.SaveOrUpdateResource(db, req.ID, req.ParentId, req.Name, req.Url, req.Method)
 	if err != nil {
 		returnSaveError(c, err, "资源")
