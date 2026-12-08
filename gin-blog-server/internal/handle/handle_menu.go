@@ -129,7 +129,7 @@ func (*Menu) SaveOrUpdate(c *gin.Context) {
 	}
 
 	if err := model.SaveOrUpdateMenu(GetDB(c), &req); err != nil {
-		ReturnError(c, g.ErrDbOp, err)
+		returnSaveError(c, err, "菜单")
 		return
 	}
 

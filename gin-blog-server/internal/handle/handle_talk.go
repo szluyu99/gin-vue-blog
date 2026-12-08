@@ -75,7 +75,7 @@ func (*Talk) GetDetail(c *gin.Context) {
 
 	talk, err := model.GetTalk(GetDB(c), id)
 	if err != nil {
-		ReturnError(c, g.ErrDbOp, err)
+		returnDetailError(c, err)
 		return
 	}
 
@@ -122,7 +122,7 @@ func (*Talk) SaveOrUpdate(c *gin.Context) {
 
 	talk, err := model.SaveOrUpdateTalk(GetDB(c), req.ID, auth.ID, req.Content, status, req.IsTop)
 	if err != nil {
-		ReturnError(c, g.ErrDbOp, err)
+		returnSaveError(c, err, "说说")
 		return
 	}
 

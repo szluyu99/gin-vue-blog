@@ -76,7 +76,11 @@ func SaveOrUpdateTalk(db *gorm.DB, id, userId int, content string, status int, i
 	}
 
 	var result *gorm.DB
-	if id > 0 {
+	if id != 0 {
+		// 说说可能已经被别的后台删了: 不先确认就会返回成功和一份不存在的数据
+		if err := EnsureExists(db, &Talk{}, id); err != nil {
+			return nil, err
+		}
 		// 用 Select 显式列出字段: IsTop 取消置顶时是零值,
 		// Updates 默认跳过零值, 会出现"取消不掉置顶"
 		result = db.Model(&talk).Select("content", "status", "is_top").Updates(talk)

@@ -28,7 +28,11 @@ func SaveOrUpdatePage(db *gorm.DB, id int, name, label, cover string) (*Page, er
 	}
 
 	var result *gorm.DB
-	if id > 0 {
+	if id != 0 {
+		// 页面可能已经被别的后台删了: 不先确认就会返回成功和一份不存在的数据
+		if err := EnsureExists(db, &Page{}, id); err != nil {
+			return nil, err
+		}
 		result = db.Updates(&page)
 	} else {
 		result = db.Create(&page)

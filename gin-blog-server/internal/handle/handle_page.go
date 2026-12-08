@@ -114,7 +114,7 @@ func (*Page) SaveOrUpdate(c *gin.Context) {
 
 	page, err := model.SaveOrUpdatePage(db, req.ID, req.Name, req.Label, req.Cover)
 	if err != nil {
-		ReturnError(c, g.ErrDbOp, err)
+		returnSaveError(c, err, "页面")
 		return
 	}
 

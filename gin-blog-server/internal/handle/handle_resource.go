@@ -144,7 +144,7 @@ func (*Resource) SaveOrUpdate(c *gin.Context) {
 	db := GetDB(c)
 	err := model.SaveOrUpdateResource(db, req.ID, req.ParentId, req.Name, req.Url, req.Method)
 	if err != nil {
-		ReturnError(c, g.ErrDbOp, err)
+		returnSaveError(c, err, "资源")
 		return
 	}
 

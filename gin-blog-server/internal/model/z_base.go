@@ -176,3 +176,21 @@ func Count[T any](db *gorm.DB, data *T, where ...any) (int, error) {
 	}
 	return int(total), nil
 }
+
+// EnsureExists 编辑前确认目标记录还在。
+// Updates 影响 0 行时分不清「记录不存在」和「值没变化」, 不先查一次的话,
+// 改一个已经删掉的 id 会返回成功和一份并不存在的数据 (以及挂在它下面的关联行)。
+// 负数 id 同样返回 ErrRecordNotFound: 它没有对应的记录, 也不该被当成新建。
+func EnsureExists(db *gorm.DB, dest any, id int) error {
+	if id <= 0 {
+		return gorm.ErrRecordNotFound
+	}
+	var count int64
+	if err := db.Model(dest).Where("id = ?", id).Count(&count).Error; err != nil {
+		return err
+	}
+	if count == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
+}

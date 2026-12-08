@@ -98,7 +98,7 @@ func (*Category) SaveOrUpdate(c *gin.Context) {
 
 	category, err := model.SaveOrUpdateCategory(GetDB(c), req.ID, req.Name)
 	if err != nil {
-		ReturnError(c, g.ErrDbOp, err)
+		returnSaveError(c, err, "分类")
 		return
 	}
 

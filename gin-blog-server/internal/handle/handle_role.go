@@ -162,7 +162,7 @@ func (*Role) SaveOrUpdate(c *gin.Context) {
 	} else {
 		err := model.UpdateRole(db, req.ID, req.Name, req.Label, req.IsDisable, req.ResourceIds, req.MenuIds)
 		if err != nil {
-			ReturnError(c, g.ErrDbOp, err)
+			returnSaveError(c, err, "角色")
 			return
 		}
 	}
