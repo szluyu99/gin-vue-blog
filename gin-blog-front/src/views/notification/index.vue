@@ -137,8 +137,24 @@ onMounted(getNotifications)
 
 // 未登录时进这个页面: 直接弹登录框, 登录成功后再拉数据
 watch(() => userStore.userId, (id) => {
+  // 换账号后列表、总数、页码都属于上一个账号: 先清空并从第 1 页重拉,
+  // 否则新账号的请求回来前会短暂显示上一个账号的通知, 页码也可能停在
+  // 新账号没有的那一页
+  list.value = []
+  total.value = 0
+  loadError.value = false
+  const wasFirstPage = current.value === 1
+  current.value = 1
   if (id) {
-    getNotifications()
+    // 页码变了就交给 watch(current) 拉第 1 页; 本来就在第 1 页时它不会触发
+    if (wasFirstPage) {
+      getNotifications()
+    }
+  }
+  else {
+    // 退出登录: 让在途请求的结果失效, 旧账号的通知晚回来也不能再填进列表
+    latest()
+    loading.value = false
   }
 }, { immediate: false })
 </script>
