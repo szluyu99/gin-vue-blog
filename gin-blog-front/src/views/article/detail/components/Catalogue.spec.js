@@ -18,6 +18,8 @@ function mountCatalogue(previewRef) {
 describe('文章目录', () => {
   afterEach(() => {
     document.body.innerHTML = ''
+    // 地址里的 hash 会在挂载时触发定位, 别带到下一条用例
+    window.history.replaceState(null, '', '/')
   })
 
   it('按标题层级生成缩进', () => {
@@ -80,21 +82,99 @@ describe('文章目录', () => {
     expect(() => mountCatalogue(null)).not.toThrow()
   })
 
-  // 目录项以前是 div, 键盘用户按不到; 换成按钮后才能 Tab 过去回车触发
-  it('目录项是可聚焦的按钮, 点按钮能定位', async () => {
+  // 目录项以前是 div, 键盘用户按不到; 现在是有 href 的链接, 能 Tab / 回车,
+  // 中键和右键也能新开或复制到这一节
+  it('目录项是链接, 点了定位并把这一节写进地址', async () => {
     const preview = makePreview('<h2>安装</h2>')
     const wrapper = mountCatalogue(preview)
     const scrollTo = vi.fn()
     window.scrollTo = scrollTo
+    const replaceState = vi.spyOn(window.history, 'replaceState')
     await wrapper.vm.$nextTick()
 
-    const btn = wrapper.find('button')
-    expect(btn.exists()).toBe(true)
-    expect(btn.attributes('type')).toBe('button')
-    await btn.trigger('click')
+    const link = wrapper.find('a')
+    expect(link.exists()).toBe(true)
+    expect(link.attributes('href')).toBe('#%E5%AE%89%E8%A3%85-0')
+
+    await link.trigger('click')
 
     expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ behavior: 'smooth' }))
+    expect(replaceState).toHaveBeenCalledTimes(1)
+    expect(replaceState.mock.calls[0][2]).toBe('#%E5%AE%89%E8%A3%85-0')
+    expect(window.location.hash).toBe('#%E5%AE%89%E8%A3%85-0')
     expect(wrapper.emitted('navigate')[0]).toEqual([wrapper.vm.anchors[0].id])
+    replaceState.mockRestore()
+  })
+
+  // 别人分享的 /article/1#小节 链接: 标题 id 是运行时生成的, 浏览器自己跳不过来
+  it('打开带 #标题 的链接时直接定位到该小节', () => {
+    const preview = makePreview('<h2>安装</h2>')
+    window.history.replaceState(null, '', '#%E5%AE%89%E8%A3%85-0')
+    const scrollTo = vi.fn()
+    window.scrollTo = scrollTo
+
+    const wrapper = mountCatalogue(preview)
+
+    // 首次定位不用平滑动画, 直接停在目标位置
+    expect(scrollTo).toHaveBeenCalledWith({ behavior: 'auto', top: -40 })
+    expect(wrapper.vm.selectAnchor).toBe('安装-0')
+  })
+
+  // 正文封面 / 字体加载前标题还会往下挪, 600ms 后再对齐一次; 用户自己滚了就不抢
+  it('初次定位后布局变化时再对齐一次, 用户滚动后不再干预', () => {
+    const preview = makePreview('<h2>安装</h2>')
+    window.history.replaceState(null, '', '#%E5%AE%89%E8%A3%85-0')
+    const scrollTo = vi.fn()
+    window.scrollTo = scrollTo
+
+    vi.useFakeTimers()
+    try {
+      const wrapper = mountCatalogue(preview)
+      expect(scrollTo).toHaveBeenCalledTimes(1)
+
+      vi.advanceTimersByTime(600)
+      expect(scrollTo).toHaveBeenCalledTimes(2)
+
+      // 卸载后不再有第二次对齐
+      wrapper.unmount()
+      scrollTo.mockClear()
+      vi.advanceTimersByTime(600)
+      expect(scrollTo).not.toHaveBeenCalled()
+    }
+    finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('用户先滚动了就不在 600ms 后把页面拉回去', () => {
+    const preview = makePreview('<h2>安装</h2>')
+    window.history.replaceState(null, '', '#%E5%AE%89%E8%A3%85-0')
+    const scrollTo = vi.fn()
+    window.scrollTo = scrollTo
+
+    vi.useFakeTimers()
+    try {
+      mountCatalogue(preview)
+      window.dispatchEvent(new Event('wheel'))
+      scrollTo.mockClear()
+
+      vi.advanceTimersByTime(600)
+      expect(scrollTo).not.toHaveBeenCalled()
+    }
+    finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('地址里的 hash 对不上任何标题时不滚动', () => {
+    const preview = makePreview('<h2>安装</h2>')
+    window.history.replaceState(null, '', '#%E4%B8%8D%E5%AD%98%E5%9C%A8-9')
+    const scrollTo = vi.fn()
+    window.scrollTo = scrollTo
+
+    mountCatalogue(preview)
+
+    expect(scrollTo).not.toHaveBeenCalled()
   })
 
   it('点击目录项滚动到对应标题', () => {
