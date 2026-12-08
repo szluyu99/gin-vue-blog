@@ -19,6 +19,7 @@ describe('文章点赞', () => {
 
   it('请求没回来前连点只发一次, 计数只加 1', async () => {
     let resolve
+    useUserStore().setLoggedIn()
     api.saveLikeArticle.mockReset().mockImplementation(() => new Promise(r => resolve = r))
     const wrapper = mount(Reward, { props: { articleId: 3, likeCount: 5 } })
 
@@ -39,6 +40,7 @@ describe('文章点赞', () => {
   })
 
   it('失败后可以再点', async () => {
+    useUserStore().setLoggedIn()
     api.saveLikeArticle.mockReset().mockRejectedValueOnce(new Error('boom')).mockResolvedValueOnce({ code: 0 })
     const wrapper = mount(Reward, { props: { articleId: 3, likeCount: 5 } })
     const like = wrapper.find('button[aria-pressed]')
@@ -54,6 +56,7 @@ describe('文章点赞', () => {
   // 请求在途时退出登录, 响应回来不能把点赞状态和计数写回已登出的页面
   it('退出登录后旧请求的结果不改变计数', async () => {
     const store = useUserStore()
+    store.setLoggedIn()
     let resolve
     api.saveLikeArticle.mockReset().mockImplementation(() => new Promise((r) => {
       resolve = r
@@ -62,7 +65,7 @@ describe('文章点赞', () => {
     const like = wrapper.find('button[aria-pressed]')
 
     const pending = like.trigger('click')
-    store.userInfo = {}
+    store.resetLoginState()
     resolve({ code: 0 })
     await pending
     await flushPromises()

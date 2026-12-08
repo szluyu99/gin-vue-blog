@@ -35,6 +35,7 @@ describe('文章收藏按钮', () => {
 
   it('登录后点一下收藏, 再点一下取消', async () => {
     useUserStore().userInfo = { id: 1 }
+    useUserStore().setLoggedIn()
     const wrapper = mountButton()
     const btn = wrapper.find('button')
     expect(btn.text()).toContain('收藏')
@@ -58,6 +59,7 @@ describe('文章收藏按钮', () => {
 
   it('请求失败时不改状态', async () => {
     useUserStore().userInfo = { id: 1 }
+    useUserStore().setLoggedIn()
     api.saveFavorite.mockRejectedValue(new Error('boom'))
     const wrapper = mountButton()
 
@@ -68,6 +70,7 @@ describe('文章收藏按钮', () => {
 
   it('显示收藏数, 收藏 / 取消后跟着变化', async () => {
     useUserStore().userInfo = { id: 1 }
+    useUserStore().setLoggedIn()
     const wrapper = mountButton({ favoriteCount: 5 })
     expect(wrapper.find('button').text()).toContain('5')
 
@@ -85,6 +88,7 @@ describe('文章收藏按钮', () => {
   // 弱网下第一次点击后按钮毫无变化, 再点又被静默吞掉, 像没点上
   it('请求在途时按钮置灰, 连点只发一次', async () => {
     useUserStore().userInfo = { id: 1 }
+    useUserStore().setLoggedIn()
     let resolve
     api.saveFavorite.mockImplementationOnce(() => new Promise((r) => {
       resolve = r
@@ -108,6 +112,7 @@ describe('文章收藏按钮', () => {
   it('退出登录后旧请求的结果不改变状态和计数', async () => {
     const store = useUserStore()
     store.userInfo = { id: 1 }
+    store.loggedIn = true
     let resolve
     api.saveFavorite.mockImplementationOnce(() => new Promise((r) => {
       resolve = r
@@ -129,5 +134,15 @@ describe('文章收藏按钮', () => {
   it('文章 id 还没加载出来时按钮不可点', () => {
     const wrapper = mountButton({ articleId: 0 })
     expect(wrapper.find('button').attributes('disabled')).toBeDefined()
+  })
+
+  // 刷新后 loggedIn 已恢复但资料请求还没回来: userId 为空不能当成未登录
+  it('已登录但资料未返回时点收藏不发登录框', async () => {
+    useUserStore().setLoggedIn()
+    const wrapper = mountButton()
+    await wrapper.find('button').trigger('click')
+
+    expect(useAppStore().loginFlag).toBe(false)
+    expect(api.saveFavorite).toHaveBeenCalledWith(3)
   })
 })

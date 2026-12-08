@@ -44,6 +44,7 @@ function mountPage() {
 function login() {
   const userStore = useUserStore()
   userStore.userInfo = { ...userStore.userInfo, id: 1 }
+  userStore.loggedIn = true
 }
 
 describe('站内通知页', () => {
@@ -395,6 +396,7 @@ describe('站内通知页', () => {
 
     const userStore = useUserStore()
     userStore.userInfo = { id: 2, nickname: 'B' }
+    userStore.loggedIn = true
     await vi.waitFor(() => expect(wrapper.vm.list).toEqual([]))
     expect(wrapper.vm.total).toBe(0)
     expect(wrapper.vm.current).toBe(1)
@@ -414,7 +416,7 @@ describe('站内通知页', () => {
 
     const wrapper = mountPage()
     const userStore = useUserStore()
-    userStore.userInfo = {}
+    userStore.resetLoginState()
     await vi.waitFor(() => expect(wrapper.text()).toContain('登录后才能查看站内通知'))
     expect(api.getNotifications).toHaveBeenCalledTimes(1)
 
@@ -423,5 +425,14 @@ describe('站内通知页', () => {
 
     expect(wrapper.vm.list).toEqual([])
     expect(wrapper.vm.total).toBe(0)
+  })
+
+  // 刷新后已登录、资料未返回: 通知接口只认 cookie, 应该照常加载
+  it('已登录但资料未返回时照常加载通知', async () => {
+    useUserStore().setLoggedIn()
+    const wrapper = mountPage()
+
+    await vi.waitFor(() => expect(api.getNotifications).toHaveBeenCalled())
+    expect(wrapper.text()).not.toContain('登录后才能查看站内通知')
   })
 })

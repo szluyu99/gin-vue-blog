@@ -105,7 +105,8 @@ async function submitComment() {
     return
   }
   // 判断是否登录
-  if (!userStore.userId) {
+  // 刷新后 loggedIn 为 true 但资料还没回来, userId 是空的: 不能当成未登录
+  if (!userStore.loggedIn) {
     appStore.setLoginFlag(true)
     return
   }

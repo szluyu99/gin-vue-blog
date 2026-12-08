@@ -289,6 +289,7 @@ describe('文章详情', () => {
     expect(api.getArticleDetail).toHaveBeenCalledTimes(1)
 
     store.userInfo = { id: 1 }
+    store.loggedIn = true
     await vi.waitFor(() => expect(api.getArticleDetail).toHaveBeenCalledTimes(2))
   })
 
@@ -308,6 +309,7 @@ describe('文章详情', () => {
     await vi.waitFor(() => expect(api.getArticleDetail).toHaveBeenCalledTimes(1))
 
     store.userInfo = { id: 1 }
+    store.loggedIn = true
     await vi.waitFor(() => expect(api.getArticleDetail).toHaveBeenCalledTimes(2))
     await vi.waitFor(() => expect(wrapper.vm.data.title).toBe('登录后拉到的标题'))
 

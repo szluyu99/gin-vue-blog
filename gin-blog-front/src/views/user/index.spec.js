@@ -187,6 +187,7 @@ describe('个人中心', () => {
     const store = useUserStore()
     store.setLoggedIn()
     store.userInfo = { ...store.userInfo, id: 7 }
+    store.loggedIn = true
     const wrapper = mountPage()
 
     await vi.waitFor(() => expect(wrapper.vm.profileError).toBe(true))
@@ -222,6 +223,7 @@ describe('个人中心', () => {
     const store = useUserStore()
     store.setLoggedIn()
     store.userInfo = { ...store.userInfo, id: 7 }
+    store.loggedIn = true
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.vm.profileError).toBe(true))
 

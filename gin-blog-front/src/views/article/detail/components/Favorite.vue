@@ -32,7 +32,7 @@ watch(() => props.favoriteCount, (val) => {
 })
 
 async function toggle() {
-  if (!userStore.userId) {
+  if (!userStore.loggedIn) {
     appStore.setLoginFlag(true)
     return
   }

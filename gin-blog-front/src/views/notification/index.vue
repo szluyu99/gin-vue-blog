@@ -39,7 +39,8 @@ const latest = latestOnly()
 
 async function getNotifications() {
   const isLatest = latest()
-  if (!userStore.userId) {
+  // 已登录但资料还没回来时 userId 是空的: 通知接口只认 cookie, 可以照常加载
+  if (!userStore.loggedIn) {
     loading.value = false
     return
   }
@@ -167,7 +168,7 @@ watch(() => userStore.userId, (id) => {
 
 <template>
   <BannerPage title="站内通知" label="message" :loading="loading" card>
-    <template v-if="!userStore.userId">
+    <template v-if="!userStore.loggedIn">
       <div class="py-10 text-center space-y-3">
         <p class="color-muted">
           登录后才能查看站内通知

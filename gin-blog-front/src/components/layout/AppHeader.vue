@@ -16,7 +16,7 @@ const route = useRoute()
 // 未读数只在登录后才有意义; 退出登录要连列表一起清掉, 否则下一个人登录
 // 会先看到上一个人的通知
 onMounted(() => {
-  if (userStore.userId) {
+  if (userStore.loggedIn) {
     notificationStore.fetchUnreadCount()
   }
 })
@@ -200,7 +200,7 @@ async function logout() {
               </button>
             </div>
             <!-- 站内通知: 未登录没有通知可看, 整块不渲染 -->
-            <div v-if="userStore.userId" class="menus-item" @mouseenter="onBellEnter">
+            <div v-if="userStore.loggedIn" class="menus-item" @mouseenter="onBellEnter">
               <button
                 type="button"
                 class="menu-btn relative flex items-center"
@@ -285,7 +285,7 @@ async function logout() {
             </div>
             <!-- 登录 -->
             <div class="menus-item">
-              <button v-if="!userStore.userId" type="button" class="menu-btn" @click="appStore.setLoginFlag(true)">
+              <button v-if="!userStore.loggedIn" type="button" class="menu-btn" @click="appStore.setLoginFlag(true)">
                 <div class="flex items-center">
                   <span class="i-mdi:account text-xl" />
                   <span class="ml-1"> 登录 </span>

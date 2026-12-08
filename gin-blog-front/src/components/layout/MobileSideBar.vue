@@ -88,7 +88,7 @@ async function logout() {
       </div>
       <!-- 登录 -->
       <div>
-        <template v-if="!userStore.userId">
+        <template v-if="!userStore.loggedIn">
           <div class="m-2">
             <button type="button" class="w-full flex items-center p-1 text-left" @click="openLogin">
               <span class="i-mdi:account text-lg" />
