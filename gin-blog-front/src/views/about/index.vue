@@ -9,9 +9,11 @@ import { nextTick, onMounted, ref } from 'vue'
 import api from '@/api'
 
 import BannerPage from '@/components/BannerPage.vue'
+import ContentImageZoom from '@/components/content/ContentImageZoom.vue'
+import { useContentImageZoom } from '@/composables/useContentImageZoom'
 import { useAppStore } from '@/store'
 import { avatarUrl } from '@/utils'
-import { lazyLoadImagesInHtml, wrapWideTablesInHtml } from '@/utils/article-content'
+import { enhanceContentImagesInHtml, lazyLoadImagesInHtml, wrapWideTablesInHtml } from '@/utils/article-content'
 import { addCopyButtons } from '@/utils/code-block'
 import { typesetMath } from '@/utils/mathjax'
 import { setPageMeta } from '@/utils/meta'
@@ -27,12 +29,13 @@ hljs.registerLanguage('javascript', javascript)
 // 解构后拿到的是接口回来之前的旧对象, 头像不会更新
 const appStore = useAppStore()
 const html = ref('')
+const { imageZoom, handleContentClick, handleContentKeydown } = useContentImageZoom()
 
 onMounted(async () => {
   try {
     const { data } = await api.about()
     // marked 解析 markdown 文本, 内容为空时不能直接丢给 marked
-    html.value = wrapWideTablesInHtml(lazyLoadImagesInHtml(sanitizeHtml(await marked.parse(data ?? '', { async: true }))))
+    html.value = wrapWideTablesInHtml(enhanceContentImagesInHtml(lazyLoadImagesInHtml(sanitizeHtml(await marked.parse(data ?? '', { async: true })))))
     // 关于页也带一份摘要, 分享时不是空白卡片
     setPageMeta({
       title: `关于 - ${import.meta.env.VITE_APP_TITLE}`,
@@ -127,7 +130,11 @@ onMounted(async () => {
     <hr class="my-8 border-color-divider border-dashed">
 
     <div class="flex justify-center">
-      <article class="max-w-none prose prose-truegray dark:prose-invert">
+      <article
+        class="max-w-none prose prose-truegray dark:prose-invert"
+        @click="handleContentClick"
+        @keydown="handleContentKeydown"
+      >
         <div v-html="html" />
       </article>
     </div>
@@ -136,4 +143,7 @@ onMounted(async () => {
       博主还没有填写关于信息
     </p>
   </BannerPage>
+
+  <!-- 正文图片放大层: 关于页里的图片也能点开看原图 -->
+  <ContentImageZoom ref="imageZoom" />
 </template>

@@ -1,0 +1,86 @@
+import { mount } from '@vue/test-utils'
+import { afterEach, describe, expect, it } from 'vitest'
+
+import ContentImageZoom from './ContentImageZoom.vue'
+
+function dialog() {
+  return document.body.querySelector('[role="dialog"]')
+}
+
+function mountZoom() {
+  return mount(ContentImageZoom, { attachTo: document.body })
+}
+
+afterEach(() => {
+  document.body.innerHTML = ''
+  document.body.style.overflow = ''
+})
+
+describe('正文图片放大层', () => {
+  it('打开后展示原图, 关闭按钮、Esc、点遮罩都能关闭', async () => {
+    const wrapper = mountZoom()
+    wrapper.vm.show('/public/uploaded/big.png', '架构图')
+    await wrapper.vm.$nextTick()
+
+    const panel = dialog()
+    expect(panel).not.toBeNull()
+    expect(panel.getAttribute('aria-modal')).toBe('true')
+    const img = panel.querySelector('img')
+    expect(img.getAttribute('src')).toBe('/public/uploaded/big.png')
+    expect(img.getAttribute('alt')).toBe('架构图')
+
+    // 点图片自己不关闭
+    img.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await wrapper.vm.$nextTick()
+    expect(dialog()).not.toBeNull()
+
+    // 点遮罩关闭
+    panel.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await wrapper.vm.$nextTick()
+    expect(dialog()).toBeNull()
+
+    wrapper.vm.show('/a.png')
+    await wrapper.vm.$nextTick()
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await wrapper.vm.$nextTick()
+    expect(dialog()).toBeNull()
+
+    wrapper.vm.show('/a.png')
+    await wrapper.vm.$nextTick()
+    document.body.querySelector('button[aria-label="关闭大图"]').click()
+    await wrapper.vm.$nextTick()
+    expect(dialog()).toBeNull()
+    wrapper.unmount()
+  })
+
+  it('打开时锁滚动、焦点进层里, 关闭后还原焦点和滚动', async () => {
+    document.body.style.overflow = 'scroll'
+    const trigger = document.createElement('button')
+    trigger.textContent = '打开'
+    document.body.appendChild(trigger)
+    trigger.focus()
+
+    const wrapper = mountZoom()
+    wrapper.vm.show('/a.png')
+    await wrapper.vm.$nextTick()
+    await wrapper.vm.$nextTick()
+
+    expect(document.body.style.overflow).toBe('hidden')
+    expect(document.activeElement).toBe(document.body.querySelector('button[aria-label="关闭大图"]'))
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await wrapper.vm.$nextTick()
+
+    expect(document.body.style.overflow).toBe('scroll')
+    expect(document.activeElement).toBe(trigger)
+    wrapper.unmount()
+  })
+
+  it('没有地址时不打开', async () => {
+    const wrapper = mountZoom()
+    wrapper.vm.show('')
+    await wrapper.vm.$nextTick()
+    expect(dialog()).toBeNull()
+    wrapper.unmount()
+  })
+})

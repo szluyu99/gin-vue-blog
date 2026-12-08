@@ -85,6 +85,16 @@ html[data-font-size='l'] .article-content {
   outline-offset: 2px;
 }
 
+/* 正文里可放大查看的图片: 光标提示能点开, 键盘聚焦时给出描边 */
+.content-img-zoom {
+  cursor: zoom-in;
+}
+
+.content-img-zoom:focus-visible {
+  outline: 2px solid rgb(var(--c-primary) / 0.6);
+  outline-offset: 2px;
+}
+
 /* 系统开启「减少动态效果」时, 入场动画、悬停位移和长过渡都压到几乎立即完成。
    保留极短时长而不是 none: 依赖 transitionend 的逻辑仍然能收到事件 */
 @media (prefers-reduced-motion: reduce) {

@@ -79,3 +79,47 @@ export function wrapWideTablesInHtml(html) {
   })
   return tpl.innerHTML
 }
+
+/**
+ * 让正文里的图片可以点开看大图, 必须在交给 v-html 之前做。
+ *
+ * 正文图片会被压缩到正文宽度, 图表、代码截图里的细节看不清。这里给可放大的图片
+ * 补上 tabindex 和 role=button, 键盘也能聚焦后用回车/空格打开; 点击处理在各页面
+ * 的正文容器上做事件委托, 见 ContentImageZoom。
+ *
+ * 已经包在链接里的图片跳过: 作者放链接通常是有意为之(如点图跳转), 不能被放大层截走。
+ *
+ * @param {string} html 已消毒的正文 HTML
+ * @returns {string} 标好可放大属性的 HTML
+ */
+export function enhanceContentImagesInHtml(html) {
+  if (!html || !html.includes('<img')) {
+    return html ?? ''
+  }
+  const tpl = document.createElement('template')
+  tpl.innerHTML = html
+  tpl.content.querySelectorAll('img').forEach((img) => {
+    if (img.closest('a') || !img.getAttribute('src')) {
+      return
+    }
+    img.classList.add('content-img-zoom')
+    img.setAttribute('tabindex', '0')
+    img.setAttribute('role', 'button')
+    const alt = (img.getAttribute('alt') ?? '').trim()
+    img.setAttribute('aria-label', alt ? `查看大图：${alt}` : '查看大图')
+  })
+  return tpl.innerHTML
+}
+
+/**
+ * 从事件目标找到可放大的正文图片, 找不到(或图片没有地址)时返回 null。
+ * @param {EventTarget | null | undefined} target
+ * @returns {HTMLImageElement | null} 可放大的图片, 不是目标或没有地址时返回 null
+ */
+export function findZoomableImage(target) {
+  const img = target?.closest?.('img.content-img-zoom')
+  if (!img || !(img.getAttribute('src') || img.currentSrc)) {
+    return null
+  }
+  return img
+}

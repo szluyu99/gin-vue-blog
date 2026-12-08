@@ -11,12 +11,14 @@ import { useRoute, useRouter } from 'vue-router'
 import api from '@/api'
 
 import Comment from '@/components/comment/Comment.vue'
+import ContentImageZoom from '@/components/content/ContentImageZoom.vue'
 import AppFooter from '@/components/layout/AppFooter.vue'
 import LoadFailed from '@/components/ui/LoadFailed.vue'
 import UDrawer from '@/components/ui/UDrawer.vue'
+import { useContentImageZoom } from '@/composables/useContentImageZoom'
 import { useAppStore } from '@/store'
 import { convertImgUrl, coverUrl } from '@/utils'
-import { lazyLoadImagesInHtml, wrapWideTablesInHtml } from '@/utils/article-content'
+import { enhanceContentImagesInHtml, lazyLoadImagesInHtml, wrapWideTablesInHtml } from '@/utils/article-content'
 import { addCopyButtons } from '@/utils/code-block'
 import { typesetMath } from '@/utils/mathjax'
 import { absoluteUrl, setPageMeta } from '@/utils/meta'
@@ -47,6 +49,7 @@ const router = useRouter()
 // 后端 g.ErrResourceNotExist
 const RESOURCE_NOT_EXIST = 6002
 const appStore = useAppStore()
+const { imageZoom, handleContentClick, handleContentKeydown } = useContentImageZoom()
 
 const data = ref({
   id: 0,
@@ -182,7 +185,7 @@ async function loadArticle() {
       // marked 解析 markdown 文本, 正文为空时不能直接丢给 marked
       // 解析结果必须消毒: markdown 里可以直接写 HTML, marked 不做任何过滤
       // 图片懒加载要在交给 v-html 之前补上, 插进文档后再补就晚了
-      content: wrapWideTablesInHtml(lazyLoadImagesInHtml(sanitizeHtml(await marked.parse(resp.data.content ?? '', { async: true })))),
+      content: wrapWideTablesInHtml(enhanceContentImagesInHtml(lazyLoadImagesInHtml(sanitizeHtml(await marked.parse(resp.data.content ?? '', { async: true }))))),
     }
     // 分享到微信/Twitter 和搜索引擎的结果: 纯前端只能运行时写 meta
     applyArticleMeta()
@@ -333,6 +336,8 @@ const styleVal = computed(() =>
         <article
           ref="previewRef"
           class="article-content max-w-none prose prose-truegray lg:mx-10 dark:prose-invert"
+          @click="handleContentClick"
+          @keydown="handleContentKeydown"
           v-html="data.content"
         />
         <!-- 版权声明 -->
@@ -403,4 +408,7 @@ const styleVal = computed(() =>
       <Catalogue v-if="!loading" :preview-ref="previewRef" hide-header @navigate="tocOpen = false" />
     </div>
   </UDrawer>
+
+  <!-- 正文图片放大层: 点击正文里的图片查看原图 -->
+  <ContentImageZoom ref="imageZoom" />
 </template>
