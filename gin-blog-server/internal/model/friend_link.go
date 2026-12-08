@@ -41,7 +41,8 @@ func SaveOrUpdateLink(db *gorm.DB, id int, name, avatar, address, intro string) 
 		if err := EnsureExists(db, &FriendLink{}, id); err != nil {
 			return nil, err
 		}
-		result = db.Updates(&link)
+		// 头像 / 简介可以是空: 不 Select 的话零值会被跳过, 旧值清不掉
+		result = db.Model(&link).Select("name", "avatar", "address", "intro").Updates(&link)
 	} else {
 		result = db.Create(&link)
 	}
