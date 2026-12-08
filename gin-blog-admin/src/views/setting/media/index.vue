@@ -7,6 +7,7 @@ import api from '@/api'
 import CommonPage from '@/components/common/CommonPage.vue'
 import { convertImgUrl, formatDate, IMG_PLACEHOLDER } from '@/utils'
 import { isImeComposing } from '@/utils/ime'
+import { latestOnly } from '@/utils/latest'
 
 defineOptions({ name: '媒体库' })
 
@@ -20,8 +21,11 @@ const keyword = ref('')
 const loading = ref(false)
 // 接口失败时不能显示成「共 0 个文件 / 还没有上传记录」, 会让人以为媒体库被清空了
 const loadError = ref(false)
+// 快速改关键词 / 翻页时, 慢回来的旧请求不能把别的条件下的结果填进来
+const latest = latestOnly()
 
 async function fetchList() {
+  const isLatest = latest()
   loading.value = true
   loadError.value = false
   try {
@@ -30,17 +34,25 @@ async function fetchList() {
       page_num: page.value,
       page_size: pageSize,
     })
+    if (!isLatest()) {
+      return
+    }
     list.value = resp.data?.page_data ?? []
     total.value = resp.data?.total ?? 0
   }
   catch (err) {
+    if (!isLatest()) {
+      return
+    }
     console.error(err)
     loadError.value = true
     list.value = []
     total.value = 0
   }
   finally {
-    loading.value = false
+    if (isLatest()) {
+      loading.value = false
+    }
   }
 }
 

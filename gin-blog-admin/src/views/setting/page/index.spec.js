@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -39,6 +39,38 @@ describe('页面管理', () => {
 
     expect(wrapper.text()).toContain('首页')
     expect(wrapper.text()).toContain('归档')
+  })
+
+  // 保存后的刷新可能和首屏加载同时在途, 慢回来的旧列表不能盖掉新列表
+  it('旧请求慢回来时不覆盖后发的结果', async () => {
+    const deferred = () => {
+      let resolve
+      const promise = new Promise((r) => {
+        resolve = r
+      })
+      return { promise, resolve }
+    }
+    const oldReq = deferred()
+    const newReq = deferred()
+    api.getPages.mockReset()
+      .mockReturnValueOnce(oldReq.promise)
+      .mockReturnValueOnce(newReq.promise)
+
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getPages).toHaveBeenCalledTimes(1))
+
+    wrapper.vm.fetchData()
+    await vi.waitFor(() => expect(api.getPages).toHaveBeenCalledTimes(2))
+
+    newReq.resolve({ code: 0, data: [pages[1]] })
+    await vi.waitFor(() => expect(wrapper.vm.pageList[0]?.id).toBe(2))
+
+    oldReq.resolve({ code: 0, data: pages })
+    await flushPromises()
+
+    expect(wrapper.vm.pageList).toHaveLength(1)
+    expect(wrapper.vm.pageList[0].id).toBe(2)
+    expect(wrapper.vm.loading).toBe(false)
   })
 
   // 失败和「真的没有页面」要分开, 否则会误导管理员把页面重建一遍

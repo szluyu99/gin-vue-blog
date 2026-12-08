@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -55,6 +55,30 @@ describe('后台首页', () => {
     expect(wrapper.vm.homeInfo.article_count).toBe(4)
     expect(wrapper.vm.homeInfo.favorite_count).toBe(8)
     expect(wrapper.text()).toContain('收藏量')
+  })
+
+  // 刷新在途时连点只发一轮, 否则后一次请求的结果/失败数会把前一次盖成中间态
+  it('刷新在途时连点只发一轮请求, 完成后再点能继续刷新', async () => {
+    let resolveHome
+    api.getHomeInfo.mockReset().mockReturnValue(new Promise((r) => {
+      resolveHome = r
+    }))
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getHomeInfo).toHaveBeenCalledTimes(1))
+
+    wrapper.vm.refresh()
+    wrapper.vm.refresh()
+    await flushPromises()
+    expect(api.getHomeInfo).toHaveBeenCalledTimes(1)
+    expect(wrapper.vm.refreshing).toBe(true)
+
+    resolveHome({ code: 0, data: { ...homeInfo } })
+    await vi.waitFor(() => expect(wrapper.vm.refreshing).toBe(false))
+    expect(wrapper.vm.loadError).toBe(false)
+
+    api.getHomeInfo.mockResolvedValue({ code: 0, data: { ...homeInfo } })
+    await wrapper.vm.refresh()
+    expect(api.getHomeInfo).toHaveBeenCalledTimes(2)
   })
 
   it('接口失败或返回空数据时统计不会变成 null', async () => {

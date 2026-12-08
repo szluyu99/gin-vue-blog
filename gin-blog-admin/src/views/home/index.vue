@@ -46,6 +46,8 @@ const loading = ref(true)
 // 某一块接口失败时页面会显示成 0, 需要明确告诉管理员并给刷新入口
 const loadError = ref(false)
 const failedCount = ref(0)
+// 刷新按钮只发一轮请求: 连点时后一次不能把前一次的结果/失败数覆盖成中间态
+const refreshing = ref(false)
 
 const STATUS_MAP = {
   1: { text: '公开', type: 'success' },
@@ -130,11 +132,20 @@ async function fetchHomeInfo() {
 }
 
 async function refresh() {
+  if (refreshing.value) {
+    return
+  }
+  refreshing.value = true
   loadError.value = false
   failedCount.value = 0
-  const [dashboardFailed, homeFailed] = await Promise.all([fetchDashboard(), fetchHomeInfo()])
-  failedCount.value = dashboardFailed + homeFailed
-  loadError.value = failedCount.value > 0
+  try {
+    const [dashboardFailed, homeFailed] = await Promise.all([fetchDashboard(), fetchHomeInfo()])
+    failedCount.value = dashboardFailed + homeFailed
+    loadError.value = failedCount.value > 0
+  }
+  finally {
+    refreshing.value = false
+  }
 }
 
 onMounted(() => {
@@ -180,7 +191,7 @@ async function getOneSentence() {
     <NAlert v-if="loadError" type="warning" class="mb-4" title="部分数据加载失败">
       <div class="flex items-center justify-between gap-4">
         <span>有 {{ failedCount }} 项数据没加载出来，页面上的 0 可能不是真实值。</span>
-        <NButton size="small" @click="refresh">
+        <NButton size="small" :loading="refreshing" :disabled="refreshing" @click="refresh">
           刷新
         </NButton>
       </div>
