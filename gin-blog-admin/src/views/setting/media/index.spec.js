@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import api from '@/api'
@@ -44,6 +44,39 @@ describe('媒体库', () => {
       page_size: 12,
     }))
     expect(wrapper.vm.total).toBe(1)
+  })
+
+  // 快速改关键词 / 翻页时, 慢回来的旧请求不能把新结果盖掉
+  it('旧请求慢回来时不覆盖后发的结果', async () => {
+    const deferred = () => {
+      let resolve
+      const promise = new Promise((r) => {
+        resolve = r
+      })
+      return { promise, resolve }
+    }
+    const oldReq = deferred()
+    const newReq = deferred()
+    api.getUploads.mockReset()
+      .mockReturnValueOnce(oldReq.promise)
+      .mockReturnValueOnce(newReq.promise)
+
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getUploads).toHaveBeenCalledTimes(1))
+
+    wrapper.vm.keyword = 'new'
+    wrapper.vm.handleSearch({})
+    await vi.waitFor(() => expect(api.getUploads).toHaveBeenCalledTimes(2))
+
+    newReq.resolve({ code: 0, data: { page_data: [{ ...item, id: 2, name: 'new.png' }], total: 1 } })
+    await vi.waitFor(() => expect(wrapper.vm.list[0]?.name).toBe('new.png'))
+
+    oldReq.resolve({ code: 0, data: { page_data: [item], total: 1 } })
+    await flushPromises()
+
+    expect(wrapper.vm.list[0].name).toBe('new.png')
+    expect(wrapper.vm.total).toBe(1)
+    expect(wrapper.vm.loading).toBe(false)
   })
 
   // 失败时不能显示成「共 0 个文件 / 还没有上传记录」, 会让人以为媒体库被清空了

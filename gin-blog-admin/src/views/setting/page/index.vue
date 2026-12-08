@@ -9,6 +9,7 @@ import CommonPage from '@/components/common/CommonPage.vue'
 import CrudModal from '@/components/crud/CrudModal.vue'
 import { useCRUD } from '@/composables'
 import { convertImgUrl } from '@/utils'
+import { latestOnly } from '@/utils/latest'
 
 // 组件名必须和菜单名一致, 后台菜单的「缓存」(KeepAlive) 才会生效
 defineOptions({ name: '页面管理' })
@@ -39,6 +40,8 @@ const loading = ref(true)
 const loadError = ref(false)
 const reloadFlag = ref(false)
 const uploadOneRef = ref(null) // 图片上传 ref 对象
+// 保存后的刷新、首屏加载、失败重试可能同时在途, 慢回来的旧列表不能盖掉新列表
+const latest = latestOnly()
 
 onMounted(async () => {
   fetchData()
@@ -46,18 +49,27 @@ onMounted(async () => {
 
 async function fetchData() {
   // 裸 await 会在接口失败时产生未捕获的 rejection; data 为空时也不能让 pageList 变成 undefined
+  const isLatest = latest()
   loading.value = true
   loadError.value = false
   try {
     const resp = await api.getPages()
+    if (!isLatest()) {
+      return
+    }
     pageList.value = resp.data ?? []
   }
   catch (err) {
+    if (!isLatest()) {
+      return
+    }
     console.error(err)
     loadError.value = true
   }
   finally {
-    loading.value = false
+    if (isLatest()) {
+      loading.value = false
+    }
   }
 }
 
