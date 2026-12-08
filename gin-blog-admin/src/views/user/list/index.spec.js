@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import api from '@/api'
-import { useUserStore } from '@/store'
+import { useAuthStore, useUserStore } from '@/store'
 import UserListPage from './index.vue'
 
 vi.mock('@/api', () => ({
@@ -37,7 +37,7 @@ describe('用户列表', () => {
     api.getRoleOption.mockReset().mockResolvedValue({ code: 0, data: [] })
     api.updateUserDisable.mockReset().mockResolvedValue({ code: 0 })
     api.updateUserPassword.mockReset().mockResolvedValue({ code: 0 })
-    window.$message = { success: vi.fn(), error: vi.fn(), info: vi.fn() }
+    window.$message = { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() }
   })
 
   it('挂载时拉取角色选项', async () => {
@@ -140,6 +140,27 @@ describe('用户列表', () => {
     expect(api.updateUserPassword).toHaveBeenCalledWith(3, '654321')
     expect(wrapper.vm.passwordModalVisible).toBe(false)
     expect(window.$message.success).toHaveBeenCalled()
+  })
+
+  // 重置自己的密码会让当前 token 立刻失效: 主动退出, 别等下一次请求才被踢
+  it('重置自己的密码后强制下线', async () => {
+    const store = useUserStore()
+    store.userInfo = { ...store.userInfo, id: 11 }
+    const authStore = useAuthStore()
+    const offline = vi.spyOn(authStore, 'forceOffline').mockImplementation(() => {})
+    const wrapper = mountPage()
+    const actions = wrapper.vm.columns.find(e => e.key === 'actions')
+
+    actions.render({ ...user, id: 8, user_info_id: 11 })[1].props.onClick()
+    await wrapper.vm.$nextTick()
+    wrapper.vm.passwordForm.password = '654321'
+    await wrapper.vm.$nextTick()
+    await wrapper.vm.handleSavePassword()
+
+    expect(offline).toHaveBeenCalled()
+    expect(window.$message.warning).toHaveBeenCalledWith('当前账号密码已重置，请用新密码重新登录')
+    expect(window.$message.success).not.toHaveBeenCalledWith('密码已重置，该用户需要重新登录')
+    offline.mockRestore()
   })
 
   it('新密码不合法时不发请求', async () => {

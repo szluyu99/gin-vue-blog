@@ -185,6 +185,8 @@ const columns = [
             size: 'tiny',
             quaternary: true,
             type: 'info',
+            disabled: !!row.is_self_role,
+            title: row.is_self_role ? '不能修改当前登录账号正在使用的角色权限' : undefined,
             onClick: () => openPermission(row, true),
           },
           {
@@ -198,6 +200,8 @@ const columns = [
             size: 'tiny',
             quaternary: true,
             type: 'info',
+            disabled: !!row.is_self_role,
+            title: row.is_self_role ? '不能修改当前登录账号正在使用的角色权限' : undefined,
             onClick: () => openPermission(row, false),
           },
           {
