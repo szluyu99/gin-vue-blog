@@ -36,7 +36,7 @@ func GetLoginLogList(db *gorm.DB, num, size int, keyword string) (data []LoginLo
 		db = db.Where("username LIKE ? ESCAPE '!' OR nickname LIKE ? ESCAPE '!' OR ip_address LIKE ? ESCAPE '!'", like, like, like)
 	}
 	db.Count(&total)
-	result := db.Order("created_at DESC").
+	result := db.Order("created_at DESC, id DESC").
 		Scopes(Paginate(num, size)).
 		Find(&data)
 	return data, total, result.Error

@@ -28,7 +28,7 @@ func GetOperationLogList(db *gorm.DB, num, size int, keyword string) (data []Ope
 			Or("opt_desc LIKE ? ESCAPE '!'", containsLike(keyword))
 	}
 	db.Count(&total)
-	result := db.Order("created_at DESC").
+	result := db.Order("created_at DESC, id DESC").
 		Scopes(Paginate(num, size)).
 		Find(&data)
 	return data, total, result.Error

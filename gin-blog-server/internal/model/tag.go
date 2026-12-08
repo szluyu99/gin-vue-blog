@@ -60,8 +60,9 @@ func GetTagList(db *gorm.DB, page, size int, keyword, orderBy, order string) (li
 	if keyword != "" {
 		findDB = findDB.Where("t.name LIKE ? ESCAPE '!'", containsLike(keyword))
 	}
+	// 同分标签: 用 id 兜底, 保证翻页顺序稳定
 	err = findDB.
-		Group("t.id").Order(column + " " + direction).
+		Group("t.id").Order(column + " " + direction + ", t.id DESC").
 		Scopes(Paginate(page, size)).
 		Find(&list).Error
 

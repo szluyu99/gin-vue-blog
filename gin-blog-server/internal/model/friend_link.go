@@ -20,7 +20,7 @@ func GetLinkList(db *gorm.DB, num, size int, keyword string) (list []FriendLink,
 		db = db.Or("intro LIKE ? ESCAPE '!'", containsLike(keyword))
 	}
 	db.Count(&total)
-	result := db.Order("created_at DESC").
+	result := db.Order("created_at DESC, id DESC").
 		Scopes(Paginate(num, size)).
 		Find(&list)
 	return list, total, result.Error
