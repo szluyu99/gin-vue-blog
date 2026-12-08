@@ -30,16 +30,25 @@ func TestOperationLogSkipGet(t *testing.T) {
 	assert.Equal(t, int64(0), countLogs(e))
 }
 
-// 文件上传不记录 (请求体太长)
-func TestOperationLogSkipUpload(t *testing.T) {
+// 文件上传也要记一条 (请求体只记大小): 以前因为请求体太长整条跳过,
+// 审计看不到谁传了什么图
+func TestOperationLogRecordsUpload(t *testing.T) {
 	e := newMwEnv(t)
 	e.handle(http.MethodPost, "/upload", OperationLog())
 
-	w := e.request(http.MethodPost, "/api/upload", "binary...", nil)
+	body := "binary..."
+	w := e.request(http.MethodPost, "/api/upload", body,
+		map[string]string{"Content-Type": "multipart/form-data; boundary=x"})
 
 	assert.Equal(t, http.StatusOK, w.Code)
 	assert.True(t, e.handlerRan)
-	assert.Equal(t, int64(0), countLogs(e))
+	assert.Equal(t, int64(1), countLogs(e))
+
+	var log model.OperationLog
+	assert.Nil(t, e.db.First(&log).Error)
+	assert.Equal(t, http.MethodPost, log.RequestMethod)
+	assert.Equal(t, fmt.Sprintf("[multipart 请求体未记录, %d 字节]", len(body)), log.RequestParam)
+	assert.Contains(t, log.ResponseData, `"code":0`)
 }
 
 // 写操作: 请求体和响应体都要落库, 并记录操作人
@@ -145,7 +154,22 @@ func TestGetOptString(t *testing.T) {
 	assert.Equal(t, "新增或修改", GetOptString(http.MethodPost))
 	assert.Equal(t, "删除", GetOptString(http.MethodDelete))
 	assert.Equal(t, "文章", GetOptString("Article"))
+	assert.Equal(t, "文件", GetOptString("Upload"))
 	assert.Empty(t, GetOptString("Unknown"))
+}
+
+// manager.go 里 auth 组用到的处理函数接收者类型, 每一个都要有中文模块名。
+// 以前友链 (协议是 Link 不是 FriendLink)、说说、登录日志、前端错误都漏了,
+// 这几类操作落库后模块列是空的
+func TestOptMapCoversAdminHandlers(t *testing.T) {
+	types := []string{
+		"Article", "BlogInfo", "Category", "Comment", "ErrorLog", "Link",
+		"LoginLog", "Menu", "Message", "OperationLog", "Page", "Resource",
+		"Role", "Tag", "Talk", "Upload", "User",
+	}
+	for _, typ := range types {
+		assert.NotEmpty(t, GetOptString(typ), "缺少模块名: "+typ)
+	}
 }
 
 func TestGetOptResource(t *testing.T) {

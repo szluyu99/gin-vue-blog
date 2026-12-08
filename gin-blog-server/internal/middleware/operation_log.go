@@ -18,21 +18,26 @@ import (
 )
 
 // TODO: 优化 API 路径格式
+// key 必须是 handle 包里处理函数的接收者类型名 (getOptResource 取的就是它);
+// 少一个的话那类操作落库时模块名是空字符串, 日志列表只剩「删除」「新增或修改」
 var optMap = map[string]string{
 	"Article":      "文章",
 	"BlogInfo":     "博客信息",
 	"Category":     "分类",
 	"Comment":      "评论",
-	"FriendLink":   "友链",
+	"ErrorLog":     "前端错误",
+	"Link":         "友链",
+	"LoginLog":     "登录日志",
 	"Menu":         "菜单",
 	"Message":      "留言",
 	"OperationLog": "操作日志",
 	"Resource":     "资源权限",
 	"Role":         "角色",
 	"Tag":          "标签",
+	"Talk":         "说说",
+	"Upload":       "文件",
 	"User":         "用户",
 	"Page":         "页面",
-	// "Login":        "登录",
 
 	"POST":   "新增或修改",
 	"PUT":    "修改",
@@ -63,8 +68,10 @@ func (w CustomResponseWriter) WriteString(s string) (int, error) {
 func OperationLog() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		// TODO: 记录文件上传
-		// 不记录 GET 请求操作记录 (太多了) 和 文件上传操作记录 (请求体太长)
-		if c.Request.Method != "GET" && !strings.Contains(c.Request.RequestURI, "upload") {
+		// 不记录 GET 请求操作记录 (太多了)。
+		// 文件上传以前也因为「请求体太长」被排除, 现在 multipart 请求体只记大小、
+		// 不再读进内存, 上传可以正常记录了 —— 谁传了什么文件, 审计需要这一条。
+		if c.Request.Method != "GET" {
 			blw := &CustomResponseWriter{
 				body:           bytes.NewBufferString(""),
 				ResponseWriter: c.Writer,
