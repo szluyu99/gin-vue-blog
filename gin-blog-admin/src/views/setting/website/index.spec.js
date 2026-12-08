@@ -36,6 +36,27 @@ describe('网站管理', () => {
     window.$dialog = { confirm: vi.fn() }
   })
 
+  // 配置在途时表单还是默认值, 这期间不能让用户编辑、保存, 否则会覆盖线上配置
+  it('配置加载完成前不渲染表单', async () => {
+    let resolveGet
+    api.getConfig.mockImplementation(() => new Promise((resolve) => {
+      resolveGet = resolve
+    }))
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.vm.loading).toBe(true)
+    expect(wrapper.text()).toContain('站点配置加载中')
+    expect(wrapper.findAll('button').filter(b => b.text().includes('确认'))).toHaveLength(0)
+
+    await wrapper.vm.handleSave({ validate: cb => cb(null) })
+    expect(api.updateConfig).not.toHaveBeenCalled()
+
+    resolveGet({ code: 0, data: { ...remoteConfig } })
+    await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
+    expect(wrapper.vm.form.website_name).toBe('线上的站名')
+  })
+
   // 一组配置几十项, 改完忘点「确认」就切走会全丢
   it('改过配置后离开会弹确认, 取消就留下', async () => {
     const wrapper = mountPage()
