@@ -33,7 +33,8 @@ func SaveOrUpdatePage(db *gorm.DB, id int, name, label, cover string) (*Page, er
 		if err := EnsureExists(db, &Page{}, id); err != nil {
 			return nil, err
 		}
-		result = db.Updates(&page)
+		// 封面可以是空: 结构体 Updates 会跳过零值, 不 Select 就永远清不掉
+		result = db.Model(&page).Select("name", "label", "cover").Updates(&page)
 	} else {
 		result = db.Create(&page)
 	}

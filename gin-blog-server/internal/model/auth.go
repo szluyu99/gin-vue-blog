@@ -259,7 +259,9 @@ func SaveOrUpdateResource(db *gorm.DB, id, pid int, name, url, method string) er
 		if err := EnsureExists(db, &Resource{}, id); err != nil {
 			return err
 		}
-		result = db.Updates(&resource)
+		// parent_id=0 (挪到顶级) 和空的 url / method 都是合法值,
+		// 不 Select 的话零值会被 Updates 跳过, 改不回去
+		result = db.Model(&resource).Select("name", "url", "method", "parent_id").Updates(&resource)
 	} else {
 		result = db.Create(&resource)
 		// TODO: ????
