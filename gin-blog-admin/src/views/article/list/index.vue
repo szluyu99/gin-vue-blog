@@ -12,6 +12,7 @@ import QueryItem from '@/components/crud/QueryItem.vue'
 import { useCRUD } from '@/composables'
 import { useAuthStore } from '@/store'
 import { apiUrl, convertImgUrl, downloadBlob, formatDate, IMG_PLACEHOLDER, parseJson } from '@/utils'
+import { sessionEpoch } from '@/utils/session'
 
 // 需要 KeepAlive 必须写 name 属性, 并且和 router 中 name 对应
 defineOptions({ name: '文章列表' })
@@ -390,6 +391,9 @@ async function exportArticles(ids) {
     return
   }
   exporting.value = true
+  // 和 axios 拦截器一样记下请求属于哪个会话: 旧账号的 1210 晚回来不能
+  // 把已经重新登录的新会话踢下线
+  const epoch = sessionEpoch.value
   try {
     // zip 是二进制响应, 不能走 axios 拦截器(它按 JSON 解析业务码), 这里直接用 fetch
     const resp = await fetch(apiUrl('/article/export'), {
@@ -404,7 +408,8 @@ async function exportArticles(ids) {
     if (!resp.ok || !contentType.includes('application/zip')) {
       const body = await resp.json().catch(() => null)
       // 导出走原生 fetch, 绕过了 http 拦截器: 登录过期这类业务码要在这里补上强制下线
-      if ([1201, 1202, 1203, 1204, 1207, 1209, 1210].includes(body?.code)) {
+      if (epoch === sessionEpoch.value
+        && [1201, 1202, 1203, 1204, 1207, 1209, 1210].includes(body?.code)) {
         authStore.forceOffline()
       }
       throw new Error(body?.message || `导出失败 (${resp.status})`)

@@ -1,6 +1,8 @@
 import { defineStore } from 'pinia'
 import api from '@/api'
+import { useAuthStore } from '@/store'
 import { convertImgUrl } from '@/utils'
+import { sessionEpoch } from '@/utils/session'
 
 // 用户全局变量
 export const useUserStore = defineStore('user', {
@@ -24,8 +26,15 @@ export const useUserStore = defineStore('user', {
   },
   actions: {
     async getUserInfo() {
+      const epoch = sessionEpoch.value
       try {
         const resp = await api.getUserInfo()
+        // 请求在途时退出 / 换账号: 晚到的资料不能写进当前会话。
+        // 否则新账号的昵称、头像会被旧账号覆盖, isSelf 也会判断错人,
+        // 管理页里可能把新账号自己禁用 / 强制下线
+        if (epoch !== sessionEpoch.value || !useAuthStore().loggedIn) {
+          return Promise.resolve(null)
+        }
         this.userInfo = resp.data
         return Promise.resolve(resp.data)
       }

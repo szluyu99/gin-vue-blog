@@ -2,6 +2,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { basicRoutes } from '@/router/routes'
 import { usePermissionStore } from '@/store'
+import { bumpSessionEpoch } from '@/utils/session'
 
 const getUserMenus = vi.fn()
 
@@ -94,6 +95,19 @@ describe('permission store', () => {
     expect(routes[1].name).toBe('首页-catalogue')
     expect(routes[1].isCatalogue).toBe(true)
     expect(routes[1].children[0].name).toBe('首页')
+  })
+
+  // 退出 / 换账号后才回来的菜单不能写进新会话, 否则新账号先看到上一个账号的菜单
+  it('换账号后晚到的菜单不写入', async () => {
+    getUserMenus.mockImplementation(() => {
+      bumpSessionEpoch()
+      return Promise.resolve({ code: 0, data: [{ name: '旧菜单', path: '/old', component: 'Layout' }] })
+    })
+
+    const routes = await store.generateRoutesBack()
+
+    expect(routes).toEqual([])
+    expect(store.accessRoutes).toEqual([])
   })
 
   it('resetPermission 清空可访问路由', () => {
