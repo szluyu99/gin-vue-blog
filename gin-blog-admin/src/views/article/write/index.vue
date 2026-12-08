@@ -15,6 +15,7 @@ import { useUnsavedGuard } from '@/composables/useUnsavedGuard'
 import { useTagStore, useThemeStore } from '@/store'
 import { formatDate } from '@/utils'
 import { uploadEditorImages } from '@/utils/editor-upload'
+import { latestOnly } from '@/utils/latest'
 import { FIELD_LIMITS } from '@/utils/limits'
 import 'md-editor-v3/lib/style.css'
 
@@ -191,36 +192,64 @@ const revisionLoading = ref(false)
 const revisions = ref([])
 const selectedRevision = ref(null)
 const restoring = ref(false)
+// 列表加载失败不能显示成「还没有历史版本」, 要能重试
+const revisionError = ref(false)
+// 列表和版本内容各用一个序号: 打开抽屉和快速点不同版本都可能并发,
+// 慢回来的旧响应不能覆盖新选择, 否则「回滚」会作用在别的版本上
+const latestRevisionList = latestOnly()
+const latestRevisionItem = latestOnly()
 
 async function openRevisions() {
   if (!formModel.value.id) {
     return
   }
+  const isLatest = latestRevisionList()
   revisionVisible.value = true
   revisionLoading.value = true
+  revisions.value = []
   selectedRevision.value = null
   try {
     const resp = await api.getArticleRevisions(formModel.value.id)
+    if (!isLatest()) {
+      return
+    }
+    revisionError.value = false
     revisions.value = resp.data ?? []
     if (revisions.value.length) {
       await selectRevision(revisions.value[0])
     }
   }
   catch (err) {
+    if (!isLatest()) {
+      return
+    }
     console.error(err)
+    revisionError.value = true
   }
   finally {
-    revisionLoading.value = false
+    if (isLatest()) {
+      revisionLoading.value = false
+    }
   }
 }
 
 async function selectRevision(item) {
+  const isLatest = latestRevisionItem()
   try {
     const resp = await api.getArticleRevision(item.id)
+    if (!isLatest()) {
+      return
+    }
     selectedRevision.value = resp.data
   }
   catch (err) {
+    if (!isLatest()) {
+      return
+    }
     console.error(err)
+    // 失败要清掉上一次的选择: 否则「回滚到此版本」还指着旧版本
+    selectedRevision.value = null
+    $message?.error('版本内容加载失败，请重试')
   }
 }
 
@@ -485,6 +514,14 @@ function renderTag(tag, index) {
         <NDrawerContent title="历史版本" closable>
           <div v-if="revisionLoading" class="py-6 text-center text-gray-500">
             加载中...
+          </div>
+          <div v-else-if="revisionError" class="py-6 text-center text-gray-500">
+            历史版本加载失败
+            <div class="mt-3">
+              <NButton size="small" @click="openRevisions">
+                重新加载
+              </NButton>
+            </div>
           </div>
           <div v-else-if="!revisions.length" class="py-6 text-center text-gray-500">
             还没有历史版本，保存一次后就会出现

@@ -211,6 +211,90 @@ describe('写文章', () => {
     expect(window.$message.success).toHaveBeenCalledWith('已恢复到该版本')
   })
 
+  // 快速点两个版本: 慢回来的旧响应不能把选择改回上一个, 否则回滚错版本
+  it('快速切换历史版本时只认最后一次选择', async () => {
+    routeParams = { id: '4' }
+    api.getArticleById.mockResolvedValue({
+      code: 0,
+      data: { id: 4, title: '草稿', content: '当前正文', category: null, tags: [], status: 3 },
+    })
+    api.getArticleRevisions.mockResolvedValue({
+      code: 0,
+      data: [
+        { id: 7, article_id: 4, title: '旧版 7', created_at: '2026-12-01T10:00:00.000Z' },
+        { id: 8, article_id: 4, title: '旧版 8', created_at: '2026-12-02T10:00:00.000Z' },
+      ],
+    })
+    const resolvers = []
+    api.getArticleRevision.mockImplementation(id => new Promise((resolve) => {
+      resolvers.push({ id, resolve })
+    }))
+
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.formModel.title).toBe('草稿'))
+
+    const opening = wrapper.vm.openRevisions()
+    await vi.waitFor(() => expect(wrapper.vm.revisions).toHaveLength(2))
+    // openRevisions 自动选了第一条 (id 7), 请求还挂着; 此时用户点 id 8
+    const selecting = wrapper.vm.selectRevision(wrapper.vm.revisions[1])
+    await vi.waitFor(() => expect(resolvers).toHaveLength(2))
+
+    // 旧请求 (id 7) 后回来, 不能覆盖 id 8 的选择
+    resolvers[0].resolve({ code: 0, data: { id: 7, content: '正文 7' } })
+    await flushPromises()
+    expect(wrapper.vm.selectedRevision).toBeNull()
+
+    resolvers[1].resolve({ code: 0, data: { id: 8, content: '正文 8' } })
+    await Promise.all([opening, selecting])
+    expect(wrapper.vm.selectedRevision.content).toBe('正文 8')
+  })
+
+  // 版本内容加载失败: 清掉旧选择并提示, 不能还留着「回滚到此版本」
+  it('版本内容加载失败时清空选择并提示', async () => {
+    routeParams = { id: '4' }
+    api.getArticleById.mockResolvedValue({
+      code: 0,
+      data: { id: 4, title: '草稿', content: '当前正文', category: null, tags: [], status: 3 },
+    })
+    api.getArticleRevisions.mockResolvedValue({
+      code: 0,
+      data: [{ id: 7, article_id: 4, title: '旧版', created_at: '2026-12-01T10:00:00.000Z' }],
+    })
+    api.getArticleRevision.mockRejectedValueOnce(new Error('boom'))
+
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.formModel.title).toBe('草稿'))
+    await wrapper.vm.openRevisions()
+
+    expect(wrapper.vm.selectedRevision).toBeNull()
+    expect(window.$message.error).toHaveBeenCalledWith('版本内容加载失败，请重试')
+  })
+
+  // 列表加载失败原来显示成「还没有历史版本」, 也没有重试入口
+  it('历史版本列表加载失败可以重试', async () => {
+    routeParams = { id: '4' }
+    api.getArticleById.mockResolvedValue({
+      code: 0,
+      data: { id: 4, title: '草稿', content: '当前正文', category: null, tags: [], status: 3 },
+    })
+    api.getArticleRevisions.mockRejectedValueOnce(new Error('boom'))
+
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.formModel.title).toBe('草稿'))
+    await wrapper.vm.openRevisions()
+
+    expect(wrapper.vm.revisionError).toBe(true)
+    // 抽屉 Teleport 到 body, 不在 wrapper.text() 里
+    expect(document.body.textContent).toContain('历史版本加载失败')
+    expect(document.body.textContent).not.toContain('还没有历史版本')
+
+    api.getArticleRevisions.mockResolvedValueOnce({ code: 0, data: [] })
+    const retry = [...document.querySelectorAll('button')].find(b => b.textContent.includes('重新加载'))
+    retry.click()
+    await vi.waitFor(() => expect(wrapper.vm.revisionError).toBe(false))
+    expect(document.body.textContent).toContain('还没有历史版本')
+  })
+
   // 回滚直接覆盖表单, 未保存的修改不会进历史; 有改动要先确认
   it('有未保存修改时回滚先确认, 取消则不回滚', async () => {
     routeParams = { id: '4' }
