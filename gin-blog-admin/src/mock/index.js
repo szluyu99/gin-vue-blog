@@ -136,6 +136,22 @@ function buildTree(list, mapper) {
     .map(e => ({ ...e, children: e.children.length ? e.children : null }))
 }
 
+// 树形关键字搜索, 与后端一致: 命中子节点时保留它的祖先, 没命中的兄弟节点去掉。
+// 只过滤顶层节点的话, 搜「文章列表」这种二级菜单会得到空列表。
+function filterTree(nodes, keyword) {
+  if (!nodes) {
+    return null
+  }
+  const matched = nodes.flatMap((node) => {
+    const children = filterTree(node.children, keyword)
+    if (!children && !node.name.includes(keyword)) {
+      return []
+    }
+    return [{ ...node, children: children?.length ? children : null }]
+  })
+  return matched.length ? matched : null
+}
+
 function toMenu(m) {
   return { ...m, created_at: '2024-01-01T10:00:00.000Z', updated_at: '2024-01-01T10:00:00.000Z', roles: null }
 }
@@ -450,7 +466,7 @@ const handlers = [
   ['GET', /^\/menu\/user\/list$/, () => ok(buildTree(state.menus, toMenu))],
   ['GET', /^\/menu\/list$/, (params) => {
     const tree = buildTree(state.menus, toMenu)
-    return ok(params.keyword ? tree.filter(e => e.name.includes(params.keyword)) : tree)
+    return ok(params.keyword ? (filterTree(tree, params.keyword) ?? []) : tree)
   }],
   ['GET', /^\/menu\/option$/, () => ok(toOptionTree(state.menus))],
   ['POST', /^\/menu$/, (params, body) => upsert(state.menus, body, { parent_id: body.parent_id ?? 0 })],
@@ -459,7 +475,7 @@ const handlers = [
   // 接口资源
   ['GET', /^\/resource\/list$/, (params) => {
     const tree = buildTree(state.resources, toResource)
-    return ok(params.keyword ? tree.filter(e => e.name.includes(params.keyword)) : tree)
+    return ok(params.keyword ? (filterTree(tree, params.keyword) ?? []) : tree)
   }],
   ['GET', /^\/resource\/option$/, () => ok(toOptionTree(state.resources))],
   ['POST', /^\/resource$/, (params, body) => upsert(state.resources, body, { parent_id: body.parent_id ?? 0 })],
