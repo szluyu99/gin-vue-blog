@@ -155,6 +155,9 @@ const loading = ref(true)
 const loadError = ref(false)
 // 上次读到的百分比, null 表示不提示
 const resumedAt = ref(null)
+// 已经提示过「上次读到」的文章 id: 登录 / 退出会重新拉一次文章,
+// 用户这时已经在读了, 不能把提示再弹一遍
+let resumedFor = ''
 // 当前文章 id: 进度写入用它, 不读实时的 route.params ——
 // 节流写入有 trailing 延迟, 切到别的文章后再触发会把 A 的进度记到 B 上
 const currentId = ref(route.params.id)
@@ -207,9 +210,15 @@ async function loadArticle() {
     addCopyButtons(previewRef.value)
     // 正文里有公式才加载 MathJax
     await typesetMath(data.value.content)
-    // 上次读到一半才提示, 刚点进来就跳到中间会让人以为文章丢了开头
+    // 上次读到一半才提示, 刚点进来就跳到中间会让人以为文章丢了开头。
+    // 只在本次进入文章后第一次加载时提示: 登录 / 退出触发的重新拉取
+    // 不能把用户刚关掉的提示又弹出来
     currentId.value = route.params.id
-    resumedAt.value = loadPosition(route.params.id)
+    const id = String(route.params.id)
+    if (resumedFor !== id) {
+      resumedFor = id
+      resumedAt.value = loadPosition(id)
+    }
   }
   catch (err) {
     if (!isLatest()) {
