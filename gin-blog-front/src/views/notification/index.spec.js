@@ -147,6 +147,23 @@ describe('站内通知页', () => {
     await vi.waitFor(() => expect(push).toHaveBeenCalledWith('/article/3'))
   })
 
+  // 打开区域不是链接, Ctrl / Cmd+点击仍要按浏览器习惯新标签打开
+  it('按 Ctrl+点击通知时在新标签打开, 当前页不跳转', async () => {
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null)
+    login()
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(2))
+
+    const card = wrapper.findAll('[role="button"]').find(el => el.text().includes('小明'))
+    await card.trigger('click', { ctrlKey: true })
+
+    // window.open 必须同步发生在点击里, 否则等标记已读的请求回来会被弹窗拦截
+    expect(openSpy).toHaveBeenCalledWith('/article/3', '_blank', 'noopener,noreferrer')
+    await vi.waitFor(() => expect(api.readNotifications).toHaveBeenCalledWith([1]))
+    expect(push).not.toHaveBeenCalled()
+    openSpy.mockRestore()
+  })
+
   // 卡片里的「删除」是独立按钮, 在它上面回车不能顺带把通知打开
   it('在删除按钮上回车不会打开通知', async () => {
     login()

@@ -132,11 +132,17 @@ function moveActive(step) {
   })
 }
 
-function openArticle(item) {
+function openArticle(item, event) {
   if (!item) {
     return
   }
   rememberKeyword()
+  // 结果选项不是 <a>, 但 Ctrl / Cmd / Shift+点击沿用浏览器的习惯:
+  // 新标签打开, 当前弹窗不关
+  if (event?.metaKey || event?.ctrlKey || event?.shiftKey) {
+    window.open(`/article/${item.id}`, '_blank', 'noopener,noreferrer')
+    return
+  }
   searchFlag.value = false
   router.push(`/article/${item.id}`)
 }
@@ -211,7 +217,7 @@ function handleKeydown(e) {
               :class="{ 'bg-surface-soft': index === activeIndex }"
               role="option"
               :aria-selected="index === activeIndex"
-              @click="openArticle(item)"
+              @click="openArticle(item, $event)"
             >
               <!-- role=option 里不能再套链接: 读屏会把「选项」和「链接」念两层,
                    axe 也会报 nested-interactive。点击由选项自己处理,
