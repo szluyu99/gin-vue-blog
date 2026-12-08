@@ -1,7 +1,9 @@
 package ginblog
 
 import (
+	"context"
 	"encoding/json"
+	"fmt"
 	g "gin-blog/internal/global"
 	"gin-blog/internal/model"
 	"net/http"
@@ -9,9 +11,12 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/alicebob/miniredis/v2"
 	"github.com/gin-gonic/gin"
 	"github.com/glebarez/sqlite"
+	"github.com/redis/go-redis/v9"
 	"github.com/stretchr/testify/assert"
 	"gorm.io/gorm"
 	"gorm.io/gorm/schema"
@@ -128,9 +133,14 @@ func TestBlogReadRoutesGoThroughJWTAuth(t *testing.T) {
 	assert.Nil(t, err)
 	assert.Nil(t, model.MakeMigrate(db))
 
+	mr := miniredis.RunT(t)
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	t.Cleanup(func() { rdb.Close() })
+
 	r := gin.New()
 	r.Use(func(c *gin.Context) {
 		c.Set(g.CTX_DB, db)
+		c.Set(g.CTX_RDB, rdb)
 		c.Next()
 	})
 	registerBlogHandler(r)
@@ -154,4 +164,49 @@ func TestBlogReadRoutesGoThroughJWTAuth(t *testing.T) {
 		assert.Nil(t, json.Unmarshal(w.Body.Bytes(), &resp))
 		assert.Equal(t, g.ErrTokenType.Code(), resp.Code, path+" 没有经过 JWTAuth")
 	}
+}
+
+// 前台全组有粗粒度 IP 限流: 读接口不限流时, 一个 IP 循环请求就能压满数据库
+func TestFrontRoutesRateLimited(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	db, err := gorm.Open(sqlite.Open("file:blog_route_ratelimit?mode=memory&cache=shared"), &gorm.Config{
+		NamingStrategy: schema.NamingStrategy{SingularTable: true},
+	})
+	assert.Nil(t, err)
+	assert.Nil(t, model.MakeMigrate(db))
+
+	mr := miniredis.RunT(t)
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	t.Cleanup(func() { rdb.Close() })
+
+	r := gin.New()
+	r.Use(func(c *gin.Context) {
+		c.Set(g.CTX_DB, db)
+		c.Set(g.CTX_RDB, rdb)
+		c.Next()
+	})
+	registerBlogHandler(r)
+
+	ip := "203.0.113.9"
+	call := func() int {
+		req := httptest.NewRequest(http.MethodGet, "/api/front/home", nil)
+		req.Header.Set("X-Forwarded-For", ip)
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+
+		var resp struct {
+			Code int `json:"code"`
+		}
+		assert.Nil(t, json.Unmarshal(w.Body.Bytes(), &resp))
+		return resp.Code
+	}
+
+	assert.Equal(t, g.SUCCESS, call())
+
+	// 把这个 IP 在当前分钟的配额直接置满, 下一次请求应被挡住
+	bucket := time.Now().Unix() / int64(time.Minute.Seconds())
+	key := fmt.Sprintf("gvb:rate:front:%s:%d", ip, bucket)
+	assert.Nil(t, rdb.Set(context.Background(), key, 1200, time.Minute).Err())
+	assert.Equal(t, g.ErrTooManyRequests.Code(), call())
 }

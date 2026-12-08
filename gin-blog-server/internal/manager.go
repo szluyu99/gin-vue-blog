@@ -271,6 +271,16 @@ func registerBlogHandler(r *gin.Engine) {
 	// handler 里也拿不到当前用户。
 	base.Use(middleware.JWTAuth(false))
 
+	/*
+		前台全组再套一层粗粒度 IP 限流。
+
+		读接口 (首页统计、文章详情、评论列表...) 以前完全不限流, 一个 IP 循环
+		请求就能把数据库连接和 CPU 打满; 单个详情请求就要跑好几条查询。
+		1200 次/分钟 (20 次/秒) 对单个 IP 的正常浏览 (包括 NAT 后的多人) 足够,
+		又能挡住脚本循环。具体写接口自己的限额 (评论 10 次/分钟等) 仍然更严。
+	*/
+	base.Use(middleware.RateLimit("front", 1200, time.Minute))
+
 	base.GET("/about", blogInfoAPI.GetAbout) // 获取关于我
 	base.GET("/home", frontAPI.GetHomeInfo)  // 前台首页
 	base.GET("/page", pageAPI.GetList)       // 前台页面
