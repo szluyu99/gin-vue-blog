@@ -226,6 +226,35 @@ describe('文章详情', () => {
     expect(wrapper.text()).toContain('文章没加载出来')
   })
 
+  // 重试时先清 loadError 会让旧文章内容顶着失败页重新出现, 也没有加载提示
+  it('重试过程中保持失败提示, 不先显示旧内容', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
+    expect(wrapper.vm.loadError).toBe(false)
+
+    api.getArticleDetail.mockRejectedValueOnce(new Error('boom'))
+    await wrapper.vm.loadArticle()
+    expect(wrapper.vm.loadError).toBe(true)
+    expect(wrapper.text()).toContain('文章没加载出来')
+
+    let resolveRetry
+    api.getArticleDetail.mockImplementationOnce(() => new Promise((r) => {
+      resolveRetry = r
+    }))
+    await wrapper.findAll('button').find(b => b.text() === '重新加载').trigger('click')
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.vm.loading).toBe(true)
+    expect(wrapper.vm.loadError).toBe(true)
+    expect(wrapper.text()).toContain('文章没加载出来')
+    expect(wrapper.text()).not.toContain('重新加载')
+    expect(wrapper.find('article').exists()).toBe(false)
+
+    resolveRetry({ code: 0, data: { ...article } })
+    await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(false))
+    expect(wrapper.find('article').exists()).toBe(true)
+  })
+
   it('文章不存在或私密时跳 404, 其他错误留在原页', async () => {
     routerMock.replace.mockClear()
     api.getArticleDetail.mockRejectedValue({ code: 6002, message: '文章不存在或已设为私密' })

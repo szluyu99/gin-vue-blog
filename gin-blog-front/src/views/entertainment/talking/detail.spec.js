@@ -73,4 +73,30 @@ describe('说说详情页', () => {
     expect(wrapper.vm.loadError).toBe(true)
     expect(wrapper.text()).toContain('说说的内容没加载出来')
   })
+
+  // 重试期间先清 loadError 会把失败提示换掉, 旧内容或空白先闪一下
+  it('重试过程中保持失败提示和加载态', async () => {
+    api.getTalk.mockRejectedValueOnce(new Error('boom'))
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(true))
+
+    let resolveRetry
+    api.getTalk.mockImplementationOnce(() => new Promise((r) => {
+      resolveRetry = r
+    }))
+    await wrapper.findAll('button').find(b => b.text() === '重新加载').trigger('click')
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.vm.loading).toBe(true)
+    expect(wrapper.vm.loadError).toBe(true)
+    expect(wrapper.text()).toContain('说说的内容没加载出来')
+    expect(wrapper.text()).not.toContain('重新加载')
+
+    resolveRetry({
+      code: 0,
+      data: { id: 1, content: '重试后拿到的说说', nickname: '博主', created_at: '2026-09-01T00:00:00Z' },
+    })
+    await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(false))
+    expect(wrapper.text()).toContain('重试后拿到的说说')
+  })
 })
