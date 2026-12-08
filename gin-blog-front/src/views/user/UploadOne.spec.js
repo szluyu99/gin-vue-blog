@@ -106,4 +106,34 @@ describe('拖拽上传头像', () => {
     await vi.waitFor(() => expect(window.$message.error).toHaveBeenCalledWith('图片不能超过 10MB'))
     expect(wrapper.emitted('update:preview')).toBeFalsy()
   })
+
+  // 弱网下选了 A 还没传完又选 B: 两个上传并发时后到响应可能覆盖成 A
+  it('上传在途时忽略再次选择, 输入禁用并提示上传中', async () => {
+    let resolve
+    fetchMock.mockImplementationOnce(() => new Promise((r) => {
+      resolve = r
+    }))
+    const wrapper = mount(UploadOne)
+    const label = wrapper.find('label')
+
+    await label.trigger('drop', {
+      dataTransfer: { files: [new File(['a'], 'a.png', { type: 'image/png' })] },
+    })
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.find('input[type="file"]').attributes('disabled')).toBeDefined()
+    expect(label.attributes('aria-busy')).toBe('true')
+    expect(wrapper.text()).toContain('上传中…')
+
+    await label.trigger('drop', {
+      dataTransfer: { files: [new File(['b'], 'b.png', { type: 'image/png' })] },
+    })
+    await wrapper.vm.$nextTick()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    resolve({ status: 200, json: async () => ({ code: 0, data: '/public/uploaded/a.png' }) })
+    await vi.waitFor(() => expect(wrapper.emitted('update:preview')).toBeTruthy())
+    expect(wrapper.emitted('update:preview')[0]).toEqual(['/public/uploaded/a.png'])
+    expect(wrapper.find('input[type="file"]').attributes('disabled')).toBeUndefined()
+  })
 })
