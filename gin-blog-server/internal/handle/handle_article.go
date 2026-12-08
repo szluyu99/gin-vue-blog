@@ -52,7 +52,7 @@ type SoftDeleteReq struct {
 }
 
 type AddOrEditArticleReq struct {
-	ID          int    `json:"id" binding:"omitempty,min=0"`
+	ID          int    `json:"id"`
 	Title       string `json:"title" binding:"required"`
 	Desc        string `json:"desc"`
 	Content     string `json:"content" binding:"required"`
@@ -165,7 +165,8 @@ func (*Article) SaveOrUpdate(c *gin.Context) {
 
 	err := model.SaveOrUpdateArticle(db, &article, req.CategoryName, req.TagNames)
 	if err != nil {
-		// 更新一个不存在的 id 原来会返回成功, 还留下孤儿修订记录
+		// 更新一个不存在的 id 原来会返回成功, 还留下孤儿修订记录;
+		// 负数 id 也在这里拦下 (没加 binding min=0: swag 会把它写进文档, 多出 minimum: 0)
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			ReturnError(c, g.ErrRequest, userErr("文章不存在或已被删除"))
 			return
