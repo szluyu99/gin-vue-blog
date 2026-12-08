@@ -92,8 +92,9 @@ export function useCRUD({ name, initForm = {}, doCreate, doDelete, doUpdate, ref
    * 删除 (传入数组为批量删除, 传入单个 id 为普通删除)
    * @param {Array} ids 主键数组
    * @param {boolean} needConfirm 是否需要确认窗口
+   * @param {string} confirmContent 确认窗口文案: 物理删除和软删除的后果不一样, 由页面决定
    */
-  async function handleDelete(ids, needConfirm = true) {
+  async function handleDelete(ids, needConfirm = true, confirmContent = '确定删除？') {
     if (!ids || (Array.isArray(ids) && !ids.length)) {
       window.$message.info('请选择要删除的数据')
       return
@@ -128,7 +129,7 @@ export function useCRUD({ name, initForm = {}, doCreate, doDelete, doUpdate, ref
 
     if (needConfirm) {
       window.$dialog.confirm({
-        content: '确定删除？',
+        content: confirmContent,
         confirm: () => callDeleteAPI(),
       })
     }

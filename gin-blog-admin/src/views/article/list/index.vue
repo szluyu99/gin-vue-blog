@@ -1,6 +1,6 @@
 <script setup>
 import { NButton, NImage, NInput, NPopconfirm, NSelect, NSwitch, NTabPane, NTabs, NTag, NUpload } from 'naive-ui'
-import { defineOptions, h, onActivated, onMounted, ref } from 'vue'
+import { computed, defineOptions, h, onActivated, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import api from '@/api'
@@ -41,6 +41,13 @@ const extraParams = ref({
   is_delete: null, // 未删除 | 回收站
   status: null, // null-all, 1-公开, 2-私密, 3-草稿
 })
+
+// 回收站里的「删除」是物理删除: 文章和评论都会被清掉, 和普通 tab 的软删除
+// 后果完全不同, 确认文案必须说清楚, 否则管理员以为是再进一次回收站
+const isRecycleBin = computed(() => !!extraParams.value.is_delete)
+const deleteConfirmText = computed(() => isRecycleBin.value
+  ? '回收站里的删除是永久删除，文章和评论都会被清掉，不可恢复。确定删除？'
+  : '确定删除该文章吗？')
 
 const { handleDelete } = useCRUD({
   name: '文章',
@@ -243,7 +250,7 @@ const columns = [
                 { size: 'small', type: 'error', style: 'margin-left: 15px;' },
                 { default: () => '删除', icon: () => h('i', { class: 'i-material-symbols:delete-outline' }) },
               ),
-            default: () => h('div', {}, '确定删除该文章吗?'),
+            default: () => h('div', {}, deleteConfirmText.value),
           },
         ),
       ]
@@ -447,7 +454,7 @@ function afterUpload({ event }) {
         type="error"
         secondary
         :disabled="!$table?.selections.length"
-        @click="handleDelete($table?.selections)"
+        @click="handleDelete($table?.selections, true, deleteConfirmText)"
       >
         <template #icon>
           <i class="i-material-symbols:recycling-rounded" />
