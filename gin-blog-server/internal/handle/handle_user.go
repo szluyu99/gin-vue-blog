@@ -22,11 +22,18 @@ import (
 type User struct{}
 
 type UpdateCurrentUserReq struct {
-	Nickname string `json:"nickname" binding:"required"`
-	Avatar   string `json:"avatar"`
-	Intro    string `json:"intro"`
-	Website  string `json:"website"`
-	Email    string `json:"email"`
+	Nickname string  `json:"nickname" binding:"required"`
+	Avatar   *string `json:"avatar"`
+	Intro    *string `json:"intro"`
+	Website  *string `json:"website"`
+	Email    string  `json:"email"`
+}
+
+func derefString(v *string) string {
+	if v == nil {
+		return ""
+	}
+	return *v
 }
 
 // 与 user_info 的列宽一致: 超长时 MySQL 报「数据库错误」, SQLite 则不设上限
@@ -159,20 +166,27 @@ func (*User) UpdateCurrent(c *gin.Context) {
 	if !ok {
 		return
 	}
+	intro, website, avatar := derefString(req.Intro), derefString(req.Website), derefString(req.Avatar)
 	if msg := tooLong(map[string]fieldLimit{
-		"简介":   {req.Intro, userIntroMax},
-		"个人网站": {req.Website, userWebsiteMax},
-		"头像地址": {req.Avatar, userAvatarMax},
+		"简介":   {intro, userIntroMax},
+		"个人网站": {website, userWebsiteMax},
+		"头像地址": {avatar, userAvatarMax},
 	}); msg != "" {
 		ReturnError(c, g.ErrRequest, userErr(msg))
 		return
 	}
 	// 个人网站会被拼成 <a href>, 只允许 http(s), 挡住 javascript: / data: 这类地址
-	if req.Website != "" && !utils.IsHTTPURL(req.Website) {
+	if website != "" && !utils.IsHTTPURL(website) {
 		ReturnError(c, g.ErrRequest, userErr("个人网站只支持 http:// 或 https:// 开头的地址"))
 		return
 	}
-	err := model.UpdateUserInfo(db, auth.UserInfoId, nickname, req.Avatar, req.Intro, req.Website)
+	// 可选字段用指针区分「没传」和「传了空串」: 后者是用户主动清空
+	err := model.UpdateUserInfo(db, auth.UserInfoId, model.UserInfoUpdate{
+		Nickname: nickname,
+		Avatar:   req.Avatar,
+		Intro:    req.Intro,
+		Website:  req.Website,
+	})
 	if err != nil {
 		ReturnError(c, g.ErrDbOp, err)
 		return

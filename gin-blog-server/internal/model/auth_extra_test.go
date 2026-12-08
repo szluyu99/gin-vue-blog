@@ -343,7 +343,10 @@ func TestUserListAndUpdate(t *testing.T) {
 	assert.Nil(t, err)
 	assert.Equal(t, int64(1), total)
 
-	assert.Nil(t, UpdateUserInfo(db, u1.UserInfoId, "张三丰", "avatar", "简介", "https://test.com"))
+	avatar, intro, website := "avatar", "简介", "https://test.com"
+	assert.Nil(t, UpdateUserInfo(db, u1.UserInfoId, UserInfoUpdate{
+		Nickname: "张三丰", Avatar: &avatar, Intro: &intro, Website: &website,
+	}))
 	info, err := GetUserInfoById(db, u1.UserInfoId)
 	assert.Nil(t, err)
 	assert.Equal(t, "张三丰", info.Nickname)
