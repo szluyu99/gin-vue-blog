@@ -23,10 +23,13 @@ const imgUrl = computed(() => convertImgUrl(previewImg.value))
 
 const fileRef = ref(null)
 const dragging = ref(false)
+// 上传在途: 弱网下再选一张会并发上传, 先发后到的那张反而覆盖预览;
+// 在途时直接忽略新的选择/拖入
+const uploading = ref(false)
 const ACCEPT = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/bmp']
 
 async function uploadFile(file) {
-  if (!file) {
+  if (!file || uploading.value) {
     return
   }
   if (!ACCEPT.includes(file.type)) {
@@ -40,6 +43,7 @@ async function uploadFile(file) {
 
   const formData = new FormData()
   formData.append('file', file)
+  uploading.value = true
   try {
     // 同源 fetch 默认带上 cookie, 凭据不用再手动塞请求头
     const response = await fetch(apiUrl('/front/upload'), {
@@ -63,6 +67,7 @@ async function uploadFile(file) {
     window.$message?.error('文件上传失败')
   }
   finally {
+    uploading.value = false
     // 清空选择, 同一个文件改完再选一次也能触发 change
     if (fileRef.value) {
       fileRef.value.value = ''
@@ -85,7 +90,11 @@ function handleDrop(e) {
     <label
       for="dropzone-file"
       class="mx-auto max-w-[300px] w-full cursor-pointer items-center border-2 border-primary/50 rounded-xl bg-surface p-2 text-center"
-      :class="dragging ? 'border-solid bg-primary/8' : 'border-dashed'"
+      :class="[
+        dragging ? 'border-solid bg-primary/8' : 'border-dashed',
+        uploading ? 'pointer-events-none opacity-60' : '',
+      ]"
+      :aria-busy="uploading"
       @dragenter.prevent="dragging = true"
       @dragover.prevent="dragging = true"
       @dragleave.prevent="dragging = false"
@@ -111,10 +120,14 @@ function handleDrop(e) {
         id="dropzone-file"
         ref="fileRef"
         type="file"
+        :disabled="uploading"
         class="hidden"
         accept="image/jpeg,image/png,image/gif,image/webp,image/bmp"
         @change="handleFileChange"
       >
+      <p v-if="uploading" class="mt-2 text-sm color-muted">
+        上传中…
+      </p>
     </label>
   </div>
 </template>
