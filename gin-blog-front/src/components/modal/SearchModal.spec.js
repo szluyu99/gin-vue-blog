@@ -119,6 +119,19 @@ describe('搜索弹窗', () => {
     expect(router.currentRoute.value.path).toBe('/article/1')
   })
 
+  // 选项改成 role=option 后不再是链接, Ctrl / Cmd+点击仍要能新标签打开
+  it('按 Ctrl+点击时在新标签打开, 弹窗不关', async () => {
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null)
+    const { wrapper } = await mountModal()
+    await search(wrapper)
+
+    await wrapper.findAll('li[role="option"]')[0].trigger('click', { ctrlKey: true })
+
+    expect(openSpy).toHaveBeenCalledWith('/article/1', '_blank', 'noopener,noreferrer')
+    expect(wrapper.vm.searchFlag).toBe(true)
+    openSpy.mockRestore()
+  })
+
   it('输入法组词时方向键和回车不抢事件', async () => {
     const { wrapper, router } = await mountModal()
     await search(wrapper)
