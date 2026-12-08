@@ -104,7 +104,11 @@ const columns = [
               { size: 'small', type: 'error', style: 'margin-left: 15px;' },
               { default: () => '删除', icon: () => h('i', { class: 'i-material-symbols:delete-outline' }) },
             ),
-            default: () => h('div', {}, '确定删除该分类吗?'),
+            default: () => h('div', {}, [
+              h('div', {}, '确定删除该分类吗?'),
+              // 回收站里的文章不挡删除, 会被移到未分类, 删除前说清楚
+              h('div', { class: 'mt-1 text-xs text-gray-500' }, '回收站里的文章会变成未分类'),
+            ]),
           },
         ),
       ]

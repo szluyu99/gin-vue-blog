@@ -52,7 +52,10 @@ describe('标签管理', () => {
     await wrapper.vm.$nextTick()
     expect(wrapper.vm.modalForm).toMatchObject({ id: 4, name: 'Go' })
 
-    expect(actions.render(tag)[1].children.default().children).toBe('确定删除该标签吗?')
+    const confirm = actions.render(tag)[1].children.default()
+    expect(confirm.children[0].children).toBe('确定删除该标签吗?')
+    // 回收站里的文章会被去掉这个标签, 删除前要说清楚
+    expect(confirm.children[1].children).toContain('去掉这个标签')
   })
 
   it('行内删除直接调接口', async () => {
