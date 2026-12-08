@@ -153,9 +153,19 @@ describe('站内通知页', () => {
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(2))
 
-    const card = wrapper.findAll('[role="button"]').find(el => el.text().includes('小明'))
-    await card.find('button').trigger('keydown', { key: 'Enter' })
+    const del = wrapper.findAll('button').find(b => b.text().includes('删除'))
+    await del.trigger('keydown', { key: 'Enter' })
     expect(push).not.toHaveBeenCalled()
+  })
+
+  // 回归: role=button 里再包一个按钮, 读屏会念成「按钮 > 按钮」,
+  // axe 报 nested-interactive; 删除按钮要放在可点区域外面
+  it('打开通知的按钮里没有嵌套的按钮', async () => {
+    login()
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(2))
+
+    expect(wrapper.findAll('[role="button"] button')).toHaveLength(0)
   })
 
   it('点已读通知不再重复请求标记', async () => {
