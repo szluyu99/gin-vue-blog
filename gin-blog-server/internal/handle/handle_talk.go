@@ -98,6 +98,11 @@ func (*Talk) SaveOrUpdate(c *gin.Context) {
 		return
 	}
 
+	if err := requireNotBlank("说说内容", req.Content); err != nil {
+		ReturnError(c, g.ErrRequest, err)
+		return
+	}
+
 	// 内容存在 varchar(1000) 里, 和评论 / 留言一样按列宽校验: 超长时 MySQL 报「数据库错误」
 	if msg := tooLong(map[string]fieldLimit{"说说": {req.Content, talkContentMax}}); msg != "" {
 		ReturnError(c, g.ErrRequest, userErr(msg))

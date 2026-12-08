@@ -5,6 +5,7 @@ import (
 	g "gin-blog/internal/global"
 	"gin-blog/internal/model"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -122,6 +123,13 @@ func (*Resource) SaveOrUpdate(c *gin.Context) {
 		ReturnError(c, g.ErrRequest, err)
 		return
 	}
+
+	if err := requireTrimmed("资源名", &req.Name); err != nil {
+		ReturnError(c, g.ErrRequest, err)
+		return
+	}
+	req.Url = strings.TrimSpace(req.Url)
+	req.Method = strings.TrimSpace(req.Method)
 
 	// 资源名 / 接口地址 / 请求方法都有列宽, 超长时 MySQL 报「数据库错误」
 	if msg := tooLong(map[string]fieldLimit{

@@ -325,6 +325,10 @@ func (*Front) SaveMessage(c *gin.Context) {
 	}
 
 	req.Content = template.HTMLEscapeString(req.Content)
+	if err := requireNotBlank("留言内容", req.Content); err != nil {
+		ReturnError(c, g.ErrRequest, err)
+		return
+	}
 	// 按库里的列宽校验 (转义后的长度): 超长时 MySQL 报「数据库错误」, SQLite 则不设上限。
 	// 昵称和头像取自登录用户, 不用前端传的, 这里只管内容
 	if msg := tooLong(map[string]fieldLimit{"留言": {req.Content, messageContentMax}}); msg != "" {
@@ -388,6 +392,10 @@ func (*Front) SaveComment(c *gin.Context) {
 
 	// 过滤评论内容，防止XSS攻击
 	req.Content = template.HTMLEscapeString(req.Content)
+	if err := requireNotBlank("评论内容", req.Content); err != nil {
+		ReturnError(c, g.ErrRequest, err)
+		return
+	}
 	if msg := tooLong(map[string]fieldLimit{"评论": {req.Content, commentContentMax}}); msg != "" {
 		ReturnError(c, g.ErrRequest, userErr(msg))
 		return

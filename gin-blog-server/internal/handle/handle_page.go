@@ -77,6 +77,15 @@ func (*Page) SaveOrUpdate(c *gin.Context) {
 		return
 	}
 
+	if err := requireTrimmed("页面名", &req.Name); err != nil {
+		ReturnError(c, g.ErrRequest, err)
+		return
+	}
+	if err := requireTrimmed("显示名", &req.Label); err != nil {
+		ReturnError(c, g.ErrRequest, err)
+		return
+	}
+
 	// 页面名 / 标签 / 封面都有列宽, 超长时 MySQL 报「数据库错误」
 	if msg := tooLong(map[string]fieldLimit{
 		"页面名": {req.Name, pageNameMax},

@@ -107,6 +107,15 @@ func (*Role) SaveOrUpdate(c *gin.Context) {
 		return
 	}
 
+	if err := requireTrimmed("角色名称", &req.Name); err != nil {
+		ReturnError(c, g.ErrRequest, err)
+		return
+	}
+	if err := requireTrimmed("角色标识", &req.Label); err != nil {
+		ReturnError(c, g.ErrRequest, err)
+		return
+	}
+
 	db := GetDB(c)
 
 	// 不能禁用自己正在用的角色: 停用后该角色不参与鉴权, 自己的后台权限会一起消失,

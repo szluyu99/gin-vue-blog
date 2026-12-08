@@ -72,6 +72,15 @@ func (*Link) SaveOrUpdate(c *gin.Context) {
 		return
 	}
 
+	if err := requireTrimmed("名称", &req.Name); err != nil {
+		ReturnError(c, g.ErrRequest, err)
+		return
+	}
+	if err := requireTrimmed("地址", &req.Address); err != nil {
+		ReturnError(c, g.ErrRequest, err)
+		return
+	}
+
 	if msg := tooLong(map[string]fieldLimit{
 		"名称":   {req.Name, linkNameMax},
 		"头像地址": {req.Avatar, linkTextMax},

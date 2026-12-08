@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/redis/go-redis/v9"
@@ -197,3 +198,26 @@ func (e *userError) Error() string { return e.msg }
 
 // userErr 构造一条给用户看的提示
 func userErr(msg string) error { return &userError{msg: msg} }
+
+/*
+名称 / 标题类字段的空白校验
+
+Gin 的 binding:"required" 只拦空字符串, "   " 能顺利通过; 而带首尾空白的名字
+在列表里和正常条目看起来一模一样, 还能和正常条目一起通过唯一索引。
+这里统一去掉首尾空白再判空, 并把去空白后的值写回请求, 存进库的就是看到的。
+*/
+func requireTrimmed(label string, value *string) error {
+	*value = strings.TrimSpace(*value)
+	if *value == "" {
+		return userErr(label + "不能为空")
+	}
+	return nil
+}
+
+// requireNotBlank 正文类字段只校验非空白, 不改写内容: 首尾的换行可能是正文的一部分
+func requireNotBlank(label, value string) error {
+	if strings.TrimSpace(value) == "" {
+		return userErr(label + "不能为空")
+	}
+	return nil
+}

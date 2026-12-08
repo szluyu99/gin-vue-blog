@@ -71,6 +71,12 @@ func (*Category) SaveOrUpdate(c *gin.Context) {
 		return
 	}
 
+	// 纯空白 / 带首尾空白的名称看起来和正常分类一样, 还会绕过重名检查
+	if err := requireTrimmed("分类名称", &req.Name); err != nil {
+		ReturnError(c, g.ErrRequest, err)
+		return
+	}
+
 	// 分类名存 varchar(20), 超长时 MySQL 报「数据库错误」
 	if msg := tooLong(map[string]fieldLimit{"分类名称": {req.Name, categoryNameMax}}); msg != "" {
 		ReturnError(c, g.ErrRequest, userErr(msg))
