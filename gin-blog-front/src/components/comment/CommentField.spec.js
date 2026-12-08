@@ -111,6 +111,13 @@ describe('评论表情框', () => {
     expect(img.classes()).toEqual(expect.arrayContaining(['h-9', 'w-9', 'rounded-full', 'object-cover']))
     wrapper.unmount()
   })
+
+  // 后端按 comment.content varchar(500) 拒绝超长内容, 输入框先拦住
+  it('评论长度上限与后端列宽一致', () => {
+    const wrapper = mountField()
+    expect(wrapper.find('textarea').attributes('maxlength')).toBe('500')
+    wrapper.unmount()
+  })
 })
 
 describe('评论提交', () => {

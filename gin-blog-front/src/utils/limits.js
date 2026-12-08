@@ -11,4 +11,6 @@ export const FIELD_LIMITS = {
   intro: 255, // user_info.intro varchar(255)
   website: 255, // user_info.website varchar(255)
   searchKeyword: 100, // 搜索关键字, 与后端 handle_front.go 的 searchKeywordMaxRunes 一致
+  commentContent: 500, // 评论内容, comment.content varchar(500) / commentContentMax
+  messageContent: 255, // 留言内容, message.content varchar(255) / messageContentMax
 }

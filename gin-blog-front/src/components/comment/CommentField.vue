@@ -4,6 +4,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import api from '@/api'
 import { useAppStore, useUserStore } from '@/store'
 import { avatarUrl } from '@/utils'
+import { FIELD_LIMITS } from '@/utils/limits'
 import { petEmit } from '@/utils/pet'
 
 const props = defineProps({
@@ -186,7 +187,7 @@ const placeholderText = computed(() =>
         :placeholder="placeholderText"
         aria-label="评论内容"
         rows="5"
-        maxlength="400"
+        :maxlength="FIELD_LIMITS.commentContent"
         class="w-full rounded bg-surface-soft p-2 text-main outline-none placeholder:text-muted"
         @keydown.ctrl.enter.prevent="submitComment"
         @keydown.meta.enter.prevent="submitComment"
