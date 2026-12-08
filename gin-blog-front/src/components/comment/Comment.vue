@@ -298,8 +298,8 @@ async function changeReplyCurrent(comment, pageNum) {
 const likePending = reactive(new Set())
 
 async function likeComment(comment) {
-  // 判断是否登录
-  if (!userStore.userId) {
+  // 判断是否登录: 刷新后资料可能还没回来, 不能按 userId 判断
+  if (!userStore.loggedIn) {
     appStore.setLoginFlag(true)
     return
   }

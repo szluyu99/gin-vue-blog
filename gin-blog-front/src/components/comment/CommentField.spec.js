@@ -73,9 +73,21 @@ describe('评论表情框', () => {
     wrapper.unmount()
   })
 
+  // 刷新后登录标记还在, 资料请求可能还没回来: 不能因此弹登录框
+  it('已登录但资料未返回时也能提交评论', async () => {
+    const wrapper = mountField()
+    useUserStore().setLoggedIn()
+    await wrapper.find('textarea').setValue('资料还没回来')
+
+    await wrapper.findAll('button').find(b => b.text() === '提交').trigger('click')
+    await vi.waitFor(() => expect(api.saveComment).toHaveBeenCalled())
+    wrapper.unmount()
+  })
+
   it('ctrl+Enter 直接提交评论, 普通 Enter 不提交', async () => {
     const wrapper = mountField()
     useUserStore().userInfo = { ...useUserStore().userInfo, id: 1 }
+    useUserStore().setLoggedIn()
     const textarea = wrapper.find('textarea')
     await textarea.setValue('快捷键评论')
 
@@ -127,6 +139,7 @@ describe('评论提交', () => {
       resolve = r
     }))
     useUserStore().userInfo = { id: 1, nickname: '我' }
+    useUserStore().setLoggedIn()
 
     const wrapper = mountField()
     await wrapper.find('textarea').setValue('第一条评论')
@@ -147,6 +160,7 @@ describe('评论提交', () => {
   it('需要审核时提示审核后可见, 并把结果带给父组件', async () => {
     api.saveComment.mockReset().mockResolvedValue({ code: 0, data: { id: 9, is_review: false } })
     useUserStore().userInfo = { id: 1, nickname: '我' }
+    useUserStore().setLoggedIn()
 
     const wrapper = mountField()
     await wrapper.find('textarea').setValue('等审核的评论')
@@ -160,6 +174,7 @@ describe('评论提交', () => {
   it('失败后可以重新提交', async () => {
     api.saveComment.mockReset().mockRejectedValueOnce(new Error('network')).mockResolvedValue({ code: 0 })
     useUserStore().userInfo = { id: 1, nickname: '我' }
+    useUserStore().setLoggedIn()
 
     const wrapper = mountField()
     await wrapper.find('textarea').setValue('再试一次')

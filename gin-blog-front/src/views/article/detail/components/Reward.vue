@@ -22,7 +22,7 @@ const liking = ref(false)
 
 async function likeArticle() {
   // 判断是否登录
-  if (!userStore.userId) {
+  if (!userStore.loggedIn) {
     appStore.setLoginFlag(true)
     return
   }

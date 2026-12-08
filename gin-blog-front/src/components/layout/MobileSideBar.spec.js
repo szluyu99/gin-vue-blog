@@ -63,6 +63,7 @@ describe('手机端侧边栏', () => {
     const appStore = useAppStore()
     const userStore = useUserStore()
     userStore.userInfo = { ...userStore.userInfo, id: 1 }
+    userStore.loggedIn = true
     userStore.setLoggedIn()
     appStore.setCollapsed(true)
     const wrapper = mountBar()

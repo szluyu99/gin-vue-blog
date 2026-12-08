@@ -409,6 +409,7 @@ describe('前台评论列表', () => {
 
   it('点赞请求没回来前连点只发一次, 计数只加 1', async () => {
     const { useUserStore } = await import('@/store')
+    useUserStore().setLoggedIn()
     useUserStore().userInfo.id = 1
     let resolve
     api.saveLikeComment.mockReset().mockImplementation(() => new Promise(r => resolve = r))
@@ -434,6 +435,7 @@ describe('前台评论列表', () => {
   it('退出登录后旧的点赞结果不改变状态', async () => {
     const { useUserStore } = await import('@/store')
     const store = useUserStore()
+    store.setLoggedIn()
     store.userInfo.id = 1
     let resolve
     api.saveLikeComment.mockReset().mockImplementation(() => new Promise((r) => {
@@ -444,7 +446,7 @@ describe('前台评论列表', () => {
 
     const like = wrapper.find('button[aria-label="点赞"]')
     const pending = like.trigger('click')
-    store.userInfo = {}
+    store.resetLoginState()
     resolve({ code: 0 })
     await pending
     await vi.runAllTimersAsync()

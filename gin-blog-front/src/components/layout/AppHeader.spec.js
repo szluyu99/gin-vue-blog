@@ -38,6 +38,7 @@ describe('顶部导航', () => {
   it('登录后的头像是一个可聚焦的菜单按钮', () => {
     const userStore = useUserStore()
     userStore.userInfo = { ...userStore.userInfo, id: 1, avatar: '', nickname: '博主' }
+    userStore.loggedIn = true
     const wrapper = mountHeader()
 
     const btn = wrapper.find('button[aria-label="用户菜单"]')
@@ -52,6 +53,7 @@ describe('顶部导航', () => {
   it('通知下拉加载失败时给出重试, 不显示「还没有通知」', async () => {
     const userStore = useUserStore()
     userStore.userInfo = { ...userStore.userInfo, id: 1 }
+    userStore.loggedIn = true
     api.getNotifications.mockRejectedValueOnce(new Error('boom'))
     const wrapper = mountHeader()
 
@@ -66,6 +68,7 @@ describe('顶部导航', () => {
   it('全部已读在途时按钮置灰并显示标记中', async () => {
     const userStore = useUserStore()
     userStore.userInfo = { ...userStore.userInfo, id: 1 }
+    userStore.loggedIn = true
     useNotificationStore().unreadCount = 2
     let resolve
     api.readNotifications.mockReset().mockImplementation(() => new Promise((r) => {
@@ -88,6 +91,7 @@ describe('顶部导航', () => {
   it('连点退出登录只弹一次成功提示', async () => {
     const userStore = useUserStore()
     userStore.userInfo = { ...userStore.userInfo, id: 1 }
+    userStore.loggedIn = true
     window.$notify = { success: vi.fn() }
     let resolve
     api.logout.mockReset().mockImplementation(() => new Promise((r) => {
