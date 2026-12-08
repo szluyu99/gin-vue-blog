@@ -87,13 +87,27 @@ describe('角色管理', () => {
     expect(trees[0].props('cascade')).toBe(true)
   })
 
-  it('选项已拉取过就不重复请求', async () => {
+  // 页面是 keep-alive 的: 新增菜单/接口后切回来, 缓存选项会看不到新条目
+  it('每次打开权限弹窗都重新拉取选项', async () => {
     const wrapper = mountPage()
     await wrapper.vm.handleAddRole()
     await wrapper.vm.handleAddRole()
 
-    expect(api.getMenuOption).toHaveBeenCalledTimes(1)
-    expect(api.getResourceOption).toHaveBeenCalledTimes(1)
+    expect(api.getMenuOption).toHaveBeenCalledTimes(2)
+    expect(api.getResourceOption).toHaveBeenCalledTimes(2)
+  })
+
+  it('重新拉取后能看到新增的菜单', async () => {
+    api.getMenuOption
+      .mockResolvedValueOnce({ code: 0, data: [{ id: 1, label: '旧菜单' }] })
+      .mockResolvedValueOnce({ code: 0, data: [{ id: 1, label: '旧菜单' }, { id: 2, label: '新菜单' }] })
+    const wrapper = mountPage()
+
+    await wrapper.vm.handleAddRole()
+    expect(wrapper.vm.menuOption).toHaveLength(1)
+
+    await wrapper.vm.handleAddRole()
+    expect(wrapper.vm.menuOption.map(e => e.label)).toContain('新菜单')
   })
 
   // 回归 A15: 开关原来写死 checkedValue: 1 / uncheckedValue: 0, 而后端 is_disable 是布尔值,

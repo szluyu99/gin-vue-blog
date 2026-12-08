@@ -48,16 +48,15 @@ onMounted(() => {
   $table.value?.handleSearch()
 })
 
-// 拉取菜单/资源选项, 已经拉过就不重复请求
+// 拉取菜单/资源选项。每次都重新拉: 页面是 keep-alive 的, 在菜单管理里
+// 新增/删除后切回来, 缓存过的选项树永远看不到新条目, 角色也就授不了新权限
 async function loadOptions() {
-  const tasks = []
-  if (!menuOption.value.length) {
-    tasks.push(api.getMenuOption().then(resp => (menuOption.value = resp.data ?? [])))
-  }
-  if (!resourceOption.value.length) {
-    tasks.push(api.getResourceOption().then(resp => (resourceOption.value = resp.data ?? [])))
-  }
-  await Promise.all(tasks)
+  const [menu, resource] = await Promise.all([
+    api.getMenuOption(),
+    api.getResourceOption(),
+  ])
+  menuOption.value = menu.data ?? []
+  resourceOption.value = resource.data ?? []
 }
 
 // 打开某个角色的权限弹窗
