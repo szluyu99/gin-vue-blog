@@ -49,6 +49,13 @@ describe('说说详情页', () => {
     expect(api.getTalk).toHaveBeenCalledWith('7')
     expect(wrapper.text()).toContain('说说正文')
     expect(wrapper.find('.comment-stub').exists()).toBe(true)
+
+    // 分享 / 搜索结果里要能看到内容, 而不是通用的「说说」
+    expect(document.title).toContain('说说正文')
+    const desc = document.head.querySelector('meta[name="description"]')
+    expect(desc?.getAttribute('content')).toContain('说说正文')
+    document.head.querySelector('meta[name="description"]')?.remove()
+    document.title = ''
   })
 
   // 私密说说在后端就 404, 前端拿不到数据时跳回 404 页
