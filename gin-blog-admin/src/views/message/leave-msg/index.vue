@@ -37,7 +37,8 @@ onActivated(() => {
       handleChangeTab(wanted)
     }
     else {
-      $table.value?.handleSearch()
+      // 留在当前页: 切走再切回同一个筛选条件, 不该把人送回第 1 页
+      $table.value?.refresh(false)
     }
   }
   activatedOnce = true
@@ -218,7 +219,8 @@ async function handleUpdateReview(ids, is_review) {
     ids.forEach(id => reviewing.delete(id))
   }
   $message?.success(is_review ? '审核成功' : '撤下成功')
-  $table.value?.handleSearch()
+  // 留在当前页: 只审核了这几条, 不该把用户送回第 1 页
+  $table.value?.refresh(false)
 }
 
 // 切换标签页: [全部, 通过, 审核中]

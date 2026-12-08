@@ -148,6 +148,32 @@ describe('文章列表', () => {
     expect(window.$message.success).toHaveBeenCalledWith('已恢复该文章')
   })
 
+  // 置顶 / 恢复 / 批量恢复只改记录状态, 不该把用户送回第 1 页
+  it('置顶和回收站恢复后都留在当前页', async () => {
+    const refresh = vi.fn()
+    const CrudTableStub = defineComponent({
+      setup(_, { expose }) {
+        expose({ refresh, handleSearch: vi.fn(), selections: [], tableData: [], exporting: false })
+        return () => h('div')
+      },
+    })
+    const wrapper = mount(ArticleList, {
+      global: {
+        stubs: {
+          CommonPage: { template: '<div><slot name="action" /><slot /></div>' },
+          CrudTable: CrudTableStub,
+        },
+      },
+    })
+
+    await wrapper.vm.handleUpdateTop({ id: 3, is_top: false })
+    expect(refresh).toHaveBeenLastCalledWith(false)
+    await wrapper.vm.handleRestore({ id: 3 })
+    expect(refresh).toHaveBeenLastCalledWith(false)
+    await wrapper.vm.handleBatchRestore([3, 4])
+    expect(refresh).toHaveBeenLastCalledWith(false)
+  })
+
   it('恢复失败不抛出未捕获的 rejection', async () => {
     api.softDeleteArticle.mockRejectedValue(new Error('boom'))
     const wrapper = mountPage()
@@ -468,9 +494,10 @@ describe('文章列表', () => {
   // 只在 activated 里按 needRefresh 刷新不够, 要按地址里的 tab 切过去
   it('缓存的页面从仪表盘带 tab 再进来时切到回收站', async () => {
     const handleSearch = vi.fn()
+    const refresh = vi.fn()
     const CrudTableStub = defineComponent({
       setup(_, { expose }) {
-        expose({ handleSearch, selections: [], tableData: [], exporting: false })
+        expose({ handleSearch, refresh, selections: [], tableData: [], exporting: false })
         return () => h('div')
       },
     })
@@ -509,9 +536,10 @@ describe('文章列表', () => {
     api.getCategoryOption.mockClear()
     api.getTagOption.mockClear()
     const handleSearch = vi.fn()
+    const refresh = vi.fn()
     const CrudTableStub = defineComponent({
       setup(_, { expose }) {
-        expose({ handleSearch, selections: [], tableData: [], exporting: false })
+        expose({ handleSearch, refresh, selections: [], tableData: [], exporting: false })
         return () => h('div')
       },
     })
@@ -538,7 +566,9 @@ describe('文章列表', () => {
     wrapper.vm.show = false
     await wrapper.vm.$nextTick()
     wrapper.vm.show = true
-    await vi.waitFor(() => expect(handleSearch).toHaveBeenCalledTimes(2))
+    // 切回来刷新当前页, 不回第 1 页
+    await vi.waitFor(() => expect(refresh).toHaveBeenCalledTimes(1))
+    expect(refresh).toHaveBeenCalledWith(false)
 
     expect(api.getCategoryOption).toHaveBeenCalledTimes(2)
     expect(api.getTagOption).toHaveBeenCalledTimes(2)

@@ -93,7 +93,8 @@ onActivated(() => {
     return
   }
   loadRoleOptions()
-  $table.value?.handleSearch()
+  // 留在当前页: 切走再切回同一个筛选条件, 不该把人送回第 1 页
+  $table.value?.refresh(false)
 })
 
 const columns = [
@@ -281,7 +282,8 @@ async function handleUpdateDisable(row) {
   try {
     await api.updateUserDisable(row.id, row.is_disable)
     $message?.success(row.is_disable ? '已禁用该用户' : '已取消禁用该用户')
-    $table.value?.handleSearch()
+    // 留在当前页: 只改了一条记录的状态, 不该把用户送回第 1 页
+    $table.value?.refresh(false)
   }
   catch (err) {
     row.is_disable = !row.is_disable

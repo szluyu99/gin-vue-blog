@@ -55,7 +55,7 @@ describe('用户列表', () => {
     const CrudTableStub = defineComponent({
       name: 'CrudTable',
       setup(_, { expose }) {
-        table = { handleSearch: vi.fn() }
+        table = { handleSearch: vi.fn(), refresh: vi.fn() }
         expose(table)
         return () => h('div')
       },
@@ -80,7 +80,9 @@ describe('用户列表', () => {
     await flushPromises()
     wrapper.vm.show = true
     await vi.waitFor(() => expect(api.getRoleOption).toHaveBeenCalledTimes(2))
-    expect(table.handleSearch).toHaveBeenCalledTimes(2)
+    // 切回来留在当前页, 不是回第 1 页
+    expect(table.refresh).toHaveBeenCalledWith(false)
+    expect(table.handleSearch).toHaveBeenCalledTimes(1)
   })
 
   it('拉取角色选项失败不抛出', async () => {
@@ -157,6 +159,29 @@ describe('用户列表', () => {
     api.updateUserDisable.mockRejectedValue(new Error('boom'))
     await wrapper.vm.handleUpdateDisable(row)
     expect(row.is_disable).toBe(true)
+  })
+
+  // 只改一条记录的状态, 不该把用户送回第 1 页
+  it('禁用开关成功后留在当前页', async () => {
+    const refresh = vi.fn()
+    const CrudTableStub = defineComponent({
+      setup(_, { expose }) {
+        expose({ refresh, handleSearch: vi.fn(), selections: [], tableData: [] })
+        return () => h('div')
+      },
+    })
+    const wrapper = mount(UserListPage, {
+      global: {
+        stubs: {
+          CommonPage: { template: '<div><slot name="action" /><slot /></div>' },
+          CrudTable: CrudTableStub,
+        },
+      },
+    })
+
+    await wrapper.vm.handleUpdateDisable({ ...user })
+
+    expect(refresh).toHaveBeenCalledWith(false)
   })
 
   // 停用自己会立刻把自己踢出后台, 开关先禁用掉, 不等后端报错

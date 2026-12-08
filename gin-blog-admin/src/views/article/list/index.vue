@@ -93,7 +93,8 @@ onActivated(() => {
     handleChangeTab(wanted)
     return
   }
-  $table.value?.handleSearch()
+  // 留在当前页: 切走再切回同一个筛选条件, 不该把人送回第 1 页
+  $table.value?.refresh(false)
 })
 
 // 拦截器已经弹过一次错误提示, 这里只维护下拉框自己的失败态
@@ -328,7 +329,8 @@ async function handleUpdateTop(row) {
   try {
     await api.updateArticleTop(row.id, row.is_top)
     $message?.success(row.is_top ? '已成功置顶' : '已取消置顶')
-    $table.value?.handleSearch()
+    // 留在当前页: 只改了一条记录的状态, 不该把用户送回第 1 页
+    $table.value?.refresh(false)
   }
   catch (err) {
     // 乐观更新后失败必须回滚, 否则开关显示已开、后端其实没变
@@ -350,7 +352,7 @@ async function handleRestore(row) {
   try {
     await api.softDeleteArticle([row.id], false)
     $message?.success('已恢复该文章')
-    await $table.value?.handleSearch()
+    await $table.value?.refresh(false)
   }
   catch (err) {
     console.error(err)
@@ -371,7 +373,7 @@ async function handleBatchRestore(ids = []) {
   try {
     await api.softDeleteArticle(keys, false)
     $message?.success(`已恢复 ${keys.length} 篇文章`)
-    await $table.value?.handleSearch()
+    await $table.value?.refresh(false)
   }
   catch (err) {
     console.error(err)

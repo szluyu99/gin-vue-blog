@@ -134,7 +134,8 @@ async function handleUpdateDisable(row) {
     })
     row.is_disable = isDisable
     $message?.success(isDisable ? '已禁用该角色' : '已启用该角色')
-    $table.value?.handleSearch()
+    // 留在当前页: 只改了一条记录的状态, 不该把用户送回第 1 页
+    $table.value?.refresh(false)
   }
   catch (err) {
     console.error(err)

@@ -186,7 +186,20 @@ describe('媒体库', () => {
     expect(wrapper.vm.keyword).toBe('')
   })
 
-  it('删除当前页最后一条时回退到上一页', async () => {
+  it('删空当前页后按返回结果退到上一页', async () => {
+    let deleted = false
+    api.getUploads.mockImplementation(({ page_num }) => Promise.resolve({
+      code: 0,
+      data: page_num === 2
+        ? (deleted
+            ? { page_data: [], total: 12 }
+            : { page_data: [item], total: 13 })
+        : { page_data: [item], total: 12 },
+    }))
+    api.deleteUploads.mockImplementation(() => {
+      deleted = true
+      return Promise.resolve({ code: 0 })
+    })
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(1))
     wrapper.vm.page = 2
@@ -195,7 +208,38 @@ describe('媒体库', () => {
 
     expect(api.deleteUploads).toHaveBeenCalledWith([1])
     expect(wrapper.vm.page).toBe(1)
+    expect(wrapper.vm.list).toHaveLength(1)
     expect(window.$message.success).toHaveBeenCalledWith('已删除')
+  })
+
+  // 并发删掉当前页的两条: 都按请求发出前的旧长度退页会连退两页 / 停在空页
+  it('连续删掉两条后只退一页, 不停在空页', async () => {
+    let deletedCount = 0
+    api.getUploads.mockImplementation(({ page_num }) => {
+      if (page_num === 2) {
+        const remaining = 2 - deletedCount
+        return Promise.resolve({
+          code: 0,
+          data: {
+            page_data: remaining > 0 ? [item, { ...item, id: 2 }] : [],
+            total: 10 + remaining,
+          },
+        })
+      }
+      return Promise.resolve({ code: 0, data: { page_data: [item], total: 10 } })
+    })
+    api.deleteUploads.mockImplementation(() => {
+      deletedCount += 1
+      return Promise.resolve({ code: 0 })
+    })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(1))
+    wrapper.vm.page = 2
+
+    await Promise.all([wrapper.vm.handleDelete(1), wrapper.vm.handleDelete(2)])
+
+    expect(wrapper.vm.page).toBe(1)
+    expect(wrapper.vm.list).toHaveLength(1)
   })
 
   // 同一条连点「确定」以前会发两次 DELETE, 两个响应都按旧长度退页
