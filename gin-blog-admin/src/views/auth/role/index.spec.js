@@ -118,6 +118,16 @@ describe('角色管理', () => {
     expect(mine.props.disabled).toBe(true)
     expect(mine.props.title).toBe('不能禁用当前登录账号正在使用的角色')
 
+    // 编辑自己角色的权限会让当前页面与已注册路由失效, 两个权限按钮也禁用
+    const myActions = actions.render({ id: 3, name: '编辑', is_self_role: true })
+    expect(myActions[0].props.disabled).toBe(true)
+    expect(myActions[1].props.disabled).toBe(true)
+    expect(myActions[0].props.title).toBe('不能修改当前登录账号正在使用的角色权限')
+
+    const otherActions = actions.render({ id: 4, name: '别人', is_self_role: false })
+    expect(otherActions[0].props.disabled).toBe(false)
+    expect(otherActions[1].props.disabled).toBe(false)
+
     const myDelete = actions.render({ id: 3, name: '编辑', is_self_role: true })[2]
     const deleteButton = myDelete.children.trigger()
     expect(deleteButton.props.disabled).toBe(true)

@@ -10,13 +10,14 @@ import CrudModal from '@/components/crud/CrudModal.vue'
 import CrudTable from '@/components/crud/CrudTable.vue'
 import QueryItem from '@/components/crud/QueryItem.vue'
 import { useCRUD } from '@/composables'
-import { useUserStore } from '@/store'
+import { useAuthStore, useUserStore } from '@/store'
 import { convertImgUrl, formatDate, IMG_PLACEHOLDER } from '@/utils'
 import { FIELD_LIMITS } from '@/utils/limits'
 
 defineOptions({ name: '用户列表' })
 
 const userStore = useUserStore()
+const authStore = useAuthStore()
 
 // 当前登录的账号不能停用自己: 禁用后自己立刻被踢出后台, 只有一个超管时站点就锁死了
 // (后端也会拦, 这里先让开关不可点, 不用等报错)
@@ -255,7 +256,7 @@ async function handleUpdateDisable(row) {
 
 // 管理员重置用户密码
 function handleResetPassword(row) {
-  passwordForm.value = { id: row.id, username: row.username, password: '' }
+  passwordForm.value = { id: row.id, username: row.username, user_info_id: row.user_info_id, password: '' }
   passwordModalVisible.value = true
 }
 
@@ -267,8 +268,15 @@ async function handleSavePassword() {
   passwordSaving.value = true
   try {
     await api.updateUserPassword(passwordForm.value.id, passwordForm.value.password)
-    $message?.success('密码已重置，该用户需要重新登录')
     passwordModalVisible.value = false
+    // 重置自己的密码会让后端立刻吊销当前 token, 和「个人中心改密」一样主动退出,
+    // 别等下一次请求才被 1210 强制下线, 那样正在编辑的内容会丢
+    if (isSelf(passwordForm.value)) {
+      $message?.warning('当前账号密码已重置，请用新密码重新登录')
+      authStore.forceOffline()
+      return
+    }
+    $message?.success('密码已重置，该用户需要重新登录')
   }
   catch (err) {
     console.error(err)
