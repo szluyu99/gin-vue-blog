@@ -6,6 +6,7 @@ import api from '@/api'
 import BannerPage from '@/components/BannerPage.vue'
 import LoadFailed from '@/components/ui/LoadFailed.vue'
 import UPagination from '@/components/ui/UPagination.vue'
+import { clampPage, usePageQuery } from '@/composables/usePageQuery'
 import { latestOnly } from '@/utils/latest'
 
 const loading = ref(true)
@@ -15,7 +16,8 @@ const archiveList = ref([])
 
 // 一页 50 条: 归档条目很轻(只有日期和标题), 一页多放一些翻页次数少
 const PAGE_SIZE = 50
-const current = ref(1)
+// 页码写进地址栏: 刷新、分享、从详情页后退都能回到原来那一页
+const current = usePageQuery()
 const pageCount = computed(() => Math.ceil(total.value / PAGE_SIZE))
 
 watch(current, () => {
@@ -41,6 +43,10 @@ async function getArchives() {
     }
     archiveList.value = resp.data?.page_data ?? []
     total.value = resp.data?.total ?? 0
+    const last = clampPage(current.value, total.value, PAGE_SIZE)
+    if (last !== current.value) {
+      current.value = last
+    }
   }
   catch (err) {
     console.error(err)

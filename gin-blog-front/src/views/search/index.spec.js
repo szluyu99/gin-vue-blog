@@ -5,11 +5,12 @@ import api from '@/api'
 
 import SearchPage from './index.vue'
 
-const routerMock = vi.hoisted(() => ({ push: vi.fn() }))
+const routeState = vi.hoisted(() => ({ query: { keyword: '并发' } }))
+const routerMock = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }))
 
 vi.mock('vue-router', async importOriginal => ({
   ...await importOriginal(),
-  useRoute: () => ({ query: { keyword: '并发' } }),
+  useRoute: () => routeState,
   useRouter: () => routerMock,
 }))
 
@@ -28,7 +29,9 @@ function mountPage() {
 describe('搜索页', () => {
   beforeEach(() => {
     document.head.innerHTML = ''
+    routeState.query = { keyword: '并发' }
     routerMock.push.mockClear()
+    routerMock.replace.mockReset()
     api.searchArticlesPage.mockReset().mockResolvedValue({
       code: 0,
       data: {
@@ -52,6 +55,23 @@ describe('搜索页', () => {
     }))
     expect(wrapper.vm.total).toBe(12)
     expect(wrapper.vm.pageCount).toBe(2)
+  })
+
+  it('地址栏带 page 时直接从那一页开始, 翻页写回地址', async () => {
+    routeState.query = { keyword: '并发', page: '2' }
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.searchArticlesPage).toHaveBeenCalledWith(expect.objectContaining({ page_num: 2 })))
+
+    wrapper.vm.handlePageChange(3)
+    await vi.waitFor(() => expect(routerMock.replace).toHaveBeenCalledWith({ query: { keyword: '并发', page: '3' } }))
+  })
+
+  it('地址里的页码超过总页数时回到最后一页', async () => {
+    routeState.query = { keyword: '并发', page: '99' }
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.searchArticlesPage).toHaveBeenCalledWith(expect.objectContaining({ page_num: 2 })))
+
+    expect(wrapper.vm.page).toBe(2)
   })
 
   it('搜索结果页写 noindex, 不让搜索引擎抓 ?keyword= 的组合', async () => {
@@ -86,6 +106,7 @@ describe('搜索页', () => {
       .mockResolvedValueOnce({ code: 0, data: { page_data: [{ id: 3, title: '第三页', content: '' }], total: 30 } })
 
     wrapper.vm.handlePageChange(2)
+    await wrapper.vm.$nextTick()
     wrapper.vm.handlePageChange(3)
     await vi.waitFor(() => expect(wrapper.vm.list[0]?.id).toBe(3))
     expect(wrapper.vm.loading).toBe(false)
@@ -101,7 +122,7 @@ describe('搜索页', () => {
     expect(wrapper.find('nav[aria-label="分页"]').exists()).toBe(true)
 
     api.searchArticlesPage.mockRejectedValue(new Error('boom'))
-    await wrapper.vm.handlePageChange(2)
+    wrapper.vm.handlePageChange(2)
     await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(true))
 
     expect(wrapper.text()).toContain('加载失败')

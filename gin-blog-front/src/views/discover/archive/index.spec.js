@@ -11,9 +11,13 @@ vi.mock('@/api', () => ({
   },
 }))
 
+const routeState = vi.hoisted(() => ({ query: {} }))
+const routerMock = vi.hoisted(() => ({ replace: vi.fn() }))
+
 vi.mock('vue-router', async importOriginal => ({
   ...await importOriginal(),
-  useRouter: () => ({ push: vi.fn() }),
+  useRoute: () => routeState,
+  useRouter: () => routerMock,
 }))
 
 const page1 = {
@@ -39,6 +43,8 @@ function mountPage() {
 describe('归档', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
+    routeState.query = {}
+    routerMock.replace.mockReset()
     api.getArchives.mockReset().mockResolvedValue({ code: 0, data: { ...page1 } })
   })
 
@@ -51,6 +57,22 @@ describe('归档', () => {
     expect(wrapper.text()).toContain('第一篇')
     // 计数文案要用 total: 以前用的是当页条数(page_size=50), 分页后会少报
     expect(wrapper.text()).toContain('目前共计 60 篇文章')
+  })
+
+  it('地址栏带 page 时直接从那一页开始', async () => {
+    routeState.query = { page: '2' }
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getArchives).toHaveBeenCalledWith({ page_num: 2, page_size: 50 }))
+
+    expect(wrapper.vm.current).toBe(2)
+  })
+
+  it('翻页时把页码写回地址', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.archiveList).toHaveLength(2))
+
+    wrapper.vm.current = 2
+    await vi.waitFor(() => expect(routerMock.replace).toHaveBeenCalledWith({ query: { page: '2' } }))
   })
 
   it('切换页数会重新拉取', async () => {
