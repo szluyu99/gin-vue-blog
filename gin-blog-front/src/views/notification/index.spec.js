@@ -58,6 +58,8 @@ describe('站内通知页', () => {
       data: { page_data: items.map(e => ({ ...e })), total: 2 },
     })
     api.readNotifications.mockReset().mockResolvedValue({ code: 0, data: 1 })
+    // 上一条用例可能把删除换成一直 pending 的实现, 不还原会卡住后续删除
+    api.deleteNotifications.mockReset().mockResolvedValue({ code: 0, data: 1 })
   })
 
   // 未登录不该发请求, 也不该显示空列表, 而是引导登录
@@ -360,6 +362,8 @@ describe('站内通知页', () => {
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(2))
     api.getUnreadNotificationCount.mockClear()
+    // 删除后会重新拉当前页: 后端返回剩下的条目
+    api.getNotifications.mockResolvedValue({ code: 0, data: { page_data: [items[1]], total: 1 } })
 
     await wrapper.vm.remove(wrapper.vm.list[0])
 
@@ -389,9 +393,51 @@ describe('站内通知页', () => {
     const button = wrapper.findAll('button').find(b => b.text().includes('删除中'))
     expect(button.attributes('disabled')).toBeDefined()
 
+    // 删除成功后重新拉当前页返回剩下的条目
+    api.getNotifications.mockResolvedValue({ code: 0, data: { page_data: [items[1]], total: 1 } })
     resolve({ code: 0, data: 1 })
     await Promise.all([first, second])
     expect(wrapper.vm.list.map(e => e.id)).toEqual([2])
+  })
+
+  // 删除一条后当前页会少一条, 下一页的第一条应该补上来; 页码保持不变
+  it('删除后重新拉当前页, 页码不变', async () => {
+    login()
+    routeState.query = { page: '2' }
+    api.getNotifications.mockResolvedValue({ code: 0, data: { page_data: items.map(e => ({ ...e })), total: 25 } })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(2))
+    expect(api.getNotifications).toHaveBeenLastCalledWith({ page_num: 2, page_size: 10 })
+
+    // 重新拉到的当前页由后端返回: 下一页的第一条补上来, 不是本地过滤后的旧列表
+    api.getNotifications.mockResolvedValue({
+      code: 0,
+      data: { page_data: [{ ...items[0], id: 7, content: '补上来的那条' }], total: 24 },
+    })
+    const calls = api.getNotifications.mock.calls.length
+    await wrapper.vm.remove(wrapper.vm.list[0])
+
+    expect(wrapper.vm.current).toBe(2)
+    expect(api.getNotifications).toHaveBeenCalledTimes(calls + 1)
+    expect(api.getNotifications).toHaveBeenLastCalledWith({ page_num: 2, page_size: 10 })
+    expect(wrapper.vm.list.map(e => e.id)).toEqual([7])
+  })
+
+  // 强刷时资料加载完成 (userId '' → 真实 id) 不是换账号: 不能清空列表、打回第 1 页
+  it('资料加载完成时保留当前页, 不当作换账号', async () => {
+    useUserStore().setLoggedIn()
+    routeState.query = { page: '2' }
+    api.getNotifications.mockResolvedValue({ code: 0, data: { page_data: [items[0]], total: 20 } })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(1))
+    expect(api.getNotifications).toHaveBeenLastCalledWith({ page_num: 2, page_size: 10 })
+    const calls = api.getNotifications.mock.calls.length
+
+    useUserStore().userInfo = { ...useUserStore().userInfo, id: 1 }
+    await new Promise(r => setTimeout(r, 0))
+
+    expect(api.getNotifications).toHaveBeenCalledTimes(calls)
+    expect(wrapper.vm.current).toBe(2)
   })
 
   // 换账号后不能沿用上一个账号的列表和页码: 新账号请求回来前也不能露出旧通知

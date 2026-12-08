@@ -64,6 +64,24 @@ describe('usePageQuery', () => {
     expect(routerMock.replace).not.toHaveBeenCalled()
   })
 
+  // 地址里的 page 非法时本地按第 1 页渲染, 地址栏也要同步, 否则分享出去
+  // 的链接和实际看到的页不一致
+  it('初始页码非法时同步写回地址', () => {
+    routeState.query = { name: '后端', page: 'abc' }
+    const wrapper = mountPage()
+
+    expect(wrapper.vm.page).toBe(1)
+    expect(routerMock.replace).toHaveBeenCalledWith({ query: { name: '后端', page: undefined } })
+  })
+
+  it('初始页码带小数时按整数页同步地址', () => {
+    routeState.query = { page: '3.5' }
+    const wrapper = mountPage()
+
+    expect(wrapper.vm.page).toBe(3)
+    expect(routerMock.replace).toHaveBeenCalledWith({ query: { page: '3' } })
+  })
+
   it('翻页时把页码写回地址, 保留其它查询参数', async () => {
     routeState.query = { name: '后端' }
     const wrapper = mountPage()
