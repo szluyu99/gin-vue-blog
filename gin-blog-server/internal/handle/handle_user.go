@@ -229,12 +229,26 @@ func (*User) Update(c *gin.Context) {
 		return
 	}
 
+	// 空角色原来被模型层静默忽略: 提示保存成功, 角色却没变
+	if len(req.RoleIds) == 0 {
+		ReturnError(c, g.ErrRequest, userErr("请至少为用户选择一个角色"))
+		return
+	}
+
 	nickname, ok := checkNickname(c, db, req.Nickname, target.UserInfoId)
 	if !ok {
 		return
 	}
 
 	if err := model.UpdateUserNicknameAndRole(db, req.UserAuthId, nickname, req.RoleIds); err != nil {
+		if errors.Is(err, model.ErrRoleNotFound) {
+			ReturnError(c, g.ErrRequest, userErr("角色不存在，请刷新后重试"))
+			return
+		}
+		if errors.Is(err, model.ErrUserRoleRequired) {
+			ReturnError(c, g.ErrRequest, userErr("请至少为用户选择一个角色"))
+			return
+		}
 		ReturnError(c, g.ErrDbOp, err)
 		return
 	}

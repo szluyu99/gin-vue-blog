@@ -429,3 +429,29 @@ func TestUserAuthMarshalBinary(t *testing.T) {
 	// 密码是 json:"-", 不能被序列化进 Redis
 	assert.NotContains(t, string(data), "secret")
 }
+
+// 角色更新要和昵称同一个事务: 空角色 / 不存在的角色不能让用户先被改名或变成无角色
+func TestUpdateUserNicknameAndRoleRollsBack(t *testing.T) {
+	db := newModelDB(t)
+	role1 := Role{Name: "role1", Label: "角色1"}
+	assert.Nil(t, db.Create(&role1).Error)
+
+	assert.Nil(t, db.Create(&UserInfo{Nickname: "占位"}).Error)
+	user := UserAuth{Username: "test", Password: "x", UserInfo: &UserInfo{Nickname: "测试"}}
+	assert.Nil(t, db.Create(&user).Error)
+	assert.Nil(t, db.Create(&UserAuthRole{UserAuthId: user.ID, RoleId: role1.ID}).Error)
+
+	err := UpdateUserNicknameAndRole(db, user.ID, "新昵称", nil)
+	assert.ErrorIs(t, err, ErrUserRoleRequired)
+
+	err = UpdateUserNicknameAndRole(db, user.ID, "新昵称", []int{role1.ID, 999999})
+	assert.ErrorIs(t, err, ErrRoleNotFound)
+
+	info, err := GetUserInfoById(db, user.UserInfoId)
+	assert.Nil(t, err)
+	assert.Equal(t, "测试", info.Nickname, "失败时昵称不能已经改掉")
+
+	roleIds, err := GetRoleIdsByUserId(db, user.ID)
+	assert.Nil(t, err)
+	assert.Equal(t, []int{role1.ID}, roleIds, "失败时原角色不能丢")
+}

@@ -373,16 +373,20 @@ func TestUserUpdateRejectsTakenNickname(t *testing.T) {
 	env.engine.PUT("/user", (&User{}).Update)
 	env.user = createUser(t, env, "operator", "操作人", "123456")
 
+	role := model.Role{Name: "editor", Label: "编辑"}
+	assert.Nil(t, env.db.Create(&role).Error)
+
 	a := model.UserAuth{Username: "a", Password: "x", UserInfo: &model.UserInfo{Nickname: "甲"}}
 	b := model.UserAuth{Username: "b", Password: "x", UserInfo: &model.UserInfo{Nickname: "乙"}}
 	assert.Nil(t, env.db.Create(&a).Error)
 	assert.Nil(t, env.db.Create(&b).Error)
+	assert.Nil(t, env.db.Create(&model.UserAuthRole{UserAuthId: b.ID, RoleId: role.ID}).Error)
 
-	resp := env.do(t, http.MethodPut, "/user", map[string]any{"id": b.ID, "nickname": "甲"})
+	resp := env.do(t, http.MethodPut, "/user", map[string]any{"id": b.ID, "nickname": "甲", "role_ids": []int{role.ID}})
 	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
 	assert.Contains(t, resp.Message, "已经被别人用了")
 
-	assert.Equal(t, g.SUCCESS, env.do(t, http.MethodPut, "/user", map[string]any{"id": b.ID, "nickname": "乙"}).Code)
+	assert.Equal(t, g.SUCCESS, env.do(t, http.MethodPut, "/user", map[string]any{"id": b.ID, "nickname": "乙", "role_ids": []int{role.ID}}).Code)
 }
 
 // 「游客 + 数字」留给注册时自动分配; 自己本来就叫这个可以原样保存
@@ -516,4 +520,34 @@ func TestUserCannotUpdateSelfRoles(t *testing.T) {
 	env.user = user
 	resp = env.do(t, http.MethodPut, "/user", map[string]any{"id": user.ID, "nickname": "超管", "role_ids": []int{role2.ID}})
 	assert.Equal(t, g.SUCCESS, resp.Code)
+}
+
+// 给用户取消全部角色原来被静默忽略: 接口返回成功但角色没变
+func TestUserUpdateRejectsEmptyOrMissingRoles(t *testing.T) {
+	env := newTestEnv(t)
+	env.engine.PUT("/user", (&User{}).Update)
+	env.user = createUser(t, env, "operator", "操作人", "123456")
+
+	role := model.Role{Name: "editor", Label: "编辑"}
+	assert.Nil(t, env.db.Create(&role).Error)
+	user := model.UserAuth{Username: "target", Password: "x", UserInfo: &model.UserInfo{Nickname: "原昵称"}}
+	assert.Nil(t, env.db.Create(&user).Error)
+	assert.Nil(t, env.db.Create(&model.UserAuthRole{UserAuthId: user.ID, RoleId: role.ID}).Error)
+
+	resp := env.do(t, http.MethodPut, "/user", map[string]any{
+		"id": user.ID, "nickname": "改名", "role_ids": []int{},
+	})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+
+	resp = env.do(t, http.MethodPut, "/user", map[string]any{
+		"id": user.ID, "nickname": "改名", "role_ids": []int{999999},
+	})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+
+	got, err := model.GetUserAuthInfoById(env.db, user.ID)
+	assert.Nil(t, err)
+	assert.Equal(t, "原昵称", got.UserInfo.Nickname, "失败的更新不能已经改了昵称")
+	roleIds, err := model.GetRoleIdsByUserId(env.db, user.ID)
+	assert.Nil(t, err)
+	assert.Equal(t, []int{role.ID}, roleIds, "失败的更新不能丢掉原角色")
 }
