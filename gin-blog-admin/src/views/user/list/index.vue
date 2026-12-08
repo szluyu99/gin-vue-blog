@@ -1,6 +1,6 @@
 <script setup>
 import { NButton, NCheckbox, NCheckboxGroup, NForm, NFormItem, NImage, NInput, NSelect, NSpace, NSwitch, NTag } from 'naive-ui'
-import { h, onMounted, ref } from 'vue'
+import { h, onActivated, onMounted, ref } from 'vue'
 
 import api from '@/api'
 import { loginTypeMap, loginTypeOptions } from '@/assets/config'
@@ -73,6 +73,19 @@ async function loadRoleOptions() {
 
 onMounted(() => {
   // 拦截器已经弹过错误提示, 这里补 catch 只是别留下 unhandled rejection
+  loadRoleOptions()
+  $table.value?.handleSearch()
+})
+
+// 页面在 KeepAlive 里: 切走再切回不会重新挂载, 不刷新的话列表和角色选项
+// 一直停在第一次进入时的数据, 新建的角色在编辑弹窗里也勾不到。
+// 首次激活紧跟在 onMounted 后面, 跳过, 避免重复请求
+let activatedOnce = false
+onActivated(() => {
+  if (!activatedOnce) {
+    activatedOnce = true
+    return
+  }
   loadRoleOptions()
   $table.value?.handleSearch()
 })
