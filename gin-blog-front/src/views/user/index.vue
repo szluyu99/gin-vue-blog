@@ -89,24 +89,29 @@ async function loadFavorites(append = false) {
 
 // 用户信息没拉下来时不能继续用一份空表单, 也不能误以为没登录直接跳首页
 const profileError = ref(false)
+// 资料还没拿到时表单是空壳: 不允许提交, 也不渲染空表单
+const profileLoading = ref(false)
+const profileReady = ref(false)
 
 async function initPage() {
-  profileError.value = false
+  profileLoading.value = true
   try {
     await userStore.getUserInfo()
   }
   catch (err) {
     console.error(err)
-    // token 过期时拦截器已经清了登录态, 那种情况照常跳首页; 其余错误留在本页重试
-    if (!userStore.userId) {
-      profileError.value = true
-    }
+    // 没拿到资料就留在本页重试; 空表单提交只会把昵称 / 头像 / 简介清成默认值
+    profileError.value = true
     return
+  }
+  finally {
+    profileLoading.value = false
   }
   if (!userStore.userId) {
     router.push('/')
     return
   }
+  profileError.value = false
   // form 是在 setup 阶段拷的一次性快照, getUserInfo 返回后必须重新同步,
   // 否则页面显示默认头像和空表单, 只改昵称提交还会把头像/简介/网站清空
   Object.assign(form, {
@@ -116,6 +121,7 @@ async function initPage() {
     website: userStore.website,
     email: userStore.email,
   })
+  profileReady.value = true
   markSaved()
   loadFavorites()
 }
@@ -128,7 +134,8 @@ const profileSaving = ref(false)
 const passwordSaving = ref(false)
 
 async function updateUserInfo() {
-  if (profileSaving.value) {
+  // 资料还没加载出来时表单是空的, 提交等于把昵称 / 头像 / 简介都清掉
+  if (profileSaving.value || !profileReady.value) {
     return
   }
   profileSaving.value = true
@@ -223,7 +230,10 @@ async function updatePassword() {
 
 <template>
   <BannerPage label="user" title="个人中心" card>
-    <LoadFailed v-if="profileError" title="个人信息没加载出来" @retry="initPage" />
+    <LoadFailed v-if="profileError" :loading="profileLoading" title="个人信息没加载出来" @retry="initPage" />
+    <div v-else-if="profileLoading && !profileReady" class="py-10 text-center color-muted">
+      加载中…
+    </div>
     <template v-else>
       <p class="mb-6 text-xl font-bold">
         基本信息
@@ -266,9 +276,9 @@ async function updatePassword() {
             <button
               type="submit"
               class="the-button mt-2 disabled:cursor-not-allowed disabled:opacity-60"
-              :disabled="profileSaving"
+              :disabled="profileSaving || !profileReady"
             >
-              {{ profileSaving ? '保存中…' : '修改' }}
+              {{ profileSaving ? '保存中…' : !profileReady ? '加载中…' : '修改' }}
             </button>
           </div>
           <div class="col-span-0 lg:col-span-1" />
