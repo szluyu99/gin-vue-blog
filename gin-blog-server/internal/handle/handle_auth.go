@@ -125,6 +125,11 @@ func (*UserAuth) Login(c *gin.Context) {
 		return
 	}
 
+	// 注册 / 找回密码都把邮箱去空白并转小写后入库, 登录却按原样查:
+	// 邮箱是登录账号, 从邮件客户端复制过来带前后空格 / 大小写不同时,
+	// 明明密码正确也会报「用户名或密码错误」
+	req.Username = utils.Format(req.Username)
+
 	db := GetDB(c)
 	rdb := GetRDB(c)
 
