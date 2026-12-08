@@ -10,11 +10,13 @@ const loadError = ref(false)
 const tagList = ref([])
 
 async function getTags() {
-  loadError.value = false
+  loading.value = true
+  // loadError 只在成功时清, 重试过程中不闪「共 0 个标签」「还没有标签」
   // 补 catch 并把 loading 放到 finally: 以前失败会留下未捕获的 rejection,
   // 而且页面永远停在加载态
   try {
     const resp = await api.getTags()
+    loadError.value = false
     tagList.value = resp.data || []
   }
   catch (err) {
@@ -66,7 +68,7 @@ function color(tag) {
 
 <template>
   <BannerPage :loading="loading" title="标签" label="tag" card>
-    <LoadFailed v-if="loadError" @retry="getTags" />
+    <LoadFailed v-if="loadError" :loading="loading" @retry="getTags" />
     <template v-else>
       <!-- 横幅上已经写着"标签"了, 这里只说明数量 -->
       <p class="text-center text-muted">

@@ -51,7 +51,8 @@ const latest = latestOnly()
 async function getArticles() {
   const isLatest = latest()
   loading.value = true
-  loadError.value = false
+  // loadError 留到成功时再清: 失败后点「重新加载」时, 先清掉会让上一页内容
+  // 顶着新页码重新出现, 而且没有任何加载提示
   // 失败时 loading 也要复位, 否则页面卡在加载态; data 为空也不能让列表变成 null
   try {
     const resp = await api.getArticles({
@@ -63,6 +64,7 @@ async function getArticles() {
     if (!isLatest()) {
       return
     }
+    loadError.value = false
     articleList.value = resp.data?.page_data ?? []
     total.value = resp.data?.total ?? 0
     // 地址里的页码超过总页数(手改地址 / 文章被删): 回到最后一页重新取, 不停在空页上
@@ -190,7 +192,7 @@ onMounted(() => {
       <UPagination v-model:page="current" :page-count="pageCount" />
     </div>
     <!-- 加载失败: 和「真的没有文章」分开, 给一个重试入口 -->
-    <LoadFailed v-if="loadError" @retry="getArticles" />
+    <LoadFailed v-if="loadError" :loading="loading" @retry="getArticles" />
     <!-- 分类 / 标签本身不存在: 给个出口, 别让人对着「这里还没有文章」猜 -->
     <div v-else-if="notFound" class="py-16 text-center">
       <p class="text-lg font-bold">

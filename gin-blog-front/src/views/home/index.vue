@@ -35,13 +35,27 @@ const loadError = ref(false)
 const params = reactive({ page_size: 8, page_num: 1 })
 
 // 追加一页, 返回这页拿到几条
+// 追加在途: 错误插槽里的「重试」不限制连点, 两次同页请求会把条目翻倍
+let appending = false
+
 async function appendPage() {
-  const resp = await api.getArticles(params)
-  const list = resp.data?.page_data ?? []
-  // 摘要去掉 Markdown 记号
-  articleList.value.push(...list.map(e => ({ ...e, content: stripMarkdown(e.content) })))
-  params.page_num++
-  return list.length
+  appending = true
+  try {
+    const resp = await api.getArticles(params)
+    const list = resp.data?.page_data ?? []
+    // 去重: 同一页即使被追加了两次, 也不会出现重复卡片
+    const loaded = new Set(articleList.value.map(e => e.id))
+    articleList.value.push(
+      ...list
+        .filter(e => !loaded.has(e.id))
+        .map(e => ({ ...e, content: stripMarkdown(e.content) })),
+    )
+    params.page_num++
+    return list.length
+  }
+  finally {
+    appending = false
+  }
 }
 
 // 首屏那次加载的 promise, 供无限加载等待
@@ -52,6 +66,10 @@ async function getArticlesInfinite($state) {
     // 首屏还没回来就先等它: 之前是用 !loading.value 直接跳过, 但跳过时
     // 一个 $state.* 都没调, 组件会一直停在 loading 状态, 要等下一次相交才恢复
     await firstLoad
+    // 已有追加在途时不再发一次, 由那次请求负责 $state.loaded / error
+    if (appending) {
+      return
+    }
     const count = await appendPage()
     count ? $state.loaded() : $state.complete()
   }
@@ -121,6 +139,15 @@ function backTop() {
                 没有更多文章啦!
                 <button class="flex items-center" @click="backTop">
                   点击回到顶部 <span class="i-mdi:arrow-up-bold-box ml-1 inline-block text-xl" />
+                </button>
+              </span>
+            </template>
+            <!-- 默认错误插槽是英文的 Oops something went wrong! / retry -->
+            <template #error="{ retry }">
+              <span class="flex items-center gap-2 color-muted">
+                文章没加载出来
+                <button type="button" class="text-primary hover:underline" @click="retry">
+                  点此重试
                 </button>
               </span>
             </template>

@@ -282,6 +282,35 @@ describe('个人中心', () => {
     expect(wrapper.text()).not.toContain('加载更多')
   })
 
+  // 加载更多失败以前只是静默恢复成原按钮: 用户看不出失败, 也没有重试语义
+  it('加载更多失败时在原按钮位置给出重试, 已加载的收藏保留', async () => {
+    api.getUser.mockResolvedValue({ code: 0, data: userData })
+    useUserStore().setLoggedIn()
+    api.getFavorites.mockReset()
+    api.getFavorites
+      .mockResolvedValueOnce({ code: 0, data: { total: 3, page_data: [
+        { id: 1, title: '第一篇收藏', favorited_at: '2026-03-01T00:00:00Z' },
+        { id: 2, title: '第二篇收藏', favorited_at: '2026-02-01T00:00:00Z' },
+      ] } })
+      .mockRejectedValueOnce(new Error('boom'))
+      .mockResolvedValueOnce({ code: 0, data: { total: 3, page_data: [
+        { id: 3, title: '第三篇收藏', favorited_at: '2026-01-01T00:00:00Z' },
+      ] } })
+
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.text()).toContain('第一篇收藏'))
+
+    await wrapper.findAll('button').find(b => b.text().includes('加载更多')).trigger('click')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('还有 1 篇没加载出来'))
+    expect(wrapper.text()).toContain('第一篇收藏')
+    expect(wrapper.text()).toContain('点击重试')
+
+    await wrapper.findAll('button').find(b => b.text() === '点击重试').trigger('click')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('第三篇收藏'))
+    expect(api.getFavorites).toHaveBeenLastCalledWith({ page_num: 2, page_size: 20 })
+    expect(wrapper.text()).not.toContain('点击重试')
+  })
+
   // 回归: 连点「修改」以前会重复提交资料
   it('资料保存请求在途时连点只提交一次', async () => {
     let resolve

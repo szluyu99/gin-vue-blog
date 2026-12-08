@@ -51,6 +51,27 @@ describe('友情链接', () => {
     expect(wrapper.text()).not.toContain('暂无友情链接')
   })
 
+  // 重试时先清 loadError 会闪出「共 0 位朋友 / 暂无友情链接」
+  it('点重新加载的过程中保持失败提示, 不闪空友链', async () => {
+    let resolveRetry
+    api.getLinks
+      .mockRejectedValueOnce(new Error('boom'))
+      .mockImplementationOnce(() => new Promise((r) => {
+        resolveRetry = r
+      }))
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(true))
+
+    await wrapper.findAll('button').find(b => b.text() === '重新加载').trigger('click')
+    await vi.waitFor(() => expect(wrapper.vm.loading).toBe(true))
+    expect(wrapper.text()).toContain('友链没加载出来')
+    expect(wrapper.text()).not.toContain('暂无友情链接')
+
+    resolveRetry({ code: 0, data: links })
+    await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(false))
+    expect(wrapper.text()).toContain('Gin')
+  })
+
   // LinkList 里直接取 linkList.length, 传 null 会抛
   it('后端返回空数据时列表不会变成 null', async () => {
     api.getLinks.mockResolvedValue({ code: 0, data: null })

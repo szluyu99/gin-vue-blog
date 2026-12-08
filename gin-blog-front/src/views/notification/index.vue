@@ -44,12 +44,14 @@ async function getNotifications() {
     return
   }
   loading.value = true
-  loadError.value = false
+  // loadError 只在成功时清: 失败后点「重新加载」时继续显示失败提示和
+  // 按钮加载态, 不让旧一页内容顶着新页码出现
   try {
     const resp = await api.getNotifications({ page_num: current.value, page_size: PAGE_SIZE })
     if (!isLatest()) {
       return
     }
+    loadError.value = false
     list.value = resp.data?.page_data ?? []
     total.value = resp.data?.total ?? 0
     // 通知被删到不够这一页时回到最后一页, 地址栏里的页码也跟着收回
@@ -185,7 +187,7 @@ watch(() => userStore.userId, (id) => {
         </button>
       </div>
 
-      <LoadFailed v-if="loadError" @retry="getNotifications" />
+      <LoadFailed v-if="loadError" :loading="loading" @retry="getNotifications" />
       <div v-else-if="list.length" class="space-y-2">
         <!-- 卡片左边（头像 + 内容）是打开通知的按钮, 键盘能 Tab 到、回车 / 空格打开;
              「删除」不能被包在 role=button 里, 否则读屏会把一个按钮套进另一个按钮,

@@ -109,4 +109,26 @@ describe('标签列表', () => {
     expect(wrapper.text()).toContain('加载失败')
     expect(wrapper.text()).not.toContain('还没有标签')
   })
+
+  // 重试时先清 loadError 会闪出「共 0 个标签 / 还没有标签」
+  it('点重新加载的过程中保持失败提示, 不闪空标签', async () => {
+    let resolveRetry
+    api.getTags
+      .mockRejectedValueOnce(new Error('boom'))
+      .mockImplementationOnce(() => new Promise((r) => {
+        resolveRetry = r
+      }))
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(true))
+
+    await wrapper.findAll('button').find(b => b.text() === '重新加载').trigger('click')
+    await vi.waitFor(() => expect(wrapper.vm.loading).toBe(true))
+    expect(wrapper.text()).toContain('加载失败')
+    expect(wrapper.text()).not.toContain('共 0 个标签')
+    expect(wrapper.text()).not.toContain('还没有标签')
+
+    resolveRetry({ code: 0, data: tags })
+    await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(false))
+    expect(wrapper.text()).toContain('共 2 个标签')
+  })
 })

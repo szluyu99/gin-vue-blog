@@ -31,7 +31,9 @@ const latest = latestOnly()
 
 async function getArchives() {
   const isLatest = latest()
-  loadError.value = false
+  loading.value = true
+  // loadError 只在成功时清: 重试过程中先清掉会让「目前共计 0 篇」「还没有文章」
+  // 的空状态闪出来, 翻页失败重试时还会让上一页内容顶着新页码出现
   // 以前失败时 loading 永远停在 true, 页面卡在加载态;
   // resp.data 为空时直接取 .page_data 还会抛
   try {
@@ -42,6 +44,7 @@ async function getArchives() {
     if (!isLatest()) {
       return
     }
+    loadError.value = false
     archiveList.value = resp.data?.page_data ?? []
     total.value = resp.data?.total ?? 0
     const last = clampPage(current.value, total.value, PAGE_SIZE)
@@ -90,7 +93,7 @@ onMounted(() => {
 <template>
   <!-- 骨架屏只在首屏显示, 翻页时保留旧内容, 见 article/list 里的同一处说明 -->
   <BannerPage title="归档" label="archive" :loading="loading && !archiveList.length" card>
-    <LoadFailed v-if="loadError" @retry="getArchives" />
+    <LoadFailed v-if="loadError" :loading="loading" @retry="getArchives" />
     <template v-else>
       <p class="pb-5 text-lg lg:text-2xl">
         <!-- 用 total 而不是 archiveList.length: 后者只是当页条数, 分页后会少报 -->

@@ -254,6 +254,36 @@ describe('前台文章列表', () => {
     expect(wrapper.vm.loadError).toBe(false)
   })
 
+  // 重试时先清 loadError 会让上一页内容顶着新页码重新出现, 也没有加载提示
+  it('重试过程中保持失败提示, 不把上一页内容当成新页', async () => {
+    api.getArticles.mockResolvedValue({ code: 0, data: { page_data: articles, total: 30 } })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.pageCount).toBe(4))
+
+    api.getArticles.mockRejectedValueOnce(new Error('boom'))
+    wrapper.vm.current = 2
+    await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(true))
+
+    let resolveRetry
+    api.getArticles.mockImplementationOnce(() => new Promise((r) => {
+      resolveRetry = r
+    }))
+    await wrapper.get('[role="alert"] button').trigger('click')
+    await vi.waitFor(() => expect(wrapper.vm.loading).toBe(true))
+    expect(wrapper.vm.loadError).toBe(true)
+    expect(wrapper.text()).toContain('加载失败')
+    expect(wrapper.text()).not.toContain('第一篇')
+    expect(wrapper.find('nav[aria-label="分页"]').exists()).toBe(false)
+
+    resolveRetry({
+      code: 0,
+      data: { page_data: [{ ...articles[0], id: 9, title: '第二页文章' }], total: 30 },
+    })
+    await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(false))
+    expect(wrapper.text()).toContain('第二页文章')
+    expect(wrapper.text()).not.toContain('第一篇')
+  })
+
   // 分享出去的 /categories/1 不带 ?name=, 以前标题会变成「分类 - undefined」
   it('分类地址没带 name 时按 id 补齐名称和页面标题', async () => {
     routeState.query = {}
