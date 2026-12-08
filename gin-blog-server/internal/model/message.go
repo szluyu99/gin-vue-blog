@@ -9,7 +9,7 @@ import (
 type Message struct {
 	Model
 	Nickname  string `gorm:"type:varchar(50);comment:昵称" json:"nickname"`
-	Avatar    string `gorm:"type:varchar(255);comment:头像地址" json:"avatar"`
+	Avatar    string `gorm:"type:varchar(1024);comment:头像地址" json:"avatar"`
 	Content   string `gorm:"type:varchar(255);comment:留言内容" json:"content"`
 	IpAddress string `gorm:"type:varchar(50);comment:IP 地址" json:"ip_address"`
 	IpSource  string `gorm:"type:varchar(255);comment:IP 来源" json:"ip_source"`
