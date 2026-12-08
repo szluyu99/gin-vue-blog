@@ -17,9 +17,12 @@ const messageRef = ref(null)
 const notifyRef = ref(null)
 
 onMounted(() => {
-  appStore.getPageList()
-  appStore.getBlogInfo()
-  userStore.getUserInfo()
+  // 拦截器已经弹过错误提示, 这里补 catch 只是别留下未捕获的 rejection:
+  // 后端短暂不可用时三处初始化请求一起失败, 每次页面加载都会往错误上报里记几条
+  appStore.getPageList().catch(err => console.error(err))
+  appStore.getBlogInfo().catch(err => console.error(err))
+  // getUserInfo 在未登录时直接返回 undefined, 不是 Promise, 不能直接 .catch
+  Promise.resolve(userStore.getUserInfo()).catch(err => console.error(err))
   reportVisit()
 
   // 挂载全局提示
