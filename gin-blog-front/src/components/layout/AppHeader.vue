@@ -3,6 +3,7 @@ import { useWindowScroll, watchThrottled } from '@vueuse/core'
 import { onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
+import { resetSkipUnsavedGuard, skipUnsavedGuard } from '@/composables/useUnsavedGuard'
 import { useAppStore, useNotificationStore, useUserStore } from '@/store'
 import { avatarUrl, notificationActionText, notificationTarget } from '@/utils'
 import MobileSideBar from './MobileSideBar.vue'
@@ -85,14 +86,23 @@ watchThrottled(y, () => {
 }, { throttle: 100 })
 
 async function logout() {
-  // 连点时只有真正执行那次弹成功提示, 否则会出来两条「退出登录成功」
-  if (!await userStore.logout()) {
-    return
+  // 退出后必须离开个人中心: 如果「未保存的修改」确认还能取消, 登录态
+  // 已经清掉, 会停在「已登出但页面还在」的半截状态。跳转期间跳过确认,
+  // 跳完在 finally 复位
+  skipUnsavedGuard()
+  try {
+    // 连点时只有真正执行那次弹成功提示, 否则会出来两条「退出登录成功」
+    if (!await userStore.logout()) {
+      return
+    }
+    if (route.name === 'User') {
+      await router.push('/')
+    }
+    window.$notify?.success('退出登录成功!')
   }
-  if (route.name === 'User') {
-    router.push('/')
+  finally {
+    resetSkipUnsavedGuard()
   }
-  window.$notify?.success('退出登录成功!')
 }
 
 // const blogTitle = import.meta.env.VITE_APP_TITLE

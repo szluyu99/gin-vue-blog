@@ -4,6 +4,7 @@ import { storeToRefs } from 'pinia'
 import { useRoute, useRouter } from 'vue-router'
 
 import UDrawer from '@/components/ui/UDrawer.vue'
+import { resetSkipUnsavedGuard, skipUnsavedGuard } from '@/composables/useUnsavedGuard'
 import { useAppStore, useNotificationStore, useUserStore } from '@/store'
 import { avatarUrl } from '@/utils'
 
@@ -34,14 +35,22 @@ function openLogin() {
 
 async function logout() {
   appStore.setCollapsed(false)
-  // 连点时只有真正执行那次弹成功提示
-  if (!await userStore.logout()) {
-    return
+  // 退出后必须离开个人中心: 未保存确认如果还能取消, 会停在「已登出但
+  // 页面还在」; 跳转期间跳过确认, 跳完复位
+  skipUnsavedGuard()
+  try {
+    // 连点时只有真正执行那次弹成功提示
+    if (!await userStore.logout()) {
+      return
+    }
+    if (route.name === 'User') { // 如果在个人信息页登出则回到首页
+      await router.push('/')
+    }
+    window.$notify?.success('退出登录成功！')
   }
-  if (route.name === 'User') { // 如果在个人信息页登出则回到首页
-    router.push('/')
+  finally {
+    resetSkipUnsavedGuard()
   }
-  window.$notify?.success('退出登录成功！')
 }
 </script>
 
