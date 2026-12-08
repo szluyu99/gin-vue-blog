@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import api from '@/api'
+import { useUserStore } from '@/store'
 import ArticleDetail from './index.vue'
 
 vi.mock('@/api', () => ({
@@ -411,6 +412,26 @@ describe('阅读位置记忆', () => {
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
     expect(wrapper.text()).not.toContain('上次读到')
+  })
+
+  // 回归: 登录 / 退出会重新拉一次文章, 不能把用户刚关掉的提示又弹出来
+  it('登录触发重新拉文章后不再提示上次读到', async () => {
+    localStorage.setItem('blog-read-1', '42')
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
+    expect(wrapper.text()).toContain('上次读到 42%')
+
+    await wrapper.find('button[aria-label="不再提示阅读位置"]').trigger('click')
+    expect(wrapper.text()).not.toContain('上次读到')
+    // 用户又读了一段, 进度重新写回本地
+    localStorage.setItem('blog-read-1', '60')
+
+    // 登录: userStore.userId 变化会触发重新拉取文章
+    useUserStore().userInfo.id = 7
+    await vi.waitFor(() => expect(api.getArticleDetail).toHaveBeenCalledTimes(2))
+    await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
+
+    expect(wrapper.text()).not.toContain('上次读到 60%')
   })
 })
 
