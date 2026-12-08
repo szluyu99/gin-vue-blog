@@ -1,6 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useNotificationStore } from '@/store/notification'
+import { useUserStore } from '@/store/user'
 
 vi.mock('@/api', () => ({
   default: {
@@ -21,6 +22,8 @@ describe('useNotificationStore', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.clearAllMocks()
+    // 通知接口都要带登录态, 未登录时 store 不该发请求
+    useUserStore().setLoggedIn()
     api.getUnreadNotificationCount.mockResolvedValue({ code: 0, data: 2 })
     api.getNotifications.mockResolvedValue({ code: 0, data: { page_data: list.map(e => ({ ...e })), total: 2 } })
     api.readNotifications.mockResolvedValue({ code: 0, data: 1 })
@@ -173,6 +176,60 @@ describe('useNotificationStore', () => {
     expect(store.list).toEqual([])
     expect(store.total).toBe(0)
     expect(store.reading).toBe(false)
+  })
+
+  // 退出时还有在途的列表请求: 晚到的响应不能把上一个账号的通知写回来
+  it('退出后晚到的列表响应被丢弃', async () => {
+    const userStore = useUserStore()
+    const store = useNotificationStore()
+    let resolve
+    api.getNotifications.mockReset().mockImplementation(() => new Promise((r) => {
+      resolve = r
+    }))
+
+    const pending = store.fetchList()
+    store.reset()
+    userStore.loggedIn = false
+    resolve({ code: 0, data: { page_data: list.map(e => ({ ...e })), total: 2 } })
+    await pending
+
+    expect(store.list).toEqual([])
+    expect(store.total).toBe(0)
+  })
+
+  // 在途的「标记已读」在退出后才回来: 不再发未读数请求 (否则拦截器把
+  // 它当成未登录并弹出登录框), 也不往已清空的列表上写
+  it('退出后晚到的标记请求不再改状态、不再拉未读数', async () => {
+    const userStore = useUserStore()
+    const store = useNotificationStore()
+    await store.fetchList()
+    let resolve
+    api.readNotifications.mockReset().mockImplementation(() => new Promise((r) => {
+      resolve = r
+    }))
+    api.getUnreadNotificationCount.mockClear()
+
+    const pending = store.read([1])
+    store.reset()
+    userStore.loggedIn = false
+    resolve({ code: 0, data: 1 })
+    const ok = await pending
+
+    expect(ok).toBe(false)
+    expect(store.list).toEqual([])
+    expect(api.getUnreadNotificationCount).not.toHaveBeenCalled()
+    expect(store.reading).toBe(false)
+  })
+
+  it('未登录时不发未读数请求', async () => {
+    const userStore = useUserStore()
+    const store = useNotificationStore()
+    userStore.loggedIn = false
+    api.getUnreadNotificationCount.mockClear()
+
+    await store.fetchUnreadCount()
+
+    expect(api.getUnreadNotificationCount).not.toHaveBeenCalled()
   })
 
   // 回归: 连点「全部标为已读」以前会发出多条一样的请求
