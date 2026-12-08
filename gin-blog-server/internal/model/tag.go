@@ -100,3 +100,33 @@ func SaveOrUpdateTag(db *gorm.DB, id int, name string) (*Tag, error) {
 
 	return &tag, result.Error
 }
+
+// CountLiveArticlesByTags 标签下还有多少篇未删除的文章。
+// 回收站(is_delete=1)里的文章不挡删除, 前台的标签数也从来不统计它们
+func CountLiveArticlesByTags(db *gorm.DB, tagIds []int) (int64, error) {
+	if len(tagIds) == 0 {
+		return 0, nil
+	}
+	var count int64
+	err := db.Table("article_tag at").
+		Joins("JOIN article a ON a.id = at.article_id").
+		Where("at.tag_id IN ? AND a.is_delete = ?", tagIds, false).
+		Count(&count).Error
+	return count, err
+}
+
+// DeleteTags 删除标签和它们的文章关联(含回收站里的文章), 让恢复后的文章不再指向不存在的标签
+func DeleteTags(db *gorm.DB, ids []int) (rows int64, err error) {
+	if len(ids) == 0 {
+		return 0, nil
+	}
+	err = db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Where("tag_id IN ?", ids).Delete(&ArticleTag{}).Error; err != nil {
+			return err
+		}
+		result := tx.Where("id IN ?", ids).Delete(&Tag{})
+		rows = result.RowsAffected
+		return result.Error
+	})
+	return rows, err
+}

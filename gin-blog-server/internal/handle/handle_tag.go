@@ -103,9 +103,8 @@ func (*Tag) SaveOrUpdate(c *gin.Context) {
 	ReturnSuccess(c, tag)
 }
 
-// TODO: 删除行为, 添加强制删除: 有关联数据则将删除关联数据
 // @Summary 删除标签（批量）
-// @Description 标签下存在文章时不允许删除
+// @Description 标签下存在未删除的文章时不允许删除; 回收站里的文章会被清掉标签关联
 // @Tags Tag
 // @Accept json
 // @Produce json
@@ -121,25 +120,26 @@ func (*Tag) Delete(c *gin.Context) {
 	}
 	db := GetDB(c)
 
-	// 检查标签下面有没有文章
-	count, err := model.Count(db, &model.ArticleTag{}, "tag_id in ?", ids)
+	// 只数未删除的文章: 回收站里的文章在前台和后台列表都不显示,
+	// 原来它们也会挡住删除, 标签列表显示 0 篇却删不掉, 管理员找不到原因
+	count, err := model.CountLiveArticlesByTags(db, ids)
 	if err != nil {
 		ReturnError(c, g.ErrDbOp, err)
 		return
 	}
 	if count > 0 {
-		// ReturnError(c, g.ERROR_TAG_ART_EXIST, nil)
 		ReturnError(c, g.ErrTagHasArt, nil)
 		return
 	}
 
-	result := db.Delete(model.Tag{}, "id in ?", ids)
-	if result.Error != nil {
-		ReturnError(c, g.ErrDbOp, result.Error)
+	// 关联一起清掉: 回收站里的文章如果之后恢复, 也不会指向一个已经不存在的标签
+	rows, err := model.DeleteTags(db, ids)
+	if err != nil {
+		ReturnError(c, g.ErrDbOp, err)
 		return
 	}
 
-	ReturnSuccess(c, result.RowsAffected)
+	ReturnSuccess(c, rows)
 }
 
 // @Summary 获取标签选项
