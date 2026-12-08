@@ -375,31 +375,42 @@ async function handleSave() {
   if (loadingArticle.value) {
     return
   }
-  formRef.value?.validate(async (err) => {
-    if (!err) {
-      btnLoading.value = true
-      // 发布形式只在确认发布时写回: 草稿的 status=3 不进表单, 改成用户选的公开 / 私密
-      formModel.value.status = publishStatus.value
-      // $message.loading('正在保存...')
-      try {
-        const resp = await api.saveOrUpdateArticle(formModel.value)
-        // 新文章也要记下 id: 否则关闭标签页失败留在编辑器里时, 再点发布会新建第二篇
-        const savedId = resp.data?.id || formModel.value.id
-        if (savedId) {
-          formModel.value.id = savedId
-        }
-        modalVisible.value = false
-        markSaved()
-        $message.success('操作成功!')
-        // 关闭当前标签, 并跳转回文章列表
-        tagStore.removeTag(route.path)
+  // 表单校验是异步的: 连点「确定」/ 回车时两个回调都能进来, 会新建两篇重复文章。
+  // 在 await 之前同步占位, 第二次直接忽略
+  if (btnLoading.value) {
+    return
+  }
+  const form = formRef.value
+  if (!form) {
+    return
+  }
+  btnLoading.value = true
+  form.validate(async (err) => {
+    if (err) {
+      btnLoading.value = false
+      return
+    }
+    // 发布形式只在确认发布时写回: 草稿的 status=3 不进表单, 改成用户选的公开 / 私密
+    formModel.value.status = publishStatus.value
+    // $message.loading('正在保存...')
+    try {
+      const resp = await api.saveOrUpdateArticle(formModel.value)
+      // 新文章也要记下 id: 否则关闭标签页失败留在编辑器里时, 再点发布会新建第二篇
+      const savedId = resp.data?.id || formModel.value.id
+      if (savedId) {
+        formModel.value.id = savedId
       }
-      catch (err) {
-        console.error(err)
-      }
-      finally {
-        btnLoading.value = false
-      }
+      modalVisible.value = false
+      markSaved()
+      $message.success('操作成功!')
+      // 关闭当前标签, 并跳转回文章列表
+      tagStore.removeTag(route.path)
+    }
+    catch (err) {
+      console.error(err)
+    }
+    finally {
+      btnLoading.value = false
     }
   })
 }

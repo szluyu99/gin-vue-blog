@@ -53,6 +53,24 @@ describe('uploadOne', () => {
     expect(wrapper.emitted('update:preview')?.[0]).toEqual(['public/uploaded/a.png'])
   })
 
+  // 弹窗取消后 XHR 仍在跑: 晚到的回调不能再提示或写进调用方当前的表单
+  it('组件卸载后晚到的上传回调不再提示或 emit', async () => {
+    const wrapper = mountUpload()
+    const upload = wrapper.findComponent(NUpload)
+    // NUpload 的 finish / error 回调是组件卸载前就注册好的, XHR 回来时直接调用
+    const { onFinish, onError } = upload.vm.$.vnode.props
+    wrapper.unmount()
+
+    onError({ event: {} })
+    onFinish({
+      event: { target: { status: 200, response: JSON.stringify({ code: 0, data: 'public/uploaded/late.png' }) } },
+    })
+    await new Promise(r => setTimeout(r, 0))
+
+    expect(window.$message.error).not.toHaveBeenCalled()
+    expect(wrapper.emitted('update:preview')).toBeUndefined()
+  })
+
   // 回归: 同一个组件用在头像 / 封面 / 图标上, 替代文字原来写死成「文章封面」,
   // 读屏会把个人中心的头像念成文章封面
   it('预览图的替代文字由调用方决定', () => {

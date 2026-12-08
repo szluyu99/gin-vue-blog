@@ -1,6 +1,6 @@
 <script setup>
 import { NIcon, NText, NUpload, NUploadDragger } from 'naive-ui'
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { apiUrl, convertImgUrl, parseJson } from '@/utils'
 import { IMAGE_TOO_LARGE_TEXT, imageTooLarge, uploadErrorText } from '@/utils/upload-limit'
 
@@ -26,11 +26,20 @@ const previewImg = ref(props.preview)
 // 上传在途: NUpload 只在 2xx 触发 finish, 非 2xx / 超时 / 网络错误走 error;
 // 两种情况都要复位并提示, 在途时禁用再次选择
 const uploading = ref(false)
+// 组件卸载后 XHR 仍会触发 finish / error: 弹窗已经关掉、或已经打开另一条记录,
+// 晚到的上传结果不能再 emit 给调用方当前的表单 (否则 B 的封面会变成 A 刚传的图)
+let alive = true
+onBeforeUnmount(() => {
+  alive = false
+})
 
 watch(() => props.preview, val => previewImg.value = val)
 
 // 上传图片
 function handleImgUpload({ event }) {
+  if (!alive) {
+    return
+  }
   uploading.value = false
   // 网关拦截或鉴权失败时响应不是 JSON, 不能直接 JSON.parse
   const res = parseJson(event?.target?.response)
@@ -46,6 +55,9 @@ function handleImgUpload({ event }) {
 // NUpload 对非 2xx / 网络错误只触发 error, 不触发 finish;
 // 原来没绑这个事件, 超时和 413 都完全没有提示
 function handleImgUploadError({ event }) {
+  if (!alive) {
+    return
+  }
   uploading.value = false
   const res = parseJson(event?.target?.response)
   $message?.error(uploadErrorText(event?.target?.status, res))

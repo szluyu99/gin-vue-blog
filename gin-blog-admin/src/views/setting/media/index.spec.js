@@ -198,6 +198,27 @@ describe('媒体库', () => {
     expect(window.$message.success).toHaveBeenCalledWith('已删除')
   })
 
+  // 同一条连点「确定」以前会发两次 DELETE, 两个响应都按旧长度退页
+  it('删除请求在途时连点同一条只发一次', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(1))
+    let resolveDelete
+    api.deleteUploads.mockReset().mockImplementation(() => new Promise((r) => {
+      resolveDelete = r
+    }))
+
+    const first = wrapper.vm.handleDelete(1)
+    const second = wrapper.vm.handleDelete(1)
+    await wrapper.vm.$nextTick()
+    expect(api.deleteUploads).toHaveBeenCalledTimes(1)
+    const button = wrapper.findAll('button').find(b => b.text().includes('删除'))
+    expect(button.attributes('disabled')).toBeDefined()
+
+    resolveDelete({ code: 0 })
+    await Promise.all([first, second])
+    await vi.waitFor(() => expect(window.$message.success).toHaveBeenCalledWith('已删除'))
+  })
+
   it('文件大小按 B / KB / MB 展示', () => {
     const wrapper = mountPage()
     expect(wrapper.vm.sizeText(512)).toBe('512 B')
