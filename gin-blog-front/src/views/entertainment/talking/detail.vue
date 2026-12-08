@@ -8,6 +8,7 @@ import BannerPage from '@/components/BannerPage.vue'
 import Comment from '@/components/comment/Comment.vue'
 import LoadFailed from '@/components/ui/LoadFailed.vue'
 import { avatarUrl } from '@/utils'
+import { setPageMeta } from '@/utils/meta'
 
 const route = useRoute()
 const router = useRouter()
@@ -16,12 +17,30 @@ const loading = ref(true)
 const loadError = ref(false)
 const talk = ref(null)
 
+// 说说详情原来不更新分享元信息: 转发出去的卡片只有通用的「说说」,
+// 读的人看不到内容. 取正文开头做标题和摘要, 和文章详情保持一致
+function applyTalkMeta(t) {
+  const preview = String(t?.content ?? '').replace(/\s+/g, ' ').trim()
+  if (!preview) {
+    return
+  }
+  const title = preview.length > 20 ? `${preview.slice(0, 20)}…` : preview
+  setPageMeta({
+    title: `${title} - ${import.meta.env.VITE_APP_TITLE}`,
+    description: preview.slice(0, 80),
+    type: 'article',
+    publishedTime: t.created_at,
+    modifiedTime: t.updated_at || t.created_at,
+  })
+}
+
 async function loadTalk() {
   loading.value = true
   loadError.value = false
   try {
     const resp = await api.getTalk(route.params.id)
     talk.value = resp.data
+    applyTalkMeta(talk.value)
     if (!resp.data) {
       loadError.value = true
     }
