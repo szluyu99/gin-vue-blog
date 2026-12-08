@@ -137,3 +137,13 @@ describe('拖拽上传头像', () => {
     expect(wrapper.find('input[type="file"]').attributes('disabled')).toBeUndefined()
   })
 })
+
+describe('头像上传的键盘可达性', () => {
+  it('文件输入不再 display:none, 聚焦时有可见轮廓', () => {
+    const wrapper = mount(UploadOne, { props: { preview: '' } })
+    const input = wrapper.find('input[type="file"]')
+    expect(input.classes()).toContain('sr-only')
+    expect(input.classes()).not.toContain('hidden')
+    expect(wrapper.find('label').classes()).toContain('focus-within:ring-2')
+  })
+})

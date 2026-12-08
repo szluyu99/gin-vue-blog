@@ -34,11 +34,18 @@ onKeyStroke('Escape', () => {
   }
 })
 
-// 打开后把焦点放进面板, 键盘用户可以直接用方向键 / Tab 选
+// 打开后把焦点放进面板, 键盘用户可以直接用方向键 / Tab 选;
+// 关闭后焦点要回到打开前的元素, 否则会落回 body, 下次 Tab 从文档顶部重来
+let focusBeforeOpen = null
 watch(() => appStore.themePanelFlag, async (open) => {
   if (open) {
+    focusBeforeOpen = document.activeElement instanceof HTMLElement ? document.activeElement : null
     await nextTick()
     panelRef.value?.querySelector('[aria-checked="true"]')?.focus()
+  }
+  else if (focusBeforeOpen) {
+    focusBeforeOpen.focus?.()
+    focusBeforeOpen = null
   }
 })
 

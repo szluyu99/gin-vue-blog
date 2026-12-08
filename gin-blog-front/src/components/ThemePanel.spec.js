@@ -58,4 +58,26 @@ describe('主题面板', () => {
     expect(store.themePanelFlag).toBe(false)
     wrapper.unmount()
   })
+
+  // 关闭后焦点要回到打开前的元素, 否则落回 body, 下次 Tab 从文档顶部重来
+  it('关闭后焦点回到打开前的元素', async () => {
+    const trigger = document.createElement('button')
+    trigger.textContent = '调色板'
+    document.body.appendChild(trigger)
+    trigger.focus()
+
+    const store = useAppStore()
+    const wrapper = mount(ThemePanel, { attachTo: document.body })
+    store.setThemePanelFlag(true)
+    await wrapper.vm.$nextTick()
+    await wrapper.vm.$nextTick()
+    expect(document.activeElement).not.toBe(trigger)
+
+    store.setThemePanelFlag(false)
+    await wrapper.vm.$nextTick()
+    expect(document.activeElement).toBe(trigger)
+
+    trigger.remove()
+    wrapper.unmount()
+  })
 })
