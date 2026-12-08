@@ -193,14 +193,15 @@ func (*Front) GetHomeInfo(c *gin.Context) {
 	}
 
 	// 配置单独走 config 缓存: 后台改完配置会主动清掉, 不必等统计缓存过期
-	config, err := getConfigCache(rdb)
+	gen := cacheGen(rdb, g.CONFIG)
+	config, err := getConfigCache(rdb, gen)
 	if err != nil || len(config) == 0 {
 		config, err = model.GetConfigMap(db)
 		if err != nil {
 			ReturnError(c, g.ErrDbOp, err)
 			return
 		}
-		if err := addConfigCache(rdb, config); err != nil {
+		if err := addConfigCache(rdb, gen, config); err != nil {
 			slog.Warn("缓存博客配置失败", "err", err)
 		}
 	}

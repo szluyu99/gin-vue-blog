@@ -1,6 +1,7 @@
 package handle
 
 import (
+	g "gin-blog/internal/global"
 	"gin-blog/internal/model"
 	"testing"
 	"time"
@@ -35,17 +36,18 @@ func TestPageCache(t *testing.T) {
 	// 直接获取缓存
 	// 不存在, 返回 redis.Nil 错误
 	{
-		cache, err := getPageCache(rdb)
+		cache, err := getPageCache(rdb, cacheGen(rdb, g.PAGE))
 		assert.Equal(t, redis.Nil, err)
 		assert.Nil(t, cache)
 	}
 
 	// 新增, 获取 缓存
 	{
-		err := addPageCache(rdb, pages)
+		gen := cacheGen(rdb, g.PAGE)
+		err := addPageCache(rdb, gen, pages)
 		assert.Nil(t, err)
 
-		cache, err := getPageCache(rdb)
+		cache, err := getPageCache(rdb, cacheGen(rdb, g.PAGE))
 		assert.Nil(t, err)
 		assert.Equal(t, pages, cache)
 	}
@@ -56,8 +58,25 @@ func TestPageCache(t *testing.T) {
 		err := removePageCache(rdb)
 		assert.Nil(t, err)
 
-		cache, err := getPageCache(rdb)
+		cache, err := getPageCache(rdb, cacheGen(rdb, g.PAGE))
 		assert.Equal(t, redis.Nil, err)
+		assert.Nil(t, cache)
+	}
+
+	// 上一代写入的缓存要被当成未命中, 而不是把旧数据返回出去
+	{
+		staleGen := cacheGen(rdb, g.PAGE)
+		assert.Nil(t, addPageCache(rdb, staleGen, pages))
+		assert.Nil(t, removePageCache(rdb))
+
+		cache, err := getPageCache(rdb, cacheGen(rdb, g.PAGE))
+		assert.Equal(t, redis.Nil, err, "失效时已经删掉了旧值")
+		assert.Nil(t, cache)
+
+		// 读请求手里还是旧代数, 即使 key 里又出现数据也不能命中
+		assert.Nil(t, addPageCache(rdb, staleGen, pages))
+		cache, err = getPageCache(rdb, cacheGen(rdb, g.PAGE))
+		assert.Equal(t, errCacheStale, err)
 		assert.Nil(t, cache)
 	}
 
@@ -73,8 +92,8 @@ TTL 就是这条兜底路径, 所以两个缓存都要断言「会过期」。
 func TestCacheHasTTL(t *testing.T) {
 	rdb, mr := initRdbWithMini(t)
 
-	assert.Nil(t, addPageCache(rdb, []model.Page{{Name: "page1"}}))
-	assert.Nil(t, addConfigCache(rdb, map[string]string{"name": "name"}))
+	assert.Nil(t, addPageCache(rdb, cacheGen(rdb, g.PAGE), []model.Page{{Name: "page1"}}))
+	assert.Nil(t, addConfigCache(rdb, cacheGen(rdb, g.CONFIG), map[string]string{"name": "name"}))
 
 	// string 和 hash 两种类型都要真的带上过期时间
 	pageTTL, err := rdb.TTL(rctx, "page").Result()
@@ -87,11 +106,11 @@ func TestCacheHasTTL(t *testing.T) {
 	// 快进到过期之后: 两个缓存都要变成「未命中」, 让请求回落到数据库
 	mr.FastForward(cacheTTL + time.Second)
 
-	cache, err := getPageCache(rdb)
+	cache, err := getPageCache(rdb, cacheGen(rdb, g.PAGE))
 	assert.Equal(t, redis.Nil, err)
 	assert.Nil(t, cache)
 
-	configCache, err := getConfigCache(rdb)
+	configCache, err := getConfigCache(rdb, cacheGen(rdb, g.CONFIG))
 	assert.Nil(t, err)
 	assert.Empty(t, configCache, "config 过期后 HGetAll 返回空 map, 上层会重新查库")
 }
@@ -107,17 +126,18 @@ func TestConfigCache(t *testing.T) {
 	// 直接获取缓存
 	// 不存在, 返回空 map
 	{
-		cache, err := getConfigCache(rdb)
+		cache, err := getConfigCache(rdb, cacheGen(rdb, g.CONFIG))
 		assert.Nil(t, err)
 		assert.Empty(t, cache)
 	}
 
 	// 新增, 获取 缓存
 	{
-		err := addConfigCache(rdb, config)
+		gen := cacheGen(rdb, g.CONFIG)
+		err := addConfigCache(rdb, gen, config)
 		assert.Nil(t, err)
 
-		cache, err := getConfigCache(rdb)
+		cache, err := getConfigCache(rdb, cacheGen(rdb, g.CONFIG))
 		assert.Nil(t, err)
 		assert.Equal(t, config, cache)
 	}
@@ -128,8 +148,17 @@ func TestConfigCache(t *testing.T) {
 		err := removeConfigCache(rdb)
 		assert.Nil(t, err)
 
-		cache, err := getConfigCache(rdb)
+		cache, err := getConfigCache(rdb, cacheGen(rdb, g.CONFIG))
 		assert.Nil(t, err)
 		assert.Empty(t, cache)
+	}
+
+	// 写请求失效时, 在途读请求用旧代数回填的内容不能命中
+	{
+		staleGen := 100
+		assert.Nil(t, addConfigCache(rdb, int64(staleGen), config))
+		cache, err := getConfigCache(rdb, cacheGen(rdb, g.CONFIG))
+		assert.Equal(t, errCacheStale, err)
+		assert.Nil(t, cache)
 	}
 }

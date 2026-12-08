@@ -1,7 +1,6 @@
 package handle
 
 import (
-	"encoding/json"
 	g "gin-blog/internal/global"
 	"gin-blog/internal/model"
 	"net/http"
@@ -58,9 +57,7 @@ func TestPageAPICache(t *testing.T) {
 	assert.True(t, env.mr.Exists(g.PAGE))
 
 	// 手动改掉缓存内容, 再次请求应命中缓存而不是查库
-	cached, err := json.Marshal([]model.Page{{Name: "from-cache"}})
-	assert.Nil(t, err)
-	assert.Nil(t, env.mr.Set(g.PAGE, string(cached)))
+	assert.Nil(t, addPageCache(env.rdb, cacheGen(env.rdb, g.PAGE), []model.Page{{Name: "from-cache"}}))
 
 	resp = env.do(t, http.MethodGet, "/page/list", nil)
 	decodeData(t, resp.Data, &pages)
@@ -154,6 +151,56 @@ func TestPageListIgnoresCorruptCache(t *testing.T) {
 	decodeData(t, resp.Data, &pages)
 	assert.Len(t, pages, 1)
 	assert.Equal(t, "home", pages[0].Name)
+}
+
+/*
+缓存失效与在途读请求的竞态
+
+读请求发现缓存为空后去查库, 期间写请求更新了数据库并删掉缓存; 如果读
+请求随后把刚才查到的旧数据写回去, 旧值会一直留到 TTL。回填时带上读取
+开始时拿到的代数, 读取时代数对不上就按未命中处理, 新值会被下一个请求
+回填。这里直接构造「交错之后」的状态: 旧代数的内容已经写进 key, 但
+代数已经 +1。
+*/
+func TestStaleRefillAfterInvalidationIsIgnored(t *testing.T) {
+	env := newTestEnv(t)
+	env.engine.GET("/page/list", (&Page{}).GetList)
+	env.engine.GET("/config", (&BlogInfo{}).GetConfigMap)
+
+	assert.Nil(t, env.db.Create(&model.Page{Name: "new", Label: "新页面"}).Error)
+	assert.Nil(t, env.db.Create(&model.Config{Key: g.CONFIG_ABOUT, Value: "新配置"}).Error)
+
+	// 慢的读请求在写请求失效之前拿到的代数
+	oldPageGen := cacheGen(env.rdb, g.PAGE)
+	oldConfigGen := cacheGen(env.rdb, g.CONFIG)
+
+	// 写请求: 数据库已经更新, 缓存按新代数失效
+	assert.Nil(t, removePageCache(env.rdb))
+	assert.Nil(t, removeConfigCache(env.rdb))
+
+	// 慢的读请求这时才把失效前查到的旧数据回填
+	assert.Nil(t, addPageCache(env.rdb, oldPageGen, []model.Page{{Name: "stale", Label: "旧页面"}}))
+	assert.Nil(t, addConfigCache(env.rdb, oldConfigGen, map[string]string{g.CONFIG_ABOUT: "旧配置"}))
+
+	// 再次读取必须回源数据库拿到新值
+	resp := env.do(t, http.MethodGet, "/page/list", nil)
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	var pages []model.Page
+	decodeData(t, resp.Data, &pages)
+	assert.Len(t, pages, 1)
+	assert.Equal(t, "new", pages[0].Name)
+
+	resp = env.do(t, http.MethodGet, "/config", nil)
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	var conf map[string]string
+	decodeData(t, resp.Data, &conf)
+	assert.Equal(t, "新配置", conf[g.CONFIG_ABOUT])
+
+	// 回源后缓存已经按当前代数重写, 下次可以正常命中
+	cache, err := getPageCache(env.rdb, cacheGen(env.rdb, g.PAGE))
+	assert.Nil(t, err)
+	assert.Len(t, cache, 1)
+	assert.Equal(t, "new", cache[0].Name)
 }
 
 // 上报访客信息: 同一个访客只统计一次
