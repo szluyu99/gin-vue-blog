@@ -366,6 +366,12 @@ func (*UserAuth) Register(c *gin.Context) {
 
 	// 通过邮箱验证
 	// 链接里只放随机 token, Redis 里存邮箱 + bcrypt 哈希, 明文密码不出这个函数
+	// 链接域名只能用可信配置, 不能用请求 Host (可被伪造), 见 trustedSiteBaseURL
+	baseURL, ok := trustedSiteBaseURL()
+	if !ok {
+		ReturnError(c, g.ErrSiteURLNotConfigured, nil)
+		return
+	}
 	hash, err := utils.BcryptHash(regreq.Password)
 	if err != nil {
 		ReturnError(c, g.FailResult, err)
@@ -376,8 +382,7 @@ func (*UserAuth) Register(c *gin.Context) {
 		ReturnError(c, g.ErrRedisOp, err)
 		return
 	}
-	// 链接域名按 SITE_URL / 请求 Host 拼, 不再写死 localhost:8765
-	EmailData := utils.GetEmailData(regreq.Username, token, siteBaseURL(c))
+	EmailData := utils.GetEmailData(regreq.Username, token, baseURL)
 	err = sendMail(regreq.Username, EmailData)
 	if err != nil {
 		deletePendingRegistration(GetRDB(c), token)

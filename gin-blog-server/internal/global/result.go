@@ -111,4 +111,6 @@ var (
 
 	ErrEmailNotConfigured = RegisterResult(6105, "站点未配置邮件服务，暂时无法找回密码")
 	ErrResetCodeInvalid   = RegisterResult(6106, "重置链接无效或已过期，请重新申请")
+	// 邮件里的链接必须指向站点自己的可信地址, 不能用请求 Host (可被伪造)
+	ErrSiteURLNotConfigured = RegisterResult(6107, "站点未配置访问地址（SITE_URL），暂时无法发送邮件链接，请联系站长")
 )

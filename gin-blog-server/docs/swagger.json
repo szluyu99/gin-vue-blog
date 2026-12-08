@@ -2825,7 +2825,7 @@
         },
         "/password/forgot": {
             "post": {
-                "description": "给已注册邮箱发送一次性重置链接。无论账号是否存在都返回成功; 未配置邮件服务时返回 6105",
+                "description": "给已注册邮箱发送一次性重置链接。无论账号是否存在都返回成功; 未配置邮件服务时返回 6105, 未配置 SITE_URL 等可信站点地址时返回 6107",
                 "consumes": [
                     "application/json"
                 ],

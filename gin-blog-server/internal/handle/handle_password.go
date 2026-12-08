@@ -53,7 +53,7 @@ func emailConfigured() bool {
 }
 
 // @Summary 申请重置密码
-// @Description 给已注册邮箱发送一次性重置链接。无论账号是否存在都返回成功; 未配置邮件服务时返回 6105
+// @Description 给已注册邮箱发送一次性重置链接。无论账号是否存在都返回成功; 未配置邮件服务时返回 6105, 未配置 SITE_URL 等可信站点地址时返回 6107
 // @Tags UserAuth
 // @Accept json
 // @Produce json
@@ -69,6 +69,13 @@ func (*UserAuth) ForgotPassword(c *gin.Context) {
 
 	if !emailConfigured() {
 		ReturnError(c, g.ErrEmailNotConfigured, nil)
+		return
+	}
+	// 邮件链接只能指向站点自己的地址: 没配 SITE_URL / 跨域白名单时宁可不发,
+	// 也不能用请求的 Host 拼 (Host 可被伪造, 一次性 code 会被送到攻击者服务器)
+	baseURL, ok := trustedSiteBaseURL()
+	if !ok {
+		ReturnError(c, g.ErrSiteURLNotConfigured, nil)
 		return
 	}
 
@@ -103,7 +110,7 @@ func (*UserAuth) ForgotPassword(c *gin.Context) {
 		return
 	}
 
-	resetURL := siteBaseURL(c) + "/reset-password?code=" + url.QueryEscape(code)
+	resetURL := baseURL + "/reset-password?code=" + url.QueryEscape(code)
 	// 后台发信: 同步发的话, 存在的账号要等 SMTP 往返 (几百毫秒到几秒), 不存在的立刻返回,
 	// 响应内容一样也能靠耗时判断出邮箱有没有注册
 	go func() {

@@ -17,6 +17,9 @@ import (
 func withEmailConf(t *testing.T) {
 	t.Helper()
 
+	// 邮件链接只接受可信站点地址, 配置了邮件服务的场景也要有 SITE_URL
+	t.Setenv("SITE_URL", "https://blog.example.com")
+
 	old := g.Conf
 	g.Conf = &g.Config{}
 	g.Conf.Email.Host = "127.0.0.1"
@@ -179,4 +182,83 @@ func TestForgotPasswordDoesNotWaitForSMTP(t *testing.T) {
 		t.Fatal("重置邮件没有发出")
 	}
 	assert.Equal(t, 1, countKeysWithPrefix(env, g.PASSWORD_RESET))
+}
+
+// 没配 SITE_URL / 跨域白名单时不能退回请求 Host 拼邮件链接:
+// Host 由客户端控制, 攻击者可以让受害者收到的重置链接指向自己的服务器
+func TestForgotPasswordRequiresTrustedSiteURL(t *testing.T) {
+	withEmailConf(t)
+	t.Setenv("SITE_URL", "")
+
+	env := newTestEnv(t)
+	env.engine.POST("/password/forgot", (&UserAuth{}).ForgotPassword)
+	createUser(t, env, "abc@qq.com", "用户", "123456")
+
+	resp := env.do(t, http.MethodPost, "/password/forgot", map[string]any{"email": "abc@qq.com"})
+	assert.Equal(t, g.ErrSiteURLNotConfigured.Code(), resp.Code)
+	// 连冷却键 / 一次性 code 都不应该产生, 更不会发信
+	assert.Zero(t, countKeysWithPrefix(env, g.PASSWORD_RESET_COOLDOWN))
+	assert.Zero(t, countKeysWithPrefix(env, g.PASSWORD_RESET))
+}
+
+// 重置链接用的是配置里的站点地址, 不是请求里的 Host
+func TestForgotPasswordLinkUsesTrustedBase(t *testing.T) {
+	withEmailConf(t)
+	// 只留跨域白名单作为可信来源, 这样一旦退回请求 Host 就会拼出 evil.example
+	t.Setenv("SITE_URL", "")
+	g.GetConfig().Server.AllowedOrigins = []string{"https://blog.example.com"}
+
+	var sentURL string
+	oldSend := sendMail
+	done := make(chan struct{}, 1)
+	sendMail = func(_ string, data *utils.EmailData) error {
+		sentURL = string(data.URL)
+		done <- struct{}{}
+		return nil
+	}
+	t.Cleanup(func() { sendMail = oldSend })
+
+	env := newTestEnv(t)
+	env.engine.POST("/password/forgot", (&UserAuth{}).ForgotPassword)
+	createUser(t, env, "abc@qq.com", "用户", "123456")
+
+	resp := env.doWithHeader(t, http.MethodPost, "/password/forgot", map[string]any{"email": "abc@qq.com"}, map[string]string{
+		"Host":              "evil.example",
+		"X-Forwarded-Proto": "http",
+	})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("没有发出重置邮件")
+	}
+	assert.True(t, strings.HasPrefix(sentURL, "https://blog.example.com/reset-password?code="), sentURL)
+	assert.NotContains(t, sentURL, "evil.example")
+}
+
+// 邮件链接地址也可以取 CORS 白名单里的站点域名
+func TestTrustedSiteBaseURLFallbacks(t *testing.T) {
+	t.Setenv("SITE_URL", "")
+	old := g.Conf
+	g.Conf = &g.Config{}
+	t.Cleanup(func() { g.Conf = old })
+
+	_, ok := trustedSiteBaseURL()
+	assert.False(t, ok)
+
+	// 白名单里的 "*" 不是可用的邮件链接地址
+	g.Conf.Server.AllowedOrigins = []string{"*"}
+	_, ok = trustedSiteBaseURL()
+	assert.False(t, ok)
+
+	g.Conf.Server.AllowedOrigins = []string{"  https://blog.example.com/  "}
+	base, ok := trustedSiteBaseURL()
+	assert.True(t, ok)
+	assert.Equal(t, "https://blog.example.com", base)
+
+	t.Setenv("SITE_URL", "https://site.example.org/")
+	base, ok = trustedSiteBaseURL()
+	assert.True(t, ok)
+	assert.Equal(t, "https://site.example.org", base)
 }

@@ -71,6 +71,37 @@ func siteBaseURL(c *gin.Context) string {
 	return scheme + "://" + host
 }
 
+/*
+邮件里的链接必须用可信的站点地址
+
+siteBaseURL 在没配 SITE_URL 时会退回请求的 Host, 这对 sitemap / RSS 这类
+当次请求的输出没问题; 但邮件链接不能这样做 —— Host 完全由客户端控制,
+攻击者发一条 Host: evil.example 的找回密码请求, 受害者收到的邮件链接就指向
+攻击者的服务器, 点开时一次性 code 直接泄露, 账号被接管。注册验证链接同理。
+
+可信地址只来自配置: SITE_URL, 其次是后台已经配好的跨域白名单
+(AllowedOrigins, 同样是站点自己的域名)。两者都没有时宁可不发信,
+也不能拼一个客户端能控制的地址。
+*/
+func trustedSiteBaseURL() (string, bool) {
+	valid := func(site string) bool {
+		return strings.HasPrefix(site, "http://") || strings.HasPrefix(site, "https://")
+	}
+	if site := strings.TrimSpace(os.Getenv("SITE_URL")); valid(site) {
+		return strings.TrimRight(site, "/"), true
+	}
+	if g.Conf != nil {
+		for _, origin := range g.Conf.Server.AllowedOrigins {
+			origin = strings.TrimSpace(origin)
+			// 白名单里可能有 "*" 或别的写法, 只有完整的 http(s) 地址能放进邮件
+			if valid(origin) {
+				return strings.TrimRight(origin, "/"), true
+			}
+		}
+	}
+	return "", false
+}
+
 // @Summary 站点地图
 // @Description 生成 sitemap.xml, 供搜索引擎抓取公开文章、公开说说、有公开文章的分类/标签页与固定页面
 // @Tags SEO

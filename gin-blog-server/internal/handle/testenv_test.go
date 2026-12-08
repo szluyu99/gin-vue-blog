@@ -114,6 +114,11 @@ func (e *testEnv) doWithHeader(t *testing.T, method, path string, body any, head
 	req := httptest.NewRequest(method, path, reader)
 	req.Header.Set("Content-Type", "application/json")
 	for k, v := range header {
+		// Host 不是普通请求头: 只写 Header 不会改 req.Host, 要单独赋
+		if strings.EqualFold(k, "Host") {
+			req.Host = v
+			continue
+		}
 		req.Header.Set(k, v)
 	}
 

@@ -578,3 +578,19 @@ func TestUserInfoEmailColumnMatchesUsernameLimit(t *testing.T) {
 	}
 	t.Fatal("user_info.email 列不存在")
 }
+
+// 注册验证链接同样不能用请求 Host: 没配可信站点地址时不发信, 也不留待验证 token
+func TestRegisterEmailVerifyRequiresTrustedSiteURL(t *testing.T) {
+	withEmailConf(t)
+	t.Setenv("SITE_URL", "")
+
+	env := newTestEnv(t)
+	env.engine.POST("/register", (&UserAuth{}).Register)
+	g.GetConfig().Captcha.SendEmail = true
+
+	resp := env.do(t, http.MethodPost, "/register", map[string]any{
+		"email": "new@qq.com", "password": "123456",
+	})
+	assert.Equal(t, g.ErrSiteURLNotConfigured.Code(), resp.Code)
+	assert.Zero(t, countKeysWithPrefix(env, g.REGISTER_VERIFY))
+}
