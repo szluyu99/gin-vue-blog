@@ -411,7 +411,13 @@ func SaveOrUpdateArticle(db *gorm.DB, article *Article, categoryName string, tag
 		if article.ID == 0 {
 			result = tx.Create(&article)
 		} else {
-			result = tx.Model(&article).Where("id", article.ID).Updates(article)
+			// 用 Select 显式列出可写字段: struct Updates 会跳过零值,
+			// 取消置顶(is_top=false)、清空简介/原文链接都写不进去。
+			// 也不能更新 user_id: 管理员编辑别人的文章时 handler 会把自己的 id 放进来,
+			// 直接 Updates 会把作者改成当前管理员
+			result = tx.Model(&Article{}).Where("id", article.ID).
+				Select("title", "desc", "content", "img", "type", "status", "is_top", "original_url", "category_id").
+				Updates(article)
 		}
 		if result.Error != nil {
 			return result.Error

@@ -39,6 +39,44 @@ func newArticleEnv(t *testing.T) *testEnv {
 	return env
 }
 
+// struct Updates 会跳过零值: 取消置顶、清空 desc / 原文链接原来都写不进去
+func TestArticleSaveOrUpdateClearsZeroValues(t *testing.T) {
+	env := newArticleEnv(t)
+
+	resp := env.do(t, http.MethodPost, "/article", map[string]any{
+		"title":        "置顶文章",
+		"content":      "内容",
+		"type":         model.TYPE_ORIGINAL,
+		"status":       model.STATUS_PUBLIC,
+		"desc":         "简介",
+		"original_url": "https://example.com/original",
+		"is_top":       true,
+	})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+
+	var created model.Article
+	decodeData(t, resp.Data, &created)
+
+	resp = env.do(t, http.MethodPost, "/article", map[string]any{
+		"id":           created.ID,
+		"title":        "置顶文章",
+		"content":      "内容",
+		"type":         model.TYPE_ORIGINAL,
+		"status":       model.STATUS_PUBLIC,
+		"desc":         "",
+		"original_url": "",
+		"is_top":       false,
+	})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+
+	resp = env.do(t, http.MethodGet, "/article/"+itoa(created.ID), nil)
+	var detail model.Article
+	decodeData(t, resp.Data, &detail)
+	assert.False(t, detail.IsTop)
+	assert.Empty(t, detail.Desc)
+	assert.Empty(t, detail.OriginalUrl)
+}
+
 func TestArticleSaveOrUpdate(t *testing.T) {
 	env := newArticleEnv(t)
 

@@ -93,3 +93,28 @@ func TestSaveDraftWithoutCategory(t *testing.T) {
 	assert.Equal(t, STATUS_DRAFT, got.Status)
 	assert.Equal(t, "草稿", got.Title)
 }
+
+// 管理员编辑别人的文章时 handler 会把自己的 id 放进 Article.UserId:
+// 更新不能覆盖原作者, 否则评论通知和详情页的作者都会变成当前管理员
+func TestSaveOrUpdateArticleKeepsAuthor(t *testing.T) {
+	db, _ := gorm.Open(sqlite.Open("file::memory:"), &gorm.Config{})
+	MakeMigrate(db)
+
+	u1 := createUser(t, db, "author", "作者")
+	u2 := createUser(t, db, "admin", "管理员")
+
+	article := Article{Title: "标题", Content: "正文", UserId: u1.ID}
+	err := SaveOrUpdateArticle(db, &article, "", nil)
+	assert.Nil(t, err)
+
+	article.UserId = u2.ID
+	article.Title = "改过的标题"
+	err = SaveOrUpdateArticle(db, &article, "", nil)
+	assert.Nil(t, err)
+
+	var got Article
+	err = db.First(&got, article.ID).Error
+	assert.Nil(t, err)
+	assert.Equal(t, u1.ID, got.UserId)
+	assert.Equal(t, "改过的标题", got.Title)
+}
