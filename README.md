@@ -126,7 +126,7 @@ cd gin-vue-blog/deploy
 
 前台 [localhost](http://localhost/)，后台 [localhost/admin](http://localhost/admin)。管理员初始密码由 `bootstrap.sh` 生成，在 `deploy/start/.env.secrets` 的 `INITIAL_ADMIN_PASSWORD` 里（首次启动时自动写入数据库，登录后请立即修改）。
 
-不想多跑一个 MySQL 可以用三容器模式（SQLite）：`./bootstrap.sh lite`。服务器上不想编译前后端，直接拉 CI 构建好的镜像：`./bootstrap.sh pull`（MySQL）或 `./bootstrap.sh lite pull`（SQLite）；镜像 `ghcr.io/szluyu99/gvb-web`、`ghcr.io/szluyu99/gvb-server` 是 public 的，不用登录即可拉取，同时提供 `linux/amd64` 与 `linux/arm64`，每次 main 冒烟通过后更新，也可以用 `v1.0.90` 这类版本 tag 固定。不想手动放证书可以叠加 Caddy 自动 HTTPS：`./bootstrap.sh caddy`（可和 `lite` / `pull` 组合）。
+不想多跑一个 MySQL 可以用三容器模式（SQLite）：`./bootstrap.sh lite`。服务器上不想编译前后端，直接拉 CI 构建好的镜像：`./bootstrap.sh pull`（MySQL）或 `./bootstrap.sh lite pull`（SQLite）；镜像 `ghcr.io/szluyu99/gvb-web`、`ghcr.io/szluyu99/gvb-server` 是 public 的，不用登录即可拉取，同时提供 `linux/amd64` 与 `linux/arm64`，每次 main 冒烟通过后更新，也可以用 `v1.0.91` 这类版本 tag 固定。不想手动放证书可以叠加 Caddy 自动 HTTPS：`./bootstrap.sh caddy`（可和 `lite` / `pull` 组合）。
 
 详细部署文档见 [deploy/README.md](./deploy/README.md)。
 
