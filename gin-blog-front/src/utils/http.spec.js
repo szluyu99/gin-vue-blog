@@ -66,6 +66,29 @@ describe('http 拦截器', () => {
     expect(userStore.loggedIn).toBe(false)
   })
 
+  // 前台原来漏了 1204 (TOKEN 格式错误): 旧版本 / 其它应用留下的坏 cookie
+  // 会让本地一直显示已登录, 实际每个接口都失败, 又不会退回未登录
+  it.each([1201, 1202, 1203, 1204, 1207, 1209, 1210])('业务码 %i 都会清掉登录态', async (code) => {
+    const userStore = useUserStore()
+    userStore.setLoggedIn()
+    responseBody = { code, message: '登录状态已失效', data: null }
+
+    await expect(baseRequest.get('/user/info')).rejects.toMatchObject({ code })
+    expect(userStore.loggedIn).toBe(false)
+  })
+
+  // 后台同步类请求发现没登录时只清本地状态, 不应突然弹出登录框打断用户
+  it('silent 的 needToken 请求没登录时不弹提示也不弹登录框', async () => {
+    const appStore = useAppStore()
+
+    const request = baseRequest.get('/user/info', { needToken: true, silent: true })
+    await expect(request).rejects.toThrow('当前没有登录')
+
+    expect(lastConfig).toBeUndefined()
+    expect(appStore.loginFlag).toBe(false)
+    expect(window.$message.error).not.toHaveBeenCalled()
+  })
+
   it('needToken 的请求不再往请求头塞 token (凭据走 HttpOnly cookie)', async () => {
     const userStore = useUserStore()
     userStore.setLoggedIn()

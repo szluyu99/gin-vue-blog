@@ -46,7 +46,9 @@ function requestSuccess(config) {
     // 凭据由浏览器自动带上(HttpOnly cookie), 这里只做"看起来没登录就别发"的前置判断
     const { loggedIn } = useUserStore()
     if (!loggedIn) {
-      return Promise.reject(new axios.AxiosError('当前没有登录，请先登录！', 401))
+      // 把 config 带进错误对象: 下面按 silent 决定要不要弹提示 / 登录框,
+      // 不带的话后台同步类请求（未读数、资料刷新）也会突然弹出一个登录框
+      return Promise.reject(new axios.AxiosError('当前没有登录，请先登录！', 401, config))
     }
   }
   return config
@@ -68,8 +70,10 @@ function responseSuccess(response) {
   const responseData = response.data
   const { code, message } = responseData
   if (code !== 0) { // 与后端约定业务状态码
-    // 这些码都表示本地登录态已经无效: token 格式错/过期/被吊销、账号被禁用
-    if ([1201, 1202, 1203, 1207, 1209, 1210].includes(code)) {
+    // 这些码都表示本地登录态已经无效: token 不存在/过期/不正确/格式错/被吊销、
+    // 强制下线、账号被禁用。1204 是后台带上、前台漏掉的「token 格式错误」：
+    // 升级前留下的旧 cookie 会让本地一直显示已登录，实际每个接口都失败
+    if ([1201, 1202, 1203, 1204, 1207, 1209, 1210].includes(code)) {
       // 移除 token
       const userStore = useUserStore()
       userStore.resetLoginState()
@@ -94,15 +98,16 @@ function responseFail(error) {
   const silent = !!error.config?.silent
   // 401 只可能来自 requestSuccess 里自己构造的 AxiosError(没有 token)
   if (code === 401) {
-    if (!silent) {
-      window.$message?.error(message)
-    }
     // 移除 token
     const userStore = useUserStore()
     userStore.resetLoginState()
-    // 登录弹框
-    const appStore = useAppStore()
-    appStore.setLoginFlag(true)
+    // silent 是后台同步类请求: 没登录就不再额外弹框, 等用户下一次主动操作时再提示
+    if (!silent) {
+      window.$message?.error(message)
+      // 登录弹框
+      const appStore = useAppStore()
+      appStore.setLoginFlag(true)
+    }
   }
   else if (!silent) {
     // 超时(ECONNABORTED)、断网(ERR_NETWORK)、5xx 等以前只进 console, 用户看不到任何反馈
