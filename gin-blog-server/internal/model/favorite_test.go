@@ -1,6 +1,7 @@
 package model
 
 import (
+	"math"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -63,6 +64,19 @@ func TestArticleFavorite(t *testing.T) {
 
 	// 分页: 第二页没有数据
 	list, total, err = GetFavoriteArticleList(db, userA, 2, 1)
+	assert.Nil(t, err)
+	assert.Equal(t, int64(1), total)
+	assert.Empty(t, list)
+}
+
+// 收藏列表手写分页: 极大页码不能让 offset 溢出后返回第 1 页
+func TestFavoriteListOverflowPageReturnsEmpty(t *testing.T) {
+	db := newModelDB(t)
+	article := Article{Title: "公开", Status: 1}
+	assert.Nil(t, db.Create(&article).Error)
+	assert.Nil(t, AddArticleFavorite(db, 1, article.ID))
+
+	list, total, err := GetFavoriteArticleList(db, 1, math.MaxInt, 100)
 	assert.Nil(t, err)
 	assert.Equal(t, int64(1), total)
 	assert.Empty(t, list)

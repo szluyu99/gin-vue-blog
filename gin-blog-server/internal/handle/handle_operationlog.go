@@ -25,6 +25,7 @@ func (*OperationLog) GetList(c *gin.Context) {
 		ReturnError(c, g.ErrRequest, err)
 		return
 	}
+	query.Normalize()
 
 	list, total, err := model.GetOperationLogList(GetDB(c), query.Page, query.Size, query.Keyword)
 	if err != nil {
@@ -53,6 +54,9 @@ func (*OperationLog) Delete(c *gin.Context) {
 	var ids []int
 	if err := c.ShouldBindJSON(&ids); err != nil {
 		ReturnError(c, g.ErrRequest, err)
+		return
+	}
+	if tooManyBatchIds(c, len(ids)) {
 		return
 	}
 

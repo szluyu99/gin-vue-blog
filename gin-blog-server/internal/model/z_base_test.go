@@ -1,6 +1,7 @@
 package model
 
 import (
+	"math"
 	"testing"
 	"time"
 
@@ -100,4 +101,10 @@ func TestPaginate(t *testing.T) {
 	// page 非法时按第一页处理
 	assert.Equal(t, 20, count(0, 20))
 	assert.Equal(t, 20, count(-5, 20))
+	// 页码大到 offset 溢出时返回空页; 溢出成负数会被 GORM 丢掉 OFFSET,
+	// 反而把第 1 页当成「最后一页」返回
+	assert.Equal(t, 0, count(math.MaxInt, 100))
+	assert.Equal(t, math.MaxInt32, PageOffset(math.MaxInt, 100))
+	assert.Equal(t, 10, PageOffset(2, 10))
+	assert.Equal(t, 0, PageOffset(1, 10))
 }

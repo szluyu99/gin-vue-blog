@@ -693,6 +693,14 @@ func TestArticleListRejectsOversizedPageSize(t *testing.T) {
 	// 极大的页码不应因为 int 乘法溢出变成负数 offset
 	resp = env.do(t, http.MethodGet, "/article/list?page_num=999999999&page_size=100", nil)
 	assert.Equal(t, g.SUCCESS, resp.Code)
+
+	// page_size=0 / page_num=0 按默认值查询, 响应也要回显实际生效的值
+	resp = env.do(t, http.MethodGet, "/article/list?page_num=0&page_size=0", nil)
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	var page PageResult[ArticleVO]
+	decodeData(t, resp.Data, &page)
+	assert.Equal(t, 1, page.Page)
+	assert.Equal(t, 10, page.Size)
 }
 
 // 更新一个不存在的 id 原来返回成功, 还会留下 article_id=999999 的孤儿修订
@@ -729,4 +737,22 @@ func TestArticleGetDetailMissingReturnsNotExist(t *testing.T) {
 
 	resp := env.do(t, http.MethodGet, "/article/999999", nil)
 	assert.Equal(t, g.ErrResourceNotExist.Code(), resp.Code)
+}
+
+// 页码大到 offset 溢出时不能把第 1 页当成最后一页返回
+func TestArticleListOverflowPageReturnsEmpty(t *testing.T) {
+	env := newArticleEnv(t)
+	env.loginAs(1, "admin")
+	assert.Nil(t, env.db.Create(&model.Article{Title: "第一篇", Status: 1}).Error)
+	assert.Nil(t, env.db.Create(&model.Article{Title: "第二篇", Status: 1}).Error)
+
+	first := env.do(t, http.MethodGet, "/article/list?page_num=1&page_size=100", nil)
+	var page PageResult[ArticleVO]
+	decodeData(t, first.Data, &page)
+	assert.Len(t, page.List, 2)
+
+	last := env.do(t, http.MethodGet, "/article/list?page_num=9007199254740992&page_size=100", nil)
+	assert.Equal(t, g.SUCCESS, last.Code)
+	decodeData(t, last.Data, &page)
+	assert.Empty(t, page.List)
 }

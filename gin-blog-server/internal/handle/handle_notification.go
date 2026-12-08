@@ -35,6 +35,7 @@ func (*Notification) GetList(c *gin.Context) {
 		ReturnError(c, g.ErrRequest, err)
 		return
 	}
+	query.Normalize()
 
 	auth, ok := MustCurrentUserAuth(c)
 	if !ok {
@@ -98,6 +99,10 @@ func (*Notification) Read(c *gin.Context) {
 		return
 	}
 
+	if tooManyBatchIds(c, len(req.Ids)) {
+		return
+	}
+
 	db := GetDB(c)
 
 	// 两个查询都带 user_id 条件, 不能只按 id 更新: 否则任何登录用户
@@ -137,6 +142,10 @@ func (*Notification) Delete(c *gin.Context) {
 
 	auth, ok := MustCurrentUserAuth(c)
 	if !ok {
+		return
+	}
+
+	if tooManyBatchIds(c, len(req.Ids)) {
 		return
 	}
 
