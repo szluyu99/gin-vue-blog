@@ -2,6 +2,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAuthStore } from '@/store'
 import { request } from '@/utils/http'
+import { bumpSessionEpoch } from '@/utils/session'
 
 /*
 拦截器是模块内的私有函数, 这里不直接调用它们, 而是替换 axios 的 adapter:
@@ -103,6 +104,24 @@ describe('http 拦截器', () => {
 
     await expect(request.get('/user/info')).rejects.toEqual(responseBody)
     expect(authStore.loggedIn).toBe(false)
+  })
+
+  // 退出 / 换账号后, 旧会话的鉴权错误晚回来不能把刚重新登录的新会话踢下线
+  it('旧会话晚到的 1201 不影响新会话', async () => {
+    const { router } = await import('@/router')
+    const authStore = useAuthStore()
+    authStore.setLoggedIn() // 会话 A
+    responseBody = { code: 1201, message: 'token 不存在', data: null }
+    request.defaults.adapter = config => new Promise((resolve) => {
+      // 请求在途时换成会话 B
+      bumpSessionEpoch()
+      resolve({ data: responseBody, status: 200, statusText: 'OK', headers: {}, config })
+    })
+
+    await expect(request.get('/user/info')).rejects.toEqual(responseBody)
+
+    expect(authStore.loggedIn).toBe(true)
+    expect(router.replace).not.toHaveBeenCalled()
   })
 
   it('请求头不再带 Authorization (凭据走 HttpOnly cookie)', async () => {

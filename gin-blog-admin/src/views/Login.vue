@@ -78,7 +78,11 @@ async function handleLogin(event) {
       authStore.setLoggedIn()
 
       await userStore.getUserInfo()
-      await addDynamicRoutes()
+      // 菜单接口失败时 addDynamicRoutes 返回 false 且不 reject: 不能再往下
+      // 报登录成功, 否则跳过去是一个没有动态路由的 404 首页
+      if (!await addDynamicRoutes()) {
+        throw new Error('加载菜单失败')
+      }
 
       // isRemember 是 useStorage 返回的 Ref, 必须取 .value:
       // 直接判断 Ref 恒为真, 取消勾选也会写进 localStorage。
@@ -96,13 +100,21 @@ async function handleLogin(event) {
         router.push('/')
       }
     }
+    catch (err) {
+      // 登录流程没走完 (资料 / 菜单加载失败): 清掉登录标记, 否则 /login 会被
+      // 守卫当成「已登录」弹回一个 404 首页, 用户既进不去也退不出。
+      // 接口错误拦截器已经弹过提示, 这里只兜菜单失败后的状态
+      if (authStore.loggedIn) {
+        authStore.resetLoginState()
+      }
+      console.error(err)
+    }
     finally {
       loading.value = false
     }
   }
 
-  // doLogin 里只有 try/finally, 失败时的 rejection 需要在这里兜住
-  doLogin(username, password).catch(err => console.error(err))
+  doLogin(username, password)
 
   // 判断是否需要验证码
   // if (JSON.parse(import.meta.env.VITE_USE_CAPTCHA)) {

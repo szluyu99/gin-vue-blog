@@ -39,6 +39,8 @@ describe('个人中心', () => {
 
   beforeEach(() => {
     setActivePinia(createPinia())
+    // 个人中心只有登录后才能进; 用户资料的请求也只在当前会话里才写入
+    useAuthStore().setLoggedIn()
     forceOffline = vi.spyOn(useAuthStore(), 'forceOffline').mockImplementation(() => {})
     api.getUserInfo.mockReset().mockResolvedValue({ code: 0, data: { ...remoteUser } })
     api.updateCurrent.mockReset().mockResolvedValue({ code: 0 })

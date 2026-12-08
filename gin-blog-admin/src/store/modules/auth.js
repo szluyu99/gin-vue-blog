@@ -4,6 +4,7 @@ import api from '@/api'
 import { resetSkipUnsavedGuard, skipUnsavedGuard } from '@/composables/useUnsavedGuard'
 import { resetRouter, router } from '@/router'
 import { usePermissionStore, useTagStore, useUserStore } from '@/store'
+import { bumpSessionEpoch } from '@/utils/session'
 
 export const useAuthStore = defineStore('auth', {
   persist: {
@@ -17,6 +18,8 @@ export const useAuthStore = defineStore('auth', {
   actions: {
     setLoggedIn() {
       this.loggedIn = true
+      // 新会话: 之前发出的请求 (包括上一个账号的) 结果都要作废
+      bumpSessionEpoch()
     },
     toLogin() {
       const currentRoute = unref(router.currentRoute)
@@ -26,6 +29,8 @@ export const useAuthStore = defineStore('auth', {
       })
     },
     resetLoginState() {
+      // 退出 / 被强制下线 / 换账号: 作废所有在途请求的结果
+      bumpSessionEpoch()
       useUserStore().$reset()
       usePermissionStore().$reset()
       useTagStore().$reset()

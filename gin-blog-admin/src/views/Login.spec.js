@@ -3,6 +3,8 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import api from '@/api'
+import { addDynamicRoutes } from '@/router'
+import { useAuthStore } from '@/store'
 import { getLocal, setLocal } from '@/utils'
 import Login from './Login.vue'
 
@@ -15,7 +17,7 @@ vi.mock('@/api', () => ({
 
 vi.mock('@/router', async importOriginal => ({
   ...await importOriginal(),
-  addDynamicRoutes: vi.fn().mockResolvedValue(undefined),
+  addDynamicRoutes: vi.fn().mockResolvedValue(true),
 }))
 
 const push = vi.fn()
@@ -40,6 +42,7 @@ describe('登录页', () => {
     window.$message = { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() }
     api.login.mockReset()
     api.login.mockResolvedValue({ code: 0, data: { token: 'tk' } })
+    addDynamicRoutes.mockReset().mockResolvedValue(true)
   })
 
   // 用户名最长 50、密码 4-20 位: 和后端一致, 超出长度在输入框里就输不进去
@@ -85,6 +88,36 @@ describe('登录页', () => {
     await expect(wrapper.vm.handleLogin()).resolves.toBeUndefined()
     await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
     expect(window.$message.success).not.toHaveBeenCalled()
+  })
+
+  // 菜单接口失败时原来照样报「登录成功」并跳过去, 结果是一个没有动态路由的 404
+  it('菜单加载失败时清掉登录标记, 不提示成功也不跳转', async () => {
+    addDynamicRoutes.mockResolvedValueOnce(false)
+    const wrapper = mountPage()
+    wrapper.vm.loginForm.username = 'admin'
+    wrapper.vm.loginForm.password = '123456'
+
+    await wrapper.vm.handleLogin()
+    await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
+
+    expect(useAuthStore().loggedIn).toBe(false)
+    expect(window.$message.success).not.toHaveBeenCalled()
+    expect(push).not.toHaveBeenCalled()
+  })
+
+  // 资料接口失败也不能留下「已登录但没有用户信息 / 路由」的半截状态
+  it('资料加载失败时清掉登录标记, 不提示成功', async () => {
+    api.getUserInfo.mockRejectedValueOnce({ code: 1201, message: '登录已过期' })
+    const wrapper = mountPage()
+    wrapper.vm.loginForm.username = 'admin'
+    wrapper.vm.loginForm.password = '123456'
+
+    await wrapper.vm.handleLogin()
+    await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
+
+    expect(useAuthStore().loggedIn).toBe(false)
+    expect(window.$message.success).not.toHaveBeenCalled()
+    expect(push).not.toHaveBeenCalled()
   })
 
   it('用户名或密码为空时直接提示', async () => {

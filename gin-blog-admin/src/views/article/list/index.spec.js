@@ -8,6 +8,7 @@ import { defineComponent, h, ref } from 'vue'
 import api from '@/api'
 import CrudTable from '@/components/crud/CrudTable.vue'
 import { useAuthStore } from '@/store'
+import { bumpSessionEpoch } from '@/utils/session'
 import ArticleList from './index.vue'
 
 vi.mock('@/api', () => ({
@@ -316,6 +317,30 @@ describe('文章列表', () => {
     await wrapper.vm.exportArticles([3])
 
     expect(offline).toHaveBeenCalled()
+    offline.mockRestore()
+  })
+
+  // 导出请求在途时换了账号: 旧账号的 1210 不能把新会话踢下线
+  it('换账号后旧账号的导出 1210 不影响新会话', async () => {
+    const authStore = useAuthStore()
+    authStore.setLoggedIn()
+    const offline = vi.spyOn(authStore, 'forceOffline').mockImplementation(() => {})
+    const fetchMock = vi.fn().mockImplementation(() => {
+      // 请求在途时换成新会话
+      bumpSessionEpoch()
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        headers: { get: () => 'application/json; charset=utf-8' },
+        json: async () => ({ code: 1210, message: '登录已过期' }),
+      })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const wrapper = mountPage()
+
+    await wrapper.vm.exportArticles([3])
+
+    expect(offline).not.toHaveBeenCalled()
     offline.mockRestore()
   })
 

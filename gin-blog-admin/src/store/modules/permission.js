@@ -3,6 +3,7 @@ import { shallowRef } from 'vue'
 import api from '@/api'
 import Layout from '@/layout/index.vue'
 import { asyncRoutes, basicRoutes, vueModules } from '@/router/routes'
+import { sessionEpoch } from '@/utils/session'
 
 export const usePermissionStore = defineStore('permission', {
   persist: {
@@ -20,7 +21,13 @@ export const usePermissionStore = defineStore('permission', {
   actions: {
     // ! 后端生成路由: 后端返回的就是最终路由, 处理成前端格式
     async generateRoutesBack() {
+      const epoch = sessionEpoch.value
       const resp = await api.getUserMenus() // 调用接口获取后端传来的路由
+      // 退出 / 换账号后才回来的菜单不能写进新会话, 否则新账号会先看到
+      // 上一个账号的菜单
+      if (epoch !== sessionEpoch.value) {
+        return []
+      }
       this.accessRoutes = buildRoutes(resp.data) // 处理成前端路由格式
       return this.accessRoutes
     },
