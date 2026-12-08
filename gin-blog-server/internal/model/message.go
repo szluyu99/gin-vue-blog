@@ -8,8 +8,10 @@ import (
 
 type Message struct {
 	Model
-	Nickname  string `gorm:"type:varchar(50);comment:昵称" json:"nickname"`
-	Avatar    string `gorm:"type:varchar(255);comment:头像地址" json:"avatar"`
+	Nickname string `gorm:"type:varchar(50);comment:昵称" json:"nickname"`
+	// 留言里存的是发表当时的头像快照, 宽度要和 user_info.avatar 一致:
+	// 用户资料允许 1024 字的头像地址, 这里 255 的话 MySQL 上发留言直接报错
+	Avatar    string `gorm:"type:varchar(1024);comment:头像地址" json:"avatar"`
 	Content   string `gorm:"type:varchar(255);comment:留言内容" json:"content"`
 	IpAddress string `gorm:"type:varchar(50);comment:IP 地址" json:"ip_address"`
 	IpSource  string `gorm:"type:varchar(255);comment:IP 来源" json:"ip_source"`
