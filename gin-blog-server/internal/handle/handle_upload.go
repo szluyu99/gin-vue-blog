@@ -11,7 +11,6 @@ import (
 	"net/http"
 	"path"
 	"strings"
-	"time"
 
 	"github.com/gin-gonic/gin"
 )
@@ -75,8 +74,8 @@ func (*Upload) UploadFile(c *gin.Context) {
 	// 一个账号换着 IP 一天能写进几十 GB; 后台写文章插图不受这个限制
 	if strings.HasPrefix(c.FullPath(), "/api/front/") {
 		// 账号配额挡不住批量注册的小号, 再按 IP 卡一道日上限
-		if !AllowRate(c, "front-upload-ip", frontUploadDailyIPLimit, 24*time.Hour) ||
-			!AllowUserQuota(c, "front-upload", auth.ID, frontUploadDailyLimit, 24*time.Hour) {
+		if !AllowDailyIPQuota(c, "front-upload-ip", frontUploadDailyIPLimit) ||
+			!AllowDailyUserQuota(c, "front-upload", auth.ID, frontUploadDailyLimit) {
 			ReturnError(c, g.ErrRequest, userErr("今天上传的次数太多了，明天再试吧"))
 			return
 		}

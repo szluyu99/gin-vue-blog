@@ -108,7 +108,7 @@ func (*UserAuth) ForgotPassword(c *gin.Context) {
 
 	// 每个账号每天最多发 5 封: 60 秒冷却只挡同一 IP 的连发, 换 IP 就能继续
 	// 对同一个邮箱轰炸; 超限时和冷却一样静默返回成功, 不暴露账号是否存在
-	if !AllowUserQuota(c, "password-reset-mail", auth.ID, passwordResetDailyLimit, 24*time.Hour) {
+	if !AllowDailyUserQuota(c, "password-reset-mail", auth.ID, passwordResetDailyLimit) {
 		slog.Info("找回密码邮件超过当天上限, 跳过发信", "user_id", auth.ID)
 		ReturnSuccess(c, nil)
 		return
