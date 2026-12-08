@@ -2,7 +2,7 @@ import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
 
-import { useUnsavedGuard } from './useUnsavedGuard'
+import { resetSkipUnsavedGuard, skipUnsavedGuard, useUnsavedGuard } from './useUnsavedGuard'
 
 // onBeforeRouteLeave 只能在路由上下文里调用; 这里把它换成可手动触发的钩子
 const routeGuard = vi.hoisted(() => ({ leave: null }))
@@ -68,5 +68,18 @@ describe('useUnsavedGuard', () => {
   it('没有改动时 beforeunload 不拦', () => {
     mountGuard(ref(false))
     expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(true)
+  })
+
+  // 退出登录时登录态已经清掉, 不能停在「已登出但页面还在」
+  it('退出登录跳过未保存确认, 复位后恢复', () => {
+    const { guard } = mountGuard(ref(true))
+    skipUnsavedGuard()
+
+    expect(guard.confirmLeave()).toBe(true)
+    expect(window.confirm).not.toHaveBeenCalled()
+
+    resetSkipUnsavedGuard()
+    window.confirm.mockReturnValueOnce(false)
+    expect(guard.confirmLeave()).toBe(false)
   })
 })
