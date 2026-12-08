@@ -414,8 +414,32 @@ func TestArticleDeleteCleansRedis(t *testing.T) {
 	env.rdb.SAdd(rctx, likeSetKey, itoa(gone.ID), itoa(kept.ID))
 	env.rdb.Set(rctx, viewVisitorKey, 1, articleViewInterval)
 
+	// 计数备份表里也留一份, 删除后要同步清掉; 保留文章的备份不能动
+	assert.Nil(t, model.SaveCounterSnapshots(env.db, []model.CounterSnapshot{
+		{Key: g.ARTICLE_VIEW_COUNT, Member: itoa(gone.ID)},
+		{Key: g.ARTICLE_VIEW_COUNT, Member: itoa(kept.ID)},
+		{Key: g.ARTICLE_LIKE_COUNT, Member: itoa(gone.ID)},
+		{Key: g.ARTICLE_LIKE_COUNT, Member: itoa(kept.ID)},
+		{Key: g.COMMENT_LIKE_COUNT, Member: itoa(comment.ID)},
+		{Key: g.COMMENT_LIKE_COUNT, Member: itoa(keptComment.ID)},
+	}))
+
 	resp := env.do(t, http.MethodDelete, "/article", []int{gone.ID})
 	assert.Equal(t, g.SUCCESS, resp.Code)
+
+	// 备份表: 被删文章 / 其评论的行清掉, 保留文章和它的评论还在
+	views, err := model.GetCounterSnapshots(env.db, g.ARTICLE_VIEW_COUNT)
+	assert.Nil(t, err)
+	assert.Len(t, views, 1)
+	assert.Equal(t, itoa(kept.ID), views[0].Member)
+	likes, err := model.GetCounterSnapshots(env.db, g.ARTICLE_LIKE_COUNT)
+	assert.Nil(t, err)
+	assert.Len(t, likes, 1)
+	assert.Equal(t, itoa(kept.ID), likes[0].Member)
+	commentLikes, err := model.GetCounterSnapshots(env.db, g.COMMENT_LIKE_COUNT)
+	assert.Nil(t, err)
+	assert.Len(t, commentLikes, 1)
+	assert.Equal(t, itoa(keptComment.ID), commentLikes[0].Member)
 
 	// 被删文章的痕迹全部清掉
 	assert.Equal(t, float64(0), env.rdb.ZScore(rctx, g.ARTICLE_VIEW_COUNT, itoa(gone.ID)).Val())

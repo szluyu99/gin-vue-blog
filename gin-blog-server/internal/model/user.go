@@ -242,13 +242,12 @@ func UpdateUserDisable(db *gorm.DB, id int, isDisable bool) error {
 
 // 更新用户登录信息
 func UpdateUserLoginInfo(db *gorm.DB, id int, ipAddress, ipSource string) error {
-	now := time.Now()
-	userAuth := UserAuth{
-		IpAddress:     ipAddress,
-		IpSource:      ipSource,
-		LastLoginTime: &now,
-	}
-
-	result := db.Where("id", id).Updates(userAuth)
+	// 用 map 而不是结构体: 结构体 Updates 会跳过零值, IP 归属地解析不出来时
+	// ip_source 保持上一次的旧值, 和刚更新的 ip_address 对不上
+	result := db.Model(&UserAuth{}).Where("id = ?", id).Updates(map[string]any{
+		"ip_address":      ipAddress,
+		"ip_source":       ipSource,
+		"last_login_time": time.Now(),
+	})
 	return result.Error
 }

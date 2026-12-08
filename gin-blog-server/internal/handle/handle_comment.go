@@ -41,6 +41,8 @@ func (*Comment) Delete(c *gin.Context) {
 
 	// 与文章删除保持一致: 清掉点赞计数, 否则新评论复用 id 会继承旧数据
 	cleanCommentCounters(GetRDB(c), deletedIds)
+	// 备份表里的行也要删, 否则 Redis 清空后已删除评论的点赞数会被恢复回来
+	deleteCounterSnapshots(GetDB(c), g.COMMENT_LIKE_COUNT, deletedIds)
 
 	ReturnSuccess(c, rows)
 }

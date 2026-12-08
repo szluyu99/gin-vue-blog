@@ -47,3 +47,23 @@ func GetCounterSnapshots(db *gorm.DB, key string) ([]CounterSnapshot, error) {
 	err := db.Where("`key` = ?", key).Find(&list).Error
 	return list, err
 }
+
+/*
+DeleteCounterSnapshots 删除被删内容在备份表里的行
+
+文章 / 评论删除时 Redis 里的计数已经清了, 但备份表里还留着 (key, member) 行。
+Redis 被清空或换机部署后 RestoreCounters 会把它们补回去, 已删除 id 的浏览量 /
+点赞数就"复活"了, 之后 id 被复用 (SQLite 会复用) 还会直接继承这些数字。
+*/
+func DeleteCounterSnapshots(db *gorm.DB, key string, members []string) error {
+	// 分批: SQLite 有 999 个绑定变量的上限, 批量删除文章时 ids 可能很长
+	for start := 0; start < len(members); start += 500 {
+		end := min(start+500, len(members))
+		if err := db.
+			Where("`key` = ? AND member IN ?", key, members[start:end]).
+			Delete(&CounterSnapshot{}).Error; err != nil {
+			return err
+		}
+	}
+	return nil
+}
