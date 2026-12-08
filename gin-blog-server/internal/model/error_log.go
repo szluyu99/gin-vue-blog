@@ -123,7 +123,7 @@ func GetErrorLogList(db *gorm.DB, page, size int, keyword, source string) (list 
 	}
 
 	result := db.Model(&ErrorLog{}).Scopes(filter).
-		Order("updated_at DESC").
+		Order("updated_at DESC, id DESC").
 		Scopes(Paginate(page, size)).
 		Find(&list)
 
@@ -159,7 +159,7 @@ func TrimErrorLogs(db *gorm.DB) error {
 
 	var ids []int
 	if err := db.Model(&ErrorLog{}).
-		Order("updated_at ASC").
+		Order("updated_at ASC, id ASC").
 		Limit(int(total-errorLogKeepRows)).
 		Pluck("id", &ids).Error; err != nil {
 		return err

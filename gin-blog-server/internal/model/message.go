@@ -58,7 +58,7 @@ func GetMessageList(db *gorm.DB, num, size int, nickname string, isReview *bool)
 	}
 
 	db.Count(&total)
-	result := db.Order("created_at DESC").Scopes(Paginate(num, size)).Find(&list)
+	result := db.Order("created_at DESC, id DESC").Scopes(Paginate(num, size)).Find(&list)
 	return list, total, result.Error
 }
 

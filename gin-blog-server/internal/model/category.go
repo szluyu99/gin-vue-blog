@@ -56,8 +56,10 @@ func GetCategoryList(db *gorm.DB, num, size int, keyword, orderBy, order string)
 		findDB = findDB.Where("c.name LIKE ? ESCAPE '!'", containsLike(keyword))
 	}
 
+	// 文章数相同的分类很多, 只按 article_count 排的话翻页顺序由数据库决定, 可能重复 / 漏项;
+	// id 兜底保证同分时顺序固定
 	result := findDB.Group("c.id").
-		Order(column + " " + direction).
+		Order(column + " " + direction + ", c.id DESC").
 		Scopes(Paginate(num, size)).
 		Find(&list)
 

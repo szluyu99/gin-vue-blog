@@ -71,7 +71,7 @@ func getPublicArticles(db *gorm.DB, limit int, columns string) ([]SitemapArticle
 	query := db.Model(&Article{}).
 		Select(columns).
 		Where("is_delete = 0 AND status = ?", STATUS_PUBLIC).
-		Order("created_at DESC")
+		Order("created_at DESC, id DESC")
 	if limit > 0 {
 		query = query.Limit(limit)
 	}
