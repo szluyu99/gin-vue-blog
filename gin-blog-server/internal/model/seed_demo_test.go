@@ -59,7 +59,7 @@ func TestSeedDemoContent(t *testing.T) {
 	assert.Nil(t, err)
 	assert.Equal(t, int64(3), talkTotal, "4 条里有 1 条私密")
 	assert.True(t, talks[0].IsTop)
-	assert.Equal(t, int64(2), talks[0].CommentCount, "置顶那条挂了 1 条评论 + 1 条回复")
+	assert.Equal(t, int64(1), talks[0].CommentCount, "置顶那条有 1 条评论 + 1 条回复, 评论数只算顶级评论")
 
 	// 归档按月分组, 文章时间必须跨多个月份
 	months := make(map[string]bool)

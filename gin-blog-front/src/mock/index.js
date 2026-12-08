@@ -100,7 +100,8 @@ function toReply(c) {
 // 说说列表项: 昵称头像和评论数都是现算的, 与后端 join 出来的结构一致
 function toTalk(t) {
   const user = commentUsers[t.user_id] ?? commentUsers[2]
-  const count = state.comments.filter(e => e.type === 3 && e.topic_id === t.id).length
+  // 和后端一致: 只数顶级评论, 回复不算
+  const count = state.comments.filter(e => e.type === 3 && e.topic_id === t.id && !e.parent_id).length
   return {
     ...t,
     nickname: user.nickname,

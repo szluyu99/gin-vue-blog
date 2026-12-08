@@ -178,6 +178,9 @@ func GetBlogTalk(db *gorm.DB, id int) (*TalkVO, error) {
 }
 
 // 一条 SQL 把本页所有说说的评论数查回来, 而不是每条说说查一次(N+1)
+//
+// 只算顶级评论, 和评论区 (GetCommentVOList 的 parent_id = 0) 同一口径:
+// 之前把回复也算进来, 列表页显示「2 条评论」、点进去评论区只有「1 评论」。
 func talkCommentCounts(db *gorm.DB, talks []Talk) (map[int]int64, error) {
 	ids := make([]int, 0, len(talks))
 	for _, talk := range talks {
@@ -192,7 +195,7 @@ func talkCommentCounts(db *gorm.DB, talks []Talk) (map[int]int64, error) {
 
 	err := db.Model(&Comment{}).
 		Select("topic_id", "count(1) as count").
-		Where("type = ? AND is_review = ? AND topic_id IN ?", TYPE_TALK, true, ids).
+		Where("type = ? AND is_review = ? AND parent_id = 0 AND topic_id IN ?", TYPE_TALK, true, ids).
 		Group("topic_id").
 		Scan(&rows).Error
 	if err != nil {

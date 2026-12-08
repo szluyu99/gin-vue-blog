@@ -125,9 +125,12 @@ func TestGetBlogTalkList(t *testing.T) {
 	secret, err := SaveOrUpdateTalk(db, 0, user.ID, "私密的", STATUS_SECRET, false)
 	assert.Nil(t, err)
 
-	_, err = AddComment(db, user.ID, TYPE_TALK, pub.ID, "已审核", true)
+	comment, err := AddComment(db, user.ID, TYPE_TALK, pub.ID, "已审核", true)
 	assert.Nil(t, err)
 	_, err = AddComment(db, user.ID, TYPE_TALK, pub.ID, "待审核", false)
+	assert.Nil(t, err)
+	// 回复不算进说说的评论数: 评论区顶部的数字也只数顶级评论
+	_, err = ReplyComment(db, user.ID, user.ID, comment.ID, "回复", true)
 	assert.Nil(t, err)
 
 	list, total, err := GetBlogTalkList(db, 1, 10)
@@ -135,7 +138,7 @@ func TestGetBlogTalkList(t *testing.T) {
 	assert.Equal(t, int64(1), total, "私密的不算进总数")
 	require.Len(t, list, 1)
 	assert.Equal(t, "公开的", list[0].Content)
-	assert.Equal(t, int64(1), list[0].CommentCount, "只算已审核的评论")
+	assert.Equal(t, int64(1), list[0].CommentCount, "只算已审核的顶级评论")
 	assert.Equal(t, "博主", list[0].Nickname, "昵称头像摊平到顶层")
 	assert.Equal(t, "a.png", list[0].Avatar)
 

@@ -139,9 +139,12 @@ func TestFrontTalk(t *testing.T) {
 	top, err := model.SaveOrUpdateTalk(env.db, 0, user.ID, "置顶的", model.STATUS_PUBLIC, true)
 	assert.Nil(t, err)
 
-	_, err = model.AddComment(env.db, user.ID, model.TYPE_TALK, pub.ID, "已审核", true)
+	comment, err := model.AddComment(env.db, user.ID, model.TYPE_TALK, pub.ID, "已审核", true)
 	assert.Nil(t, err)
 	_, err = model.AddComment(env.db, user.ID, model.TYPE_TALK, pub.ID, "待审核", false)
+	assert.Nil(t, err)
+	// 接口返回的评论数和评论区一致, 只数顶级评论
+	_, err = model.ReplyComment(env.db, user.ID, user.ID, comment.ID, "回复", true)
 	assert.Nil(t, err)
 
 	resp := env.do(t, http.MethodGet, "/front/talk/list?page_num=1&page_size=10", nil)
@@ -154,7 +157,7 @@ func TestFrontTalk(t *testing.T) {
 	assert.Equal(t, top.ID, page.List[0].ID, "置顶排最前")
 	assert.Equal(t, "博主", page.List[0].Nickname)
 	assert.Equal(t, "a.png", page.List[0].Avatar)
-	assert.Equal(t, int64(1), page.List[1].CommentCount, "只算已审核的评论")
+	assert.Equal(t, int64(1), page.List[1].CommentCount, "只算已审核的顶级评论")
 
 	// 详情
 	resp = env.do(t, http.MethodGet, "/front/talk/"+itoa(pub.ID), nil)
