@@ -170,7 +170,8 @@ const latest = latestOnly()
 async function loadArticle() {
   const isLatest = latest()
   loading.value = true
-  loadError.value = false
+  // loadError 只在成功时清: 失败后点「重新加载」时先清掉, 请求回来前
+  // 会把旧内容当成新结果重新显示, 而且没有任何加载提示
   try {
     const resp = await api.getArticleDetail(route.params.id)
     if (!isLatest()) {
@@ -180,6 +181,7 @@ async function loadArticle() {
       loadError.value = true
       return
     }
+    loadError.value = false
     // 后端这些字段可能是 null(未分类、没有上一篇、没有推荐), 子组件里直接取 .length / .name,
     // 所以在这里统一退化成默认值, 而不是把 resp.data 整个盖上去
     data.value = {
@@ -326,7 +328,7 @@ const styleVal = computed(() =>
   <div class="flex-1">
     <div v-if="loadError" class="mx-auto mb-10 mt-[380px] max-w-[600px] px-4 lg:mt-[440px]">
       <div class="card-view p-6">
-        <LoadFailed title="文章没加载出来" @retry="loadArticle" />
+        <LoadFailed title="文章没加载出来" :loading="loading" @retry="loadArticle" />
       </div>
     </div>
     <div v-else class="card-fade-up grid grid-cols-12 mx-auto mb-3 mt-[380px] gap-4 px-1 lg:mt-[440px] lg:max-w-[1200px]">

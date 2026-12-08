@@ -36,14 +36,16 @@ function applyTalkMeta(t) {
 
 async function loadTalk() {
   loading.value = true
-  loadError.value = false
+  // loadError 只在成功时清: 重试期间保持失败提示和按钮加载态, 不先闪回旧内容
   try {
     const resp = await api.getTalk(route.params.id)
-    talk.value = resp.data
-    applyTalkMeta(talk.value)
     if (!resp.data) {
       loadError.value = true
+      return
     }
+    loadError.value = false
+    talk.value = resp.data
+    applyTalkMeta(talk.value)
   }
   catch (err) {
     // 私密说说在后端就当作不存在 (6002), 跳 404; 网络错误、限流等就留在原页
@@ -65,7 +67,7 @@ onMounted(loadTalk)
 
 <template>
   <BannerPage label="talk" title="说说" card :loading="loading">
-    <LoadFailed v-if="loadError" title="说说的内容没加载出来" @retry="loadTalk" />
+    <LoadFailed v-if="loadError" :loading="loading" title="说说的内容没加载出来" @retry="loadTalk" />
     <template v-else-if="talk">
       <div class="flex items-center gap-2">
         <img
