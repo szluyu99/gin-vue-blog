@@ -654,3 +654,19 @@ func TestArticleExportRejectsEmpty(t *testing.T) {
 	resp := env.do(t, http.MethodPost, "/article/export", []int{})
 	assert.NotEqual(t, g.SUCCESS, resp.Code)
 }
+
+// page_size 超过 100 原来被静默截断, 响应却回显请求值: 客户端按 200/页
+// 翻页时第二页与第一页后半重复, 最后一段永远看不到
+func TestArticleListRejectsOversizedPageSize(t *testing.T) {
+	env := newArticleEnv(t)
+
+	resp := env.do(t, http.MethodGet, "/article/list?page_num=1&page_size=101", nil)
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+
+	resp = env.do(t, http.MethodGet, "/article/list?page_num=1&page_size=100", nil)
+	assert.Equal(t, g.SUCCESS, resp.Code)
+
+	// 极大的页码不应因为 int 乘法溢出变成负数 offset
+	resp = env.do(t, http.MethodGet, "/article/list?page_num=999999999&page_size=100", nil)
+	assert.Equal(t, g.SUCCESS, resp.Code)
+}

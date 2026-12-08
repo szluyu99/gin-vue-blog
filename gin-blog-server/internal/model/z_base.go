@@ -84,7 +84,8 @@ func Paginate(page, size int) func(db *gorm.DB) *gorm.DB {
 			size = 10
 		}
 
-		offset := (page - 1) * size
+		// 用 int64 算 offset: page 传得极大时 int 乘法可能溢出成负 offset
+		offset := int(int64(page-1) * int64(size))
 		return db.Offset(offset).Limit(size)
 	}
 }
