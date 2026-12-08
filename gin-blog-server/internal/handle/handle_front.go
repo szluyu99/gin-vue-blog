@@ -178,11 +178,34 @@ func (*Front) GetHomeInfo(c *gin.Context) {
 	db := GetDB(c)
 	rdb := GetRDB(c)
 
-	data, err := model.GetFrontStatistics(db)
+	// 这 5 个统计数每次请求要跑 5 个 COUNT(*), 首页又是匿名接口:
+	// 缓存 1 分钟, 新文章 / 留言最多晚 1 分钟反映到数字上
+	data, err := getFrontStatsCache(rdb)
 	if err != nil {
-		ReturnError(c, g.ErrDbOp, err)
-		return
+		data, err = model.GetFrontCounts(db)
+		if err != nil {
+			ReturnError(c, g.ErrDbOp, err)
+			return
+		}
+		if err := addFrontStatsCache(rdb, data); err != nil {
+			slog.Warn("缓存首页统计失败", "err", err)
+		}
 	}
+
+	// 配置单独走 config 缓存: 后台改完配置会主动清掉, 不必等统计缓存过期
+	config, err := getConfigCache(rdb)
+	if err != nil || len(config) == 0 {
+		config, err = model.GetConfigMap(db)
+		if err != nil {
+			ReturnError(c, g.ErrDbOp, err)
+			return
+		}
+		if err := addConfigCache(rdb, config); err != nil {
+			slog.Warn("缓存博客配置失败", "err", err)
+		}
+	}
+	data.Config = config
+
 	data.ViewCount, _ = rdb.Get(rctx, g.VIEW_COUNT).Int64()
 
 	ReturnSuccess(c, data)

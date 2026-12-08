@@ -40,6 +40,10 @@ const (
 	PAGE   = "page"   // 页面封面
 	CONFIG = "config" // 博客配置
 
+	// 前台首页的 5 个统计数, 带 1 分钟 TTL: 首页是匿名接口, 每次请求
+	// 都跑 5 个 COUNT(*) 太浪费, 晚 1 分钟更新可以接受
+	FRONT_STATS = "front_stats"
+
 	// 找回密码的一次性 token: password_reset:<随机码> -> 用户 ID, 带 TTL
 	PASSWORD_RESET = "password_reset:"
 	// 同一账号发送重置邮件的冷却时间, 防止被反复轰炸

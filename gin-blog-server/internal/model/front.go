@@ -15,7 +15,8 @@ type FrontHomeVO struct {
 	// PageList      []Page            `json:"page_list"`      // 页面列表
 }
 
-func GetFrontStatistics(db *gorm.DB) (data FrontHomeVO, err error) {
+// GetFrontCounts 首页的 5 个统计数; 配置项单独缓存, 不在这个查询里
+func GetFrontCounts(db *gorm.DB) (data FrontHomeVO, err error) {
 	result := db.Model(&Article{}).Where("status = ? AND is_delete = ?", 1, 0).Count(&data.ArticleCount)
 	if result.Error != nil {
 		return data, result.Error
@@ -40,6 +41,15 @@ func GetFrontStatistics(db *gorm.DB) (data FrontHomeVO, err error) {
 	result = db.Model(&Tag{}).Count(&data.TagCount)
 	if result.Error != nil {
 		return data, result.Error
+	}
+
+	return data, nil
+}
+
+func GetFrontStatistics(db *gorm.DB) (data FrontHomeVO, err error) {
+	data, err = GetFrontCounts(db)
+	if err != nil {
+		return data, err
 	}
 
 	data.Config, err = GetConfigMap(db)
