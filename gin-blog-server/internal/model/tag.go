@@ -31,7 +31,11 @@ var tagSortColumns = map[string]string{
 	"updated_at":    "t.updated_at",
 }
 
-func GetTagList(db *gorm.DB, page, size int, keyword, orderBy, order string) (list []TagVO, total int64, err error) {
+// GetTagList 标签列表。
+// includeUnpublished 为 true 时文章数统计所有未删除的文章(含草稿 / 私密), 后台管理页用它:
+// 删除守卫数的也是这些文章, 只统计公开文章会出现「列表显示 0 篇, 却删不掉」。
+// 前台标签页传 false, 只统计公开文章。
+func GetTagList(db *gorm.DB, page, size int, keyword, orderBy, order string, includeUnpublished bool) (list []TagVO, total int64, err error) {
 	column, ok := tagSortColumns[orderBy]
 	if !ok {
 		column = "t.updated_at"
@@ -52,10 +56,16 @@ func GetTagList(db *gorm.DB, page, size int, keyword, orderBy, order string) (li
 		return nil, 0, err
 	}
 
-	// 文章数只统计已发布且未删除的文章, 和分类列表保持一致
+	join := "LEFT JOIN article a ON a.id = at.article_id AND a.is_delete = 0"
+	var args []any
+	if !includeUnpublished {
+		join += " AND a.status = ?"
+		args = append(args, STATUS_PUBLIC)
+	}
+
 	findDB := db.Table("tag t").
 		Joins("LEFT JOIN article_tag at ON t.id = at.tag_id").
-		Joins("LEFT JOIN article a ON a.id = at.article_id AND a.is_delete = 0 AND a.status = ?", STATUS_PUBLIC).
+		Joins(join, args...).
 		Select("t.id", "t.name", "COUNT(a.id) AS article_count", "t.created_at", "t.updated_at")
 	if keyword != "" {
 		findDB = findDB.Where("t.name LIKE ? ESCAPE '!'", containsLike(keyword))

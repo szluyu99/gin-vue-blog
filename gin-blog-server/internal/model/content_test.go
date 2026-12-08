@@ -65,13 +65,18 @@ func TestGetCategoryListArticleCount(t *testing.T) {
 	assert.Nil(t, db.Create(&Article{Title: "草稿", CategoryId: c.ID, Status: 3}).Error)
 	assert.Nil(t, db.Create(&Article{Title: "回收站", CategoryId: c.ID, Status: 1, IsDelete: true}).Error)
 
-	list, total, err := GetCategoryList(db, 1, 10, "", "", "")
+	list, total, err := GetCategoryList(db, 1, 10, "", "", "", false)
 	assert.Nil(t, err)
 	assert.Equal(t, int64(1), total)
 	assert.Equal(t, 1, list[0].ArticleCount)
 
+	// 后台管理页: 草稿也计入(删除守卫数的就是这些文章), 回收站仍不计
+	adminList, _, err := GetCategoryList(db, 1, 10, "", "", "", true)
+	assert.Nil(t, err)
+	assert.Equal(t, 2, adminList[0].ArticleCount)
+
 	// 关键字过滤
-	_, total, err = GetCategoryList(db, 1, 10, "前端", "", "")
+	_, total, err = GetCategoryList(db, 1, 10, "前端", "", "", false)
 	assert.Nil(t, err)
 	assert.Zero(t, total)
 }
@@ -88,17 +93,17 @@ func TestGetCategoryListSorting(t *testing.T) {
 	// 草稿不计入文章量, 但分类本身仍要出现在列表里
 	assert.Nil(t, db.Create(&Article{Title: "b2", CategoryId: beta.ID, Status: 3}).Error)
 
-	list, total, err := GetCategoryList(db, 1, 10, "", "article_count", "asc")
+	list, total, err := GetCategoryList(db, 1, 10, "", "article_count", "asc", false)
 	assert.Nil(t, err)
 	assert.Equal(t, int64(2), total)
 	assert.Equal(t, []string{"Beta", "Alpha"}, []string{list[0].Name, list[1].Name})
 	assert.Equal(t, 1, list[0].ArticleCount)
 
-	list, _, err = GetCategoryList(db, 1, 10, "", "name", "asc")
+	list, _, err = GetCategoryList(db, 1, 10, "", "name", "asc", false)
 	assert.Nil(t, err)
 	assert.Equal(t, []string{"Alpha", "Beta"}, []string{list[0].Name, list[1].Name})
 
-	list, _, err = GetCategoryList(db, 1, 10, "", "article_count; DROP TABLE category;--", "asc")
+	list, _, err = GetCategoryList(db, 1, 10, "", "article_count; DROP TABLE category;--", "asc", false)
 	assert.Nil(t, err)
 	assert.Len(t, list, 2)
 }
@@ -126,7 +131,7 @@ func TestGetTagListArticleCount(t *testing.T) {
 	article := Article{Title: "文章", Status: 1, Tags: []*Tag{tag}}
 	assert.Nil(t, db.Create(&article).Error)
 
-	list, total, err := GetTagList(db, 1, 10, "", "", "")
+	list, total, err := GetTagList(db, 1, 10, "", "", "", false)
 	assert.Nil(t, err)
 	assert.Equal(t, int64(1), total)
 	assert.Equal(t, 1, list[0].ArticleCount)
@@ -134,16 +139,21 @@ func TestGetTagListArticleCount(t *testing.T) {
 	// 草稿和回收站里的文章不计入标签文章量
 	assert.Nil(t, db.Create(&Article{Title: "草稿", Status: 3, Tags: []*Tag{tag}}).Error)
 	assert.Nil(t, db.Create(&Article{Title: "回收站", Status: 1, IsDelete: true, Tags: []*Tag{tag}}).Error)
-	list, total, err = GetTagList(db, 1, 10, "", "", "")
+	list, total, err = GetTagList(db, 1, 10, "", "", "", false)
 	assert.Nil(t, err)
 	assert.Equal(t, int64(1), total)
 	assert.Equal(t, 1, list[0].ArticleCount)
+
+	// 后台管理页: 草稿也计入, 回收站仍不计
+	adminList, _, err := GetTagList(db, 1, 10, "", "", "", true)
+	assert.Nil(t, err)
+	assert.Equal(t, 2, adminList[0].ArticleCount)
 
 	names, err := GetTagNamesByArticleId(db, article.ID)
 	assert.Nil(t, err)
 	assert.Equal(t, []string{"Go"}, names)
 
-	_, total, err = GetTagList(db, 1, 10, "Rust", "", "")
+	_, total, err = GetTagList(db, 1, 10, "Rust", "", "", false)
 	assert.Nil(t, err)
 	assert.Zero(t, total)
 }
@@ -158,7 +168,7 @@ func TestGetTagListSorting(t *testing.T) {
 	assert.Nil(t, db.Create(&Article{Title: "a2", Status: 1, Tags: []*Tag{alpha}}).Error)
 	assert.Nil(t, db.Create(&Article{Title: "b1", Status: 1, Tags: []*Tag{beta}}).Error)
 
-	list, total, err := GetTagList(db, 1, 10, "", "article_count", "asc")
+	list, total, err := GetTagList(db, 1, 10, "", "article_count", "asc", false)
 	assert.Nil(t, err)
 	assert.Equal(t, int64(2), total, "总数按标签去重, 不能被文章行数放大")
 	if !assert.Len(t, list, 2) {
@@ -167,12 +177,12 @@ func TestGetTagListSorting(t *testing.T) {
 	}
 	assert.Equal(t, []string{"Beta", "Alpha"}, []string{list[0].Name, list[1].Name})
 
-	list, _, err = GetTagList(db, 1, 10, "", "name", "asc")
+	list, _, err = GetTagList(db, 1, 10, "", "name", "asc", false)
 	assert.Nil(t, err)
 	assert.Equal(t, []string{"Alpha", "Beta"}, []string{list[0].Name, list[1].Name})
 
 	// 非法字段名不能进 ORDER BY, 回落默认排序即可
-	list, _, err = GetTagList(db, 1, 10, "", "name; DROP TABLE tag;--", "asc")
+	list, _, err = GetTagList(db, 1, 10, "", "name; DROP TABLE tag;--", "asc", false)
 	assert.Nil(t, err)
 	assert.Len(t, list, 2)
 }

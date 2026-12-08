@@ -29,7 +29,7 @@ func TestCategoryListPaginationOrderIsStable(t *testing.T) {
 
 	var ids []int
 	for page := 1; page <= 3; page++ {
-		list, total, err := GetCategoryList(db, page, 2, "", "article_count", "desc")
+		list, total, err := GetCategoryList(db, page, 2, "", "article_count", "desc", false)
 		require.NoError(t, err)
 		assert.EqualValues(t, 5, total)
 		for _, item := range list {

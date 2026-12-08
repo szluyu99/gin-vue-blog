@@ -170,8 +170,13 @@ func TestFrontSimpleLists(t *testing.T) {
 	env.engine.GET("/front/message/list", (&Front{}).GetMessageList)
 	env.engine.GET("/front/link/list", (&Front{}).GetLinkList)
 
-	assert.Nil(t, env.db.Create(&model.Tag{Name: "Go"}).Error)
-	assert.Nil(t, env.db.Create(&model.Category{Name: "后端"}).Error)
+	tag := model.Tag{Name: "Go"}
+	assert.Nil(t, env.db.Create(&tag).Error)
+	category := model.Category{Name: "后端"}
+	assert.Nil(t, env.db.Create(&category).Error)
+	// 前台标签 / 分类的文章数只统计公开文章, 草稿不计 (后台管理页才含草稿)
+	assert.Nil(t, env.db.Create(&model.Article{Title: "已发布", CategoryId: category.ID, Status: 1, Tags: []*model.Tag{&tag}}).Error)
+	assert.Nil(t, env.db.Create(&model.Article{Title: "草稿", CategoryId: category.ID, Status: 3, Tags: []*model.Tag{&tag}}).Error)
 	_, err := model.SaveMessage(env.db, "已审核", "", "内容", "", "", 10, true)
 	assert.Nil(t, err)
 	_, err = model.SaveMessage(env.db, "待审核", "", "内容", "", "", 10, false)
@@ -182,10 +187,12 @@ func TestFrontSimpleLists(t *testing.T) {
 	var tags []model.TagVO
 	decodeData(t, env.do(t, http.MethodGet, "/front/tag/list", nil).Data, &tags)
 	assert.Len(t, tags, 1)
+	assert.Equal(t, 1, tags[0].ArticleCount)
 
 	var categories []model.CategoryVO
 	decodeData(t, env.do(t, http.MethodGet, "/front/category/list", nil).Data, &categories)
 	assert.Len(t, categories, 1)
+	assert.Equal(t, 1, categories[0].ArticleCount)
 
 	// 前台只展示审核通过的留言
 	var messages []model.Message
