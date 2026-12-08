@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -60,6 +60,29 @@ describe('网站管理', () => {
     await vi.waitFor(() => expect(api.updateConfig).toHaveBeenCalled())
 
     expect(wrapper.vm.confirmLeave()).toBe(true)
+  })
+
+  it('保存请求在途时连点只提交一次', async () => {
+    let resolveSave
+    api.updateConfig.mockReset().mockReturnValue(new Promise((r) => {
+      resolveSave = r
+    }))
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.form.website_name).toBe('线上的站名'))
+
+    const formInst = { validate: cb => cb(null) }
+    wrapper.vm.handleSave(formInst)
+    wrapper.vm.handleSave(formInst)
+    await flushPromises()
+    expect(api.updateConfig).toHaveBeenCalledTimes(1)
+    expect(wrapper.vm.saving).toBe(true)
+
+    resolveSave({ code: 0 })
+    await vi.waitFor(() => expect(wrapper.vm.saving).toBe(false))
+
+    wrapper.vm.handleSave(formInst)
+    await flushPromises()
+    expect(api.updateConfig).toHaveBeenCalledTimes(2)
   })
 
   it('配置没加载出来时不算有改动', async () => {
