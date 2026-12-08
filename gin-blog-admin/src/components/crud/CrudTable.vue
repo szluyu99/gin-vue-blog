@@ -1,6 +1,7 @@
 <script setup>
 import { NAlert, NButton, NDataTable, NSpace } from 'naive-ui'
 import { nextTick, reactive, ref } from 'vue'
+import { downloadBlob } from '@/utils'
 import { isImeComposing } from '@/utils/ime'
 import { latestOnly } from '@/utils/latest'
 
@@ -186,15 +187,12 @@ async function handleExport(columns = props.columns, data = tableData.value) {
     sheet.addRows([thData, ...trData])
 
     const buffer = await workbook.xlsx.writeBuffer()
-    const blob = new Blob([buffer], {
+    // 统一走 downloadBlob: 它会先把临时链接挂进文档再点击 (Firefox 不下载游离
+    // 链接), 并等浏览器拿到文件后再释放 blob 地址。原来在 click 后立即 release,
+    // 慢一点的浏览器会拿到一个已经释放的地址, 下载直接失败
+    downloadBlob(new Blob([buffer], {
       type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = '数据报表.xlsx'
-    link.click()
-    URL.revokeObjectURL(url)
+    }), '数据报表.xlsx')
   }
   catch {
     window.$message.error('导出失败')
