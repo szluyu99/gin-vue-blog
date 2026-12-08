@@ -97,6 +97,26 @@ describe('登录页', () => {
     expect(api.login).not.toHaveBeenCalled()
   })
 
+  // 回归: 密码框连按回车 / 连点登录时, 按钮的 loading 挡不住这段空窗,
+  // 会发两次登录、弹两次成功提示
+  it('登录请求在途时连点只提交一次', async () => {
+    let resolveLogin
+    api.login.mockImplementation(() => new Promise((r) => {
+      resolveLogin = r
+    }))
+    const wrapper = mountPage()
+    wrapper.vm.loginForm.username = 'admin'
+    wrapper.vm.loginForm.password = '123456'
+
+    wrapper.vm.handleLogin()
+    wrapper.vm.handleLogin()
+    await vi.waitFor(() => expect(api.login).toHaveBeenCalled())
+    expect(api.login).toHaveBeenCalledTimes(1)
+
+    resolveLogin({ code: 0, data: {} })
+    await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
+  })
+
   // 连真后端时预填账号密码等于把凭据写在页面上; 演示站(mock)才预填
   // vitest.config.js 里 VITE_USE_MOCK 固定为 'false', 所以这里应该是空的
   it('非 mock 模式下不预填演示账号', () => {

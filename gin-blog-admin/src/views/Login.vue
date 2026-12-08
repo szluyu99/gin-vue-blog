@@ -57,6 +57,11 @@ async function handleLogin(event) {
   if (isImeComposing(event)) {
     return
   }
+  // 连点登录 / 密码框连按回车: 请求在途时的第二次直接忽略,
+  // 否则会发两次登录、弹两次「登录成功」
+  if (loading.value) {
+    return
+  }
   const { username, password } = loginForm
   if (!username || !password) {
     $message.warning('请输入用户名和密码')
