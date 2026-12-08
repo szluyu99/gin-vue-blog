@@ -41,6 +41,13 @@ async function fetchList() {
     loadError.value = false
     list.value = resp.data?.page_data ?? []
     total.value = resp.data?.total ?? 0
+    // 当前页被删空了 (并发删除, 或别人也删了): 退一页重新查, 而不是显示成
+    // 「还没有上传记录」、分页条也跟着消失。有数据说明只是页码超出,
+    // 退到第 1 页还空就停, 不会死循环
+    if (!list.value.length && page.value > 1 && total.value > 0) {
+      page.value -= 1
+      await fetchList()
+    }
   }
   catch (err) {
     if (!isLatest()) {
@@ -92,11 +99,9 @@ async function handleDelete(id) {
   try {
     await api.deleteUploads([id])
     window.$message?.success('已删除')
-    // 删掉当前页最后一条时回退一页, 否则会停在空页
-    if (list.value.length === 1 && page.value > 1) {
-      page.value--
-    }
-    fetchList()
+    // 是否退页交给 fetchList 按返回结果判断: 并发删掉两条时, 两个请求
+    // 看到的都是请求发出前的旧长度, 按旧长度各退一次会落到空页
+    await fetchList()
   }
   catch (err) {
     console.error(err)

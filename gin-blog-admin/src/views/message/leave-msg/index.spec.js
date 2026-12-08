@@ -73,6 +73,29 @@ describe('留言管理', () => {
     await vi.waitFor(() => expect(api.getMessages).toHaveBeenCalled())
   })
 
+  // 只审核了这几条, 不该把用户送回第 1 页
+  it('审核通过后留在当前页', async () => {
+    const refresh = vi.fn()
+    const CrudTableStub = defineComponent({
+      setup(_, { expose }) {
+        expose({ refresh, handleSearch: vi.fn(), selections: [], tableData: [] })
+        return () => h('div')
+      },
+    })
+    const wrapper = mount(LeaveMsgPage, {
+      global: {
+        stubs: {
+          CommonPage: { template: '<div><slot name="action" /><slot /></div>' },
+          CrudTable: CrudTableStub,
+        },
+      },
+    })
+
+    await wrapper.vm.handleUpdateReview([5], true)
+
+    expect(refresh).toHaveBeenCalledWith(false)
+  })
+
   // 连点「通过」不能发两次请求
   it('审核请求在途时重复点击只发一次', async () => {
     let resolveReview
@@ -118,11 +141,12 @@ describe('留言管理', () => {
   })
 
   // keep-alive 页面: 切走再切回来要重新查一次; 首次挂载不能因此请求两遍
-  it('从其它页面切回来会重新查列表', async () => {
+  it('从其它页面切回来会重新查列表, 并留在当前页', async () => {
     const handleSearch = vi.fn()
+    const refresh = vi.fn()
     const CrudTableStub = defineComponent({
       setup(_, { expose }) {
-        expose({ handleSearch, selections: [], tableData: [] })
+        expose({ handleSearch, refresh, selections: [], tableData: [] })
         return () => h('div')
       },
     })
@@ -150,7 +174,10 @@ describe('留言管理', () => {
     wrapper.vm.show = false
     await wrapper.vm.$nextTick()
     wrapper.vm.show = true
-    await vi.waitFor(() => expect(handleSearch).toHaveBeenCalledTimes(2))
+    // 同一个筛选条件切回来: 刷新当前页, 不回第 1 页
+    await vi.waitFor(() => expect(refresh).toHaveBeenCalledTimes(1))
+    expect(refresh).toHaveBeenCalledWith(false)
+    expect(handleSearch).toHaveBeenCalledTimes(1)
     wrapper.unmount()
   })
 

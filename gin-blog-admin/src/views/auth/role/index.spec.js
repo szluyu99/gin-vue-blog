@@ -1,6 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { defineComponent, h } from 'vue'
 
 import api from '@/api'
 import RolePage from './index.vue'
@@ -208,6 +209,29 @@ describe('角色管理', () => {
       menu_ids: [1, 2],
     })
     expect(row.is_disable).toBe(true)
+  })
+
+  // 只改一条记录的状态, 不该把用户送回第 1 页
+  it('切换禁用后留在当前页', async () => {
+    const refresh = vi.fn()
+    const CrudTableStub = defineComponent({
+      setup(_, { expose }) {
+        expose({ refresh, handleSearch: vi.fn(), selections: [], tableData: [] })
+        return () => h('div')
+      },
+    })
+    const wrapper = mount(RolePage, {
+      global: {
+        stubs: {
+          CommonPage: { template: '<div><slot name="action" /><slot /></div>' },
+          CrudTable: CrudTableStub,
+        },
+      },
+    })
+
+    await wrapper.vm.handleUpdateDisable({ id: 3, name: '编辑', label: 'editor', is_disable: false, resource_ids: [], menu_ids: [] })
+
+    expect(refresh).toHaveBeenCalledWith(false)
   })
 
   it('切换禁用失败时不改变本地状态', async () => {

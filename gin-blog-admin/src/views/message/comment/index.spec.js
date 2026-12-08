@@ -73,6 +73,31 @@ describe('评论管理', () => {
     expect(column.key).toBe('reply_user')
   })
 
+  it('审核通过后刷新列表, 并留在当前页', async () => {
+    const refresh = vi.fn()
+    const CrudTableStub = defineComponent({
+      setup(_, { expose }) {
+        expose({ refresh, handleSearch: vi.fn(), selections: [], tableData: [] })
+        return () => h('div')
+      },
+    })
+    const wrapper = mount(CommentPage, {
+      global: {
+        stubs: {
+          CommonPage: { template: '<div><slot name="action" /><slot /></div>' },
+          CrudTable: CrudTableStub,
+        },
+      },
+    })
+
+    await wrapper.vm.handleUpdateReview([1], true)
+
+    expect(api.updateCommentReview).toHaveBeenCalledWith([1], true)
+    expect(window.$message.success).toHaveBeenCalledWith('审核成功')
+    // 留在当前页, 不是回第 1 页
+    expect(refresh).toHaveBeenCalledWith(false)
+  })
+
   it('审核失败时不提示成功也不刷新列表', async () => {
     api.updateCommentReview.mockRejectedValue(new Error('boom'))
     const wrapper = mountPage()
@@ -121,11 +146,12 @@ describe('评论管理', () => {
   })
 
   // keep-alive 页面: 切走再切回来要重新查一次; 首次挂载不能因此请求两遍
-  it('从其它页面切回来会重新查列表', async () => {
+  it('从其它页面切回来会重新查列表, 并留在当前页', async () => {
     const handleSearch = vi.fn()
+    const refresh = vi.fn()
     const CrudTableStub = defineComponent({
       setup(_, { expose }) {
-        expose({ handleSearch, selections: [], tableData: [] })
+        expose({ handleSearch, refresh, selections: [], tableData: [] })
         return () => h('div')
       },
     })
@@ -153,7 +179,10 @@ describe('评论管理', () => {
     wrapper.vm.show = false
     await wrapper.vm.$nextTick()
     wrapper.vm.show = true
-    await vi.waitFor(() => expect(handleSearch).toHaveBeenCalledTimes(2))
+    // 同一个筛选条件切回来: 刷新当前页, 不回第 1 页
+    await vi.waitFor(() => expect(refresh).toHaveBeenCalledTimes(1))
+    expect(refresh).toHaveBeenCalledWith(false)
+    expect(handleSearch).toHaveBeenCalledTimes(1)
     wrapper.unmount()
   })
 
