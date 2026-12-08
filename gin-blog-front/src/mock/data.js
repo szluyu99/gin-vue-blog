@@ -178,10 +178,13 @@ export const comments = [
 ]
 
 // 站内通知 (mock 模式下给当前用户几条, 便于看铃铛和列表)
+// 每一条都要和上面 comments 里被引用的那条对得上: 类型、文章 / 说说 id、发起人、
+// 正文, 后端就是这么从评论复制出来的。类型 2 是文章收到了评论, 4 是说说收到了评论
+// (见后端的 NOTIFY_* 常量), 这样点击通知才会落到真正存在的内容上。
 export const notifications = [
-  { id: 1, user_id: 1, from_user_id: 2, type: 1, article_id: 3, comment_id: 2, content: '我也跑通了', is_read: false, created_at: '2024-01-05T10:00:00.000Z' },
-  { id: 2, user_id: 1, from_user_id: 3, type: 2, article_id: 1, comment_id: 1, content: '跑起来了, 感谢分享!', is_read: false, created_at: '2024-01-04T09:00:00.000Z' },
-  { id: 3, user_id: 1, from_user_id: 2, type: 2, article_id: 6, comment_id: 3, content: '项目结构很清晰', is_read: true, created_at: '2024-01-03T08:00:00.000Z' },
+  { id: 1, user_id: 1, from_user_id: 2, type: 2, article_id: 1, comment_id: 1, content: '跑起来了, 感谢分享!', is_read: false, created_at: '2024-01-04T09:00:00.000Z' },
+  { id: 2, user_id: 1, from_user_id: 3, type: 4, article_id: 1, comment_id: 5, content: '说说也能评论了, 挺方便。', is_read: false, created_at: '2024-01-04T08:30:00.000Z' },
+  { id: 3, user_id: 1, from_user_id: 3, type: 2, article_id: 3, comment_id: 3, content: '项目结构很清晰', is_read: true, created_at: '2024-01-03T08:00:00.000Z' },
 ]
 
 // 评论用户信息, key 为 user_id

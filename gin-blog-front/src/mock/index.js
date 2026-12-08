@@ -76,11 +76,14 @@ function toComment(c) {
 // 后端这几个字段是查询时 join 出来的, mock 里同样现算, 不在数据里存快照
 function toNotification(n) {
   const from = commentUsers[n.from_user_id] ?? commentUsers[2]
+  // 只有文章评论 / 回复才 join 文章标题; 说说通知的 article_id 是说说 id,
+  // 拿去文章表里查会挂上一条同 id 的不相干文章
+  const isArticle = n.type === 1 || n.type === 2
   return {
     ...n,
     from_nickname: from?.nickname ?? '未知用户',
     from_avatar: from?.avatar ?? '',
-    article_title: state.articles.find(a => a.id === n.article_id)?.title ?? '',
+    article_title: isArticle ? (state.articles.find(a => a.id === n.article_id)?.title ?? '') : '',
   }
 }
 
