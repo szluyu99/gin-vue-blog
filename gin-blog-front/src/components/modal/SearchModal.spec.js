@@ -19,9 +19,9 @@ const results = [
   { id: 2, title: '<mark>Go</mark> 内存 &amp; 模型', content: '<p>happens-before</p>' },
 ]
 
-async function mountModal() {
+async function mountModal(base = '') {
   const router = createRouter({
-    history: createMemoryHistory(),
+    history: createMemoryHistory(base),
     routes: [
       { path: '/', component: { template: '<div />' } },
       { path: '/article/:id', component: { template: '<div />' } },
@@ -322,5 +322,17 @@ describe('搜索历史', () => {
     await wrapper.findAll('button').find(b => b.text() === '清空').trigger('click')
     expect(localStorage.getItem('blog-search-history')).toBeNull()
     expect(wrapper.text()).not.toContain('最近搜索')
+  })
+
+  // 演示站部署在子路径 + hash 路由: 新标签打开要走 router.resolve 带上前缀
+  it('子路径部署下 Ctrl+点击打开带 base 的地址', async () => {
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null)
+    const { wrapper } = await mountModal('/gin-vue-blog/')
+    await search(wrapper)
+
+    await wrapper.findAll('li[role="option"]')[0].trigger('click', { ctrlKey: true })
+
+    expect(openSpy).toHaveBeenCalledWith('/gin-vue-blog/article/1', '_blank', 'noopener,noreferrer')
+    openSpy.mockRestore()
   })
 })
