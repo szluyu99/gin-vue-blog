@@ -233,6 +233,12 @@ async function logout() {
                 <li v-if="notificationStore.loading" class="px-3 py-4 text-center text-sm color-muted">
                   加载中...
                 </li>
+                <li v-else-if="notificationStore.listError" class="px-3 py-4 text-center text-sm color-muted" role="status">
+                  通知没加载出来，
+                  <button type="button" class="text-primary" @click="notificationStore.fetchList()">
+                    点此重试
+                  </button>
+                </li>
                 <li v-else-if="!notificationStore.list.length" class="px-3 py-6 text-center text-sm color-muted">
                   还没有通知
                 </li>
