@@ -2,6 +2,8 @@ import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { defineComponent, h, ref } from 'vue'
+
 import api from '@/api'
 import CommentPage from './index.vue'
 
@@ -104,5 +106,42 @@ describe('评论管理', () => {
     expect(column.render({ type: 2, topic_id: 0 }).children).toBe('友链页')
     // 导出成文字, 不是 [object Object]
     expect(column.exportValue({ type: 1, article: { id: 7, title: 'Gin 中间件' } })).toBe('Gin 中间件')
+  })
+
+  // keep-alive 页面: 切走再切回来要重新查一次; 首次挂载不能因此请求两遍
+  it('从其它页面切回来会重新查列表', async () => {
+    const handleSearch = vi.fn()
+    const CrudTableStub = defineComponent({
+      setup(_, { expose }) {
+        expose({ handleSearch, selections: [], tableData: [] })
+        return () => h('div')
+      },
+    })
+    const Host = defineComponent({
+      components: { CommentPage },
+      setup() {
+        const show = ref(true)
+        return { show }
+      },
+      template: '<KeepAlive><CommentPage v-if="show" /></KeepAlive>',
+    })
+    const wrapper = mount(Host, {
+      global: {
+        stubs: {
+          CrudTable: CrudTableStub,
+          CommonPage: { template: '<div><slot name="action" /><slot /></div>' },
+        },
+      },
+    })
+    await vi.waitFor(() => expect(handleSearch).toHaveBeenCalledTimes(1))
+    // 首屏的 activated 不能再来一遍
+    await wrapper.vm.$nextTick()
+    expect(handleSearch).toHaveBeenCalledTimes(1)
+
+    wrapper.vm.show = false
+    await wrapper.vm.$nextTick()
+    wrapper.vm.show = true
+    await vi.waitFor(() => expect(handleSearch).toHaveBeenCalledTimes(2))
+    wrapper.unmount()
   })
 })

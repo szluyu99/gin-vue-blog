@@ -1,6 +1,6 @@
 <script setup>
 import { NButton, NImage, NInput, NPopconfirm } from 'naive-ui'
-import { h, onMounted, reactive, ref } from 'vue'
+import { h, onActivated, onMounted, reactive, ref } from 'vue'
 
 import api from '@/api'
 import CommonPage from '@/components/common/CommonPage.vue'
@@ -26,8 +26,17 @@ const queryItems = ref({
   keyword: '', // 用户名 | 昵称
 })
 
+// 这页是 keep-alive 的: 切走再切回来要重新拉, 否则期间上线/下线的用户
+// 都看不到, 已下线的人还能点「下线」。首次挂载也会触发 activated, 用标记跳过
+let activatedOnce = false
 onMounted(() => {
   $table.value?.handleSearch()
+})
+onActivated(() => {
+  if (activatedOnce) {
+    $table.value?.handleSearch()
+  }
+  activatedOnce = true
 })
 
 const columns = [

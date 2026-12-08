@@ -1,6 +1,6 @@
 <script setup>
 import { NButton, NImage, NInput, NPopconfirm, NSelect, NTabPane, NTabs, NTag } from 'naive-ui'
-import { h, onMounted, reactive, ref } from 'vue'
+import { h, onActivated, onMounted, reactive, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import api from '@/api'
@@ -27,6 +27,16 @@ onMounted(() => {
 })
 
 const $table = ref(null)
+
+// keep-alive 页面: 切回时重新查一次, 期间新增的待审核评论/留言才会出现。
+// 首次挂载之后 activated 也会触发一次, 用标记避免首屏请求两遍
+let activatedOnce = false
+onActivated(() => {
+  if (activatedOnce) {
+    $table.value?.handleSearch()
+  }
+  activatedOnce = true
+})
 const queryItems = ref({
   nickname: '',
   type: '',
