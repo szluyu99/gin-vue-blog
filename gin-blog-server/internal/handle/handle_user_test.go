@@ -329,9 +329,10 @@ func TestUserUpdate(t *testing.T) {
 	resp = env.do(t, http.MethodPut, "/user", map[string]any{"id": user.ID})
 	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
 
-	// 用户不存在
+	// 用户不存在: 和其它编辑接口一致, 说「用户不存在」而不是「数据库操作异常」
 	resp = env.do(t, http.MethodPut, "/user", map[string]any{"id": 999, "nickname": "x"})
-	assert.Equal(t, g.ErrDbOp.Code(), resp.Code)
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+	assert.Contains(t, resp.Message, "用户不存在")
 }
 
 // 改昵称: 撞了别人的昵称要给出明确提示, 改回自己原来的不算; 全空格、超长都拒绝; 前后空格去掉

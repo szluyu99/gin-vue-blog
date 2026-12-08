@@ -86,6 +86,10 @@ type RecommendArticleVO struct {
 
 // 文章的详细信息
 func GetArticle(db *gorm.DB, id int) (data *Article, err error) {
+	// id=0 时 GORM 会省掉结构体主键条件, 直接返回第一篇文章
+	if id <= 0 {
+		return nil, gorm.ErrRecordNotFound
+	}
 	result := db.Preload("Category").Preload("Tags").
 		Where(Article{Model: Model{ID: id}}).
 		First(&data)
@@ -104,6 +108,9 @@ func GetArticlesForExport(db *gorm.DB, ids []int) (list []Article, err error) {
 
 // 获取第一个可获得的文章 （不在回收站并且状态为公开）
 func GetBlogArticle(db *gorm.DB, id int) (data *Article, err error) {
+	if id <= 0 {
+		return nil, gorm.ErrRecordNotFound
+	}
 	result := db.Preload("Category").Preload("Tags").
 		Where(Article{Model: Model{ID: id}}).
 		Where("is_delete = 0 AND status = 1"). // *
