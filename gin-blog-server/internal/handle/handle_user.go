@@ -214,7 +214,8 @@ func (*User) Update(c *gin.Context) {
 	db := GetDB(c)
 	target, err := model.GetUserAuthInfoById(db, req.UserAuthId)
 	if err != nil {
-		ReturnError(c, g.ErrDbOp, err)
+		// id 为 0 / 用户已删: 统一说「用户不存在」, 不能落到「数据库操作异常」
+		returnSaveError(c, err, "用户")
 		return
 	}
 
@@ -563,8 +564,16 @@ func (*User) ForceOffline(c *gin.Context) {
 		return
 	}
 
+	// 用户必须存在: id=0 / 已删除的用户原来也会返回「强制离线成功」,
+	// 实际一行 token 都没撤销
+	target, err := model.GetUserAuthInfoById(GetDB(c), uid)
+	if err != nil {
+		returnSaveError(c, err, "用户")
+		return
+	}
+
 	// 非超管不能把超管踢下线 (和禁用、重置密码同一条原则)
-	if target, err := model.GetUserAuthInfoById(GetDB(c), uid); err == nil && target.IsSuper && !auth.IsSuper {
+	if target.IsSuper && !auth.IsSuper {
 		ReturnError(c, g.ErrPermission, nil)
 		return
 	}

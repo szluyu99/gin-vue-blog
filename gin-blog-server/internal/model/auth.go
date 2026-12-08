@@ -544,6 +544,11 @@ func DeleteRoles(db *gorm.DB, ids []int) error {
 // UserAuth
 
 func GetUserAuthInfoById(db *gorm.DB, id int) (*UserAuth, error) {
+	// 结构体主键为 0 时 GORM 会省略主键条件, First 拿回的是第一条记录:
+	// 编辑 / 强制下线一个 id=0 的请求会落到第一个账号 (通常是超管) 身上
+	if id <= 0 {
+		return nil, gorm.ErrRecordNotFound
+	}
 	var userAuth = UserAuth{Model: Model{ID: id}}
 	result := db.Model(&userAuth).
 		Preload("Roles").Preload("UserInfo").
