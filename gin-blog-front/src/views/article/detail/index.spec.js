@@ -274,6 +274,30 @@ describe('文章详情', () => {
     expect(wrapper.html()).toContain('loading="lazy"')
   })
 
+  // 正文图片会被压到正文宽度, 点开看原图
+  it('正文图片可点击放大', async () => {
+    api.getArticleDetail.mockResolvedValue({
+      code: 0,
+      data: { ...article, content: '![架构图](/public/uploaded/a.png)' },
+    })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
+
+    const img = wrapper.find('.article-content img')
+    expect(img.classes()).toContain('content-img-zoom')
+    expect(img.attributes('tabindex')).toBe('0')
+    expect(img.attributes('role')).toBe('button')
+    expect(img.attributes('aria-label')).toBe('查看大图：架构图')
+
+    await img.trigger('click')
+    await wrapper.vm.$nextTick()
+
+    const dialog = document.body.querySelector('[role="dialog"][aria-label="查看大图"]')
+    expect(dialog).not.toBeNull()
+    expect(dialog.querySelector('img').getAttribute('src')).toContain('/public/uploaded/a.png')
+    wrapper.unmount()
+  })
+
   // 宽表格不能把整页顶出横向滚动条: 渲染前包一层可横向滚动的容器
   it('正文表格在渲染前包上横向滚动容器', async () => {
     api.getArticleDetail.mockResolvedValue({

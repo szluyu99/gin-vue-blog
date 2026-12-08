@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { lazyLoadImages, lazyLoadImagesInHtml, wrapWideTablesInHtml } from './article-content'
+import { enhanceContentImagesInHtml, findZoomableImage, lazyLoadImages, lazyLoadImagesInHtml, wrapWideTablesInHtml } from './article-content'
 
 function makeRoot(html) {
   const el = document.createElement('div')
@@ -80,5 +80,44 @@ describe('正文表格横向滚动', () => {
     expect(wrapWideTablesInHtml('<p>纯文字</p>')).toBe('<p>纯文字</p>')
     expect(wrapWideTablesInHtml('')).toBe('')
     expect(wrapWideTablesInHtml(null)).toBe('')
+  })
+})
+
+describe('正文图片点击放大', () => {
+  it('给图片补上可聚焦和按钮语义, alt 进可访问名称', () => {
+    const root = makeRoot(enhanceContentImagesInHtml('<p><img src="/a.png" alt="架构图"></p><img src="/b.png">'))
+
+    const withAlt = root.querySelector('img[alt="架构图"]')
+    expect(withAlt.classList.contains('content-img-zoom')).toBe(true)
+    expect(withAlt.getAttribute('tabindex')).toBe('0')
+    expect(withAlt.getAttribute('role')).toBe('button')
+    expect(withAlt.getAttribute('aria-label')).toBe('查看大图：架构图')
+
+    const noAlt = root.querySelector('img[src="/b.png"]')
+    expect(noAlt.getAttribute('aria-label')).toBe('查看大图')
+  })
+
+  it('链接里的图片和没有地址的图片不处理', () => {
+    const root = makeRoot(enhanceContentImagesInHtml('<a href="/x"><img src="/a.png"></a><img>'))
+
+    expect(root.querySelector('a img').classList.contains('content-img-zoom')).toBe(false)
+    expect(root.querySelector('img:not([src])').classList.contains('content-img-zoom')).toBe(false)
+  })
+
+  it('没有图片或为空时原样返回', () => {
+    expect(enhanceContentImagesInHtml('<p>纯文字</p>')).toBe('<p>纯文字</p>')
+    expect(enhanceContentImagesInHtml('')).toBe('')
+    expect(enhanceContentImagesInHtml(null)).toBe('')
+  })
+
+  it('事件委托只认标好的图片', () => {
+    const root = makeRoot(enhanceContentImagesInHtml('<p><img src="/a.png"></p>'))
+    const plain = document.createElement('img')
+    plain.setAttribute('src', '/plain.png')
+
+    expect(findZoomableImage(root.querySelector('img'))).not.toBeNull()
+    expect(findZoomableImage(plain)).toBeNull()
+    expect(findZoomableImage(root.querySelector('p'))).toBeNull()
+    expect(findZoomableImage(null)).toBeNull()
   })
 })

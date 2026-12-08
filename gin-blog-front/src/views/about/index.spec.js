@@ -37,6 +37,22 @@ describe('关于我', () => {
     await vi.waitFor(() => expect(wrapper.vm.html).toContain('<h1'))
   })
 
+  // 关于页的插图也能点开看原图, 和文章正文一致
+  it('正文图片标记为可放大', async () => {
+    api.about.mockResolvedValue({ code: 0, data: '![博主](/public/uploaded/me.png)' })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.html).toContain('content-img-zoom'))
+
+    const img = wrapper.find('article img')
+    expect(img.attributes('tabindex')).toBe('0')
+    expect(img.attributes('aria-label')).toBe('查看大图：博主')
+
+    await img.trigger('click')
+    await wrapper.vm.$nextTick()
+    expect(document.body.querySelector('[role="dialog"][aria-label="查看大图"]')).not.toBeNull()
+    wrapper.unmount()
+  })
+
   // 关于页也可能贴参数表, 和文章正文一样不能把手机页面顶宽
   it('正文表格包上横向滚动容器', async () => {
     api.about.mockResolvedValue({
