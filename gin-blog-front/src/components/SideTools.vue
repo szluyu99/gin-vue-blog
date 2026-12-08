@@ -3,6 +3,7 @@ import { useWindowScroll, watchThrottled } from '@vueuse/core'
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAppStore } from '@/store'
+import { scrollBehavior } from '@/utils/motion'
 import ThemePanel from './ThemePanel.vue'
 
 const appStore = useAppStore()
@@ -48,7 +49,7 @@ const options = computed(() => [
   {
     icon: 'i-mdi:arrow-up-bold',
     label: '回到顶部',
-    fn: () => window.scrollTo({ behavior: 'smooth', top: 0 }),
+    fn: () => window.scrollTo({ behavior: scrollBehavior(), top: 0 }),
   },
 ].filter(Boolean))
 </script>

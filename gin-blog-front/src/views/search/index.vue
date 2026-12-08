@@ -8,6 +8,7 @@ import UPagination from '@/components/ui/UPagination.vue'
 import { clampPage, usePageQuery } from '@/composables/usePageQuery'
 import { latestOnly } from '@/utils/latest'
 import { setPageMeta } from '@/utils/meta'
+import { scrollBehavior } from '@/utils/motion'
 import { sanitizeHtml } from '@/utils/sanitize'
 
 const route = useRoute()
@@ -79,7 +80,7 @@ function handleSubmit() {
 // 页码变化(点分页、后退)由下面的 watcher 统一发请求, 这里只负责换页和回到顶部
 function handlePageChange(value) {
   page.value = value
-  window.scrollTo({ behavior: 'smooth', top: 0 })
+  window.scrollTo({ behavior: scrollBehavior(), top: 0 })
 }
 
 // 地址栏的 keyword 是唯一来源: 从搜索弹窗「查看全部」跳进来、浏览器前进后退

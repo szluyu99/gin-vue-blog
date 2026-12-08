@@ -6,6 +6,7 @@ import { storeToRefs } from 'pinia'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useAppStore } from '@/store'
 import { coverUrl, getOneSentence } from '@/utils'
+import { scrollBehavior } from '@/utils/motion'
 
 const { pageList, blogConfig } = storeToRefs(useAppStore())
 const bannerRef = ref(null)
@@ -35,7 +36,7 @@ async function startTyper() {
 
 function scrollDown() {
   window.scrollTo({
-    behavior: 'smooth',
+    behavior: scrollBehavior(),
     // 滚到封面正下方, 和内容区的起点对齐(封面高度就是 100svh)
     top: bannerRef.value?.offsetHeight ?? document.documentElement.clientHeight,
   })

@@ -10,6 +10,7 @@ import UPagination from '@/components/ui/UPagination.vue'
 import { useAppStore, useNotificationStore, useUserStore } from '@/store'
 import { avatarUrl, notificationActionText, notificationTarget } from '@/utils'
 import { latestOnly } from '@/utils/latest'
+import { scrollBehavior } from '@/utils/motion'
 import { decodeHtml } from '@/utils/sanitize'
 
 const router = useRouter()
@@ -28,7 +29,7 @@ const pageCount = computed(() => Math.ceil(total.value / PAGE_SIZE))
 
 watch(current, () => {
   getNotifications()
-  window.scrollTo({ behavior: 'smooth', top: 0 })
+  window.scrollTo({ behavior: scrollBehavior(), top: 0 })
 })
 
 // 快速翻页、或请求在途时退出登录, 都只认最后一次, 见 utils/latest.js
