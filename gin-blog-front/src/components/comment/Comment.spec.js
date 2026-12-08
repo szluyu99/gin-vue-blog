@@ -181,6 +181,72 @@ describe('前台评论列表', () => {
     expect(api.getCommentReplies).toHaveBeenCalledWith(1, { page_size: 5, page_num: 2 })
   })
 
+  // 回归: 回复加载失败只在 console 里, 点了「点击查看」页面完全没反应
+  it('回复加载失败显示重试, 重试成功后展开', async () => {
+    api.getCommentReplies.mockRejectedValueOnce(new Error('boom'))
+    const wrapper = await mountComment([makeComment(1, 8)])
+
+    await wrapper.find('button[data-action="check-replies"]').trigger('click')
+    await vi.advanceTimersByTimeAsync(0)
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.text()).toContain('回复没加载出来')
+    expect(wrapper.findComponent(Paging).exists()).toBe(false)
+
+    api.getCommentReplies.mockResolvedValueOnce({ code: 0, data: [] })
+    await wrapper.find('button[data-action="retry-replies"]').trigger('click')
+    await vi.advanceTimersByTimeAsync(0)
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.text()).not.toContain('回复没加载出来')
+    expect(wrapper.findComponent(Paging).exists()).toBe(true)
+  })
+
+  it('回复翻页失败保留当前页, 重试回到原来想去的页码', async () => {
+    const wrapper = await mountComment([makeComment(1, 8)])
+    await wrapper.find('button[data-action="check-replies"]').trigger('click')
+    await vi.advanceTimersByTimeAsync(0)
+    await wrapper.vm.$nextTick()
+
+    api.getCommentReplies.mockRejectedValueOnce(new Error('boom'))
+    wrapper.findComponent(Paging).vm.$emit('changeCurrent', 2)
+    await vi.advanceTimersByTimeAsync(0)
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.findComponent(Paging).props('current')).toBe(1)
+    expect(wrapper.text()).toContain('回复没加载出来')
+
+    api.getCommentReplies.mockResolvedValueOnce({ code: 0, data: [] })
+    await wrapper.find('button[data-action="retry-replies"]').trigger('click')
+    await vi.advanceTimersByTimeAsync(0)
+    await wrapper.vm.$nextTick()
+
+    expect(api.getCommentReplies).toHaveBeenLastCalledWith(1, { page_num: 2, page_size: 5 })
+    expect(wrapper.findComponent(Paging).props('current')).toBe(2)
+    expect(wrapper.text()).not.toContain('回复没加载出来')
+  })
+
+  it('回复加载中不重复请求', async () => {
+    let resolveReplies
+    api.getCommentReplies.mockReturnValue(new Promise((resolve) => {
+      resolveReplies = resolve
+    }))
+    const wrapper = await mountComment([makeComment(1, 8)])
+    api.getCommentReplies.mockClear()
+
+    const check = wrapper.find('button[data-action="check-replies"]')
+    await check.trigger('click')
+    await check.trigger('click')
+
+    expect(api.getCommentReplies).toHaveBeenCalledTimes(1)
+    expect(check.text()).toContain('加载中')
+
+    resolveReplies({ code: 0, data: [] })
+    await vi.advanceTimersByTimeAsync(0)
+    await wrapper.vm.$nextTick()
+    expect(wrapper.findComponent(Paging).exists()).toBe(true)
+  })
+
   // 回归: 原来 "@名称" 取的是 reply.user(回复者自己), 于是 admin 回复别人也显示 "@admin"
   it('回复里的 "@名称" 显示被回复者, 回复自己时不显示', async () => {
     const root = makeComment(1, 2)
