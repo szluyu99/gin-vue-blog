@@ -89,7 +89,10 @@ describe('后台首页', () => {
     await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
 
     const hrefs = wrapper.findAll('a').map(a => a.attributes('href'))
-    expect(hrefs).toContain('/message/comment')
+    // 数字是按筛选条件统计的, 链接要带上同一个 tab, 点进去才能看到这批数据
+    expect(hrefs).toContain('/message/comment?tab=not_review')
+    expect(hrefs).toContain('/message/leave-msg?tab=not_review')
+    expect(hrefs).toContain('/article/list?tab=delete')
     expect(hrefs).toContain('/article/write/7')
     expect(hrefs).toContain('/log/login')
   })

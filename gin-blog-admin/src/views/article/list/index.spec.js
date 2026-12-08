@@ -3,6 +3,8 @@ import { NDataTable, NTag } from 'naive-ui'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { defineComponent, h, ref } from 'vue'
+
 import api from '@/api'
 import CrudTable from '@/components/crud/CrudTable.vue'
 import { useAuthStore } from '@/store'
@@ -20,9 +22,10 @@ vi.mock('@/api', () => ({
 }))
 
 // 只替换两个组合式函数: 整个模块换掉会让 src/router 里的 createRouter 变成 undefined
+const routeQuery = vi.hoisted(() => ({}))
 vi.mock('vue-router', async importOriginal => ({
   ...await importOriginal(),
-  useRoute: () => ({ query: {}, params: {} }),
+  useRoute: () => ({ query: routeQuery, params: {} }),
   useRouter: () => ({ push: vi.fn() }),
 }))
 
@@ -59,8 +62,17 @@ const normal = {
 describe('文章列表', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
+    delete routeQuery.tab
     window.$message = { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() }
     window.$dialog = { confirm: ({ confirm }) => confirm() }
+  })
+
+  // naive-ui 2.45.3 用 tab prop 渲染不出标签文字, 页面改用 #tab 插槽
+  it('状态标签显示全部 / 公开 / 私密 / 草稿箱 / 回收站', () => {
+    const wrapper = mountPage()
+    const labels = wrapper.findAll('.n-tabs-tab__label').map(e => e.text())
+
+    expect(labels).toEqual(['全部', '公开', '私密', '草稿箱', '回收站'])
   })
 
   it('分类为 null 的文章不会让表格渲染崩掉', async () => {
@@ -417,5 +429,52 @@ describe('文章列表', () => {
 
     expect(wrapper.vm.categoryError).toBe(false)
     expect(wrapper.vm.categoryOptions).toEqual([{ value: 1, label: '项目' }])
+  })
+
+  // 仪表盘的「回收站文章」数字是按 is_delete=true 统计的, 点进来要落在回收站
+  it('从仪表盘回收站入口进来直接落在回收站', () => {
+    routeQuery.tab = 'delete'
+    const wrapper = mountPage()
+
+    expect(wrapper.vm.extraParams.is_delete).toBe(1)
+  })
+
+  // keep-alive 会保留上次看的标签页: 已经缓存过本页时再从仪表盘点进回收站,
+  // 只在 activated 里按 needRefresh 刷新不够, 要按地址里的 tab 切过去
+  it('缓存的页面从仪表盘带 tab 再进来时切到回收站', async () => {
+    const handleSearch = vi.fn()
+    const CrudTableStub = defineComponent({
+      setup(_, { expose }) {
+        expose({ handleSearch, selections: [], tableData: [], exporting: false })
+        return () => h('div')
+      },
+    })
+    const Host = defineComponent({
+      components: { ArticleList },
+      setup() {
+        const show = ref(true)
+        return { show }
+      },
+      template: '<KeepAlive><ArticleList v-if="show" /></KeepAlive>',
+    })
+    const wrapper = mount(Host, {
+      global: {
+        stubs: {
+          CrudTable: CrudTableStub,
+          CommonPage: { template: '<div><slot name="action" /><slot /></div>' },
+        },
+      },
+    })
+    await vi.waitFor(() => expect(handleSearch).toHaveBeenCalled())
+    expect(wrapper.findComponent(ArticleList).vm.extraParams.is_delete).toBe(0)
+
+    routeQuery.tab = 'delete'
+    wrapper.vm.show = false
+    await wrapper.vm.$nextTick()
+    wrapper.vm.show = true
+    await vi.waitFor(() => expect(handleSearch).toHaveBeenCalledTimes(2))
+
+    expect(wrapper.findComponent(ArticleList).vm.extraParams.is_delete).toBe(1)
+    wrapper.unmount()
   })
 })

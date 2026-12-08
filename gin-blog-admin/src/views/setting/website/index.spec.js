@@ -36,6 +36,15 @@ describe('网站管理', () => {
     window.$dialog = { confirm: vi.fn() }
   })
 
+  // naive-ui 2.45.3 用 tab prop 渲染不出标签文字, 页面改用 #tab 插槽
+  it('标签显示网站信息 / 社交信息 / 其他设置 / 桌宠', async () => {
+    const wrapper = mountPage()
+
+    await vi.waitFor(() => expect(
+      wrapper.findAll('.n-tabs-tab__label').map(e => e.text()),
+    ).toEqual(['网站信息', '社交信息', '其他设置', '桌宠']))
+  })
+
   // 配置在途时表单还是默认值, 这期间不能让用户编辑、保存, 否则会覆盖线上配置
   it('配置加载完成前不渲染表单', async () => {
     let resolveGet

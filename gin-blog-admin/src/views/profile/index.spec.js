@@ -47,6 +47,15 @@ describe('个人中心', () => {
     window.$dialog = { confirm: vi.fn() }
   })
 
+  // naive-ui 2.45.3 用 tab prop 渲染不出标签文字, 页面改用 #tab 插槽
+  it('标签显示修改信息 / 修改密码', async () => {
+    const wrapper = mountPage()
+
+    await vi.waitFor(() => expect(
+      wrapper.findAll('.n-tabs-tab__label').map(e => e.text()),
+    ).toEqual(['修改信息', '修改密码']))
+  })
+
   it('挂载后用接口数据同步表单', async () => {
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.vm.infoForm.nickname).toBe('管理员'))

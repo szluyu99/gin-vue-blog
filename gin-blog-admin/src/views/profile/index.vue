@@ -214,7 +214,10 @@ function validatePasswordSame(rule, value) {
       个人信息加载中…
     </div>
     <NTabs v-else type="line" animated>
-      <NTabPane name="website" tab="修改信息">
+      <NTabPane name="website">
+        <template #tab>
+          修改信息
+        </template>
         <div class="m-7 flex items-center">
           <div class="mr-7 w-50">
             <UploadOne
@@ -262,7 +265,10 @@ function validatePasswordSame(rule, value) {
           </NForm>
         </div>
       </NTabPane>
-      <NTabPane name="contact" tab="修改密码">
+      <NTabPane name="contact">
+        <template #tab>
+          修改密码
+        </template>
         <NForm
           ref="passwordFormRef"
           label-placement="left"

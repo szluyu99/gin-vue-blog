@@ -73,10 +73,12 @@ const trendTotal = computed(() => viewTrend.value.reduce((sum, d) => sum + (d.co
 const visitorArea = computed(() => homeInfo.value.visitor_area ?? [])
 const maxAreaCount = computed(() => Math.max(1, ...visitorArea.value.map(a => a.count ?? 0)))
 
+// 数字是按筛选条件统计的 (待审核 = is_review false, 回收站 = is_delete true),
+// 点进去要落在同一个筛选标签上, 否则显示的是「全部」, 和刚看到的数字对不上
 const todoItems = computed(() => [
-  { label: '待审核评论', value: todo.value.comment, path: '/message/comment' },
-  { label: '待审核留言', value: todo.value.message, path: '/message/leave-msg' },
-  { label: '回收站文章', value: todo.value.recycle, path: '/article/list' },
+  { label: '待审核评论', value: todo.value.comment, path: '/message/comment', query: { tab: 'not_review' } },
+  { label: '待审核留言', value: todo.value.message, path: '/message/leave-msg', query: { tab: 'not_review' } },
+  { label: '回收站文章', value: todo.value.recycle, path: '/article/list', query: { tab: 'delete' } },
   { label: '当前在线用户', value: todo.value.online, path: '/user/online' },
 ])
 
@@ -297,7 +299,7 @@ async function getOneSentence() {
             <div class="space-y-1">
               <RouterLink
                 v-for="item of todoItems" :key="item.label"
-                :to="item.path"
+                :to="item.query ? { path: item.path, query: item.query } : item.path"
                 class="flex items-center justify-between rounded px-2 py-2 transition-300 hover:bg-primary/8"
               >
                 <span class="text-sm">{{ item.label }}</span>
