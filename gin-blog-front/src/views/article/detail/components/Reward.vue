@@ -30,11 +30,12 @@ async function likeArticle() {
     return
   }
   liking.value = true
-  // 请求在途时退出登录 / token 过期: 响应回来时账号已经换了, 不能再改计数和点赞集合
-  const uid = userStore.userId
+  // 请求在途时退出登录 / token 过期: 响应回来时账号已经换了, 不能再改计数和点赞集合。
+  // 用登录代际而不是 userId: 资料还没回来时 userId 是 '', 会把成功的点赞当成换账号丢掉
+  const epoch = userStore.authEpoch
   try {
     await api.saveLikeArticle(articleId)
-    if (userStore.userId !== uid) {
+    if (epoch !== userStore.authEpoch || !userStore.loggedIn) {
       return
     }
     // 判断是否点赞

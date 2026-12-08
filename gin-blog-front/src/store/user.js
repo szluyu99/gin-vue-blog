@@ -38,6 +38,10 @@ export const useUserStore = defineStore('user', {
   }),
   getters: {
     userId: state => state.userInfo.id ?? '',
+    // 登录代际: 组件在请求前记下来, 响应回来时比较。
+    // 不能拿 userId 当会话标识 —— 资料还在加载时它是 '', 登出后也是 '',
+    // 延迟响应会被误判成「换了账号」而丢弃, 登出前发出的响应反而会被写回去
+    authEpoch: () => authEpoch,
     nickname: state => state.userInfo.nickname ?? '',
     // 用 || 而不是 ??: 头像为空串时也要退回默认图,
     // 否则 convertImgUrl('') 会给出 dummyimage.com 的占位图而不是头像

@@ -403,12 +403,13 @@ async function likeComment(comment) {
     return
   }
   likePending.add(comment.id)
-  // 请求在途时退出登录 / token 过期: 响应回来时账号已经换了, 本地状态不能再改
-  const uid = userStore.userId
+  // 请求在途时退出登录 / token 过期: 响应回来时账号已经换了, 本地状态不能再改。
+  // 用登录代际而不是 userId: 资料还没回来时 userId 是 '', 会误判成换账号
+  const epoch = userStore.authEpoch
 
   try {
     await api.saveLikeComment(comment.id)
-    if (userStore.userId !== uid) {
+    if (epoch !== userStore.authEpoch || !userStore.loggedIn) {
       return
     }
     // 判断是否点赞

@@ -465,6 +465,33 @@ describe('前台评论列表', () => {
     expect(window.$message.success).not.toHaveBeenCalled()
   })
 
+  // 资料还没回来时 userId 是 '': 点赞成功不能被当成「换了账号」丢掉
+  it('资料未返回时点赞, 成功结果照常更新', async () => {
+    const { useUserStore } = await import('@/store')
+    const store = useUserStore()
+    store.userInfo = { id: '', articleLikeSet: [], commentLikeSet: [] }
+    store.setLoggedIn()
+    let resolve
+    api.saveLikeComment.mockReset().mockImplementation(() => new Promise((r) => {
+      resolve = r
+    }))
+    const wrapper = await mountComment([makeComment(1)])
+    window.$message.success.mockClear()
+
+    const like = wrapper.find('button[aria-label="点赞"]')
+    const pending = like.trigger('click')
+    // 点赞请求在途时资料才回来
+    store.userInfo = { id: 7, articleLikeSet: [], commentLikeSet: [] }
+    resolve({ code: 0 })
+    await pending
+    await vi.runAllTimersAsync()
+
+    const liked = wrapper.find('button[aria-label="取消点赞"]')
+    expect(liked.attributes('aria-pressed')).toBe('true')
+    expect(liked.element.parentElement.textContent).toContain('1')
+    expect(window.$message.success).toHaveBeenCalledWith('已点赞')
+  })
+
   it('评论头像带昵称作为替代文字', async () => {
     const wrapper = await mountComment([makeComment(1)])
     const img = wrapper.find('#comment-1 img')
