@@ -132,7 +132,7 @@ func SaveOrUpdateMenu(db *gorm.DB, menu *Menu) error {
 			return err
 		}
 		result = db.Model(menu).
-			Select("name", "path", "component", "icon", "redirect", "parent_id", "order_num", "catalogue", "hidden", "keep_alive", "external").
+			Select("name", "path", "component", "icon", "redirect", "parent_id", "order_num", "catalogue", "hidden", "keep_alive", "external", "external_link").
 			Updates(menu)
 	} else {
 		result = db.Create(menu)
