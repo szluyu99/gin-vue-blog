@@ -82,12 +82,13 @@ export const useUserStore = defineStore('user', {
       reset()
       this.lastUsername = last
     },
-    async getUserInfo() {
+    // silent: 保存成功后的资料刷新, 失败不该再弹一条错误让用户以为保存失败了
+    async getUserInfo({ silent = false } = {}) {
       if (!this.loggedIn) {
         return
       }
       try {
-        const resp = await api.getUser()
+        const resp = await api.getUser({ silent })
         if (resp.code === 0) {
           const data = resp.data
           this.userInfo = {

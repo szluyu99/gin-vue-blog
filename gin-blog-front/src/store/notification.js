@@ -35,7 +35,8 @@ export const useNotificationStore = defineStore('notification', {
     },
     async fetchUnreadCount() {
       try {
-        const resp = await api.getUnreadNotificationCount()
+        // 后台同步未读数: 失败时页面还有上一次的数字, 不该再弹一条错误提示
+        const resp = await api.getUnreadNotificationCount({ silent: true })
         // 后端直接返回数字, 失败时不要把 unreadCount 变成 undefined
         this.unreadCount = Number(resp.data) || 0
       }
@@ -48,7 +49,8 @@ export const useNotificationStore = defineStore('notification', {
       this.loading = true
       this.listError = false
       try {
-        const resp = await api.getNotifications({ page_num: 1, page_size: pageSize })
+        // 下拉里有自己的失败提示和重试, 不再叠加全局 toast
+        const resp = await api.getNotifications({ page_num: 1, page_size: pageSize }, { silent: true })
         if (!isLatest()) {
           return
         }

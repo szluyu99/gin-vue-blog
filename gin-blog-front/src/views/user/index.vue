@@ -140,8 +140,9 @@ async function updateUserInfo() {
     window.$message?.success('修改成功!')
     // 更新成功就以当前表单为新基准; 后面刷新资料失败也不该一直提示「有未保存的修改」
     markSaved()
-    // 等资料刷新完再放开按钮, 免得刚保存完看到的还是旧昵称/头像
-    await userStore.getUserInfo()
+    // 等资料刷新完再放开按钮, 免得刚保存完看到的还是旧昵称/头像;
+    // 刷新失败不再弹错误 (保存已经成功), 页面保留刚提交的表单值
+    await userStore.getUserInfo({ silent: true })
   }
   catch (err) {
     console.error(err)

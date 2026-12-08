@@ -105,6 +105,8 @@ describe('个人中心', () => {
     expect(api.updateUser).toHaveBeenCalledWith(
       expect.objectContaining({ avatar: 'public/uploaded/a.jpg' }),
     )
+    // 保存已经成功, 之后的资料刷新失败不该再弹一条错误
+    expect(api.getUser).toHaveBeenLastCalledWith({ silent: true })
   })
 
   // 邮箱是登录账号, 后端不支持修改: 输入框只读, 提交时也不带它

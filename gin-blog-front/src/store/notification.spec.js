@@ -31,11 +31,14 @@ describe('useNotificationStore', () => {
 
     await store.fetchUnreadCount()
     expect(store.unreadCount).toBe(2)
+    // 后台同步失败由页面自己的状态兜底, 不再叠加全局 toast
+    expect(api.getUnreadNotificationCount).toHaveBeenCalledWith({ silent: true })
 
     await store.fetchList()
     expect(store.list).toHaveLength(2)
     expect(store.total).toBe(2)
     expect(store.loading).toBe(false)
+    expect(api.getNotifications).toHaveBeenCalledWith({ page_num: 1, page_size: 10 }, { silent: true })
   })
 
   // 后端直接返回数字, 接口异常或返回非数字时不能让红点变成 NaN / undefined

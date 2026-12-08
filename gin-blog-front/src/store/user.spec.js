@@ -63,6 +63,20 @@ describe('useUserStore', () => {
     expect(store.commentLikeSet).toEqual([3])
   })
 
+  // 保存成功后的资料刷新失败不该再弹错误 (保存已经成功)
+  it('getUserInfo 可以把 silent 透传给接口', async () => {
+    api.getUser.mockResolvedValue({
+      code: 0,
+      data: { id: 1, article_like_set: [], comment_like_set: [] },
+    })
+    const store = useUserStore()
+    store.setLoggedIn()
+
+    await store.getUserInfo({ silent: true })
+
+    expect(api.getUser).toHaveBeenCalledWith({ silent: true })
+  })
+
   it('后端头像为空时 avatar 退回默认图', async () => {
     api.getUser.mockResolvedValue({
       code: 0,
