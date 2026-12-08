@@ -331,3 +331,64 @@ func TestRoleCannotGrantUnowned(t *testing.T) {
 	assert.Nil(t, err)
 	assert.Equal(t, []int{r2.ID}, ids)
 }
+
+// 新建角色时 is_disable 不能被丢掉: 想先建一个禁用角色的调用方
+// 实际建出来的是启用状态, 分配出去后立刻就能参与鉴权
+func TestRoleCreateKeepsDisabled(t *testing.T) {
+	env := newTestEnv(t)
+	env.user = &model.UserAuth{Model: model.Model{ID: 1}, Username: "super", IsSuper: true}
+	api := Role{}
+	env.engine.POST("/role", api.SaveOrUpdate)
+
+	resp := env.do(t, http.MethodPost, "/role", map[string]any{
+		"name": "auditor", "label": "审计", "is_disable": true,
+	})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+
+	var role model.Role
+	assert.Nil(t, env.db.Where("name", "auditor").First(&role).Error)
+	assert.True(t, role.IsDisable)
+}
+
+// 资源 / 菜单 id 不存在时不能写进关联表: 关联表没有外键, 写进去之后
+// 前端会把这条查不到主人的关联当成一项权限勾上
+func TestRoleRejectsMissingGrants(t *testing.T) {
+	env := newTestEnv(t)
+	env.user = &model.UserAuth{Model: model.Model{ID: 1}, Username: "super", IsSuper: true}
+	api := Role{}
+	env.engine.POST("/role", api.SaveOrUpdate)
+
+	resp := env.do(t, http.MethodPost, "/role", map[string]any{
+		"name": "ghost", "label": "ghost", "resource_ids": []int{999999},
+	})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+	assert.Contains(t, resp.Message, "资源或菜单不存在")
+	assert.Zero(t, countRows(t, env, &model.Role{}), "校验失败不能留下角色")
+	assert.Zero(t, countRows(t, env, &model.RoleResource{}))
+
+	resp = env.do(t, http.MethodPost, "/role", map[string]any{
+		"name": "ghost", "label": "ghost", "menu_ids": []int{999999},
+	})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+	assert.Zero(t, countRows(t, env, &model.Role{}))
+
+	// 编辑已有角色: 传不存在的资源 id 时整体回滚, 原有授权不变
+	resource, err := model.AddResource(env.db, "文章列表", "/article/list", "GET", false)
+	assert.Nil(t, err)
+	resp = env.do(t, http.MethodPost, "/role", map[string]any{
+		"name": "editor", "label": "编辑", "resource_ids": []int{resource.ID},
+	})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+
+	var role model.Role
+	assert.Nil(t, env.db.Where("name", "editor").First(&role).Error)
+	resp = env.do(t, http.MethodPost, "/role", map[string]any{
+		"id": role.ID, "name": "editor", "label": "编辑", "resource_ids": []int{999999},
+	})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+
+	var grants []model.RoleResource
+	assert.Nil(t, env.db.Where("role_id = ?", role.ID).Find(&grants).Error)
+	assert.Len(t, grants, 1)
+	assert.Equal(t, resource.ID, grants[0].ResourceId)
+}

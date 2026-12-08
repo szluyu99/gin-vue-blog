@@ -1,6 +1,7 @@
 package handle
 
 import (
+	"errors"
 	g "gin-blog/internal/global"
 	"gin-blog/internal/model"
 
@@ -184,14 +185,22 @@ func (*Role) SaveOrUpdate(c *gin.Context) {
 	}
 
 	if req.ID == 0 {
-		err := model.SaveRole(db, req.Name, req.Label, req.ResourceIds, req.MenuIds)
+		err := model.SaveRole(db, req.Name, req.Label, req.IsDisable, req.ResourceIds, req.MenuIds)
 		if err != nil {
+			if errors.Is(err, model.ErrGrantNotExist) {
+				ReturnError(c, g.ErrRequest, userErr("资源或菜单不存在，请刷新后重新选择"))
+				return
+			}
 			ReturnError(c, g.ErrDbOp, err)
 			return
 		}
 	} else {
 		err := model.UpdateRole(db, req.ID, req.Name, req.Label, req.IsDisable, req.ResourceIds, req.MenuIds)
 		if err != nil {
+			if errors.Is(err, model.ErrGrantNotExist) {
+				ReturnError(c, g.ErrRequest, userErr("资源或菜单不存在，请刷新后重新选择"))
+				return
+			}
 			returnSaveError(c, err, "角色")
 			return
 		}
