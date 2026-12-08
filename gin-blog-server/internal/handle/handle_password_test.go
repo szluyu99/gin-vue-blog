@@ -273,11 +273,12 @@ func TestForgotPasswordDailyQuota(t *testing.T) {
 	env.engine.POST("/password/forgot", (&UserAuth{}).ForgotPassword)
 	user := createUser(t, env, "abc@qq.com", "用户", "123456")
 
-	// 把该账号当天的配额预先用完
-	window := 24 * time.Hour
-	bucket := time.Now().Unix() / int64(window.Seconds())
-	key := fmt.Sprintf("%s%s:user:%d:%d", rateLimitKeyPrefix, "password-reset-mail", user.ID, bucket)
-	env.rdb.Set(rctx, key, passwordResetDailyLimit, window)
+	// 把该账号当天的配额预先用完 (日配额按本地自然日分段)
+	now := time.Now()
+	y, m, d := now.Date()
+	dayStart := time.Date(y, m, d, 0, 0, 0, 0, now.Location())
+	key := fmt.Sprintf("%s%s:user:%d:%d", rateLimitKeyPrefix, "password-reset-mail", user.ID, dayStart.Unix())
+	env.rdb.Set(rctx, key, passwordResetDailyLimit, dayStart.AddDate(0, 0, 1).Sub(now))
 
 	resp := env.do(t, http.MethodPost, "/password/forgot", map[string]any{"email": "abc@qq.com"})
 	// 超限和冷却一样静默成功, 不暴露账号是否存在
