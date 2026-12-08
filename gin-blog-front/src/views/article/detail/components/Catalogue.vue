@@ -1,6 +1,6 @@
 <script setup>
 import { useWindowScroll, watchThrottled } from '@vueuse/core'
-import { onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 
 const { previewRef } = defineProps({
   previewRef: { type: Object, required: true },
@@ -13,6 +13,7 @@ const emit = defineEmits(['navigate'])
 
 onMounted(() => {
   buildAnchors()
+  scrollToHashOnMount()
 })
 
 const selectAnchor = ref('')
@@ -40,6 +41,31 @@ function buildAnchors() {
   }
 }
 
+// 目录项的地址: 标题 id 里可能有空格 / 中文, 编码后再放进 # 后面
+function anchorHash(id) {
+  return `#${encodeURIComponent(id)}`
+}
+
+// hash 路由(静态演示站)下地址栏本身就是路由, 不能再塞标题 hash 进去
+const supportsHashLink = import.meta.env.VITE_USE_HASH_ROUTER !== 'true'
+
+function updateLocationHash(id) {
+  if (!supportsHashLink) {
+    return
+  }
+  try {
+    // 用 replaceState 而不是改 location.hash: 后者会先让浏览器自己跳一次
+    window.history.replaceState(window.history.state, '', anchorHash(id))
+  }
+  catch {
+    // 隐私模式等环境可能不允许改地址, 定位本身仍然生效
+  }
+}
+
+function scrollToAnchor(element, behavior) {
+  window.scrollTo({ behavior, top: element.offsetTop - 40 })
+}
+
 function handleClickAnchor(id) {
   const anchorElement = document.getElementById(id)
   // 正文被重新渲染过时可能找不到对应元素
@@ -48,13 +74,70 @@ function handleClickAnchor(id) {
   }
   // 系统开了「减少动态效果」就不要长距离平滑滚动, 直接跳过去
   const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
-  window.scrollTo({
-    behavior: reduceMotion ? 'auto' : 'smooth',
-    top: anchorElement.offsetTop - 40,
-  })
+  scrollToAnchor(anchorElement, reduceMotion ? 'auto' : 'smooth')
+  // 地址跟着走: 复制地址就能分享到这一节, 刷新也停在这里
+  updateLocationHash(id)
   setTimeout(() => selectAnchor.value = id, 600)
   emit('navigate', id)
 }
+
+// 正文顶部的封面 / 字体加载完之前, 标题还会被往下推一段; 稍后再对齐一次。
+// 用户已经自己滚动了就不再抢滚动, 组件卸载时也撤掉。
+let stopHashFollow = null
+function followHashLayout(id) {
+  let cancelled = false
+  const cancel = () => {
+    cancelled = true
+  }
+  const cleanup = () => {
+    window.removeEventListener('wheel', cancel)
+    window.removeEventListener('touchstart', cancel)
+    window.removeEventListener('keydown', cancel)
+  }
+  window.addEventListener('wheel', cancel, { once: true, passive: true })
+  window.addEventListener('touchstart', cancel, { once: true, passive: true })
+  window.addEventListener('keydown', cancel, { once: true })
+  const timer = setTimeout(() => {
+    const element = document.getElementById(id)
+    cleanup()
+    stopHashFollow = null
+    if (!cancelled && element) {
+      scrollToAnchor(element, 'auto')
+    }
+  }, 600)
+  return () => {
+    cancelled = true
+    clearTimeout(timer)
+    cleanup()
+  }
+}
+
+// 打开别人分享的 #标题 链接: 正文和标题 id 都是运行时才生成的, 浏览器自己跳不过来
+function scrollToHashOnMount() {
+  if (!supportsHashLink || !window.location.hash) {
+    return
+  }
+  let id = ''
+  try {
+    id = decodeURIComponent(window.location.hash.slice(1))
+  }
+  catch {
+    return
+  }
+  const element = document.getElementById(id)
+  if (!element) {
+    return
+  }
+  // 首次定位不要动画, 否则打开页面会先停在顶部再滑下去
+  scrollToAnchor(element, 'auto')
+  selectAnchor.value = id
+  stopHashFollow = followHashLayout(id)
+}
+
+onBeforeUnmount(() => {
+  stopHashFollow?.()
+  stopHashFollow = null
+})
 
 // 实现目录高亮当前的位置的标题
 // 思路: 循环的方式将标题距离顶部距离与滚动条当前位置对比, 来确定高亮的标题
@@ -78,16 +161,22 @@ watchThrottled(y, () => {
       </div>
       <ul>
         <li v-for="anchor of anchors" :key="anchor.id">
-          <button
-            type="button"
-            class="w-full cursor-pointer border-l-4 border-transparent rounded py-1 text-left text-sm color-muted hover:bg-primary hover:bg-opacity-30"
+          <!-- 用 <a href="#..."> 而不是按钮: 中键 / 右键可以新开或复制到这一节,
+               地址栏也会跟着更新 -->
+          <a
+            :href="supportsHashLink ? anchorHash(anchor.id) : undefined"
+            :role="supportsHashLink ? undefined : 'button'"
+            :tabindex="supportsHashLink ? undefined : 0"
+            class="block w-full cursor-pointer border-l-4 border-transparent rounded py-1 text-left text-sm color-muted hover:bg-primary hover:bg-opacity-30"
             :class="anchor.id === selectAnchor && 'bg-primary text-on-primary border-l-accent'"
             :style="{ paddingLeft: `${5 + anchor.indent * 15}px` }"
             :aria-current="anchor.id === selectAnchor ? 'location' : undefined"
-            @click="handleClickAnchor(anchor.id)"
+            @click.prevent="handleClickAnchor(anchor.id)"
+            @keydown.enter.prevent="supportsHashLink || handleClickAnchor(anchor.id)"
+            @keydown.space.prevent="supportsHashLink || handleClickAnchor(anchor.id)"
           >
             {{ anchor.name }}
-          </button>
+          </a>
         </li>
       </ul>
     </div>

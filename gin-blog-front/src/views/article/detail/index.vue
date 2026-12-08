@@ -6,7 +6,7 @@ import go from 'highlight.js/lib/languages/go'
 import javascript from 'highlight.js/lib/languages/javascript'
 import json from 'highlight.js/lib/languages/json'
 import { marked } from 'marked'
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import api from '@/api'
 
@@ -212,6 +212,24 @@ async function loadArticle() {
 }
 
 onMounted(loadArticle)
+
+/*
+刷新文章页时浏览器会恢复上次的滚动位置, 这会把目录的 #小节 定位盖掉。
+详情页自己管滚动: 有 hash 就停在那一节, 没有就从头开始。
+*/
+let scrollRestorationBefore = null
+onMounted(() => {
+  if ('scrollRestoration' in window.history) {
+    scrollRestorationBefore = window.history.scrollRestoration
+    window.history.scrollRestoration = 'manual'
+  }
+})
+onBeforeUnmount(() => {
+  if (scrollRestorationBefore !== null) {
+    window.history.scrollRestoration = scrollRestorationBefore
+    scrollRestorationBefore = null
+  }
+})
 
 // 阅读进度: 顶部细线, 按滚动位置占可滚动高度的比例
 const { y } = useWindowScroll()
