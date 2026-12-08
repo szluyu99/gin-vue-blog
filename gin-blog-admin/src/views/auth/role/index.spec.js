@@ -96,6 +96,26 @@ describe('角色管理', () => {
     expect(vnode.props.uncheckedValue).toBeUndefined()
   })
 
+  // 自己正在用的角色不能禁用 / 删除, 否则后台权限会一起消失
+  it('当前登录账号在用的角色, 开关和删除按钮都禁用', () => {
+    const wrapper = mountPage()
+    const switchCol = wrapper.vm.columns.find(e => e.key === 'is_disable')
+    const actions = wrapper.vm.columns.find(e => e.key === 'actions')
+
+    const mine = switchCol.render({ id: 3, name: '编辑', is_disable: false, is_self_role: true })
+    expect(mine.props.disabled).toBe(true)
+    expect(mine.props.title).toBe('不能禁用当前登录账号正在使用的角色')
+
+    const myDelete = actions.render({ id: 3, name: '编辑', is_self_role: true })[2]
+    const deleteButton = myDelete.children.trigger()
+    expect(deleteButton.props.disabled).toBe(true)
+    expect(deleteButton.props.title).toBe('不能删除当前登录账号正在使用的角色')
+
+    const other = switchCol.render({ id: 4, name: '别人', is_disable: false, is_self_role: false })
+    expect(other.props.disabled).toBe(false)
+    expect(actions.render({ id: 4, name: '别人', is_self_role: false })[2].children.trigger().props.disabled).toBe(false)
+  })
+
   it('切换禁用会带上原有的资源与菜单权限', async () => {
     const wrapper = mountPage()
     const row = { id: 3, name: '编辑', label: 'editor', is_disable: false, resource_ids: [11], menu_ids: [1, 2] }

@@ -281,6 +281,7 @@ func TestUserUpdateCurrent(t *testing.T) {
 func TestUserUpdate(t *testing.T) {
 	env := newTestEnv(t)
 	env.engine.PUT("/user", (&User{}).Update)
+	env.user = createUser(t, env, "operator", "操作人", "123456")
 
 	role1 := model.Role{Name: "role1", Label: "角色1"}
 	role2 := model.Role{Name: "role2", Label: "角色2"}
@@ -352,6 +353,7 @@ func TestUserUpdateCurrentNicknameRules(t *testing.T) {
 func TestUserUpdateRejectsTakenNickname(t *testing.T) {
 	env := newTestEnv(t)
 	env.engine.PUT("/user", (&User{}).Update)
+	env.user = createUser(t, env, "operator", "操作人", "123456")
 
 	a := model.UserAuth{Username: "a", Password: "x", UserInfo: &model.UserInfo{Nickname: "甲"}}
 	b := model.UserAuth{Username: "b", Password: "x", UserInfo: &model.UserInfo{Nickname: "乙"}}
@@ -466,5 +468,34 @@ func TestUserCannotDisableOrOfflineSuper(t *testing.T) {
 	// 超管自己不受限制
 	env.user = super
 	resp = env.do(t, http.MethodPut, "/user/disable", map[string]any{"id": guest.ID, "is_disable": false})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+}
+
+// 不能修改自己的角色: 去掉最后一个管理角色和禁用自己一样, 会把自己锁在后台外面
+func TestUserCannotUpdateSelfRoles(t *testing.T) {
+	env := newTestEnv(t)
+	env.engine.PUT("/user", (&User{}).Update)
+
+	role1 := model.Role{Name: "admin-role", Label: "管理员角色"}
+	role2 := model.Role{Name: "guest-role", Label: "访客角色"}
+	assert.Nil(t, env.db.Create(&role1).Error)
+	assert.Nil(t, env.db.Create(&role2).Error)
+	user := createUser(t, env, "admin", "管理员", "123456")
+	assert.Nil(t, env.db.Create(&model.UserAuthRole{UserAuthId: user.ID, RoleId: role1.ID}).Error)
+	env.user = user
+
+	resp := env.do(t, http.MethodPut, "/user", map[string]any{"id": user.ID, "nickname": "管理员", "role_ids": []int{}})
+	assert.Equal(t, g.ErrUpdateSelfRoles.Code(), resp.Code)
+	resp = env.do(t, http.MethodPut, "/user", map[string]any{"id": user.ID, "nickname": "管理员", "role_ids": []int{role2.ID}})
+	assert.Equal(t, g.ErrUpdateSelfRoles.Code(), resp.Code)
+
+	// 角色不变、只改昵称可以照常保存
+	resp = env.do(t, http.MethodPut, "/user", map[string]any{"id": user.ID, "nickname": "新管理员", "role_ids": []int{role1.ID}})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+
+	// 超管不受限
+	user.IsSuper = true
+	env.user = user
+	resp = env.do(t, http.MethodPut, "/user", map[string]any{"id": user.ID, "nickname": "超管", "role_ids": []int{role2.ID}})
 	assert.Equal(t, g.SUCCESS, resp.Code)
 }

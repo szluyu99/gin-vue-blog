@@ -83,6 +83,9 @@ var (
 	// 接口限流: 同一 IP 在时间窗口内请求过多
 	ErrTooManyRequests = RegisterResult(1211, "操作太频繁，请稍后再试")
 	ErrDisableSelf     = RegisterResult(1212, "不能禁用当前登录的账号")
+	// 角色被当前登录账号使用: 禁用 / 删除会把自己的管理权限一起清掉
+	ErrRoleSelfUse     = RegisterResult(1213, "不能禁用或删除当前登录账号正在使用的角色")
+	ErrUpdateSelfRoles = RegisterResult(1214, "不能修改自己的角色，请让其他管理员操作")
 
 	ErrFileUpload  = RegisterResult(9100, "文件上传失败")
 	ErrFileReceive = RegisterResult(9101, "文件接收失败")

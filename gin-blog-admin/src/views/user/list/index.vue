@@ -23,6 +23,10 @@ function isSelf(row) {
   return !!userStore.userId && row.user_info_id === userStore.userId
 }
 
+// 编辑自己时角色勾选要锁住: 去掉最后一个管理角色同样会把自己锁在后台外面。
+// 超管不靠角色鉴权, 不用锁
+const roleEditLocked = ref(false)
+
 const $table = ref(null)
 const queryItems = ref({
   username: '',
@@ -203,6 +207,7 @@ const columns = [
               row.nickname = row.info?.nickname
               // roles => role_ids, 没有任何角色的用户 roles 可能是 null
               row.role_ids = row.roles?.map(e => e.id) ?? []
+              roleEditLocked.value = isSelf(row) && !row.is_super
               handleEdit(row)
             },
           },
@@ -334,7 +339,7 @@ async function handleSavePassword() {
           />
         </NFormItem>
         <NFormItem label="角色" path="role_ids">
-          <NCheckboxGroup v-model:value="modalForm.role_ids">
+          <NCheckboxGroup v-model:value="modalForm.role_ids" :disabled="roleEditLocked">
             <NSpace item-style="display: flex;">
               <NCheckbox
                 v-for="item in roleOptions"
@@ -344,6 +349,9 @@ async function handleSavePassword() {
               />
             </NSpace>
           </NCheckboxGroup>
+          <p v-if="roleEditLocked" class="mt-1 text-xs color-gray-500">
+            不能修改自己的角色，请让其他管理员操作
+          </p>
         </NFormItem>
       </NForm>
     </CrudModal>
