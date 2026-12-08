@@ -2,12 +2,13 @@ import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { useUserStore } from '@/store'
 import OnlineUserPage from './index.vue'
 
 vi.mock('@/api', () => ({
   default: {
     getOnlineUsers: vi.fn().mockResolvedValue({ code: 0, data: { page_data: [], total: 0 } }),
-    kickOutUser: vi.fn().mockResolvedValue({ code: 0 }),
+    forceOfflineUser: vi.fn().mockResolvedValue({ code: 0 }),
   },
 }))
 
@@ -46,5 +47,20 @@ describe('在线用户', () => {
     expect(nickname.render({ id: 1, info: { nickname: '游客' } }).children).toBe('游客')
     // 缺昵称时退回「未知」而不是空白
     expect(nickname.render({ id: 1, info: {} }).children).toBe('未知')
+  })
+
+  // 后端明确拒绝强制下线自己, 列表里先把当前账号的按钮禁用掉
+  it('当前登录账号那一行的下线按钮不可点', () => {
+    const store = useUserStore()
+    store.userInfo = { ...store.userInfo, id: 11 }
+    const wrapper = mountPage()
+    const actions = wrapper.vm.columns.find(e => e.key === 'actions')
+
+    const selfButton = actions.render({ id: 8, user_info_id: 11 }).children.trigger()
+    expect(selfButton.props.disabled).toBe(true)
+    expect(selfButton.props.title).toBe('不能强制下线当前登录的账号')
+
+    const otherButton = actions.render({ id: 9, user_info_id: 12 }).children.trigger()
+    expect(otherButton.props.disabled).toBe(false)
   })
 })

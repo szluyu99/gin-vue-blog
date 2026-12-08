@@ -7,9 +7,17 @@ import CommonPage from '@/components/common/CommonPage.vue'
 import CrudTable from '@/components/crud/CrudTable.vue'
 
 import QueryItem from '@/components/crud/QueryItem.vue'
+import { useUserStore } from '@/store'
 import { convertImgUrl, formatDate, IMG_PLACEHOLDER } from '@/utils'
 
 defineOptions({ name: '在线用户' })
+
+const userStore = useUserStore()
+
+// 和禁用一样: 不能把自己踢下线 (后端也会拦, 这里先让按钮不可点)
+function isSelf(row) {
+  return !!userStore.userId && row.user_info_id === userStore.userId
+}
 
 const $table = ref(null)
 const queryItems = ref({
@@ -111,7 +119,12 @@ const columns = [
           trigger: () =>
             h(
               NButton,
-              { size: 'small', type: 'warning' },
+              {
+                size: 'small',
+                type: 'warning',
+                disabled: isSelf(row),
+                title: isSelf(row) ? '不能强制下线当前登录的账号' : undefined,
+              },
               {
                 default: () => '下线',
                 icon: () => h('i', { class: 'i-material-symbols:delete-outline' }),

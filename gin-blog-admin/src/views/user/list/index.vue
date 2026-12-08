@@ -10,9 +10,18 @@ import CrudModal from '@/components/crud/CrudModal.vue'
 import CrudTable from '@/components/crud/CrudTable.vue'
 import QueryItem from '@/components/crud/QueryItem.vue'
 import { useCRUD } from '@/composables'
+import { useUserStore } from '@/store'
 import { convertImgUrl, formatDate, IMG_PLACEHOLDER } from '@/utils'
 
 defineOptions({ name: '用户列表' })
+
+const userStore = useUserStore()
+
+// 当前登录的账号不能停用自己: 禁用后自己立刻被踢出后台, 只有一个超管时站点就锁死了
+// (后端也会拦, 这里先让开关不可点, 不用等报错)
+function isSelf(row) {
+  return !!userStore.userId && row.user_info_id === userStore.userId
+}
 
 const $table = ref(null)
 const queryItems = ref({
@@ -169,6 +178,8 @@ const columns = [
         'rubberBand': false,
         'value': row.is_disable,
         'loading': !!row.publishing,
+        'disabled': isSelf(row),
+        'title': isSelf(row) ? '不能禁用当前登录的账号' : undefined,
         // 表格里一排开关, 读屏要知道这一行是谁
         'aria-label': `禁用用户 ${row.username ?? row.nickname ?? ''}`,
         'onUpdateValue': () => handleUpdateDisable(row),

@@ -271,6 +271,13 @@ func (*User) UpdateDisable(c *gin.Context) {
 		return
 	}
 
+	// 和强制下线同一条原则: 不能停用自己。禁用后 token 立即失效,
+	// 自己再也进不了后台; 站点只有一个超管时等于把后台彻底锁死
+	if req.IsDisable && req.UserAuthId == current.ID {
+		ReturnError(c, g.ErrDisableSelf, nil)
+		return
+	}
+
 	// 和重置密码同一条原则: 非超管不能动超管账号。
 	// 否则拿到「用户管理」权限的管理员可以把超管禁用, 站点再也进不去后台
 	target, err := model.GetUserAuthInfoById(GetDB(c), req.UserAuthId)
