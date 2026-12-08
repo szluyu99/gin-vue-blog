@@ -332,7 +332,7 @@ func (*User) UpdateDisable(c *gin.Context) {
 
 	err = model.UpdateUserDisable(GetDB(c), req.UserAuthId, req.IsDisable)
 	if err != nil {
-		ReturnError(c, g.ErrDbOp, err)
+		returnSaveError(c, err, "用户")
 		return
 	}
 

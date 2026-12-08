@@ -169,7 +169,7 @@ func (*Resource) UpdateAnonymous(c *gin.Context) {
 
 	err := model.UpdateResourceAnonymous(GetDB(c), req.ID, req.Anonymous)
 	if err != nil {
-		ReturnError(c, g.ErrDbOp, err)
+		returnSaveError(c, err, "资源")
 		return
 	}
 
