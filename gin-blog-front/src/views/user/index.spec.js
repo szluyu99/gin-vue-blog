@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import api from '@/api'
 import { useAppStore, useUserStore } from '@/store'
@@ -16,7 +16,13 @@ vi.mock('@/api', () => ({
 }))
 
 const push = vi.fn()
-vi.mock('vue-router', () => ({ useRouter: () => ({ push }) }))
+const routeLeave = vi.hoisted(() => ({ fn: null }))
+vi.mock('vue-router', () => ({
+  useRouter: () => ({ push }),
+  onBeforeRouteLeave: (fn) => {
+    routeLeave.fn = fn
+  },
+}))
 
 const userData = {
   id: 7,
@@ -43,6 +49,12 @@ describe('个人中心', () => {
     api.changePassword.mockReset().mockResolvedValue({ code: 0 })
     window.$message = { success: vi.fn(), error: vi.fn(), warning: vi.fn() }
     window.$notify = { success: vi.fn() }
+    routeLeave.fn = null
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
   })
 
   it('getUserInfo 返回后表单会同步真实资料', async () => {
@@ -329,5 +341,41 @@ describe('个人中心', () => {
       old_password: '123456',
       new_password: '654321',
     }))
+  })
+
+  // 资料 / 改密填过内容后离开要提醒; 保存资料成功后不再拦
+  it('资料有未保存修改时离开会询问, 保存后不再提示', async () => {
+    api.getUser.mockResolvedValue({ code: 0, data: userData })
+    const store = useUserStore()
+    store.setLoggedIn()
+
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.form.nickname).toBe('阵雨'))
+    expect(typeof routeLeave.fn).toBe('function')
+    expect(wrapper.vm.confirmLeave()).toBe(true)
+    expect(window.confirm).not.toHaveBeenCalled()
+
+    wrapper.vm.form.nickname = '新昵称'
+    window.confirm.mockReturnValue(false)
+    expect(wrapper.vm.confirmLeave()).toBe(false)
+    expect(routeLeave.fn()).toBe(false)
+
+    await wrapper.vm.updateUserInfo()
+    await vi.waitFor(() => expect(api.updateUser).toHaveBeenCalled())
+    expect(wrapper.vm.confirmLeave()).toBe(true)
+  })
+
+  it('改密表单填过内容也算未保存', async () => {
+    api.getUser.mockResolvedValue({ code: 0, data: userData })
+    const store = useUserStore()
+    store.setLoggedIn()
+
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.form.nickname).toBe('阵雨'))
+
+    wrapper.vm.pwd.new_password = 'abcdef'
+    window.confirm.mockReturnValue(false)
+    expect(wrapper.vm.confirmLeave()).toBe(false)
+    expect(window.confirm).toHaveBeenCalledTimes(1)
   })
 })
