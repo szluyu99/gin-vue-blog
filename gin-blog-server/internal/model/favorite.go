@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 /*
@@ -19,10 +20,15 @@ type ArticleFavorite struct {
 	ArticleId int `gorm:"not null;uniqueIndex:uk_favorite_user_article;index" json:"article_id"`
 }
 
-// 收藏: 已经收藏过就当成成功, 前端重复点击不会报错
+// 收藏: 已经收藏过就当成成功, 前端重复点击不会报错。
+// 不能先 SELECT 再 INSERT: 两个并发请求都查不到时会一起插入,
+// 唯一索引让其中一个报 Duplicate entry, 接口变成「数据库异常」。
+// 用唯一键冲突忽略, 两个请求都返回成功。
 func AddArticleFavorite(db *gorm.DB, userId, articleId int) error {
-	return db.Where("user_id = ? AND article_id = ?", userId, articleId).
-		FirstOrCreate(&ArticleFavorite{UserId: userId, ArticleId: articleId}).Error
+	return db.Clauses(clause.OnConflict{
+		Columns:   []clause.Column{{Name: "user_id"}, {Name: "article_id"}},
+		DoNothing: true,
+	}).Create(&ArticleFavorite{UserId: userId, ArticleId: articleId}).Error
 }
 
 // 取消收藏: 没收藏过也算成功 (幂等)
