@@ -69,6 +69,35 @@ describe('前台文章列表', () => {
     expect(hrefs.some(href => href.includes('undefined'))).toBe(false)
   })
 
+  // 分类被删掉 / 编号写错时, 原来只显示「这里还没有文章」和半截标题「分类 - 」
+  it('分类 id 不存在时给出明确提示和出口', async () => {
+    routeState.params = { categoryId: '999' }
+    routeState.query = {}
+    routeState.meta = { title: '分类' }
+    api.getCategorys.mockResolvedValue({ code: 0, data: [{ id: 1, name: '项目' }] })
+    api.getArticles.mockResolvedValue({ code: 0, data: { page_data: [], total: 0 } })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.notFound).toBe(true))
+
+    expect(wrapper.text()).toContain('这个分类不存在')
+    expect(wrapper.text()).not.toContain('这里还没有文章')
+    const hrefs = wrapper.findAll('a').map(a => a.attributes('href'))
+    expect(hrefs).toContain('/categories')
+  })
+
+  it('标签 id 不存在时退回标签列表', async () => {
+    routeState.params = { tagId: '999' }
+    routeState.query = {}
+    routeState.meta = { title: '标签' }
+    api.getTags.mockResolvedValue({ code: 0, data: [{ id: 1, name: 'Vue' }] })
+    api.getArticles.mockResolvedValue({ code: 0, data: { page_data: [], total: 0 } })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.notFound).toBe(true))
+
+    expect(wrapper.text()).toContain('这个标签不存在')
+    expect(wrapper.findAll('a').map(a => a.attributes('href'))).toContain('/tags')
+  })
+
   // 回归: 以前 loading 只在成功路径上复位, 接口失败页面永远停在加载态
   it('接口失败时 loading 复位, 列表保持空数组', async () => {
     api.getArticles.mockRejectedValue(new Error('boom'))

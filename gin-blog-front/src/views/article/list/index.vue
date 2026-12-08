@@ -23,6 +23,8 @@ const articleList = ref([])
 // 接口失败和「真的没有文章」要分开: 以前失败也显示「这里还没有文章」
 const loadError = ref(false)
 const name = ref(route.query.name) // 标题上显示的 标签/分类 名称
+// 地址里的分类 / 标签 id 在库里找不到: 和「这个分类下没有文章」不是一回事
+const notFound = ref(false)
 
 // 分页: 以前只取第一页, 分类/标签下超过一页的文章没有任何入口能看到
 const PAGE_SIZE = 9
@@ -82,15 +84,34 @@ async function resolveName() {
   const id = route.params.categoryId ?? route.params.tagId
   try {
     const resp = route.params.categoryId ? await api.getCategorys() : await api.getTags()
-    name.value = (resp.data ?? []).find(e => String(e.id) === String(id))?.name ?? ''
+    const found = (resp.data ?? []).find(e => String(e.id) === String(id))
+    if (found?.name) {
+      name.value = found.name
+    }
+    else {
+      // 查得到列表但没有这一项: 分类被删了或编号写错了, 别只显示一个空的「分类 -」
+      notFound.value = true
+    }
   }
   catch (err) {
     console.error(err)
   }
 }
 
+// 标题: 找不到时不拼出「分类 - 」这种半截标题; 名称还没回来时也不留悬空的连字符
+const pageTitle = computed(() => {
+  if (notFound.value) {
+    return `${route.meta?.title}不存在`
+  }
+  return name.value ? `${route.meta?.title} - ${name.value}` : route.meta?.title
+})
+
 // 标题/描述跟着分类或标签名走, 分享和搜索结果里不会出现「分类 - undefined」
-watch(name, (val) => {
+watch([name, notFound], ([val, missing]) => {
+  if (missing) {
+    setPageMeta({ title: `${route.meta?.title}不存在`, robots: 'noindex,follow' })
+    return
+  }
   if (!val) {
     return
   }
@@ -111,7 +132,7 @@ onMounted(() => {
        本地请求几十毫秒就回来, 再闪一次骨架反而更晃 -->
   <BannerPage
     :loading="loading && !articleList.length"
-    :title="`${route.meta?.title} - ${name}`" label="article_list"
+    :title="pageTitle" label="article_list"
   >
     <!-- 和首页一致的编辑式列表: 左侧日期、中间标题摘要、右侧小图, 分隔线代替卡片 -->
     <div v-if="!loadError" class="divide-y divide-line">
@@ -159,6 +180,18 @@ onMounted(() => {
     </div>
     <!-- 加载失败: 和「真的没有文章」分开, 给一个重试入口 -->
     <LoadFailed v-if="loadError" @retry="getArticles" />
+    <!-- 分类 / 标签本身不存在: 给个出口, 别让人对着「这里还没有文章」猜 -->
+    <div v-else-if="notFound" class="py-16 text-center">
+      <p class="text-lg font-bold">
+        这个{{ route.meta?.title }}不存在
+      </p>
+      <p class="mt-2 text-sm color-muted">
+        可能已经被删除，或者地址里的编号写错了。
+      </p>
+      <RouterLink :to="route.params.categoryId ? '/categories' : '/tags'" class="mt-4 inline-block text-primary transition-opacity hover:opacity-80">
+        查看全部{{ route.meta?.title }}
+      </RouterLink>
+    </div>
     <!-- 空列表提示: 以前没有数据时页面是一片空白 -->
     <div v-else-if="!loading && !articleList.length" class="py-20 text-center color-muted">
       这里还没有文章
