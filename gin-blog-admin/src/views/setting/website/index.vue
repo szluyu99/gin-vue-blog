@@ -77,6 +77,8 @@ onMounted(async () => {
 // 配置没拉下来时不能展示默认表单: 直接点保存会把默认值写回库,
 // 站名、简介、审核开关都会被覆盖, 比单纯少显示几项严重得多
 const loadError = ref(false)
+// 请求在途时同样是默认值: 加载完成前不渲染表单, 也不给保存
+const loading = ref(true)
 // 保存请求在途时按钮显示 loading 并禁用, 连点不会重复提交同一份配置
 const saving = ref(false)
 
@@ -93,6 +95,7 @@ function markSaved() {
 
 async function fetchData() {
   loadError.value = false
+  loading.value = true
   // 以前是裸 await + 直接赋值: 接口失败会产生未捕获的 rejection,
   // 配置表为空时后端返回 {}, 直接赋值又会把表单里的默认值清空
   try {
@@ -108,12 +111,15 @@ async function fetchData() {
     console.error(err)
     loadError.value = true
   }
+  finally {
+    loading.value = false
+  }
 }
 
 // 参数是表单实例本身(模板里的 basicFormRef 会自动解包), 不是 ref 对象
 function handleSave(formInst) {
   formInst?.validate(async (err) => {
-    if (err || saving.value) {
+    if (err || saving.value || loading.value) {
       return
     }
     saving.value = true
@@ -144,6 +150,9 @@ function handleSave(formInst) {
         </NButton>
       </div>
     </NAlert>
+    <div v-else-if="loading" class="text-muted py-16 text-center" role="status">
+      站点配置加载中…
+    </div>
     <NTabs v-else type="line" animated>
       <NTabPane name="website" tab="网站信息">
         <NForm

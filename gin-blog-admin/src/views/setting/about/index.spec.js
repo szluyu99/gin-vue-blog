@@ -66,6 +66,29 @@ describe('关于我', () => {
     expect(wrapper.vm.aboutContent).toBe('')
   })
 
+  // 加载完成前编辑器是空的, 这期间不能编辑、保存, 否则会把线上内容清掉
+  it('加载完成前不渲染编辑器和保存按钮', async () => {
+    let resolveGet
+    api.getAbout.mockImplementation(() => new Promise((resolve) => {
+      resolveGet = resolve
+    }))
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.vm.loadingAbout).toBe(true)
+    expect(wrapper.text()).toContain('关于我的内容加载中')
+    expect(wrapper.findComponent({ name: 'MdEditor' }).exists()).toBe(false)
+    expect(wrapper.findAll('button').filter(b => b.text().includes('保存'))).toHaveLength(0)
+
+    await wrapper.vm.handleSave()
+    expect(api.updateAbout).not.toHaveBeenCalled()
+
+    resolveGet({ code: 0, data: '# 关于我' })
+    await vi.waitFor(() => expect(wrapper.vm.loadingAbout).toBe(false))
+    expect(wrapper.vm.aboutContent).toBe('# 关于我')
+    expect(wrapper.findComponent({ name: 'MdEditor' }).exists()).toBe(true)
+  })
+
   it('保存提交当前内容并复位按钮 loading', async () => {
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.vm.aboutContent).toBe('# 关于我'))

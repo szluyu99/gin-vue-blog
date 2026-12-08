@@ -95,6 +95,85 @@ describe('写文章', () => {
     expect(wrapper.findComponent({ name: 'MdEditor' }).exists()).toBe(true)
   })
 
+  // 详情没回来前不能渲染空编辑器: 输入的内容会被晚到的详情覆盖,
+  // 而且此时 formModel 里没有 id, 点「保存草稿」会新建一篇重复草稿
+  it('详情没回来时不渲染编辑器, 保存草稿不会新建重复文章', async () => {
+    routeParams = { id: '4' }
+    let resolveGet
+    api.getArticleById.mockImplementation(() => new Promise((resolve) => {
+      resolveGet = resolve
+    }))
+    const wrapper = mountPage()
+    await flushPromises()
+
+    expect(wrapper.vm.loadingArticle).toBe(true)
+    expect(wrapper.text()).toContain('文章加载中')
+    expect(wrapper.findComponent({ name: 'MdEditor' }).exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('输入文章标题')
+
+    await wrapper.vm.handleDraft()
+    expect(api.saveOrUpdateArticle).not.toHaveBeenCalled()
+
+    resolveGet({ code: 0, data: { id: 4, title: '加载好了', content: '', category: null, tags: [] } })
+    await vi.waitFor(() => expect(wrapper.vm.loadingArticle).toBe(false))
+    expect(wrapper.vm.formModel.title).toBe('加载好了')
+    expect(wrapper.findComponent({ name: 'MdEditor' }).exists()).toBe(true)
+  })
+
+  // 上一次的详情晚回来不能覆盖当前文章 (快速切换文章 / 重试后旧请求才返回)
+  it('多次加载文章时只认最后一次请求', async () => {
+    routeParams = { id: '1' }
+    const resolvers = []
+    api.getArticleById.mockImplementation(() => new Promise((resolve) => {
+      resolvers.push(resolve)
+    }))
+    const wrapper = mountPage()
+    await flushPromises()
+
+    // 第一次请求还挂着时切到另一篇, 再发一次
+    routeParams = { id: '2' }
+    const second = wrapper.vm.getArticleInfo()
+
+    resolvers[1]({ code: 0, data: { id: 2, title: '第二篇', content: '', category: null, tags: [] } })
+    await second
+    resolvers[0]({ code: 0, data: { id: 1, title: '第一篇', content: '', category: null, tags: [] } })
+    await flushPromises()
+
+    expect(wrapper.vm.formModel.title).toBe('第二篇')
+  })
+
+  // KeepAlive 首次显示时 onMounted 和 onActivated 都会触发, 原来会请求两次详情
+  it('keep-alive 下首次显示只请求一次详情, 再次激活才重新拉取', async () => {
+    routeParams = { id: '4' }
+    api.getArticleById.mockResolvedValue({
+      code: 0,
+      data: { id: 4, title: 'A', content: '', category: null, tags: [] },
+    })
+    const Host = {
+      components: { ArticleWrite },
+      template: '<KeepAlive><ArticleWrite v-if="show" /></KeepAlive>',
+      data: () => ({ show: true }),
+    }
+    const wrapper = mount(Host, {
+      global: {
+        stubs: {
+          CommonPage: { template: '<div><slot name="action" /><slot /></div>' },
+          UploadOne: true,
+          CrudModal: true,
+        },
+      },
+    })
+    mounted.push(wrapper)
+    await flushPromises()
+    expect(api.getArticleById).toHaveBeenCalledTimes(1)
+
+    wrapper.vm.show = false
+    await flushPromises()
+    wrapper.vm.show = true
+    await flushPromises()
+    expect(api.getArticleById).toHaveBeenCalledTimes(2)
+  })
+
   it('编辑导入的草稿(无分类无标签)不会崩', async () => {
     // 同 A1 的根因: category 为 null
     routeParams = { id: '4' }

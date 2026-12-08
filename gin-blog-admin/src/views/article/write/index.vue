@@ -50,12 +50,18 @@ let backTagOptions = [] // 备份标签选项
 // 直接传进 watch 会报 "Invalid watch source" 并且完全不触发
 watch(() => route.fullPath, async () => tagStore.reloadTag())
 
+// 页面在 KeepAlive 里: keep-alive 组件首次显示时 onMounted 和 onActivated 都会触发,
+// 两处都调 fetchData 会把同一篇详情请求两遍, 晚回来的那份还会覆盖刚输入的内容
+let activatedOnce = false
 onMounted(async () => {
   fetchData()
 })
 
 onActivated(async () => {
-  fetchData()
+  if (activatedOnce) {
+    fetchData()
+  }
+  activatedOnce = true
 })
 
 async function loadCategoryOptions() {
@@ -141,15 +147,21 @@ defineExpose({ confirmLeave })
 
 // 编辑已有文章时, 拉详情失败不能留一个空编辑器: 看着像正文被清空, 点保存还会变成新建
 const loadError = ref(false)
+// 详情还没回来: 这期间不能编辑、不能保存, 否则点「保存草稿」会因为还没有 id
+// 新建一篇重复草稿, 刚输入的内容也会被晚到的详情覆盖
+const loadingArticle = ref(false)
+const latestArticle = latestOnly()
 
 // 根据路由中的 id 参数获取文章信息
 async function getArticleInfo() {
   const id = route.params.id // 路由中获取参数
+  const isLatest = latestArticle()
 
   // 没有 id, 表示是新增文章
   // 必须带上 tag_names 和 category_name, 否则 watch tag_names 的回调会拿到 undefined
   if (!id) {
     loadError.value = false
+    loadingArticle.value = false
     formModel.value = { status: 1, is_top: false, title: '', type: 1, tag_names: [], category_name: '' }
     markSaved()
     return
@@ -157,27 +169,42 @@ async function getArticleInfo() {
 
   // 存在 id, 表示是编辑文章
   loadError.value = false
+  loadingArticle.value = true
   window.$loadingBar?.start()
   try {
     const resp = await api.getArticleById(id)
+    // 只认最后一次请求: 上一次的详情晚回来不能覆盖当前文章和刚输入的内容
+    if (!isLatest()) {
+      return
+    }
     const { category, tags } = resp.data
     formModel.value = resp.data
     // 导入生成的草稿没有分类和标签, category 为 null
     formModel.value.tag_names = tags?.map(e => e.name) ?? []
     formModel.value.category_name = category?.name ?? ''
+    loadError.value = false
     markSaved()
     window.$loadingBar?.finish()
   }
   catch (err) {
+    if (!isLatest()) {
+      return
+    }
     console.error(err)
     window.$loadingBar?.error()
     loadError.value = true
+  }
+  finally {
+    if (isLatest()) {
+      loadingArticle.value = false
+    }
   }
 }
 
 // 保存草稿: 不需要分类和标签, 也不校验发布表单
 async function handleDraft() {
-  if (btnLoading.value) {
+  // 详情还没回来时 formModel 里没有 id, 保存会新建一篇重复草稿
+  if (btnLoading.value || loadingArticle.value) {
     return
   }
   const title = formModel.value.title?.trim() ?? ''
@@ -315,6 +342,9 @@ async function doRestoreRevision() {
 
 // 发布文章
 function handlePublish() {
+  if (loadingArticle.value) {
+    return
+  }
   if (!formModel.value.title || !formModel.value.title?.trim()) {
     formModel.value.title = formModel.value.title?.trim()
     $message.info('请输入标题')
@@ -327,6 +357,9 @@ function handlePublish() {
 
 // 保存
 async function handleSave() {
+  if (loadingArticle.value) {
+    return
+  }
   formRef.value?.validate(async (err) => {
     if (!err) {
       btnLoading.value = true
@@ -398,6 +431,10 @@ function renderTag(tag, index) {
         </NButton>
       </div>
     </NAlert>
+    <!-- 详情没回来前不渲染编辑器: 空白表单里输入的内容会被晚到的详情覆盖 -->
+    <div v-else-if="loadingArticle" class="text-muted py-16 text-center" role="status">
+      文章加载中…
+    </div>
     <template v-else>
       <div class="mb-4 flex items-center space-x-2">
         <NInput

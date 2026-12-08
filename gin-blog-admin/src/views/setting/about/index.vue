@@ -24,9 +24,12 @@ defineExpose({ confirmLeave })
 
 // 内容没拉下来时不能显示空编辑器: 点保存会把线上的「关于我」清空
 const loadError = ref(false)
+// 请求在途时编辑器是空的, 这期间不给编辑和保存, 免得先把线上内容清掉
+const loadingAbout = ref(true)
 
 async function loadAbout() {
   loadError.value = false
+  loadingAbout.value = true
   // 裸 await 会在接口失败时留下未捕获的 rejection
   try {
     const resp = await api.getAbout()
@@ -37,13 +40,16 @@ async function loadAbout() {
     console.error(err)
     loadError.value = true
   }
+  finally {
+    loadingAbout.value = false
+  }
 }
 
 onMounted(loadAbout)
 
 async function handleSave() {
   // 保存按钮在途时再点一次会发第二个请求, 慢网络下还会弹两次「更新成功」
-  if (btnLoading.value) {
+  if (btnLoading.value || loadingAbout.value) {
     return
   }
   try {
@@ -72,6 +78,9 @@ async function handleSave() {
         </NButton>
       </div>
     </NAlert>
+    <div v-else-if="loadingAbout" class="text-muted py-16 text-center" role="status">
+      关于我的内容加载中…
+    </div>
     <template v-else>
       <div class="mb-4 flex items-center justify-between">
         <div class="mx-1 text-2xl font-bold">
