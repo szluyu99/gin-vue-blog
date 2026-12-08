@@ -29,10 +29,13 @@ const refreshIsOverflow = debounce(() => {
   resetTranslateX(wrapperWidth, contentWidth)
 }, 200)
 
+// wheelDelta 已废弃, Firefox 上是 undefined, 会让 translateX 变成 NaN。
+// deltaY 的符号与 wheelDelta 相反(下滚为正), 取负保持原来的方向语义
 function handleMouseWheel(e) {
-  // wheelDelta 已废弃, Firefox 上是 undefined, 会让 translateX 变成 NaN。
-  // deltaY 的符号与 wheelDelta 相反(下滚为正), 取负保持原来的方向语义
-  const wheelDelta = -e.deltaY
+  scrollBy(-e.deltaY)
+}
+
+function scrollBy(wheelDelta) {
   const wrapperWidth = wrapper.value?.offsetWidth
   const contentWidth = content.value?.offsetWidth
   /**
@@ -130,13 +133,15 @@ defineExpose({
 
 <template>
   <div ref="wrapper" class="wrapper" @mousewheel.prevent="handleMouseWheel">
+    <!-- 箭头原来是 div 传 { wheelDelta } 给按 deltaY 计算的函数, 参数取不到就成了
+         NaN, 点了没反应; 顺手换成 button, 键盘也能按到并念出方向 -->
     <template v-if="showArrow && isOverflow">
-      <div class="left" @click="handleMouseWheel({ wheelDelta: 120 })">
-        <span class="i-ic:baseline-keyboard-arrow-left" />
-      </div>
-      <div class="right" @click="handleMouseWheel({ wheelDelta: -120 })">
-        <span class="i-ic:baseline-keyboard-arrow-right" />
-      </div>
+      <button type="button" class="left" aria-label="向左滚动" @click="scrollBy(120)">
+        <span class="i-ic:baseline-keyboard-arrow-left" aria-hidden="true" />
+      </button>
+      <button type="button" class="right" aria-label="向右滚动" @click="scrollBy(-120)">
+        <span class="i-ic:baseline-keyboard-arrow-right" aria-hidden="true" />
+      </button>
     </template>
 
     <div
@@ -191,6 +196,8 @@ defineExpose({
     border-radius: 6px;
 
     z-index: 2;
+    padding: 0;
+    color: inherit;
     cursor: pointer;
   }
   .left {

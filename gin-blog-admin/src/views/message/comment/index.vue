@@ -1,7 +1,7 @@
 <script setup>
 import { NButton, NImage, NInput, NPopconfirm, NSelect, NTabPane, NTabs, NTag } from 'naive-ui'
 import { h, onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { RouterLink } from 'vue-router'
 
 import api from '@/api'
 import { commentTypeMap, commentTypeOptions } from '@/assets/config'
@@ -13,8 +13,6 @@ import { useCRUD } from '@/composables'
 import { convertImgUrl, decodeHtml, formatDate, IMG_PLACEHOLDER } from '@/utils'
 
 defineOptions({ name: '评论管理' })
-
-const router = useRouter()
 
 // 评论挂在哪: 文章标题 / 说说编号 / 友链页
 function topicText(row) {
@@ -84,10 +82,12 @@ const columns = [
     // 文章评论显示标题 (点开是写作页), 说说 / 友链评论没有对应文章
     render(row) {
       if (row.type === 1 && row.article) {
+        // 用 RouterLink 而不是 <a onClick>: 没有 href 的 a 不可聚焦,
+        // 键盘用户到不了, 也没法中键新开或复制链接
         return h(
-          'a',
-          { class: 'cursor-pointer hover:text-primary', onClick: () => router.push(`/article/write/${row.article.id}`) },
-          row.article.title,
+          RouterLink,
+          { to: `/article/write/${row.article.id}`, class: 'hover:text-primary' },
+          () => row.article.title,
         )
       }
       return h('span', { class: 'text-subtle' }, topicText(row))

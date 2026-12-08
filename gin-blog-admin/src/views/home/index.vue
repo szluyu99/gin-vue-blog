@@ -13,7 +13,7 @@ import {
   NTag,
 } from 'naive-ui'
 import { computed, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { RouterLink } from 'vue-router'
 
 import api from '@/api'
 import AppPage from '@/components/common/AppPage.vue'
@@ -25,7 +25,6 @@ defineOptions({ name: '首页' })
 
 // 不解构 store: 解构后失去响应性, getUserInfo() 回来后这里的昵称和头像不会更新
 const userStore = useUserStore()
-const router = useRouter()
 
 const homeInfo = ref({
   view_count: 0,
@@ -284,10 +283,10 @@ async function getOneSentence() {
         <NGi :span="8">
           <NCard title="待处理" size="small" class="h-full">
             <div class="space-y-1">
-              <div
+              <RouterLink
                 v-for="item of todoItems" :key="item.label"
-                class="flex cursor-pointer items-center justify-between rounded px-2 py-2 transition-300 hover:bg-primary/8"
-                @click="router.push(item.path)"
+                :to="item.path"
+                class="flex items-center justify-between rounded px-2 py-2 transition-300 hover:bg-primary/8"
               >
                 <span class="text-sm">{{ item.label }}</span>
                 <NSkeleton v-if="loading" :width="24" text />
@@ -298,7 +297,7 @@ async function getOneSentence() {
                 >
                   {{ item.value }}
                 </span>
-              </div>
+              </RouterLink>
             </div>
           </NCard>
         </NGi>
@@ -306,17 +305,17 @@ async function getOneSentence() {
         <NGi :span="16">
           <NCard title="最新文章" size="small" class="h-full">
             <template #header-extra>
-              <span class="text-subtle cursor-pointer text-sm hover:text-primary" @click="router.push('/article/list')">
+              <RouterLink to="/article/list" class="text-subtle text-sm hover:text-primary">
                 全部
-              </span>
+              </RouterLink>
             </template>
             <NSkeleton v-if="loading" :repeat="5" text class="my-2" />
             <NEmpty v-else-if="!latestArticles.length" class="py-6" description="还没有文章" />
             <div v-else class="space-y-1">
-              <div
+              <RouterLink
                 v-for="article of latestArticles" :key="article.id"
-                class="flex cursor-pointer items-center gap-3 rounded px-2 py-2 transition-300 hover:bg-primary/8"
-                @click="router.push(`/article/write/${article.id}`)"
+                :to="`/article/write/${article.id}`"
+                class="flex items-center gap-3 rounded px-2 py-2 transition-300 hover:bg-primary/8"
               >
                 <span class="flex-1 truncate text-sm">{{ article.title }}</span>
                 <NTag v-if="article.category" size="small" :bordered="false">
@@ -328,7 +327,7 @@ async function getOneSentence() {
                 <span class="text-subtle w-[80px] text-right text-xs">
                   {{ formatDate(article.created_at) }}
                 </span>
-              </div>
+              </RouterLink>
             </div>
           </NCard>
         </NGi>
@@ -339,9 +338,9 @@ async function getOneSentence() {
         <NGi>
           <NCard title="分类分布" size="small" class="h-full">
             <template #header-extra>
-              <span class="text-subtle cursor-pointer text-sm hover:text-primary" @click="router.push('/article/category')">
+              <RouterLink to="/article/category" class="text-subtle text-sm hover:text-primary">
                 全部
-              </span>
+              </RouterLink>
             </template>
             <NSkeleton v-if="loading" :repeat="4" text class="my-2" />
             <NEmpty v-else-if="!categoryStat.length" class="py-6" description="还没有分类" />
@@ -391,9 +390,9 @@ async function getOneSentence() {
         <NGi>
           <NCard title="最近登录" size="small" class="h-full">
             <template #header-extra>
-              <span class="text-subtle cursor-pointer text-sm hover:text-primary" @click="router.push('/log/login')">
+              <RouterLink to="/log/login" class="text-subtle text-sm hover:text-primary">
                 全部
-              </span>
+              </RouterLink>
             </template>
             <NSkeleton v-if="loading" :repeat="5" text class="my-2" />
             <NEmpty v-else-if="!loginLogs.length" class="py-6" description="还没有登录记录" />

@@ -1,6 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createMemoryHistory, createRouter } from 'vue-router'
 
 import api from '@/api'
 import { useUserStore } from '@/store'
@@ -25,13 +26,22 @@ vi.mock('vue-router', async importOriginal => ({
   useRouter: () => ({ push: vi.fn() }),
 }))
 
+// RouterLink 要能解析 to 才渲染得出 href, 给一个最小的内存路由
+const router = createRouter({
+  history: createMemoryHistory(),
+  routes: [{ path: '/:pathMatch(.*)*', component: { template: '<div />' } }],
+})
+
 const page = (total, list = []) => ({ code: 0, data: { total, page_data: list } })
 
 const homeInfo = { view_count: 10, user_count: 2, article_count: 4, message_count: 6, favorite_count: 8 }
 
 function mountPage() {
   return mount(HomePage, {
-    global: { stubs: { AppPage: { template: '<div><slot /></div>' } } },
+    global: {
+      plugins: [router],
+      stubs: { AppPage: { template: '<div><slot /></div>' } },
+    },
   })
 }
 
@@ -46,6 +56,20 @@ describe('后台首页', () => {
     api.getLoginLogs.mockReset().mockResolvedValue(page(0))
     api.getOnlineUsers.mockReset().mockResolvedValue({ code: 0, data: [] })
     window.$message = { success: vi.fn(), error: vi.fn(), info: vi.fn() }
+  })
+
+  // 待处理项 / 最新文章原来是 div + router.push: 不可聚焦, 也没法中键新开或复制链接
+  it('待处理项和最新文章渲染成带地址的链接', async () => {
+    api.getArticles.mockImplementation(({ is_delete: deleted }) => Promise.resolve(
+      deleted ? page(3) : page(0, [{ id: 7, title: '第一篇', status: 1, created_at: '2026-01-01' }]),
+    ))
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
+
+    const hrefs = wrapper.findAll('a').map(a => a.attributes('href'))
+    expect(hrefs).toContain('/message/comment')
+    expect(hrefs).toContain('/article/write/7')
+    expect(hrefs).toContain('/log/login')
   })
 
   it('挂载后填充统计数据', async () => {

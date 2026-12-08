@@ -93,10 +93,11 @@ describe('评论管理', () => {
     const wrapper = mountPage()
     const column = wrapper.vm.columns.find(e => e.title === '所属')
 
+    // 用 RouterLink 而不是 <a onClick>: 没有 href 的 a 键盘聚焦不到, 也没法中键新开
     const vnode = column.render({ type: 1, topic_id: 7, article: { id: 7, title: 'Gin 中间件' } })
-    expect(vnode.children).toBe('Gin 中间件')
-    vnode.props.onClick()
-    expect(push).toHaveBeenCalledWith('/article/write/7')
+    expect(vnode.type.name).toBe('RouterLink')
+    expect(vnode.props.to).toBe('/article/write/7')
+    expect(vnode.children.default()).toBe('Gin 中间件')
 
     expect(column.render({ type: 1, topic_id: 9, article: null }).children).toBe('文章已删除')
     expect(column.render({ type: 3, topic_id: 2 }).children).toBe('说说 #2')
