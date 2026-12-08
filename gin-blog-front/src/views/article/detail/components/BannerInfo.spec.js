@@ -19,11 +19,19 @@ const article = {
 function mountInfo(props) {
   return mount(BannerInfo, {
     props: { article: { ...article, ...props } },
-    global: { stubs: { RouterLink: { template: '<a><slot /></a>' } } },
+    global: { stubs: { RouterLink: { props: ['to'], template: '<a :href="to"><slot /></a>' } } },
   })
 }
 
 describe('文章详情横幅', () => {
+  // 未分类文章 (详情页会把 category 兜底成 {}): 不能留一个空链接点进 /categories/undefined
+  it('未分类文章不渲染分类链接', () => {
+    const wrapper = mountInfo({ category: null })
+    const hrefs = wrapper.findAll('a').map(a => a.attributes('href') ?? '')
+
+    expect(hrefs.some(href => href.startsWith('/categories/'))).toBe(false)
+    expect(wrapper.text()).not.toContain('项目')
+  })
   it('统计字数时去掉 HTML 标签', () => {
     const wrapper = mountInfo()
 

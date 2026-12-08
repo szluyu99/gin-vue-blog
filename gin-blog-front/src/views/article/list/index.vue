@@ -132,8 +132,8 @@ onMounted(() => {
         <div class="min-w-0 flex-1 space-y-2">
           <div class="flex flex-wrap items-center text-xs color-muted">
             <span class="mr-2 tabular-nums md:hidden">{{ dayjs(article.created_at).format('YYYY-MM-DD') }}</span>
-            <RouterLink :to="`/categories/${article.category_id}?name=${article.category?.name}`" class="mr-2 transition-colors hover:text-primary">
-              {{ article.category?.name }}
+            <RouterLink v-if="article.category?.name" :to="`/categories/${article.category_id}?name=${article.category.name}`" class="mr-2 transition-colors hover:text-primary">
+              {{ article.category.name }}
             </RouterLink>
             <RouterLink v-for="tag of article.tags" :key="tag.id" :to="`/tags/${tag.id}?name=${tag.name}`" class="mr-2 transition-colors hover:text-primary">
               #{{ tag.name }}

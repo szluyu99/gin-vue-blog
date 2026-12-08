@@ -119,18 +119,19 @@ function addToFavorites() {
       </p>
     </div>
 
-    <!-- 社交图标: 窄屏不重复渲染, 封面图上已经有一组 -->
-    <div class="hidden items-center justify-center gap-4 text-xl lg:flex">
+    <!-- 社交图标: 窄屏不重复渲染, 封面图上已经有一组; 没配置的账号不渲染空链接 -->
+    <div v-if="blogConfig.qq || blogConfig.github || blogConfig.gitee" class="hidden items-center justify-center gap-4 text-xl lg:flex">
       <a
+        v-if="blogConfig.qq"
         :href="`http://wpa.qq.com/msgrd?v=3&uin=${blogConfig.qq}&site=qq&menu=yes`"
         target="_blank" rel="noopener noreferrer" aria-label="通过 QQ 联系" title="QQ"
       >
         <span class="i-ant-design:qq-circle-filled inline-block transition-300 hover:text-primary" aria-hidden="true" />
       </a>
-      <a :href="blogConfig.github" target="_blank" rel="noopener noreferrer" aria-label="GitHub 主页" title="GitHub">
+      <a v-if="blogConfig.github" :href="blogConfig.github" target="_blank" rel="noopener noreferrer" aria-label="GitHub 主页" title="GitHub">
         <span class="i-mdi:github inline-block transition-300 hover:text-primary" aria-hidden="true" />
       </a>
-      <a :href="blogConfig.gitee" target="_blank" rel="noopener noreferrer" aria-label="Gitee 主页" title="Gitee">
+      <a v-if="blogConfig.gitee" :href="blogConfig.gitee" target="_blank" rel="noopener noreferrer" aria-label="Gitee 主页" title="Gitee">
         <span class="i-simple-icons:gitee inline-block transition-300 hover:text-primary" aria-hidden="true" />
       </a>
     </div>
