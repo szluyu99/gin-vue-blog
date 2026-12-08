@@ -162,4 +162,19 @@ describe('登录框的用户名回填', () => {
 
     await vi.waitFor(() => expect(api.login).toHaveBeenCalledWith({ username: 'me@example.com', password: 'pwd' }))
   })
+
+  // 登录接口成功、资料接口失败: 登录态已经建立, 不能把用户卡在登录框里
+  it('资料请求失败也关闭登录框并保留登录态', async () => {
+    api.getUser.mockRejectedValueOnce(new Error('boom'))
+    const wrapper = mount(LoginModal, { attachTo: document.body })
+    await openModal(wrapper, appStore)
+    await fill('me@example.com', 'pwd')
+    await wrapper.vm.$nextTick()
+
+    document.querySelectorAll('button')[1].click()
+    await vi.waitFor(() => expect(api.login).toHaveBeenCalled())
+    await vi.waitFor(() => expect(appStore.loginFlag).toBe(false))
+
+    expect(userStore.loggedIn).toBe(true)
+  })
 })

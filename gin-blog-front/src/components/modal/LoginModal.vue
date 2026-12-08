@@ -64,8 +64,14 @@ async function handleLogin() {
     // 拉用户信息失败也不该让这次成功的登录白记一次
     userStore.setLastUsername(username)
     appStore.setPrefillUsername('')
-    // 加载用户信息, 更新 pinia 中信息, 刷新页面
-    await userStore.getUserInfo()
+    // 资料请求失败不能挡住登录收尾: 登录接口已经成功、cookie 也下发了,
+    // 卡在登录框里用户会以为没登录成功, 再登一次更乱
+    try {
+      await userStore.getUserInfo({ silent: true })
+    }
+    catch (err) {
+      console.error(err)
+    }
     // 清空表单: 密码不留
     form.value = { username, password: '' }
     loginFlag.value = false
