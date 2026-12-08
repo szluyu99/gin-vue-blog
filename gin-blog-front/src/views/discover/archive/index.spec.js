@@ -190,4 +190,28 @@ describe('归档', () => {
     expect(wrapper.text()).toContain('还没有文章')
     expect(wrapper.find('nav[aria-label="分页"]').exists()).toBe(false)
   })
+
+  // 重试时先清 loadError 会让「目前共计 0 篇」「还没有文章」闪出来,
+  // 旧一页内容也会顶着新页码重新出现; 重试期间应保持失败提示和按钮加载态
+  it('点重新加载的过程中保持失败提示, 不闪空状态和旧内容', async () => {
+    let resolveRetry
+    api.getArchives
+      .mockRejectedValueOnce(new Error('boom'))
+      .mockImplementationOnce(() => new Promise((r) => {
+        resolveRetry = r
+      }))
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(true))
+
+    await wrapper.findAll('button').find(b => b.text() === '重新加载').trigger('click')
+    await vi.waitFor(() => expect(wrapper.vm.loading).toBe(true))
+    expect(wrapper.text()).toContain('加载失败')
+    expect(wrapper.text()).not.toContain('还没有文章')
+    expect(wrapper.text()).not.toContain('目前共计')
+    expect(wrapper.findAll('button').find(b => b.text().includes('加载中')).attributes('disabled')).toBeDefined()
+
+    resolveRetry({ code: 0, data: { ...page1 } })
+    await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(false))
+    expect(wrapper.text()).toContain('第一篇')
+  })
 })

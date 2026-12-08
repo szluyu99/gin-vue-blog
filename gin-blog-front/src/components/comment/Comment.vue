@@ -39,6 +39,8 @@ const commentCount = ref(0) // 评论总数量
 const listLoading = ref(false) // 列表加载状态
 // 首屏失败要和「真的没有评论」分开: 否则接口挂了会显示「暂无评论，来发评论吧~」
 const loadError = ref(false)
+// 「加载更多」失败只影响追加那一段: 已有评论保留, 在按钮位置给出重试
+const loadMoreError = ref(false)
 const highlightId = ref(0) // 通知定位到的评论, 高亮几秒后自动褪去
 const params = reactive({ type, page_size: 10, page_num: 1, topic_id: topicId }) // 加载评论的参数
 
@@ -58,6 +60,7 @@ async function getComments() {
   const isFirstPage = pageNum === 1
   if (isFirstPage) {
     loadError.value = false
+    loadMoreError.value = false
   }
   listLoading.value = true
   try {
@@ -72,12 +75,18 @@ async function getComments() {
       : commentList.value.push(...list)
     commentCount.value = resp.data?.total ?? 0
     params.page_num = pageNum + 1
+    loadMoreError.value = false
   }
   catch (err) {
     console.error(err)
     // 翻页失败保留已有评论, 让「点击加载更多」还能再试; 首屏失败才整块换成失败提示
-    if (isLatest() && isFirstPage) {
-      loadError.value = true
+    if (isLatest()) {
+      if (isFirstPage) {
+        loadError.value = true
+      }
+      else {
+        loadMoreError.value = true
+      }
     }
   }
   finally {
@@ -508,10 +517,16 @@ const isLike = computed(() => id => userStore.commentLikeSet.includes(id))
           <div v-if="(idx + 1) !== commentList.length" class="my-2.5 h-0.5 bg-light-500" />
         </div>
       </div>
-      <!-- 加载更多 -->
+      <!-- 加载更多: 失败时保留已有评论, 按钮本身变成重试入口 -->
       <div class="m-4 f-c-c">
         <button
-          v-if="commentCount > commentList.length && !listLoading"
+          v-if="loadMoreError && !listLoading"
+          text @click="getComments"
+        >
+          加载失败，点此重试
+        </button>
+        <button
+          v-else-if="commentCount > commentList.length && !listLoading"
           text @click="getComments"
         >
           点击加载更多...

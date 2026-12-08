@@ -54,6 +54,8 @@ const favPage = ref(0)
 const favLoading = ref(false)
 // 收藏接口失败不能显示成「还没有收藏」
 const favError = ref(false)
+// 「加载更多」失败只影响追加那一段: 已加载的收藏留着, 在原按钮位置给出重试
+const favMoreError = ref(false)
 const hasMoreFavorites = computed(() => favorites.value.length < favTotal.value)
 
 async function loadFavorites(append = false) {
@@ -62,6 +64,7 @@ async function loadFavorites(append = false) {
   favLoading.value = true
   if (!append) {
     favError.value = false
+    favMoreError.value = false
   }
   const page = append ? favPage.value + 1 : 1
   try {
@@ -70,10 +73,14 @@ async function loadFavorites(append = false) {
     favPage.value = page
     favTotal.value = resp.data?.total ?? list.length
     favorites.value = append ? [...favorites.value, ...list] : list
+    favMoreError.value = false
   }
   catch (err) {
     console.error(err)
     favError.value = true
+    if (append) {
+      favMoreError.value = true
+    }
   }
   finally {
     favLoading.value = false
@@ -331,8 +338,11 @@ async function updatePassword() {
           </li>
         </ul>
         <div v-if="hasMoreFavorites" class="mt-4 text-center">
+          <p v-if="favMoreError && !favLoading" class="mb-1 text-xs color-muted">
+            还有 {{ favTotal - favorites.length }} 篇没加载出来
+          </p>
           <button type="button" class="text-sm text-primary hover:underline" :disabled="favLoading" @click="loadFavorites(true)">
-            {{ favLoading ? '加载中…' : `加载更多（还有 ${favTotal - favorites.length} 篇）` }}
+            {{ favLoading ? '加载中…' : favMoreError ? '点击重试' : `加载更多（还有 ${favTotal - favorites.length} 篇）` }}
           </button>
         </div>
       </div>

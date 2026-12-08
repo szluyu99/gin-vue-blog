@@ -13,11 +13,13 @@ const loadError = ref(false)
 const linkList = ref([])
 
 async function getLinks() {
-  loadError.value = false
+  loading.value = true
+  // loadError 只在成功时清, 重试过程中不闪「共 0 位朋友」「暂无友情链接」
   // 补 catch: 以前失败会留下未捕获的 rejection
   // data 为空也不能给 LinkList 传 null, 它里面直接取 linkList.length
   try {
     const res = await api.getLinks()
+    loadError.value = false
     linkList.value = res.data ?? []
   }
   catch (err) {
@@ -37,7 +39,7 @@ onMounted(getLinks)
     <div class="space-y-5">
       <!-- 友链列表 -->
       <LinkList v-if="!loadError" :link-list="linkList" />
-      <LoadFailed v-else title="友链没加载出来" @retry="getLinks" />
+      <LoadFailed v-else :loading="loading" title="友链没加载出来" @retry="getLinks" />
       <!-- 添加友链 -->
       <AddLink />
       <!-- 评论 -->

@@ -142,6 +142,45 @@ describe('前台首页', () => {
     expect(state.error).toHaveBeenCalled()
   })
 
+  // 错误插槽里的重试不限制连点: 两次同页请求会把条目翻倍
+  it('连续触发无限加载时只发一次请求, 不重复追加', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.articleList).toHaveLength(2))
+
+    let resolveAppend
+    api.getArticles.mockReset().mockImplementationOnce(() => new Promise((r) => {
+      resolveAppend = r
+    }))
+    const first = { loaded: vi.fn(), complete: vi.fn(), error: vi.fn() }
+    const second = { loaded: vi.fn(), complete: vi.fn(), error: vi.fn() }
+
+    const p1 = wrapper.vm.getArticlesInfinite(first)
+    const p2 = wrapper.vm.getArticlesInfinite(second)
+    await vi.waitFor(() => expect(api.getArticles).toHaveBeenCalledTimes(1))
+
+    resolveAppend({ code: 0, data: { page_data: [{ id: 3, title: '第三篇', content: '正文' }], total: 3 } })
+    await Promise.all([p1, p2])
+
+    expect(wrapper.vm.articleList.map(e => e.id)).toEqual([1, 2, 3])
+    expect(first.loaded).toHaveBeenCalledTimes(1)
+    expect(second.loaded).not.toHaveBeenCalled()
+  })
+
+  // 即使同一页被追加两次, 也不该出现重复卡片
+  it('追加时按 id 去重', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.articleList).toHaveLength(2))
+
+    const state = { loaded: vi.fn(), complete: vi.fn(), error: vi.fn() }
+    api.getArticles.mockResolvedValue({
+      code: 0,
+      data: { page_data: [{ id: 2, title: '第二篇', content: '正文' }, { id: 4, title: '第四篇', content: '正文' }], total: 4 },
+    })
+    await wrapper.vm.getArticlesInfinite(state)
+
+    expect(wrapper.vm.articleList.map(e => e.id)).toEqual([1, 2, 4])
+  })
+
   it('无限加载: 返回 null 也算加载完成, 不抛异常', async () => {
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.vm.articleList).toHaveLength(2))

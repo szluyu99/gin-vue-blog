@@ -32,12 +32,14 @@ const latest = latestOnly()
 async function getTalks() {
   const isLatest = latest()
   loading.value = true
-  loadError.value = false
+  // loadError 只在成功时清, 重试过程中继续显示失败提示 + 按钮加载态,
+  // 不让上一页内容顶着新页码出现
   try {
     const resp = await api.getTalks({ page_num: current.value, page_size: PAGE_SIZE })
     if (!isLatest()) {
       return
     }
+    loadError.value = false
     list.value = resp.data?.page_data ?? []
     total.value = resp.data?.total ?? 0
     const last = clampPage(current.value, total.value, PAGE_SIZE)
@@ -63,7 +65,7 @@ onMounted(getTalks)
 
 <template>
   <BannerPage label="talk" title="说说" card :loading="loading && !list.length">
-    <LoadFailed v-if="loadError" @retry="getTalks" />
+    <LoadFailed v-if="loadError" :loading="loading" @retry="getTalks" />
     <template v-else>
       <p class="pb-4 text-lg">
         共 {{ total }} 条说说

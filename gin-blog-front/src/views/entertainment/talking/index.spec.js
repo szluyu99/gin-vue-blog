@@ -92,6 +92,35 @@ describe('说说列表页', () => {
     expect(wrapper.find('nav[aria-label="分页"]').exists()).toBe(false)
   })
 
+  // 重试时先清 loadError 会让上一页内容顶着新页码重新出现
+  it('重试过程中保持失败提示, 不把上一页内容当成新页', async () => {
+    api.getTalks.mockResolvedValue({ code: 0, data: { page_data: talks.map(e => ({ ...e })), total: 12 } })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.pageCount).toBe(2))
+
+    api.getTalks.mockRejectedValueOnce(new Error('boom'))
+    wrapper.vm.current = 2
+    await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(true))
+
+    let resolveRetry
+    api.getTalks.mockImplementationOnce(() => new Promise((r) => {
+      resolveRetry = r
+    }))
+    await wrapper.get('[role="alert"] button').trigger('click')
+    await vi.waitFor(() => expect(wrapper.vm.loading).toBe(true))
+    expect(wrapper.text()).toContain('加载失败')
+    expect(wrapper.text()).not.toContain('普通说说')
+    expect(wrapper.text()).not.toContain('共 12 条说说')
+
+    resolveRetry({
+      code: 0,
+      data: { page_data: [{ ...talks[0], id: 9, content: '第二页说说' }], total: 12 },
+    })
+    await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(false))
+    expect(wrapper.text()).toContain('第二页说说')
+    expect(wrapper.text()).not.toContain('普通说说')
+  })
+
   it('接口失败时 loading 复位并显示加载失败', async () => {
     api.getTalks.mockRejectedValue(new Error('boom'))
     const wrapper = mountPage()

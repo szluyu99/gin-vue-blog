@@ -11,11 +11,14 @@ const loadError = ref(false)
 const categoryList = ref([])
 
 async function getCategorys() {
-  loadError.value = false
+  loading.value = true
+  // loadError 只在成功时清: 重试过程中先清掉会先闪出「共 0 个分类」
+  // 和「还没有分类」的空状态
   // 失败时 loading 也要复位, 否则页面卡在加载态;
   // data 为空不能让 categoryList 变成 null, 模板里直接取 .length
   try {
     const resp = await api.getCategorys()
+    loadError.value = false
     categoryList.value = resp.data ?? []
   }
   catch (err) {
@@ -32,7 +35,7 @@ onMounted(getCategorys)
 
 <template>
   <BannerPage :loading="loading" title="分类" label="category" card>
-    <LoadFailed v-if="loadError" @retry="getCategorys" />
+    <LoadFailed v-if="loadError" :loading="loading" @retry="getCategorys" />
     <template v-else>
       <!-- 横幅上已经写着"分类"了, 这里只说明数量 -->
       <p class="text-center text-muted">

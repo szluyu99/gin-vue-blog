@@ -96,6 +96,38 @@ describe('前台评论列表', () => {
     expect(wrapper.text()).toContain('用户1')
   })
 
+  // 「加载更多」失败以前被完全吞掉: 按钮原样出现, 用户以为点了没反应
+  it('加载更多失败时保留已有评论并给出重试', async () => {
+    api.getComments.mockResolvedValueOnce({
+      code: 0,
+      data: { page_data: [makeComment(1), makeComment(2)], total: 3 },
+    })
+    const wrapper = mount(Comment, { props: { type: 1 } })
+    await vi.advanceTimersByTimeAsync(0)
+    await wrapper.vm.$nextTick()
+
+    api.getComments.mockRejectedValueOnce(new Error('boom'))
+    await wrapper.findAll('button').find(b => b.text().includes('点击加载更多')).trigger('click')
+    await vi.advanceTimersByTimeAsync(0)
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.vm.loadMoreError).toBe(true)
+    expect(wrapper.text()).toContain('加载失败，点此重试')
+    expect(wrapper.text()).toContain('用户1')
+
+    api.getComments.mockResolvedValueOnce({
+      code: 0,
+      data: { page_data: [makeComment(3)], total: 3 },
+    })
+    await wrapper.findAll('button').find(b => b.text().includes('点此重试')).trigger('click')
+    await vi.advanceTimersByTimeAsync(0)
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.text()).toContain('用户3')
+    expect(wrapper.text()).not.toContain('加载失败，点此重试')
+    expect(api.getComments).toHaveBeenLastCalledWith(expect.objectContaining({ page_num: 2 }))
+  })
+
   it('点击回复只打开这条评论的回复框, 并带上正确的父评论', async () => {
     const wrapper = await mountComment([makeComment(1), makeComment(2)])
 

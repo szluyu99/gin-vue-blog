@@ -46,6 +46,28 @@ describe('分类列表', () => {
     expect(wrapper.text()).not.toContain('还没有分类')
   })
 
+  // 重试时先清 loadError 会闪出「共 0 个分类 / 还没有分类」
+  it('点重新加载的过程中保持失败提示, 不闪空分类', async () => {
+    let resolveRetry
+    api.getCategorys
+      .mockRejectedValueOnce(new Error('boom'))
+      .mockImplementationOnce(() => new Promise((r) => {
+        resolveRetry = r
+      }))
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(true))
+
+    await wrapper.findAll('button').find(b => b.text() === '重新加载').trigger('click')
+    await vi.waitFor(() => expect(wrapper.vm.loading).toBe(true))
+    expect(wrapper.text()).toContain('加载失败')
+    expect(wrapper.text()).not.toContain('共 0 个分类')
+    expect(wrapper.text()).not.toContain('还没有分类')
+
+    resolveRetry({ code: 0, data: categories })
+    await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(false))
+    expect(wrapper.text()).toContain('共 2 个分类')
+  })
+
   // 模板里直接取 categoryList.length, 传 null 会抛
   it('后端返回空数据时列表不会变成 null', async () => {
     api.getCategorys.mockResolvedValue({ code: 0, data: null })

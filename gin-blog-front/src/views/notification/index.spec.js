@@ -257,6 +257,39 @@ describe('站内通知页', () => {
     expect(wrapper.find('nav[aria-label="分页"]').exists()).toBe(false)
   })
 
+  // 重试时先清 loadError 会让上一页通知顶着新页码出现
+  it('重试过程中保持失败提示, 不显示上一页通知', async () => {
+    login()
+    api.getNotifications.mockResolvedValue({
+      code: 0,
+      data: { page_data: items.map(e => ({ ...e })), total: 25 },
+    })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.pageCount).toBe(3))
+
+    api.getNotifications.mockRejectedValueOnce(new Error('boom'))
+    wrapper.vm.current = 2
+    await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(true))
+
+    let resolveRetry
+    api.getNotifications.mockImplementationOnce(() => new Promise((r) => {
+      resolveRetry = r
+    }))
+    await wrapper.get('[role="alert"] button').trigger('click')
+    await vi.waitFor(() => expect(wrapper.vm.loading).toBe(true))
+    expect(wrapper.vm.loadError).toBe(true)
+    expect(wrapper.text()).toContain('加载失败')
+    expect(wrapper.text()).not.toContain('回复内容')
+
+    resolveRetry({
+      code: 0,
+      data: { page_data: [{ ...items[0], id: 9, content: '第二页通知' }], total: 25 },
+    })
+    await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(false))
+    expect(wrapper.text()).toContain('第二页通知')
+    expect(wrapper.text()).not.toContain('回复内容')
+  })
+
   it('翻页带上新页码重新请求', async () => {
     login()
     api.getNotifications.mockResolvedValue({
