@@ -13,6 +13,11 @@ const props = defineProps({
     type: Number,
     default: 120,
   },
+  // 预览图的替代文字: 同一个组件用在头像 / 封面 / 图标上, 不能都叫「文章封面」
+  alt: {
+    type: String,
+    default: '上传的图片',
+  },
 })
 
 const emit = defineEmits(['update:preview'])
@@ -80,7 +85,7 @@ defineExpose({ previewImg, uploading })
           class="cursor-pointer border-2 rounded-lg border-dashed hover:border-color-lightblue"
           :style="{ width: `${props.width}px` }"
           :src="imgUrl"
-          alt="文章封面"
+          :alt="alt"
         >
       </template>
       <template v-else>

@@ -52,4 +52,14 @@ describe('uploadOne', () => {
     expect(wrapper.vm.previewImg).toBe('public/uploaded/a.png')
     expect(wrapper.emitted('update:preview')?.[0]).toEqual(['public/uploaded/a.png'])
   })
+
+  // 回归: 同一个组件用在头像 / 封面 / 图标上, 替代文字原来写死成「文章封面」,
+  // 读屏会把个人中心的头像念成文章封面
+  it('预览图的替代文字由调用方决定', () => {
+    const avatar = mount(UploadOne, { props: { preview: 'public/uploaded/a.png', alt: '头像' } })
+    expect(avatar.find('img').attributes('alt')).toBe('头像')
+
+    const plain = mount(UploadOne, { props: { preview: 'public/uploaded/a.png' } })
+    expect(plain.find('img').attributes('alt')).toBe('上传的图片')
+  })
 })
