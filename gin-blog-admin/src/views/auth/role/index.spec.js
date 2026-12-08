@@ -75,6 +75,18 @@ describe('角色管理', () => {
     )
   })
 
+  // 菜单树以前没有 cascade: 只勾子菜单时父菜单不会被勾上, 后端又只认勾选值,
+  // 侧边栏只从一级菜单建树, 这个角色登录后导航里什么都看不到
+  it('菜单权限树按级联勾选', async () => {
+    const wrapper = mountPage()
+    await wrapper.vm.handleAddRole()
+    await wrapper.vm.$nextTick()
+
+    const trees = wrapper.findAllComponents({ name: 'Tree' })
+    expect(trees.length).toBeGreaterThanOrEqual(2)
+    expect(trees[0].props('cascade')).toBe(true)
+  })
+
   it('选项已拉取过就不重复请求', async () => {
     const wrapper = mountPage()
     await wrapper.vm.handleAddRole()
