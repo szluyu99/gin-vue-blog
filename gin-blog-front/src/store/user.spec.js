@@ -160,5 +160,7 @@ describe('useUserStore', () => {
     resolve({ code: 0 })
     await Promise.all([first, second])
     expect(store.loggedIn).toBe(false)
+    // 第二次没有真正执行, 调用方据此不再弹成功提示
+    expect(await second).toBe(false)
   })
 })

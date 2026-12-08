@@ -40,11 +40,16 @@ async function toggle() {
     return
   pending.value = true
   const next = !saved.value
+  // 请求在途时退出登录 / token 过期: 响应回来时账号已经换了, 本地状态不能再改
+  const uid = userStore.userId
   try {
     if (next)
       await api.saveFavorite(props.articleId)
     else
       await api.removeFavorite(props.articleId)
+    if (userStore.userId !== uid) {
+      return
+    }
     saved.value = next
     count.value = Math.max(0, count.value + (next ? 1 : -1))
     window.$message?.success(next ? '已收藏，在个人中心可以找到' : '已取消收藏')
@@ -63,10 +68,11 @@ const label = computed(() => (saved.value ? '取消收藏' : '收藏'))
 <template>
   <button
     type="button"
-    class="inline-flex items-center gap-1 rounded-full border border-line px-4 py-1.5 text-sm transition-colors hover:border-primary hover:text-primary"
+    class="inline-flex items-center gap-1 border border-line rounded-full px-4 py-1.5 text-sm transition-colors hover:border-primary hover:text-primary"
     :class="saved ? 'text-primary' : 'text-main'"
-    :disabled="pending"
+    :disabled="!articleId || pending"
     :aria-pressed="saved"
+    :aria-busy="pending"
     :aria-label="label"
     @click="toggle"
   >

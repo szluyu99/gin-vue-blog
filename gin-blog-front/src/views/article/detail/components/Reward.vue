@@ -30,8 +30,13 @@ async function likeArticle() {
     return
   }
   liking.value = true
+  // 请求在途时退出登录 / token 过期: 响应回来时账号已经换了, 不能再改计数和点赞集合
+  const uid = userStore.userId
   try {
     await api.saveLikeArticle(articleId)
+    if (userStore.userId !== uid) {
+      return
+    }
     // 判断是否点赞
     if (userStore.articleLikeSet.includes(articleId)) {
       count.value--
@@ -73,12 +78,13 @@ function rewardArticle() {
          这么写最差也只是保持蓝色。!important 也免得和 bg-primary 比生成顺序 -->
     <button
       class="w-[110px] f-c-c rounded-full bg-primary py-1.5 text-sm text-on-primary transition-300 hover:opacity-85"
-      :class="isLike && '!bg-accent !text-on-accent'"
+      :class="[isLike && '!bg-accent !text-on-accent', (!articleId || liking) && 'cursor-not-allowed opacity-60']"
+      :disabled="!articleId || liking"
       :aria-pressed="isLike"
       :aria-busy="liking"
       @click="likeArticle"
     >
-      <span class="i-mdi:thumb-up mr-1" /> 点赞 {{ count }}
+      <span class="i-mdi:thumb-up mr-1" /> {{ liking ? '处理中…' : `点赞 ${count}` }}
     </button>
     <!-- 打赏是次要动作, 用描边区分主次 -->
     <button

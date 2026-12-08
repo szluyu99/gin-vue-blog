@@ -1,10 +1,10 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 import api from '@/api'
-import { useUserStore } from '@/store'
+import { useNotificationStore, useUserStore } from '@/store'
 import AppHeader from './AppHeader.vue'
 
 vi.mock('@/api', () => ({
@@ -12,6 +12,7 @@ vi.mock('@/api', () => ({
     getUnreadNotificationCount: vi.fn().mockResolvedValue({ code: 0, data: 0 }),
     getNotifications: vi.fn().mockResolvedValue({ code: 0, data: { page_data: [], total: 0 } }),
     readNotifications: vi.fn().mockResolvedValue({ code: 0 }),
+    logout: vi.fn().mockResolvedValue({ code: 0 }),
   },
 }))
 
@@ -59,5 +60,47 @@ describe('顶部导航', () => {
 
     expect(wrapper.text()).not.toContain('还没有通知')
     expect(wrapper.findAll('button').some(b => b.text() === '点此重试')).toBe(true)
+  })
+
+  // 「全部已读」在途时原来按钮毫无变化, 连点也不知道有没有生效
+  it('全部已读在途时按钮置灰并显示标记中', async () => {
+    const userStore = useUserStore()
+    userStore.userInfo = { ...userStore.userInfo, id: 1 }
+    useNotificationStore().unreadCount = 2
+    let resolve
+    api.readNotifications.mockReset().mockImplementation(() => new Promise((r) => {
+      resolve = r
+    }))
+    const wrapper = mountHeader()
+
+    const btn = wrapper.findAll('button').find(b => b.text().includes('全部已读'))
+    await btn.trigger('click')
+    await wrapper.vm.$nextTick()
+
+    expect(btn.attributes('disabled')).toBeDefined()
+    expect(btn.text()).toContain('标记中')
+
+    resolve({ code: 0 })
+    await flushPromises()
+  })
+
+  // 连点退出登录原来会弹两条「退出登录成功」
+  it('连点退出登录只弹一次成功提示', async () => {
+    const userStore = useUserStore()
+    userStore.userInfo = { ...userStore.userInfo, id: 1 }
+    window.$notify = { success: vi.fn() }
+    let resolve
+    api.logout.mockReset().mockImplementation(() => new Promise((r) => {
+      resolve = r
+    }))
+    const wrapper = mountHeader()
+
+    const btn = wrapper.findAll('button').find(b => b.text().includes('退出登录'))
+    btn.trigger('click')
+    btn.trigger('click')
+    resolve({ code: 0 })
+    await flushPromises()
+
+    expect(window.$notify.success).toHaveBeenCalledTimes(1)
   })
 })

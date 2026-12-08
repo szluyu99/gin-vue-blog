@@ -369,6 +369,9 @@ describe('前台评论列表', () => {
     await like.trigger('click')
     await like.trigger('click')
     expect(api.saveLikeComment).toHaveBeenCalledTimes(1)
+    // 在途时按钮置灰并标 aria-busy, 否则弱网下连点像没点上
+    expect(like.attributes('disabled')).toBeDefined()
+    expect(like.attributes('aria-busy')).toBe('true')
 
     resolve({ code: 0 })
     await vi.runAllTimersAsync()
@@ -376,6 +379,30 @@ describe('前台评论列表', () => {
     const liked = wrapper.find('button[aria-label="取消点赞"]')
     expect(liked.attributes('aria-pressed')).toBe('true')
     expect(liked.element.parentElement.textContent).toContain('1')
+  })
+
+  // 请求在途时退出登录, 响应回来不能把红心和计数写到已登出的页面
+  it('退出登录后旧的点赞结果不改变状态', async () => {
+    const { useUserStore } = await import('@/store')
+    const store = useUserStore()
+    store.userInfo.id = 1
+    let resolve
+    api.saveLikeComment.mockReset().mockImplementation(() => new Promise((r) => {
+      resolve = r
+    }))
+    const wrapper = await mountComment([makeComment(1)])
+    window.$message.success.mockClear()
+
+    const like = wrapper.find('button[aria-label="点赞"]')
+    const pending = like.trigger('click')
+    store.userInfo = {}
+    resolve({ code: 0 })
+    await pending
+    await vi.runAllTimersAsync()
+
+    const button = wrapper.find('button[aria-label="点赞"]')
+    expect(button.attributes('aria-pressed')).toBe('false')
+    expect(window.$message.success).not.toHaveBeenCalled()
   })
 
   it('评论头像带昵称作为替代文字', async () => {

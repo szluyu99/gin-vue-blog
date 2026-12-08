@@ -27,6 +27,9 @@ describe('文章点赞', () => {
     await like.trigger('click')
     expect(api.saveLikeArticle).toHaveBeenCalledTimes(1)
     expect(like.attributes('aria-busy')).toBe('true')
+    // 按钮要能看出正在处理, 否则弱网下连点像没点上
+    expect(like.attributes('disabled')).toBeDefined()
+    expect(like.text()).toContain('处理中')
 
     resolve({ code: 0 })
     await flushPromises()
@@ -46,5 +49,32 @@ describe('文章点赞', () => {
     await flushPromises()
     expect(api.saveLikeArticle).toHaveBeenCalledTimes(2)
     expect(like.text()).toContain('6')
+  })
+
+  // 请求在途时退出登录, 响应回来不能把点赞状态和计数写回已登出的页面
+  it('退出登录后旧请求的结果不改变计数', async () => {
+    const store = useUserStore()
+    let resolve
+    api.saveLikeArticle.mockReset().mockImplementation(() => new Promise((r) => {
+      resolve = r
+    }))
+    const wrapper = mount(Reward, { props: { articleId: 3, likeCount: 5 } })
+    const like = wrapper.find('button[aria-pressed]')
+
+    const pending = like.trigger('click')
+    store.userInfo = {}
+    resolve({ code: 0 })
+    await pending
+    await flushPromises()
+
+    expect(like.text()).toContain('5')
+    expect(like.attributes('aria-pressed')).toBe('false')
+    expect(window.$message.success).not.toHaveBeenCalled()
+  })
+
+  // 详情还在加载时 articleId 是 0, 这时点赞会请求一篇不存在的文章
+  it('文章 id 还没加载出来时按钮不可点', () => {
+    const wrapper = mount(Reward, { props: { articleId: 0, likeCount: 5 } })
+    expect(wrapper.find('button[aria-pressed]').attributes('disabled')).toBeDefined()
   })
 })
