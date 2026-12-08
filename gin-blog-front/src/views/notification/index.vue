@@ -7,6 +7,7 @@ import api from '@/api'
 import BannerPage from '@/components/BannerPage.vue'
 import LoadFailed from '@/components/ui/LoadFailed.vue'
 import UPagination from '@/components/ui/UPagination.vue'
+import { clampPage, usePageQuery } from '@/composables/usePageQuery'
 import { useAppStore, useNotificationStore, useUserStore } from '@/store'
 import { avatarUrl, notificationActionText, notificationTarget } from '@/utils'
 import { latestOnly } from '@/utils/latest'
@@ -24,7 +25,8 @@ const loading = ref(true)
 const loadError = ref(false)
 const list = ref([])
 const total = ref(0)
-const current = ref(1)
+// 页码写进地址栏: 从通知点进文章再后退, 回到原来那一页, 而不是从头翻
+const current = usePageQuery()
 const pageCount = computed(() => Math.ceil(total.value / PAGE_SIZE))
 
 watch(current, () => {
@@ -50,6 +52,11 @@ async function getNotifications() {
     }
     list.value = resp.data?.page_data ?? []
     total.value = resp.data?.total ?? 0
+    // 通知被删到不够这一页时回到最后一页, 地址栏里的页码也跟着收回
+    const last = clampPage(current.value, total.value, PAGE_SIZE)
+    if (last !== current.value) {
+      current.value = last
+    }
   }
   catch (err) {
     console.error(err)
