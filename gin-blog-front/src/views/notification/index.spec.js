@@ -122,16 +122,25 @@ describe('站内通知页', () => {
     expect(date.classes()).toContain('whitespace-nowrap')
   })
 
-  it('点未读通知先标已读再跳文章', async () => {
+  // 导航不能等「标已读 + 重新取未读数」两次往返, 弱网下会像点不动
+  it('点未读通知立即跳转, 标已读在后台完成', async () => {
+    let resolveRead
+    api.readNotifications.mockImplementationOnce(() => new Promise((r) => {
+      resolveRead = r
+    }))
     login()
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(2))
 
     await wrapper.vm.open(wrapper.vm.list[0])
 
-    expect(api.readNotifications).toHaveBeenCalledWith([1])
-    expect(wrapper.vm.list[0].is_read).toBe(true)
+    // 标记请求还没回来, 页面已经跳走
     expect(push).toHaveBeenCalledWith('/article/3')
+    expect(wrapper.vm.list[0].is_read).toBe(false)
+
+    resolveRead({ code: 0 })
+    await vi.waitFor(() => expect(wrapper.vm.list[0].is_read).toBe(true))
+    expect(api.readNotifications).toHaveBeenCalledWith([1])
   })
 
   // 整卡原来只有 @click, 键盘用户 Tab 不到; 现在要能聚焦并回车打开
