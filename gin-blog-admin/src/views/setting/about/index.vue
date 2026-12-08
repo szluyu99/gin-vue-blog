@@ -42,6 +42,10 @@ async function loadAbout() {
 onMounted(loadAbout)
 
 async function handleSave() {
+  // 保存按钮在途时再点一次会发第二个请求, 慢网络下还会弹两次「更新成功」
+  if (btnLoading.value) {
+    return
+  }
   try {
     btnLoading.value = true
     const content = aboutContent.value
@@ -73,7 +77,7 @@ async function handleSave() {
         <div class="mx-1 text-2xl font-bold">
           关于我
         </div>
-        <NButton type="primary" :loading="btnLoading" @click="handleSave">
+        <NButton type="primary" :loading="btnLoading" :disabled="btnLoading" @click="handleSave">
           <template #icon>
             <span v-if="!btnLoading" class="i-line-md:confirm-circle" />
           </template>

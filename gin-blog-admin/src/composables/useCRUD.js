@@ -27,6 +27,8 @@ export function useCRUD({ name, initForm = {}, doCreate, doDelete, doUpdate, ref
   const modalAction = ref('')
   /** 弹窗加载状态 */
   const modalLoading = ref(false)
+  /** 保存请求在途: 校验是异步的, 连点保存 / 回车两次会一起走到发请求 */
+  const saving = ref(false)
   /** 删除请求在途: 批量删除按钮据此显示 loading, 并挡住重复提交 */
   const deleting = ref(false)
   /** 弹窗标题 */
@@ -62,31 +64,41 @@ export function useCRUD({ name, initForm = {}, doCreate, doDelete, doUpdate, ref
       return
     }
 
-    if (!(await validation())) {
-      return false
+    // 表单校验是异步的: 连点保存 / 回车两次时两个调用都能通过上面的判断,
+    // 在 await 之前同步占位, 第二次直接忽略
+    if (saving.value || modalLoading.value) {
+      return
     }
-    const actions = {
-      add: {
-        api: () => doCreate(modalForm.value),
-        cb: () => window.$message.success('新增成功'),
-      },
-      edit: {
-        api: () => doUpdate(modalForm.value),
-        cb: () => window.$message.success('编辑成功'),
-      },
-    }
-    const action = actions[modalAction.value]
+    saving.value = true
 
     try {
+      if (!(await validation())) {
+        return false
+      }
+      const actions = {
+        add: {
+          api: () => doCreate(modalForm.value),
+          cb: () => window.$message.success('新增成功'),
+        },
+        edit: {
+          api: () => doUpdate(modalForm.value),
+          cb: () => window.$message.success('编辑成功'),
+        },
+      }
+      const action = actions[modalAction.value]
+
       modalLoading.value = true
       const data = await action.api()
       action.cb()
-      modalLoading.value = modalVisible.value = false
+      modalVisible.value = false
       data && refresh(data)
     }
     catch (error) {
       console.error(error)
+    }
+    finally {
       modalLoading.value = false
+      saving.value = false
     }
   }
 

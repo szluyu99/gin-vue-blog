@@ -78,6 +78,28 @@ describe('关于我', () => {
     expect(wrapper.vm.btnLoading).toBe(false)
   })
 
+  it('保存请求在途时再点一次不会重复提交', async () => {
+    let resolveRequest
+    api.updateAbout.mockImplementation(() => new Promise((resolve) => {
+      resolveRequest = resolve
+    }))
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.aboutContent).toBe('# 关于我'))
+
+    wrapper.vm.aboutContent = '# 改过了'
+    const first = wrapper.vm.handleSave()
+    const second = wrapper.vm.handleSave()
+
+    expect(api.updateAbout).toHaveBeenCalledTimes(1)
+    expect(wrapper.vm.btnLoading).toBe(true)
+
+    resolveRequest({ code: 0 })
+    await Promise.all([first, second])
+
+    expect(window.$message.success).toHaveBeenCalledTimes(1)
+    expect(wrapper.vm.btnLoading).toBe(false)
+  })
+
   it('保存失败不提示成功, loading 也要复位', async () => {
     api.updateAbout.mockRejectedValue(new Error('boom'))
     const wrapper = mountPage()
