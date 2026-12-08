@@ -125,6 +125,43 @@ describe('归档', () => {
     expect(wrapper.text()).toContain('2025 年 8 月')
   })
 
+  // 一个月份跨页时, 两页都会出现同名分组; 计数也只是当页的条数,
+  // 不能写成「10 篇」让人以为那个月只有 10 篇
+  it('同一月份跨页时标出续篇, 条数注明只是本页', async () => {
+    const sept = Array.from({ length: 50 }, (_, i) => ({
+      id: i + 1,
+      title: `九月${i + 1}`,
+      created_at: '2026-09-10T00:00:00Z',
+    }))
+    api.getArchives.mockImplementation(({ page_num }) => Promise.resolve({
+      code: 0,
+      data: page_num === 1
+        ? { page_data: sept, total: 60 }
+        : {
+            page_data: [
+              { id: 51, title: '九月五十一', created_at: '2026-09-09T00:00:00Z' },
+              { id: 52, title: '九月五十二', created_at: '2026-09-08T00:00:00Z' },
+              { id: 53, title: '八月一', created_at: '2026-08-01T00:00:00Z' },
+            ],
+            total: 60,
+          },
+    }))
+    const wrapper = mountPage()
+    // 第 1 页只是九月的开头, 后面还有一页
+    await vi.waitFor(() => expect(wrapper.vm.monthGroups[0]?.partial).toBe(true))
+    expect(wrapper.text()).toContain('本页 50 篇')
+
+    window.scrollTo = vi.fn()
+    wrapper.vm.current = 2
+    await vi.waitFor(() => expect(wrapper.vm.monthGroups[0]?.continued).toBe(true))
+
+    expect(wrapper.text()).toContain('2026 年 9 月（续）')
+    expect(wrapper.text()).toContain('本页 2 篇')
+    // 八月在最后一页里是完整的一组, 计数就是整月总数
+    expect(wrapper.vm.monthGroups[1].partial).toBe(false)
+    expect(wrapper.text()).toContain('1 篇')
+  })
+
   // 标题以前是 <a @click="router.push()">, 没有 href, 中键新开/复制链接都用不了
   it('标题走 RouterLink, 带上 to', async () => {
     const wrapper = mountPage()
