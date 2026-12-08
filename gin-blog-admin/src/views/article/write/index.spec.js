@@ -1,8 +1,10 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { reactive } from 'vue'
 
 import api from '@/api'
+import { useTagStore } from '@/store'
 import ArticleWrite from './index.vue'
 
 vi.mock('@/api', () => ({
@@ -17,11 +19,11 @@ vi.mock('@/api', () => ({
   },
 }))
 
-let routeParams = {}
+const routeState = reactive({ params: {}, query: {}, path: '/article/write', name: '修改文章', fullPath: '/article/write' })
 const routerMock = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }))
 vi.mock('vue-router', async importOriginal => ({
   ...await importOriginal(),
-  useRoute: () => ({ params: routeParams, query: {}, path: '/article/write' }),
+  useRoute: () => routeState,
   useRouter: () => routerMock,
 }))
 
@@ -46,7 +48,9 @@ function mountPage() {
 describe('写文章', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
-    routeParams = {}
+    routeState.params = {}
+    routeState.name = '修改文章'
+    routeState.fullPath = '/article/write'
     window.$message = { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() }
     window.$loadingBar = { start: vi.fn(), finish: vi.fn(), error: vi.fn() }
     window.$dialog = { warning: vi.fn() }
@@ -55,6 +59,7 @@ describe('写文章', () => {
   afterEach(() => {
     mounted.splice(0).forEach(w => w.unmount())
     vi.unstubAllGlobals()
+    vi.restoreAllMocks()
   })
 
   it('新建时 tag_names 是数组, watcher 不会抛 TypeError', async () => {
@@ -74,7 +79,7 @@ describe('写文章', () => {
 
   // 详情拉不下来时不能留一个空编辑器: 看着像正文被清空, 保存还可能新建一篇
   it('编辑时加载失败显示失败提示, 重试后恢复', async () => {
-    routeParams = { id: '4' }
+    routeState.params = { id: '4' }
     api.getArticleById.mockRejectedValue(new Error('boom'))
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(true))
@@ -98,7 +103,7 @@ describe('写文章', () => {
   // 详情没回来前不能渲染空编辑器: 输入的内容会被晚到的详情覆盖,
   // 而且此时 formModel 里没有 id, 点「保存草稿」会新建一篇重复草稿
   it('详情没回来时不渲染编辑器, 保存草稿不会新建重复文章', async () => {
-    routeParams = { id: '4' }
+    routeState.params = { id: '4' }
     let resolveGet
     api.getArticleById.mockImplementation(() => new Promise((resolve) => {
       resolveGet = resolve
@@ -122,7 +127,7 @@ describe('写文章', () => {
 
   // 上一次的详情晚回来不能覆盖当前文章 (快速切换文章 / 重试后旧请求才返回)
   it('多次加载文章时只认最后一次请求', async () => {
-    routeParams = { id: '1' }
+    routeState.params = { id: '1' }
     const resolvers = []
     api.getArticleById.mockImplementation(() => new Promise((resolve) => {
       resolvers.push(resolve)
@@ -131,7 +136,7 @@ describe('写文章', () => {
     await flushPromises()
 
     // 第一次请求还挂着时切到另一篇, 再发一次
-    routeParams = { id: '2' }
+    routeState.params = { id: '2' }
     const second = wrapper.vm.getArticleInfo()
 
     resolvers[1]({ code: 0, data: { id: 2, title: '第二篇', content: '', category: null, tags: [] } })
@@ -144,7 +149,7 @@ describe('写文章', () => {
 
   // KeepAlive 首次显示时 onMounted 和 onActivated 都会触发, 原来会请求两次详情
   it('keep-alive 下首次显示只请求一次详情, 再次激活才重新拉取', async () => {
-    routeParams = { id: '4' }
+    routeState.params = { id: '4' }
     api.getArticleById.mockResolvedValue({
       code: 0,
       data: { id: 4, title: 'A', content: '', category: null, tags: [] },
@@ -176,7 +181,7 @@ describe('写文章', () => {
 
   it('编辑导入的草稿(无分类无标签)不会崩', async () => {
     // 同 A1 的根因: category 为 null
-    routeParams = { id: '4' }
+    routeState.params = { id: '4' }
     api.getArticleById.mockResolvedValue({
       code: 0,
       data: { id: 4, title: 'e2e-import', content: '# x', category: null, tags: [], status: 3 },
@@ -210,6 +215,49 @@ describe('写文章', () => {
     expect(wrapper.vm.formModel.id).toBe(12)
     // 表单里的发布形式不受影响, 之后再点发布仍然是公开
     expect(wrapper.vm.formModel.status).toBe(1)
+  })
+
+  // 草稿保存失败时不能把占位标题留在表单里: 用户看到标题被莫名改掉,
+  // 再点「发布文章」就会按「无标题草稿」发布
+  it('保存草稿失败时不动表单里的标题', async () => {
+    api.saveOrUpdateArticle.mockRejectedValueOnce(new Error('boom'))
+
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getCategoryOption).toHaveBeenCalled())
+
+    wrapper.vm.formModel.title = '   '
+    await wrapper.vm.handleDraft()
+
+    expect(wrapper.vm.formModel.title).toBe('   ')
+    expect(window.$message.success).not.toHaveBeenCalled()
+  })
+
+  // 页面在 KeepAlive 里, watcher 离开后仍然存活: 不判断当前路由的话,
+  // 之后每次切页都会把目标页重挂载一遍 (白闪、重新请求、状态被重置)
+  it('离开写文章页后路由切换不再触发整页刷新', async () => {
+    routeState.params = { id: '4' }
+    api.getArticleById.mockResolvedValue({
+      code: 0,
+      data: { id: 4, title: '文章', content: '# x', category: null, tags: [], status: 1 },
+    })
+
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.formModel.title).toBe('文章'))
+
+    const tagStore = useTagStore()
+    const reload = vi.spyOn(tagStore, 'reloadTag').mockResolvedValue()
+
+    // 切到文章列表: 已经不在写文章页, 不能再刷新
+    routeState.name = '文章列表'
+    routeState.fullPath = '/article/list'
+    await flushPromises()
+    expect(reload).not.toHaveBeenCalled()
+
+    // 回到写文章页切另一篇: 仍要刷新, 否则表单停在上一篇的内容
+    routeState.name = '修改文章'
+    routeState.fullPath = '/article/write/5'
+    await flushPromises()
+    expect(reload).toHaveBeenCalledTimes(1)
   })
 
   // 草稿的 status=3 不在「公开 / 私密」里, 打开发布弹窗时原来一个都不选中,
@@ -249,7 +297,7 @@ describe('写文章', () => {
   })
 
   it('编辑已有草稿时保存不跳转', async () => {
-    routeParams = { id: '4' }
+    routeState.params = { id: '4' }
     api.getArticleById.mockResolvedValue({
       code: 0,
       data: { id: 4, title: '草稿', content: '正文', category: null, tags: [], status: 3 },
@@ -267,7 +315,7 @@ describe('写文章', () => {
 
   // 历史版本: 列出来、预览正文、回滚后重新拉文章
   it('编辑文章时能查看历史版本并回滚', async () => {
-    routeParams = { id: '4' }
+    routeState.params = { id: '4' }
     api.getArticleById.mockResolvedValue({
       code: 0,
       data: { id: 4, title: '草稿', content: '当前正文', category: null, tags: [], status: 3 },
@@ -292,7 +340,7 @@ describe('写文章', () => {
 
   // 快速点两个版本: 慢回来的旧响应不能把选择改回上一个, 否则回滚错版本
   it('快速切换历史版本时只认最后一次选择', async () => {
-    routeParams = { id: '4' }
+    routeState.params = { id: '4' }
     api.getArticleById.mockResolvedValue({
       code: 0,
       data: { id: 4, title: '草稿', content: '当前正文', category: null, tags: [], status: 3 },
@@ -330,7 +378,7 @@ describe('写文章', () => {
 
   // 版本内容加载失败: 清掉旧选择并提示, 不能还留着「回滚到此版本」
   it('版本内容加载失败时清空选择并提示', async () => {
-    routeParams = { id: '4' }
+    routeState.params = { id: '4' }
     api.getArticleById.mockResolvedValue({
       code: 0,
       data: { id: 4, title: '草稿', content: '当前正文', category: null, tags: [], status: 3 },
@@ -351,7 +399,7 @@ describe('写文章', () => {
 
   // 列表加载失败原来显示成「还没有历史版本」, 也没有重试入口
   it('历史版本列表加载失败可以重试', async () => {
-    routeParams = { id: '4' }
+    routeState.params = { id: '4' }
     api.getArticleById.mockResolvedValue({
       code: 0,
       data: { id: 4, title: '草稿', content: '当前正文', category: null, tags: [], status: 3 },
@@ -376,7 +424,7 @@ describe('写文章', () => {
 
   // 回滚直接覆盖表单, 未保存的修改不会进历史; 有改动要先确认
   it('有未保存修改时回滚先确认, 取消则不回滚', async () => {
-    routeParams = { id: '4' }
+    routeState.params = { id: '4' }
     api.getArticleById.mockResolvedValue({
       code: 0,
       data: { id: 4, title: '草稿', content: '当前正文', category: null, tags: [], status: 3 },

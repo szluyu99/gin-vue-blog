@@ -94,6 +94,40 @@ describe('个人中心', () => {
     expect(api.getFavorites.mock.calls.length).toBeGreaterThan(favCalls)
   })
 
+  // 换账号时 A 的收藏请求还没回来: 旧响应不能写进 B 的列表,
+  // 也不能因为 favLoading 还占着就把 B 的首次加载吞掉
+  it('换账号时上个账号在途的收藏不会写进新账号', async () => {
+    api.getUser.mockResolvedValue({ code: 0, data: userData })
+    const store = useUserStore()
+    store.setLoggedIn()
+
+    // 第一次收藏请求挂起, 模拟慢响应
+    let resolveOld
+    api.getFavorites.mockReset()
+    api.getFavorites.mockImplementationOnce(() => new Promise((resolve) => {
+      resolveOld = resolve
+    })).mockResolvedValue({
+      code: 0,
+      data: { page_data: [{ id: 1, title: 'B 的收藏', created_at: '2026-01-01T00:00:00Z' }], total: 1 },
+    })
+
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.profileReady).toBe(true))
+    await vi.waitFor(() => expect(api.getFavorites).toHaveBeenCalledTimes(1))
+
+    const other = { ...userData, id: 8, nickname: '另一个账号' }
+    api.getUser.mockResolvedValue({ code: 0, data: other })
+    store.userInfo = other
+    await vi.waitFor(() => expect(api.getFavorites).toHaveBeenCalledTimes(2))
+
+    // A 的请求现在才回来
+    resolveOld({ code: 0, data: { page_data: [{ id: 99, title: 'A 的收藏', created_at: '2026-01-01T00:00:00Z' }], total: 1 } })
+    await flushPromises()
+
+    expect(wrapper.vm.favorites.map(item => item.id)).toEqual([1])
+    expect(wrapper.vm.favLoading).toBe(false)
+  })
+
   // 退出 / 会话失效后留在个人中心只能看到一份不能提交的旧表单, 回首页
   it('退出登录后回到首页, 表单不再可提交', async () => {
     api.getUser.mockResolvedValue({ code: 0, data: userData })

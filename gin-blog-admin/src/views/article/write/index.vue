@@ -48,7 +48,15 @@ let backTagOptions = [] // 备份标签选项
 // 解决同时查看多篇文章, 切换标签不刷新的问题
 // watch 的必须是 getter 而不是 route 本身: useRoute() 返回的是响应式对象的浅代理,
 // 直接传进 watch 会报 "Invalid watch source" 并且完全不触发
-watch(() => route.fullPath, async () => tagStore.reloadTag())
+// 页面在 KeepAlive 里, watcher 离开后仍然存活: 不判断当前路由的话,
+// 之后每次切到别的页面都会重挂载目标页 (白闪一下、重新请求、筛选和分页被重置)
+const myRouteName = route.name
+watch(() => route.fullPath, () => {
+  if (route.name !== myRouteName) {
+    return
+  }
+  tagStore.reloadTag()
+})
 
 // 页面在 KeepAlive 里: keep-alive 组件首次显示时 onMounted 和 onActivated 都会触发,
 // 两处都调 fetchData 会把同一篇详情请求两遍, 晚回来的那份还会覆盖刚输入的内容
@@ -208,13 +216,20 @@ async function handleDraft() {
     return
   }
   const title = formModel.value.title?.trim() ?? ''
-  formModel.value.title = title || '无标题草稿'
+  // 占位标题只放进本次请求, 不提前改表单: 请求失败时标题会莫名变成
+  // 「无标题草稿」, 用户再点「发布文章」就按这个占位标题发布出去
+  const payload = { ...formModel.value, status: 3, title: title || '无标题草稿' }
 
   btnLoading.value = true
   try {
     // 草稿状态只在请求体里覆盖, 不改表单: 之后再点「发布文章」仍然按公开/私密发
-    const resp = await api.saveOrUpdateArticle({ ...formModel.value, status: 3 })
+    const resp = await api.saveOrUpdateArticle(payload)
     $message.success('草稿已保存')
+
+    // 保存成功后才把占位标题写回表单, 和库里保持一致
+    if (!title) {
+      formModel.value.title = '无标题草稿'
+    }
 
     const savedId = resp.data?.id || formModel.value.id
     if (savedId) {
