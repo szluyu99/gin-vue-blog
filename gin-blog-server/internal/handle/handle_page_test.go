@@ -111,6 +111,51 @@ func TestBlogInfoConfigAPI(t *testing.T) {
 	assert.False(t, env.mr.Exists(g.CONFIG))
 }
 
+// Redis 故障时页面列表 / 博客配置要回源数据库。数据库才是真源,
+// 缓存不可用不该让读接口跟着 500
+func TestPageAndConfigFallBackToDBWhenRedisFails(t *testing.T) {
+	env := newTestEnv(t)
+	pageAPI := Page{}
+	env.engine.GET("/page/list", pageAPI.GetList)
+	blogAPI := BlogInfo{}
+	env.engine.GET("/config", blogAPI.GetConfigMap)
+
+	assert.Nil(t, env.db.Create(&model.Page{Name: "home", Label: "首页"}).Error)
+	assert.Nil(t, env.db.Create(&model.Config{Key: g.CONFIG_ABOUT, Value: "关于我"}).Error)
+
+	env.mr.SetError("LOADING Redis is loading the dataset in memory")
+
+	resp := env.do(t, http.MethodGet, "/page/list", nil)
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	var pages []model.Page
+	decodeData(t, resp.Data, &pages)
+	assert.Len(t, pages, 1)
+	assert.Equal(t, "home", pages[0].Name)
+
+	resp = env.do(t, http.MethodGet, "/config", nil)
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	var conf map[string]string
+	decodeData(t, resp.Data, &conf)
+	assert.Equal(t, "关于我", conf[g.CONFIG_ABOUT])
+}
+
+// 缓存内容损坏(不是合法的 JSON)时按未命中处理, 查库并回填, 而不是报错
+func TestPageListIgnoresCorruptCache(t *testing.T) {
+	env := newTestEnv(t)
+	api := Page{}
+	env.engine.GET("/page/list", api.GetList)
+
+	assert.Nil(t, env.db.Create(&model.Page{Name: "home", Label: "首页"}).Error)
+	assert.Nil(t, env.mr.Set(g.PAGE, "not-json"))
+
+	resp := env.do(t, http.MethodGet, "/page/list", nil)
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	var pages []model.Page
+	decodeData(t, resp.Data, &pages)
+	assert.Len(t, pages, 1)
+	assert.Equal(t, "home", pages[0].Name)
+}
+
 // 上报访客信息: 同一个访客只统计一次
 func TestBlogInfoReport(t *testing.T) {
 	env := newTestEnv(t)

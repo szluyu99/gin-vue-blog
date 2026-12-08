@@ -69,8 +69,8 @@ func (*BlogInfo) GetConfigMap(c *gin.Context) {
 	// get from redis cache
 	cache, err := getConfigCache(rdb)
 	if err != nil {
-		ReturnError(c, g.ErrRedisOp, err)
-		return
+		// Redis 故障时回源数据库: 配置以数据库为准, 缓存不可用不该让接口 500
+		slog.Warn("读取配置缓存失败, 回源数据库", "err", err)
 	}
 
 	if len(cache) > 0 {
@@ -86,10 +86,9 @@ func (*BlogInfo) GetConfigMap(c *gin.Context) {
 		return
 	}
 
-	// add to redis cache
+	// add to redis cache: 回填失败只影响下次能否命中, 本次数据已经有了
 	if err := addConfigCache(rdb, data); err != nil {
-		ReturnError(c, g.ErrRedisOp, err)
-		return
+		slog.Warn("缓存博客配置失败", "err", err)
 	}
 
 	ReturnSuccess(c, data)

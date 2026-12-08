@@ -37,12 +37,12 @@ func (*Page) GetList(c *gin.Context) {
 		return
 	}
 
-	switch err {
-	case redis.Nil:
-		break
-	default:
-		ReturnError(c, g.ErrRedisOp, err)
-		return
+	// 缓存回源失败(Redis 故障)或内容损坏都按未命中处理: 数据库才是真源,
+	// 不该因为缓存不可用让列表接口跟着 500。损坏的 key 继续留着会一直
+	// 解析失败到 TTL, 顺手删掉; Redis 本身不可用时这条命令也只是再失败一次
+	if err != nil && err != redis.Nil {
+		slog.Warn("读取页面缓存失败, 回源数据库", "err", err)
+		_ = removePageCache(rdb)
 	}
 
 	// get from db
@@ -52,10 +52,9 @@ func (*Page) GetList(c *gin.Context) {
 		return
 	}
 
-	// add to cache
-	if err := addPageCache(GetRDB(c), data); err != nil {
-		ReturnError(c, g.ErrRedisOp, err)
-		return
+	// add to cache: 回填失败只影响下次能否命中, 本次数据已经有了
+	if err := addPageCache(rdb, data); err != nil {
+		slog.Warn("缓存页面列表失败", "err", err)
 	}
 
 	ReturnSuccess(c, data)
