@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -31,6 +31,23 @@ describe('角色管理', () => {
     api.getResourceOption.mockReset().mockResolvedValue({ code: 0, data: resources })
     api.saveOrUpdateRole.mockReset().mockResolvedValue({ code: 0 })
     window.$message = { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() }
+  })
+
+  // 后端 Name / Label 是 required, 前端没有规则时会把校验原文弹给用户
+  it('角色名或标签为空时不发保存请求', async () => {
+    const wrapper = mountPage()
+    await wrapper.vm.handleAddRole()
+    await flushPromises()
+
+    wrapper.vm.modalForm.name = ''
+    wrapper.vm.modalForm.label = 'editor'
+    await wrapper.vm.handleSave()
+    expect(api.saveOrUpdateRole).not.toHaveBeenCalled()
+
+    wrapper.vm.modalForm.name = '编辑'
+    wrapper.vm.modalForm.label = '  '
+    await wrapper.vm.handleSave()
+    expect(api.saveOrUpdateRole).not.toHaveBeenCalled()
   })
 
   it('新建角色会预取菜单与资源选项', async () => {

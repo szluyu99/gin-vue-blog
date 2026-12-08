@@ -44,6 +44,13 @@ const showMenu = ref(true)
 const resourceOption = ref([]) // 资源选项
 const menuOption = ref([]) // 菜单选项
 
+// 后端 Name / Label 都是 required: 前端先拦一次, 不然会把
+// "Field validation for 'Name' failed on the 'required' tag" 原文弹给用户
+const rules = {
+  name: { required: true, whitespace: true, message: '请输入角色名称', trigger: ['blur', 'input'] },
+  label: { required: true, whitespace: true, message: '请输入角色标签', trigger: ['blur', 'input'] },
+}
+
 onMounted(() => {
   $table.value?.handleSearch()
 })
@@ -292,12 +299,13 @@ const columns = [
         label-align="left"
         :label-width="80"
         :model="modalForm"
+        :rules="rules"
         :disabled="modalAction === 'view'"
       >
         <NFormItem label="角色名" path="name">
           <NInput v-model:value="modalForm.name" placeholder="请输入角色名称" />
         </NFormItem>
-        <NFormItem label="角色标签" path="name">
+        <NFormItem label="角色标签" path="label">
           <NInput v-model:value="modalForm.label" placeholder="请输入角色标签" />
         </NFormItem>
         <!-- 新增时两棵树都给出; 编辑时按入口按钮只展示对应的那棵 -->

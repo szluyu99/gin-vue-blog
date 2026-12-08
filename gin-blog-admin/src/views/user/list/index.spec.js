@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -64,6 +64,18 @@ describe('用户列表', () => {
 
     expect(wrapper.vm.modalForm.role_ids).toEqual([2])
     expect(wrapper.vm.modalForm.nickname).toBe('游客')
+  })
+
+  // 后端 Nickname 是 required: 清空昵称保存不该把校验原文弹给用户
+  it('昵称为空时不发保存请求', async () => {
+    const wrapper = mountPage()
+    const actions = wrapper.vm.columns.find(e => e.key === 'actions')
+    actions.render({ ...user })[0].props.onClick()
+    await flushPromises()
+
+    wrapper.vm.modalForm.nickname = '  '
+    await wrapper.vm.handleSave()
+    expect(api.updateUser).not.toHaveBeenCalled()
   })
 
   // 编辑自己时不能改角色: 去掉最后一个管理角色会把自己锁在后台外面 (超管不受限)

@@ -53,6 +53,12 @@ const roleOptions = ref([])
 // 角色选项加载失败: 编辑弹窗里只剩空列表, 要给重试而不是静默
 const roleError = ref(false)
 
+// 后端 UpdateUserReq.Nickname 是 required: 前端先拦一次,
+// 不然清空昵称保存会看到 "Field validation for 'Nickname' failed" 原文
+const rules = {
+  nickname: { required: true, whitespace: true, message: '请输入用户昵称', trigger: ['blur', 'input'] },
+}
+
 // 重置密码的独立弹窗, 和编辑用户资料不是一套表单
 const passwordModalVisible = ref(false)
 const passwordSaving = ref(false)
@@ -353,8 +359,9 @@ async function handleSavePassword() {
         label-align="left"
         :label-width="80"
         :model="modalForm"
+        :rules="rules"
       >
-        <NFormItem label="用户昵称" path="name">
+        <NFormItem label="用户昵称" path="nickname">
           <NInput
             v-model:value="modalForm.nickname"
             :maxlength="FIELD_LIMITS.nickname"
