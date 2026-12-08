@@ -5,6 +5,7 @@ import (
 	"gin-blog/internal/model"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -50,6 +51,38 @@ func TestOperationLogRecordsUpload(t *testing.T) {
 	assert.Equal(t, http.MethodPost, log.RequestMethod)
 	assert.Equal(t, fmt.Sprintf("[multipart 请求体未记录, %d 字节]", len(body)), log.RequestParam)
 	assert.Contains(t, log.ResponseData, `"code":0`)
+}
+
+// Content-Type 的媒体类型大小写不敏感: Multipart/Form-Data 也要走「只记大小」
+func TestOperationLogMultipartCaseInsensitive(t *testing.T) {
+	e := newMwEnv(t)
+	e.handle(http.MethodPost, "/upload", OperationLog())
+
+	body := "binary..."
+	w := e.request(http.MethodPost, "/api/upload", body,
+		map[string]string{"Content-Type": "Multipart/Form-Data; boundary=x"})
+
+	assert.Equal(t, http.StatusOK, w.Code)
+	var log model.OperationLog
+	assert.Nil(t, e.db.First(&log).Error)
+	assert.Equal(t, fmt.Sprintf("[multipart 请求体未记录, %d 字节]", len(body)), log.RequestParam)
+}
+
+// 分块请求没有 Content-Length, 超过上限时不能把截断的请求体交给 handler,
+// 也不能吞掉 MaxBytesError 变成「参数格式错误」
+func TestOperationLogOversizedChunkedBody(t *testing.T) {
+	e := newMwEnv(t)
+	e.handle(http.MethodPost, "/article", MaxBodySize(16), OperationLog())
+
+	req := httptest.NewRequest(http.MethodPost, "/api/article", strings.NewReader(strings.Repeat("a", 64)))
+	req.ContentLength = -1 // 分块传输, 没有长度提前量
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	e.engine.ServeHTTP(w, req)
+
+	assert.Equal(t, http.StatusRequestEntityTooLarge, w.Code)
+	assert.False(t, e.handlerRan)
+	assert.Equal(t, int64(0), countLogs(e))
 }
 
 // 写操作: 请求体和响应体都要落库, 并记录操作人

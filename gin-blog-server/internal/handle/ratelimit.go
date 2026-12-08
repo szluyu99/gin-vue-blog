@@ -52,7 +52,11 @@ func allowQuota(c *gin.Context, scope, subject string, limit int, window time.Du
 		seconds = 1
 	}
 
-	ctx := c.Request.Context()
+	// 用后台 context 而不是 c.Request.Context(): 客户端断开连接时 net/http
+	// 会取消请求 context, INCR 立刻返回 context.Canceled, 这里就会按「Redis
+	// 不可用」放行 —— 但 handler 的数据库写入并不依赖请求 context, 照样会执行。
+	// 等于关闭连接就能绕过所有限流。其余计数(cache.go 里的 rctx)也是这么做的
+	ctx := rctx
 	// 固定窗口: 用"当前时间 / 窗口长度"做分段, key 自然过期后重新计数
 	bucket := time.Now().Unix() / seconds
 	key := fmt.Sprintf("%s%s:%s:%d", rateLimitKeyPrefix, scope, subject, bucket)
