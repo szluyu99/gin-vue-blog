@@ -8,6 +8,12 @@ const DEFAULT_AVATAR = 'https://raw.githubusercontent.com/szluyu99/gin-vue-blog/
 // 第二次还会在已经清空登录态之后再弹一次提示
 let loggingOut = false
 
+// 登录代际: 进去 / 退出 / 换账号都自增。getUserInfo 在请求前记下代际,
+// 回来时对不上就丢弃 —— 否则退出后晚到的资料响应会把登录态「复活」,
+// 或者账号 A 的旧资料覆盖刚登录的账号 B。
+// 不放进 state: $reset 会把它清回 0, 失去区分作用。
+let authEpoch = 0
+
 export const useUserStore = defineStore('user', {
   persist: {
     key: 'gvb_blog_user',
@@ -45,12 +51,14 @@ export const useUserStore = defineStore('user', {
   actions: {
     setLoggedIn() {
       this.loggedIn = true
+      authEpoch += 1
     },
     // 只在登录成功后记, 所以从没登录成功过的机器上永远是空的
     setLastUsername(username) {
       this.lastUsername = username ?? ''
     },
     resetLoginState() {
+      authEpoch += 1
       this.keepLastUsername(() => this.$reset())
     },
     async logout() {
@@ -59,6 +67,8 @@ export const useUserStore = defineStore('user', {
         return false
       }
       loggingOut = true
+      // 退出开始就让在途的资料请求作废
+      authEpoch += 1
       try {
         // 退出接口失败(断网/后端已经重启)也要清掉本地登录态,
         // 否则页面还显示已登录; cookie 由后端在 logout 接口里清
@@ -87,8 +97,13 @@ export const useUserStore = defineStore('user', {
       if (!this.loggedIn) {
         return
       }
+      // 退出 / 换账号后回来的响应不能再写 userInfo, 直接当没拿到 (resolve null)
+      const epoch = authEpoch
       try {
         const resp = await api.getUser({ silent })
+        if (epoch !== authEpoch || !this.loggedIn) {
+          return null
+        }
         if (resp.code === 0) {
           const data = resp.data
           this.userInfo = {
@@ -110,6 +125,9 @@ export const useUserStore = defineStore('user', {
         }
       }
       catch (error) {
+        if (epoch !== authEpoch || !this.loggedIn) {
+          return null
+        }
         return Promise.reject(error)
       }
     },

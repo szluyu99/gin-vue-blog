@@ -177,4 +177,56 @@ describe('useUserStore', () => {
     // 第二次没有真正执行, 调用方据此不再弹成功提示
     expect(await second).toBe(false)
   })
+
+  // 退出登录后, 之前发出的资料请求才回来: 不能把 userInfo 重新写回去
+  it('退出后晚到的资料响应不会复活登录态', async () => {
+    let resolve
+    api.getUser.mockImplementationOnce(() => new Promise((r) => {
+      resolve = r
+    }))
+    api.logout.mockResolvedValue({ code: 0 })
+    const store = useUserStore()
+    store.setLoggedIn()
+
+    const pending = store.getUserInfo()
+    await store.logout()
+    resolve({
+      code: 0,
+      data: { id: 1, nickname: '旧账号', avatar: '', website: '', intro: '', email: '', article_like_set: [], comment_like_set: [] },
+    })
+    await pending
+
+    expect(store.loggedIn).toBe(false)
+    expect(store.userInfo.id).toBe('')
+    expect(store.nickname).toBe('')
+  })
+
+  // 退出后立刻登录别的账号: 旧账号的晚到资料不能覆盖新账号
+  it('换账号后旧账号的晚到资料不覆盖新账号', async () => {
+    let resolveOld
+    api.getUser.mockImplementationOnce(() => new Promise((r) => {
+      resolveOld = r
+    }))
+    api.logout.mockResolvedValue({ code: 0 })
+    const store = useUserStore()
+    store.setLoggedIn()
+    const oldRequest = store.getUserInfo()
+
+    await store.logout()
+    store.setLoggedIn()
+    api.getUser.mockResolvedValueOnce({
+      code: 0,
+      data: { id: 2, nickname: '新账号', avatar: '', website: '', intro: '', email: '', article_like_set: [], comment_like_set: [] },
+    })
+    await store.getUserInfo()
+
+    resolveOld({
+      code: 0,
+      data: { id: 1, nickname: '旧账号', avatar: '', website: '', intro: '', email: '', article_like_set: [], comment_like_set: [] },
+    })
+    await oldRequest
+
+    expect(store.userInfo.id).toBe(2)
+    expect(store.nickname).toBe('新账号')
+  })
 })
