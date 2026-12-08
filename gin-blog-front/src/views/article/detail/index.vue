@@ -259,10 +259,12 @@ const staleDays = computed(() => {
 
 // 窄屏用缩略图, 见 utils coverUrl
 const narrow = useMediaQuery('(max-width: 767px)')
+// 封面图请求失败时露出下面的渐变底色, 不会只剩一块黑底
+const bannerGradient = 'linear-gradient(135deg, rgb(var(--c-primary)), rgb(var(--c-accent))) center center / cover no-repeat'
 const styleVal = computed(() =>
   data.value.img
-    ? `background: url('${coverUrl(data.value.img, narrow.value)}') center center / cover no-repeat;`
-    : 'background: linear-gradient(135deg, rgb(var(--c-primary)), rgb(var(--c-accent))) center center / cover no-repeat;',
+    ? `background: url('${coverUrl(data.value.img, narrow.value)}') center center / cover no-repeat, ${bannerGradient};`
+    : `background: ${bannerGradient};`,
 )
 </script>
 

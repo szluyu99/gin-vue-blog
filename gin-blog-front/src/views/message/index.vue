@@ -82,12 +82,13 @@ async function send(event) {
 
 watch(isHide, val => val ? dmRef.value.hide() : dmRef.value.show())
 
-// 根据后端配置动态获取封面
+// 根据后端配置动态获取封面。图片挂了(包括默认的外链图)时露出渐变底色
+const messageBannerGradient = 'linear-gradient(135deg, rgb(var(--c-primary)), rgb(var(--c-accent))) center center / cover no-repeat'
 const coverStyle = computed(() => {
   const page = pageList.value.find(e => e.label === 'message')
-  return page
-    ? `background: url('${page?.cover}') center center / cover no-repeat;`
-    : 'background: url("https://raw.githubusercontent.com/szluyu99/gin-vue-blog/main/images/page/message.jpeg") center center / cover no-repeat;'
+  return page?.cover
+    ? `background: url('${page.cover}') center center / cover no-repeat, ${messageBannerGradient};`
+    : `background: url("https://raw.githubusercontent.com/szluyu99/gin-vue-blog/main/images/page/message.jpeg") center center / cover no-repeat, ${messageBannerGradient};`
 })
 </script>
 

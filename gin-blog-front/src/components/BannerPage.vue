@@ -50,12 +50,13 @@ const { pageList } = storeToRefs(useAppStore())
 // 窄屏用缩略图, 见 utils coverUrl
 const narrow = useMediaQuery('(max-width: 767px)')
 
-// 根据后端配置动态获取封面
+// 根据后端配置动态获取封面。图片请求失败时露出下面的渐变底色, 不是一个黑块/白块
 const coverStyle = computed(() => {
   const page = pageList.value.find(e => e.label === props.label)
-  return page
-    ? `background: url('${coverUrl(page.cover, narrow.value)}') center center / cover no-repeat;`
-    : 'background: linear-gradient(135deg, rgb(var(--c-primary)), rgb(var(--c-accent))) center center / cover no-repeat;'
+  const gradient = 'linear-gradient(135deg, rgb(var(--c-primary)), rgb(var(--c-accent))) center center / cover no-repeat'
+  return page?.cover
+    ? `background: url('${coverUrl(page.cover, narrow.value)}') center center / cover no-repeat, ${gradient};`
+    : `background: ${gradient};`
 })
 </script>
 

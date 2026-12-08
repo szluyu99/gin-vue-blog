@@ -5,6 +5,7 @@ import { router } from './router'
 
 import { pinia } from './store'
 import { useAppStore } from './store/app'
+import { installImageFallback } from './utils'
 import { setupErrorReport } from './utils/error-report'
 import { setupMock } from './utils/http'
 import { sanitizePersistedLogin } from './utils/legacy-storage'
@@ -26,6 +27,7 @@ async function bootstrap() {
   sanitizePersistedLogin('gvb_blog_user', ['loggedIn', 'lastUsername'])
   await setupMock() // mock 模式下需要在发出请求前装上适配器
   setupErrorReport('front') // 越早挂越好, 启动过程里的异常也要收得到
+  installImageFallback() // 图片失效时换成占位图, 正文里的图片也能覆盖到
 
   const app = createApp(App)
   app.use(router)

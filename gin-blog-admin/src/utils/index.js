@@ -12,6 +12,29 @@ export * from './naiveTool'
 // 原来这里返回 https://dummyimage.com/400x400 —— 图片本身挂了之后, 兜底又依赖一次外网
 export const IMG_PLACEHOLDER = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><rect width="80" height="80" fill="%23f3f4f6"/><circle cx="30" cy="30" r="7" fill="%23d1d5db"/><path d="M16 60l16-20 11 13 9-9 12 16z" fill="%23d1d5db"/></svg>'
 
+/**
+ * 图片加载失败时换成内联占位图, 不再显示浏览器自带的破图标。
+ *
+ * 头像、上传预览、正文图片都可能失效 (文件被清理、图床挂掉)。图片的 error 事件
+ * 不冒泡, 所以在 document 上用捕获阶段统一监听。
+ *
+ * @param {Document|HTMLElement} target 监听对象, 默认 document
+ * @returns {() => void} 取消监听
+ */
+export function installImageFallback(target = document) {
+  const onError = (event) => {
+    const img = event.target
+    // error 事件在捕获阶段也会收到脚本等其它元素, 只处理图片; 占位图本身加载失败时别再套娃
+    if (!(img instanceof HTMLImageElement) || img.dataset.fallbackApplied) {
+      return
+    }
+    img.dataset.fallbackApplied = '1'
+    img.src = IMG_PLACEHOLDER
+  }
+  target.addEventListener('error', onError, true)
+  return () => target.removeEventListener('error', onError, true)
+}
+
 // 相对图片地址 => 可访问的图片路径, 用于本地文件上传
 // 如果包含 http 说明是 Web 图片资源, 原样返回
 // 否则是后端服务器上的图片, 返回根相对路径, 由 vite dev proxy / nginx 转发到后端
