@@ -89,7 +89,7 @@ function handleDrop(e) {
   <div class="flex items-center justify-center bg-surface-soft font-sans">
     <label
       for="dropzone-file"
-      class="mx-auto max-w-[300px] w-full cursor-pointer items-center border-2 border-primary/50 rounded-xl bg-surface p-2 text-center"
+      class="mx-auto max-w-[300px] w-full cursor-pointer items-center border-2 border-primary/50 rounded-xl bg-surface p-2 text-center focus-within:ring-2 focus-within:ring-primary"
       :class="[
         dragging ? 'border-solid bg-primary/8' : 'border-dashed',
         uploading ? 'pointer-events-none opacity-60' : '',
@@ -121,7 +121,7 @@ function handleDrop(e) {
         ref="fileRef"
         type="file"
         :disabled="uploading"
-        class="hidden"
+        class="sr-only"
         accept="image/jpeg,image/png,image/gif,image/webp,image/bmp"
         @change="handleFileChange"
       >
