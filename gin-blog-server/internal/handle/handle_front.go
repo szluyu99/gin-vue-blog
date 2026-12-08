@@ -2,6 +2,7 @@ package handle
 
 import (
 	"errors"
+	"fmt"
 	g "gin-blog/internal/global"
 	"gin-blog/internal/model"
 	"gin-blog/internal/utils"
@@ -872,6 +873,24 @@ func (*Front) LikeArticle(c *gin.Context) {
 	ReturnSuccess(c, nil)
 }
 
+// 搜索关键字最多多少个字, 与前台输入框的 maxlength 一致
+const searchKeywordMaxRunes = 100
+
+/*
+规整搜索关键字: 去掉首尾空白, 超过长度就直接拒绝。
+
+以前关键字原样进 LIKE 和高亮逻辑, 直接调接口传一个几十万字的字符串,
+每次都要按关键字长度扫一遍正文; 前端输入框限了长度也拦不住脚本请求。
+这里返回 400 而不是悄悄截断, 否则用户看到的搜索结果和输入的关键字对不上。
+*/
+func normalizeSearchKeyword(raw string) (string, error) {
+	keyword := strings.TrimSpace(raw)
+	if utf8.RuneCountInString(keyword) > searchKeywordMaxRunes {
+		return "", userErr(fmt.Sprintf("搜索关键字不能超过 %d 个字", searchKeywordMaxRunes))
+	}
+	return keyword, nil
+}
+
 // @Summary 搜索文章
 // @Description 按关键字搜索标题和内容, 命中处高亮
 // @Tags Front
@@ -882,7 +901,11 @@ func (*Front) LikeArticle(c *gin.Context) {
 func (*Front) SearchArticle(c *gin.Context) {
 	result := make([]ArticleSearchVO, 0)
 
-	keyword := c.Query("keyword")
+	keyword, err := normalizeSearchKeyword(c.Query("keyword"))
+	if err != nil {
+		ReturnError(c, g.ErrRequest, err)
+		return
+	}
 	if keyword == "" {
 		ReturnSuccess(c, result)
 		return
@@ -920,15 +943,21 @@ func (*Front) SearchArticlePage(c *gin.Context) {
 		return
 	}
 
+	keyword, err := normalizeSearchKeyword(query.Keyword)
+	if err != nil {
+		ReturnError(c, g.ErrRequest, err)
+		return
+	}
+
 	list := make([]ArticleSearchVO, 0)
 	var total int64
-	if query.Keyword != "" {
-		articles, count, err := model.SearchArticlePage(GetDB(c), query.Keyword, query.Page, query.Size)
+	if keyword != "" {
+		articles, count, err := model.SearchArticlePage(GetDB(c), keyword, query.Page, query.Size)
 		if err != nil {
 			ReturnError(c, g.ErrDbOp, err)
 			return
 		}
-		list = buildArticleSearchVO(articles, query.Keyword)
+		list = buildArticleSearchVO(articles, keyword)
 		total = count
 	}
 

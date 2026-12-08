@@ -191,6 +191,30 @@ describe('搜索弹窗', () => {
     expect(wrapper.text()).toContain('找不到您查询的内容')
   })
 
+  it('输入框限制 100 字, 首尾空白不算内容', async () => {
+    const { wrapper } = await mountModal()
+    expect(wrapper.find('input').attributes('maxlength')).toBe('100')
+
+    api.searchArticles.mockResolvedValue({ code: 0, data: results.map(e => ({ ...e })) })
+    wrapper.vm.keyword = '  Go  '
+    await wrapper.vm.handleSearch()
+    await flushPromises()
+
+    expect(api.searchArticles).toHaveBeenCalledWith({ keyword: 'Go' })
+  })
+
+  it('只敲空格不发请求, 也不显示找不到', async () => {
+    const { wrapper } = await mountModal()
+    api.searchArticles.mockClear()
+
+    wrapper.vm.keyword = '   '
+    await wrapper.vm.handleSearch()
+    await wrapper.vm.$nextTick()
+
+    expect(api.searchArticles).not.toHaveBeenCalled()
+    expect(wrapper.text()).not.toContain('找不到')
+  })
+
   it('请求还没回来时显示搜索中, 不提前说找不到', async () => {
     const { wrapper } = await mountModal()
     let resolveSearch

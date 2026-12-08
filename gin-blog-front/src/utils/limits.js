@@ -10,4 +10,5 @@ export const FIELD_LIMITS = {
   nickname: 30, // user_info.nickname varchar(30)
   intro: 255, // user_info.intro varchar(255)
   website: 255, // user_info.website varchar(255)
+  searchKeyword: 100, // 搜索关键字, 与后端 handle_front.go 的 searchKeywordMaxRunes 一致
 }

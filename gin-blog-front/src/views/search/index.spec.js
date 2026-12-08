@@ -96,6 +96,23 @@ describe('搜索页', () => {
     expect(routerMock.push).toHaveBeenCalledTimes(1)
   })
 
+  it('输入框限制 100 字', () => {
+    const wrapper = mountPage()
+    expect(wrapper.find('input').attributes('maxlength')).toBe('100')
+  })
+
+  // 回归: 同一个词再点一次「搜索」时地址栏不变, watcher 不触发, 页面毫无反应
+  it('关键字没变时再点搜索直接重搜', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(1))
+    const calls = api.searchArticlesPage.mock.calls.length
+
+    wrapper.vm.input = ' 并发 '
+    wrapper.vm.handleSubmit()
+    await vi.waitFor(() => expect(api.searchArticlesPage.mock.calls.length).toBe(calls + 1))
+    expect(routerMock.push).not.toHaveBeenCalled()
+  })
+
   it('翻页时慢回来的旧页不会盖掉新页', async () => {
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(1))

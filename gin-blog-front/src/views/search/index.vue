@@ -7,6 +7,7 @@ import LoadFailed from '@/components/ui/LoadFailed.vue'
 import UPagination from '@/components/ui/UPagination.vue'
 import { clampPage, usePageQuery } from '@/composables/usePageQuery'
 import { latestOnly } from '@/utils/latest'
+import { FIELD_LIMITS } from '@/utils/limits'
 import { setPageMeta } from '@/utils/meta'
 import { scrollBehavior } from '@/utils/motion'
 import { sanitizeHtml } from '@/utils/sanitize'
@@ -74,6 +75,12 @@ function handleSubmit() {
   if (!kw) {
     return
   }
+  // 再点一次「搜索」时关键字没变, 地址栏也不会变, watcher 不会触发;
+  // 这里直接重搜, 失败了想再试一次不用先改词
+  if (kw === keyword.value) {
+    search()
+    return
+  }
   router.push({ path: '/search', query: { keyword: kw } })
 }
 
@@ -110,6 +117,7 @@ watch([keyword, page], () => search(), { immediate: true })
     <form class="mb-6 flex gap-2" role="search" @submit.prevent="handleSubmit">
       <input
         v-model="input"
+        :maxlength="FIELD_LIMITS.searchKeyword"
         class="block w-full border-0 rounded-full bg-surface px-4 py-2 text-main outline-none ring-1 ring-line ring-inset placeholder:text-muted focus:ring-2 focus:ring-primary/60"
         placeholder="输入文章标题或内容..."
         aria-label="搜索文章标题或内容"
