@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import api from '@/api'
+import CrudTable from '@/components/crud/CrudTable.vue'
 import ArticleList from './index.vue'
 
 vi.mock('@/api', () => ({
@@ -139,6 +140,40 @@ describe('文章列表', () => {
 
     await expect(wrapper.vm.handleRestore({ id: 3 })).resolves.toBeUndefined()
     expect(window.$message.success).not.toHaveBeenCalled()
+  })
+
+  // 回收站里的「删除」是物理删除, 文案必须和普通 tab 的软删除区分开
+  it('回收站的行内删除确认文案说明是永久删除', async () => {
+    const wrapper = mountPage()
+    const actions = wrapper.vm.columns.find(c => c.key === 'actions')
+
+    wrapper.vm.handleChangeTab('delete')
+    await wrapper.vm.$nextTick()
+    const recyclePop = actions.render({ id: 3, is_delete: 1, status: 1 })[1]
+    expect(recyclePop.children.default().children).toContain('永久删除')
+
+    wrapper.vm.handleChangeTab('all')
+    await wrapper.vm.$nextTick()
+    const normalPop = actions.render(normal)[1]
+    expect(normalPop.children.default().children).toBe('确定删除该文章吗？')
+  })
+
+  it('回收站的批量删除确认文案说明是永久删除', async () => {
+    const wrapper = mountPage()
+    wrapper.vm.handleChangeTab('delete')
+    await wrapper.vm.$nextTick()
+
+    const dialog = vi.fn()
+    window.$dialog = { confirm: dialog }
+    // 直接改表格内部的多选状态, 让批量按钮可用
+    const table = wrapper.findComponent(CrudTable)
+    table.vm.$.exposed.selections.value = [3]
+    await wrapper.vm.$nextTick()
+    const btn = wrapper.findAll('button').find(b => b.text().includes('批量删除'))
+    await btn.trigger('click')
+
+    expect(dialog).toHaveBeenCalled()
+    expect(dialog.mock.calls[0][0].content).toContain('永久删除')
   })
 
   // 回收站批量删除是物理删除, 一次删多了要能批量恢复, 否则只能逐条点
