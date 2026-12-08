@@ -156,10 +156,17 @@ watch(() => userStore.userId, (id) => {
 
       <LoadFailed v-if="loadError" @retry="getNotifications" />
       <div v-else-if="list.length" class="space-y-2">
+        <!-- 整张卡片可点, 用 role=button + tabindex 让键盘也能打开;
+             里面的「删除」是独立按钮, .self 保证不会连带触发打开 -->
         <div
           v-for="item of list" :key="item.id"
           class="theme-card theme-card-hover flex cursor-pointer items-start gap-3 p-3"
+          role="button"
+          tabindex="0"
+          :aria-label="`${item.from_nickname || '有人'}${notificationActionText(item.type)}的通知`"
           @click="open(item)"
+          @keydown.enter.self.prevent="open(item)"
+          @keydown.space.self.prevent="open(item)"
         >
           <img
             :src="avatarUrl(item.from_avatar)" :alt="item.from_nickname"
