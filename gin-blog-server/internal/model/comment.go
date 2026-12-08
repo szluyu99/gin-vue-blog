@@ -410,9 +410,13 @@ func GetCommentReplyList(db *gorm.DB, id, page, size int) (data []Comment, err e
 }
 
 // 获取某篇文章的评论数
+//
+// 只算顶级评论, 和评论区的分页 total (GetCommentVOList 的 parent_id = 0) 同一口径:
+// 之前把回复也算进来, 同一篇 1 条评论 + 1 条回复的文章, 页头显示「评论数: 2」、
+// 评论区显示「1 评论」, 两个数字对不上。
 func GetArticleCommentCount(db *gorm.DB, articleId int) (count int64, err error) {
 	result := db.Model(&Comment{}).
-		Where("topic_id = ? AND type = 1 AND is_review = 1", articleId).
+		Where("topic_id = ? AND type = 1 AND parent_id = 0 AND is_review = 1", articleId).
 		Count(&count)
 	return count, result.Error
 }

@@ -293,10 +293,12 @@ func TestGetCommentVOListOnlyReviewed(t *testing.T) {
 	assert.Len(t, data[0].ReplyList, 1)
 	assert.Equal(t, "已审核的回复", data[0].ReplyList[0].Content)
 
-	// 展示条数要和文章评论数(同样按 is_review 统计)对得上
+	// 页头的评论数要和评论区分页的 total 同一口径: 只算顶级评论,
+	// 回复算进「1 评论」以外的另一个数字会让同一页出现两个评论数
 	count, err := GetArticleCommentCount(db, article.ID)
 	assert.Nil(t, err)
-	assert.Equal(t, int64(2), count, "已审核的顶级评论 + 回复")
+	assert.Equal(t, int64(1), count, "只算已审核的顶级评论, 不含回复")
+	assert.Equal(t, total, count, "页头和评论区的评论数必须一致")
 
 	// 单独分页拉回复时也要过滤
 	replies, err := GetCommentReplyList(db, reviewed.ID, 1, 10)

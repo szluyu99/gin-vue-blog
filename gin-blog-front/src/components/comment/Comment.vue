@@ -24,6 +24,10 @@ const { type } = defineProps({
   type: Number,
 })
 
+// 评论总数只算顶级评论, 和分页 total 同一口径; 页头的「评论数」用它同步,
+// 否则发完评论评论区已经变了, 页头还是进页面时的那份快照
+const emit = defineEmits(['countChange'])
+
 const [userStore, appStore] = [useUserStore(), useAppStore()]
 
 const route = useRoute()
@@ -76,6 +80,7 @@ async function getComments() {
       ? commentList.value = list
       : commentList.value.push(...list)
     commentCount.value = resp.data?.total ?? 0
+    emit('countChange', commentCount.value)
     params.page_num = pageNum + 1
     loadMoreError.value = false
     return true
