@@ -97,6 +97,30 @@ describe('站内通知页', () => {
     expect(push).toHaveBeenCalledWith('/article/3')
   })
 
+  // 整卡原来只有 @click, 键盘用户 Tab 不到; 现在要能聚焦并回车打开
+  it('通知卡片可键盘聚焦并回车打开', async () => {
+    login()
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(2))
+
+    const card = wrapper.findAll('[role="button"]').find(el => el.text().includes('小明'))
+    expect(card.attributes('tabindex')).toBe('0')
+
+    await card.trigger('keydown', { key: 'Enter' })
+    await vi.waitFor(() => expect(push).toHaveBeenCalledWith('/article/3'))
+  })
+
+  // 卡片里的「删除」是独立按钮, 在它上面回车不能顺带把通知打开
+  it('在删除按钮上回车不会打开通知', async () => {
+    login()
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(2))
+
+    const card = wrapper.findAll('[role="button"]').find(el => el.text().includes('小明'))
+    await card.find('button').trigger('keydown', { key: 'Enter' })
+    expect(push).not.toHaveBeenCalled()
+  })
+
   it('点已读通知不再重复请求标记', async () => {
     login()
     const wrapper = mountPage()

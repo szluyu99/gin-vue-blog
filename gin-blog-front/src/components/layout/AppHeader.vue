@@ -282,7 +282,11 @@ async function logout() {
                 </div>
               </button>
               <template v-else>
-                <img :src="avatarUrl(userStore.avatar)" alt="当前用户头像" class="h-8 w-8 shrink-0 cursor-pointer rounded-full bg-surface-soft object-cover">
+                <!-- 头像原来只是一张 img: 下拉菜单靠 :focus-within 展开, 但它自己
+                     不可聚焦, 键盘用户打不开「个人中心 / 退出登录」 -->
+                <button type="button" class="menu-btn rounded-full" aria-label="用户菜单" aria-haspopup="true">
+                  <img :src="avatarUrl(userStore.avatar)" alt="" class="h-8 w-8 shrink-0 rounded-full bg-surface-soft object-cover">
+                </button>
                 <ul class="menus-submenu">
                   <RouterLink to="/user">
                     <div class="flex items-center">
