@@ -27,9 +27,13 @@ const infoForm = ref({
 
 // 资料没拉下来时不能渲染一份空表单, 更不能把失败当成"没登录"
 const profileError = ref(false)
+// 首屏 / 重试拉取资料期间也不能渲染表单: userStore 里还是登录前 / 上一次的
+// 快照, 此时保存会把空简介、旧头像写回去
+const profileLoading = ref(true)
 
 async function loadProfile() {
   profileError.value = false
+  profileLoading.value = true
   try {
     await userStore.getUserInfo()
   }
@@ -37,6 +41,9 @@ async function loadProfile() {
     console.error(err)
     profileError.value = true
     return
+  }
+  finally {
+    profileLoading.value = false
   }
   infoForm.value = {
     avatar: userStore.userInfo.avatar,
@@ -57,6 +64,11 @@ const passwordLoading = ref(false)
 async function updateProfile() {
   infoFormRef.value?.validate(async (err) => {
     if (err) {
+      return
+    }
+    // 表单校验是异步的: 连点两次时两个回调都能走到这里, 请求在途就忽略第二次,
+    // 否则会先后提交两次、弹两次「更新成功」
+    if (infoLoading.value) {
       return
     }
     // 以前是裸 await: 更新失败会留下未捕获的 rejection
@@ -121,6 +133,10 @@ function markSaved() {
 function updatePassword() {
   passwordFormRef.value?.validate(async (err) => {
     if (err) {
+      return
+    }
+    // 同上: 校验是异步的, 连点两次时只认第一次
+    if (passwordLoading.value) {
       return
     }
     passwordLoading.value = true
@@ -194,6 +210,9 @@ function validatePasswordSame(rule, value) {
         </NButton>
       </div>
     </NAlert>
+    <div v-else-if="profileLoading" class="text-muted py-16 text-center" role="status">
+      个人信息加载中…
+    </div>
     <NTabs v-else type="line" animated>
       <NTabPane name="website" tab="修改信息">
         <div class="m-7 flex items-center">

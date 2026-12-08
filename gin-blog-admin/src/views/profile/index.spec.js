@@ -55,6 +55,42 @@ describe('个人中心', () => {
     expect(wrapper.vm.infoForm.website).toBe('https://a.com')
   })
 
+  // 回归: 资料回来前表单里是 store 里的旧快照, 这时保存会把空简介 / 旧头像写回去
+  it('资料返回前显示加载中, 不渲染可提交的表单', async () => {
+    let resolve
+    api.getUserInfo.mockImplementation(() => new Promise((r) => {
+      resolve = r
+    }))
+    const wrapper = mountPage()
+
+    await vi.waitFor(() => expect(wrapper.vm.profileLoading).toBe(true))
+    expect(wrapper.text()).toContain('个人信息加载中')
+    expect(wrapper.text()).not.toContain('修改密码')
+
+    resolve({ code: 0, data: { ...remoteUser } })
+    await vi.waitFor(() => expect(wrapper.text()).toContain('修改密码'))
+    expect(wrapper.vm.profileLoading).toBe(false)
+  })
+
+  // 回归: 表单校验是异步的, 连点「修改」两个校验回调都会走到发请求
+  it('连点修改只提交一次', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.infoForm.nickname).toBe('管理员'))
+
+    let resolve
+    api.updateCurrent.mockImplementation(() => new Promise((r) => {
+      resolve = r
+    }))
+    wrapper.vm.infoForm.nickname = '新昵称'
+    wrapper.vm.updateProfile()
+    wrapper.vm.updateProfile()
+    await vi.waitFor(() => expect(api.updateCurrent).toHaveBeenCalled())
+
+    resolve({ code: 0 })
+    await vi.waitFor(() => expect(wrapper.vm.infoLoading).toBe(false))
+    expect(api.updateCurrent).toHaveBeenCalledTimes(1)
+  })
+
   // 资料拉不下来时不能显示一份空表单, 让人以为资料被清空了
   it('接口失败时显示错误提示, 不渲染空表单', async () => {
     api.getUserInfo.mockRejectedValue(new Error('boom'))
