@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import api from '@/api'
+import { useUserStore } from '@/store/user'
 import { latestOnly } from '@/utils/latest'
 
 /*
@@ -18,6 +19,15 @@ const readingKeys = new Set()
 // 只认最新一次列表请求, 旧响应(尤其是旧的失败)不能盖掉新结果
 const latestList = latestOnly()
 
+// 登录代际: 退出 / 换账号时自增。通知接口都要带登录态, 退出后晚到的
+// 响应不能再写回状态; 退出后再发请求还会被拦截器当成"未登录"弹登录框,
+// 刚点完退出登录又被弹一次登录框
+let authEpoch = 0
+
+function loggedIn() {
+  return useUserStore().loggedIn
+}
+
 export const useNotificationStore = defineStore('notification', {
   state: () => ({
     unreadCount: 0,
@@ -31,12 +41,23 @@ export const useNotificationStore = defineStore('notification', {
   }),
   actions: {
     reset() {
+      // 退出 / 换账号: 作废在途的列表请求, 并让未读数 / 标记请求回来时丢弃结果
+      authEpoch += 1
+      latestList()
       this.$reset()
     },
     async fetchUnreadCount() {
+      // 没登录就不发: 拦截器会把这种请求当成"未登录"并弹出登录框
+      if (!loggedIn()) {
+        return
+      }
+      const epoch = authEpoch
       try {
         // 后台同步未读数: 失败时页面还有上一次的数字, 不该再弹一条错误提示
         const resp = await api.getUnreadNotificationCount({ silent: true })
+        if (epoch !== authEpoch || !loggedIn()) {
+          return
+        }
         // 后端直接返回数字, 失败时不要把 unreadCount 变成 undefined
         this.unreadCount = Number(resp.data) || 0
       }
@@ -46,12 +67,13 @@ export const useNotificationStore = defineStore('notification', {
     },
     async fetchList(pageSize = 10) {
       const isLatest = latestList()
+      const epoch = authEpoch
       this.loading = true
       this.listError = false
       try {
         // 下拉里有自己的失败提示和重试, 不再叠加全局 toast
         const resp = await api.getNotifications({ page_num: 1, page_size: pageSize }, { silent: true })
-        if (!isLatest()) {
+        if (!isLatest() || epoch !== authEpoch) {
           return
         }
         this.list = resp.data?.page_data ?? []
@@ -59,7 +81,7 @@ export const useNotificationStore = defineStore('notification', {
       }
       catch (err) {
         console.error(err)
-        if (!isLatest()) {
+        if (!isLatest() || epoch !== authEpoch) {
           return
         }
         // 失败不能留下上一次的列表 + 显示成正常状态: 下拉里给出明确的失败提示
@@ -84,8 +106,13 @@ export const useNotificationStore = defineStore('notification', {
       if (key === 'all') {
         this.reading = true
       }
+      const epoch = authEpoch
       try {
         await api.readNotifications(ids)
+        // 标记请求回来前退出了登录: 列表已经清空, 不能再往上写, 也不能再发未读数请求
+        if (epoch !== authEpoch || !loggedIn()) {
+          return false
+        }
         for (const item of this.list) {
           if (!ids.length || ids.includes(item.id)) {
             item.is_read = true
