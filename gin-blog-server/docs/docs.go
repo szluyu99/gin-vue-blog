@@ -7712,6 +7712,10 @@ const docTemplate = `{
                 "is_disable": {
                     "type": "boolean"
                 },
+                "is_self_role": {
+                    "description": "当前登录账号是否在用这个角色 (超管不靠角色鉴权, 统一给 false)\n前端据此把自己的角色置灰, 避免误点后把自己锁在后台外面",
+                    "type": "boolean"
+                },
                 "label": {
                     "type": "string"
                 },
