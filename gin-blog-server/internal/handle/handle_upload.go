@@ -29,6 +29,10 @@ const maxUploadSize = 10 << 20
 // 前台每个账号每天最多上传多少次 (前台只有换头像会上传)
 const frontUploadDailyLimit = 20
 
+// 前台同一个 IP 每天最多上传多少次: 账号配额能被"注册一批小号"绕过,
+// 默认注册不验邮箱时尤其容易; 40 次够家庭 / 小团队共用一个出口 IP
+const frontUploadDailyIPLimit = 40
+
 // 允许上传的图片后缀
 // 不放 svg: svg 里可以写 <script>, 上传后从同源访问就是存储型 XSS
 var allowedImageExt = map[string]bool{
@@ -69,10 +73,13 @@ func (*Upload) UploadFile(c *gin.Context) {
 
 	// 前台上传 (头像) 按账号限每天的次数: 路由上的 IP 限流是每分钟 30 次,
 	// 一个账号换着 IP 一天能写进几十 GB; 后台写文章插图不受这个限制
-	if strings.HasPrefix(c.FullPath(), "/api/front/") &&
-		!AllowUserQuota(c, "front-upload", auth.ID, frontUploadDailyLimit, 24*time.Hour) {
-		ReturnError(c, g.ErrRequest, userErr("今天上传的次数太多了，明天再试吧"))
-		return
+	if strings.HasPrefix(c.FullPath(), "/api/front/") {
+		// 账号配额挡不住批量注册的小号, 再按 IP 卡一道日上限
+		if !AllowRate(c, "front-upload-ip", frontUploadDailyIPLimit, 24*time.Hour) ||
+			!AllowUserQuota(c, "front-upload", auth.ID, frontUploadDailyLimit, 24*time.Hour) {
+			ReturnError(c, g.ErrRequest, userErr("今天上传的次数太多了，明天再试吧"))
+			return
+		}
 	}
 
 	_, fileHeader, err := c.Request.FormFile("file")

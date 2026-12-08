@@ -1,6 +1,7 @@
 package handle
 
 import (
+	"fmt"
 	g "gin-blog/internal/global"
 	"gin-blog/internal/model"
 	"gin-blog/internal/utils"
@@ -261,4 +262,25 @@ func TestTrustedSiteBaseURLFallbacks(t *testing.T) {
 	base, ok = trustedSiteBaseURL()
 	assert.True(t, ok)
 	assert.Equal(t, "https://site.example.org", base)
+}
+
+// 每个账号每天的找回密码邮件有上限: 60 秒冷却换 IP 就能绕过,
+// 没有日上限时可以对同一个邮箱持续轰炸
+func TestForgotPasswordDailyQuota(t *testing.T) {
+	withEmailConf(t)
+
+	env := newTestEnv(t)
+	env.engine.POST("/password/forgot", (&UserAuth{}).ForgotPassword)
+	user := createUser(t, env, "abc@qq.com", "用户", "123456")
+
+	// 把该账号当天的配额预先用完
+	window := 24 * time.Hour
+	bucket := time.Now().Unix() / int64(window.Seconds())
+	key := fmt.Sprintf("%s%s:user:%d:%d", rateLimitKeyPrefix, "password-reset-mail", user.ID, bucket)
+	env.rdb.Set(rctx, key, passwordResetDailyLimit, window)
+
+	resp := env.do(t, http.MethodPost, "/password/forgot", map[string]any{"email": "abc@qq.com"})
+	// 超限和冷却一样静默成功, 不暴露账号是否存在
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	assert.Zero(t, countKeysWithPrefix(env, g.PASSWORD_RESET), "超限后不能再生成一次性 code")
 }

@@ -5,6 +5,7 @@ import (
 	"html"
 	"html/template"
 	"log/slog"
+	"time"
 
 	g "gin-blog/internal/global"
 	"gin-blog/internal/model"
@@ -62,6 +63,14 @@ func notifyCommentEmail(c *gin.Context, n *model.Notification) {
 		return
 	}
 
+	// 同一对「触发者 → 接收者」每小时最多一封: 一个人连续评论 / 回复,
+	// 不能把对方的邮箱灌爆, 也不能拿站点的品牌文案反复发钓鱼引导
+	if !AllowPairQuota(c, "comment-mail", n.UserId, n.FromUserId, 1, time.Hour) {
+		slog.Debug("同一对用户一小时内已发过评论提醒, 跳过这封",
+			"to", n.UserId, "from", n.FromUserId, "notification_id", n.ID)
+		return
+	}
+
 	action, subject, path := notifyEmailAction(n, target)
 	// 邮件里的链接不能用请求 Host 拼 (可被伪造): 没配可信站点地址时跳过这封信
 	baseURL, ok := trustedSiteBaseURL()
@@ -90,7 +99,7 @@ func notifyCommentEmail(c *gin.Context, n *model.Notification) {
 				slog.Error("发送评论邮件提醒 panic", "err", r)
 			}
 		}()
-		if err := utils.SendEmail(email, data); err != nil {
+		if err := sendMail(email, data); err != nil {
 			slog.Warn("发送评论邮件提醒失败", "err", err)
 		}
 	}()
