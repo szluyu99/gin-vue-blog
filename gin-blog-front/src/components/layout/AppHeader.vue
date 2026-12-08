@@ -6,6 +6,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { resetSkipUnsavedGuard, skipUnsavedGuard } from '@/composables/useUnsavedGuard'
 import { useAppStore, useNotificationStore, useUserStore } from '@/store'
 import { avatarUrl, notificationActionText, notificationTarget } from '@/utils'
+import { decodeHtml } from '@/utils/sanitize'
 import MobileSideBar from './MobileSideBar.vue'
 
 const appStore = useAppStore()
@@ -36,13 +37,31 @@ function onBellEnter() {
   notificationStore.fetchList()
 }
 
-// 点一条通知: 先标已读再跳到对应文章的那条评论
-async function openNotification(item) {
+// 点一条通知: 立即跳到文章里那条评论, 标记已读放后台
+//
+// 以前先 await 标记已读 (里面还有一次取未读数) 再跳: 弱网下点了铃铛里的通知
+// 要等两次往返, 期间页面毫无反应。和通知页的处理保持一致。
+function openNotification(item, event) {
+  const target = notificationTarget(item)
+  // Ctrl / Cmd / Shift+点击仍按浏览器习惯新标签打开; 必须在点击事件里同步
+  // window.open, 等请求回来再开会被浏览器当成弹窗拦掉
+  const newTab = !!(event?.metaKey || event?.ctrlKey || event?.shiftKey)
+  if (newTab && target) {
+    window.open(router.resolve(target).href, '_blank', 'noopener,noreferrer')
+  }
   if (!item.is_read) {
-    await notificationStore.read([item.id])
+    // 标记失败不影响跳转, 下次刷新还是未读
+    notificationStore.read([item.id]).then((ok) => {
+      if (ok) {
+        item.is_read = true
+      }
+    })
+  }
+  if (newTab) {
+    return
   }
   // 评论/文章被删掉时 target 为空, 至少回到通知列表, 不能点了没反应
-  router.push(notificationTarget(item) || '/notifications')
+  router.push(target || '/notifications')
 }
 
 const menuOptions = [
@@ -258,10 +277,16 @@ async function logout() {
                 </li>
                 <template v-else>
                   <li v-for="item of notificationStore.list" :key="item.id">
-                    <RouterLink
-                      :to="notificationTarget(item) || '/notifications'"
+                    <!-- 和通知页一致: 用 role=button 而不是 RouterLink, 这样
+                         Ctrl / Cmd / Shift+点击能按浏览器习惯新标签打开; 键盘回车 / 空格也能打开 -->
+                    <div
+                      role="button"
+                      tabindex="0"
                       class="cursor-pointer"
-                      @click.prevent="openNotification(item)"
+                      :aria-label="`${item.from_nickname || '有人'}${notificationActionText(item.type)}的通知`"
+                      @click="openNotification(item, $event)"
+                      @keydown.enter.prevent="openNotification(item)"
+                      @keydown.space.prevent="openNotification(item)"
                     >
                       <div class="flex gap-2">
                         <img
@@ -274,7 +299,7 @@ async function logout() {
                             {{ notificationActionText(item.type) }}
                           </p>
                           <p class="truncate text-xs color-muted">
-                            {{ item.content }}
+                            {{ decodeHtml(item.content) }}
                           </p>
                           <p class="mt-0.5 text-xs color-muted">
                             {{ item.article_title }}
@@ -282,7 +307,7 @@ async function logout() {
                         </div>
                         <span v-if="!item.is_read" class="mt-1 h-2 w-2 shrink-0 rounded-full bg-accent" />
                       </div>
-                    </RouterLink>
+                    </div>
                   </li>
                 </template>
                 <!-- 下拉只放最近 10 条, 更多的去通知页翻 -->
