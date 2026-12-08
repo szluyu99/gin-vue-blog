@@ -97,6 +97,9 @@ func (*Message) GetList(c *gin.Context) {
 		return
 	}
 	query.Normalize()
+	if !checkFilterKeyword(c, query.Nickname) {
+		return
+	}
 
 	data, total, err := model.GetMessageList(GetDB(c), query.Page, query.Size, query.Nickname, query.IsReview)
 	if err != nil {

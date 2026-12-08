@@ -141,6 +141,9 @@ func (*Upload) GetList(c *gin.Context) {
 		return
 	}
 	query.Normalize()
+	if !checkFilterKeyword(c, query.Keyword) {
+		return
+	}
 
 	list, total, err := model.GetUploadList(GetDB(c), query.Keyword, query.Page, query.Size)
 	if err != nil {

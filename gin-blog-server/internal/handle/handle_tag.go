@@ -40,6 +40,9 @@ func (*Tag) GetList(c *gin.Context) {
 		return
 	}
 	query.Normalize()
+	if !checkFilterKeyword(c, query.Keyword) {
+		return
+	}
 
 	data, total, err := model.GetTagList(GetDB(c), query.Page, query.Size, query.Keyword, query.OrderBy, query.Order, true)
 	if err != nil {

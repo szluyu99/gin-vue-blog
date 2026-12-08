@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
 	"github.com/redis/go-redis/v9"
@@ -214,6 +215,23 @@ func userErr(msg string) error { return &userError{msg: msg} }
 // 超过 SQLite (32766) / MySQL (65535) 的参数上限时整条语句直接报错,
 // 请求整体失败。500 也够后台一页全选 (每页最多 20 条)。
 const maxBatchIds = 500
+
+// 管理端列表筛选的字数上限, 和前台搜索一致。
+// SQLite 的 LIKE 模式有 50000 字符上限, 超长关键字直接报
+// 「LIKE or GLOB pattern too complex」, 用户看到的是数据库异常;
+// 后台也不再让脚本把超长字符串塞进 LIKE
+const filterKeywordMaxRunes = 100
+
+// checkFilterKeyword 筛选内容超长时写回参数错误并返回 false
+func checkFilterKeyword(c *gin.Context, values ...string) bool {
+	for _, value := range values {
+		if utf8.RuneCountInString(value) > filterKeywordMaxRunes {
+			ReturnError(c, g.ErrRequest, userErr(fmt.Sprintf("搜索内容不能超过 %d 个字", filterKeywordMaxRunes)))
+			return false
+		}
+	}
+	return true
+}
 
 // tooManyBatchIds 批量 id 超过上限时写回参数错误并返回 true
 func tooManyBatchIds(c *gin.Context, counts ...int) bool {

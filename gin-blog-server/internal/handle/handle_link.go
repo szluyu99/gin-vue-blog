@@ -42,6 +42,9 @@ func (*Link) GetList(c *gin.Context) {
 		return
 	}
 	query.Normalize()
+	if !checkFilterKeyword(c, query.Keyword) {
+		return
+	}
 
 	data, total, err := model.GetLinkList(GetDB(c), query.Page, query.Size, query.Keyword)
 	if err != nil {

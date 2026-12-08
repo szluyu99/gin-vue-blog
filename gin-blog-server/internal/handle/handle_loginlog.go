@@ -26,6 +26,9 @@ func (*LoginLog) GetList(c *gin.Context) {
 		return
 	}
 	query.Normalize()
+	if !checkFilterKeyword(c, query.Keyword) {
+		return
+	}
 
 	list, total, err := model.GetLoginLogList(GetDB(c), query.Page, query.Size, query.Keyword)
 	if err != nil {

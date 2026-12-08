@@ -130,6 +130,9 @@ func (*ErrorLog) GetList(c *gin.Context) {
 		return
 	}
 	query.Normalize()
+	if !checkFilterKeyword(c, query.Keyword) {
+		return
+	}
 
 	list, total, err := model.GetErrorLogList(GetDB(c), query.Page, query.Size, query.Keyword, query.Source)
 	if err != nil {

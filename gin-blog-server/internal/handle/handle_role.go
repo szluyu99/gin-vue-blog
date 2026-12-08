@@ -54,6 +54,9 @@ func (*Role) GetTreeList(c *gin.Context) {
 		return
 	}
 	query.Normalize()
+	if !checkFilterKeyword(c, query.Keyword) {
+		return
+	}
 
 	db := GetDB(c)
 
