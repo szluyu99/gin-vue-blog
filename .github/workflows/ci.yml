@@ -703,6 +703,24 @@ jobs:
           echo "http -> $code"
           [ "$code" = "301" ] || [ "$code" = "308" ]
 
+      # Caddy 在 nginx 前面时, 访客 IP 只能由 X-Forwarded-For 链路带进来。
+      # nginx 若把它覆盖成 $remote_addr, 后端看到的就全是 Caddy 容器的内网地址,
+      # 按 IP 的限流、登录失败锁定和访客统计会一起失准; 这里通过一次登录失败,
+      # 读 login_log 里真实落库的来源 IP 来兜住这个回归。
+      - name: Real client IP survives the proxy chain
+        working-directory: deploy
+        run: |
+          curl -kfsS -X POST --resolve localhost:443:127.0.0.1 \
+            -H 'Content-Type: application/json' \
+            -d '{"username":"ci-real-ip-check","password":"wrong-password"}' \
+            https://localhost/api/login > /dev/null || true
+          caddy_ip=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' gvb-caddy)
+          test -n "$caddy_ip"
+          echo "Caddy 容器 IP: $caddy_ip"
+          # sudo: sqlite 文件由容器内的 root 创建, WAL 模式下读也需要目录权限
+          sudo python3 ../.github/scripts/check-proxy-client-ip.py \
+            start/gvb/data/sqlite ci-real-ip-check "$caddy_ip"
+
       - name: Dump logs
         if: failure()
         working-directory: deploy/start

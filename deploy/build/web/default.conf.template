@@ -56,16 +56,19 @@ server {
         proxy_pass http://${BACKEND_HOST}:${SERVER_PORT};
         proxy_set_header Host $http_host;
         proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $gvb_forwarded_proto;
         client_max_body_size 21M;
     }
     location /api {
         proxy_pass http://${BACKEND_HOST}:${SERVER_PORT};
-        # 获取真实 IP 
+        # 获取真实 IP: X-Forwarded-For 只能追加, 不能覆盖成 $remote_addr。
+        # 前面挂 Caddy 时 nginx 看到的对端是 Caddy 容器的内网地址, 覆盖掉会让所有访客
+        # 都变成同一个 IP(按 IP 的限流、登录失败锁定、访客统计全部失准);
+        # 没挂 Caddy 时上游没有 XFF, $proxy_add_x_forwarded_for 就等于 $remote_addr。
         proxy_set_header Host $http_host;
         proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $gvb_forwarded_proto;
 
         # 后端限制单个上传文件 10MB, 这里留一点 multipart 的余量,
@@ -99,7 +102,7 @@ server {
         proxy_pass http://${BACKEND_HOST}:${SERVER_PORT};
         proxy_set_header Host $http_host;
         proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $gvb_forwarded_proto;
     }
     # Gin 处理静态资源, Nginx 反向代理 Gin (本地文件上传才需要)

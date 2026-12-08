@@ -17,11 +17,13 @@ server {
 
     # 导入文章: WordPress 导出文件后端允许 20MB (maxWordPressSize), 比上面的 12M 大,
     # 不单独放宽的话 12~20MB 的导出文件在 Nginx 就被 413 挡掉, 后台只能提示「导入失败」
+    # X-Forwarded-For 追加而不是覆盖的原因见 default.conf.template: 前面挂 Caddy 时
+    # 覆盖会让所有访客共用 Caddy 容器的内网 IP
     location = /api/article/import {
         proxy_pass http://${BACKEND_HOST}:${SERVER_PORT};
         proxy_set_header Host $http_host;
         proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $gvb_forwarded_proto;
         client_max_body_size 21M;
     }
@@ -29,7 +31,7 @@ server {
         proxy_pass http://${BACKEND_HOST}:${SERVER_PORT};
         proxy_set_header Host $http_host;
         proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $gvb_forwarded_proto;
         client_max_body_size 12M;
     }
