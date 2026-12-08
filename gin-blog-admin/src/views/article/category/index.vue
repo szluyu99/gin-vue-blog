@@ -28,6 +28,7 @@ const {
   modalTitle,
   modalLoading,
   handleAdd,
+  deleting,
   handleDelete,
   handleEdit,
   handleSave,
@@ -150,6 +151,7 @@ async function handleSorterChange(sorter) {
       <NButton
         type="error"
         :disabled="!$table?.selections.length"
+        :loading="deleting"
         @click="handleDelete($table?.selections)"
       >
         <template #icon>

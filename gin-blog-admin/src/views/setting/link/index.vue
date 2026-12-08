@@ -28,6 +28,7 @@ const {
   modalTitle,
   modalLoading,
   handleAdd,
+  deleting,
   handleDelete,
   handleEdit,
   handleSave,
@@ -163,6 +164,7 @@ const columns = [
       <NButton
         type="error"
         :disabled="!$table?.selections.length"
+        :loading="deleting"
         @click="handleDelete($table?.selections)"
       >
         <template #icon>

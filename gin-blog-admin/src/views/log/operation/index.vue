@@ -43,6 +43,7 @@ const queryItems = ref({
 const {
   modalVisible,
   modalLoading,
+  deleting,
   handleDelete,
   modalForm,
   modalFormRef,
@@ -156,6 +157,7 @@ function copyFormatCode(code) {
       <NButton
         type="error"
         :disabled="!$table?.selections.length"
+        :loading="deleting"
         @click="handleDelete($table?.selections)"
       >
         <template #icon>

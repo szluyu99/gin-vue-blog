@@ -24,7 +24,7 @@ const extraParams = ref({
   is_review: null, // 评论状态: 审核中 | 通过
 })
 
-const { handleDelete } = useCRUD({
+const { deleting, handleDelete } = useCRUD({
   name: '留言',
   doDelete: api.deleteMessages,
   refresh: () => $table.value?.handleSearch(),
@@ -219,6 +219,7 @@ function handleChangeTab(value) {
       <NButton
         type="error"
         :disabled="!$table?.selections.length"
+        :loading="deleting"
         @click="handleDelete($table?.selections)"
       >
         <template #icon>

@@ -16,7 +16,7 @@ const queryItems = ref({
   keyword: '',
 })
 
-const { handleDelete } = useCRUD({
+const { deleting, handleDelete } = useCRUD({
   name: '登录日志',
   doDelete: api.deleteLoginLogs,
   refresh: () => $table.value?.handleSearch(),
@@ -118,6 +118,7 @@ const columns = [
       <NButton
         type="error"
         :disabled="!$table?.selections.length"
+        :loading="deleting"
         @click="handleDelete($table?.selections)"
       >
         <template #icon>

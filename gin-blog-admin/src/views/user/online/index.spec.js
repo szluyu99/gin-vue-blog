@@ -2,6 +2,7 @@ import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import api from '@/api'
 import { useUserStore } from '@/store'
 import OnlineUserPage from './index.vue'
 
@@ -62,5 +63,26 @@ describe('在线用户', () => {
 
     const otherButton = actions.render({ id: 9, user_info_id: 12 }).children.trigger()
     expect(otherButton.props.disabled).toBe(false)
+  })
+
+  // 确认框关掉后按钮仍可点, 在途时再确认一次会重复调用
+  it('强制下线在途时重复确认只发一次请求', async () => {
+    let resolve
+    api.forceOfflineUser.mockReset().mockImplementation(() => new Promise((r) => {
+      resolve = r
+    }))
+    const wrapper = mountPage()
+
+    const first = wrapper.vm.handleForceOffline({ id: 9 })
+    const second = wrapper.vm.handleForceOffline({ id: 9 })
+    await wrapper.vm.$nextTick()
+
+    expect(api.forceOfflineUser).toHaveBeenCalledTimes(1)
+    const actions = wrapper.vm.columns.find(e => e.key === 'actions')
+    expect(actions.render({ id: 9 }).children.trigger().props.loading).toBe(true)
+
+    resolve({ code: 0 })
+    await Promise.all([first, second])
+    expect(actions.render({ id: 9 }).children.trigger().props.loading).toBe(false)
   })
 })
