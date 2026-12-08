@@ -254,6 +254,84 @@ describe('useNotificationStore', () => {
     expect(store.list.every(e => e.is_read)).toBe(true)
   })
 
+  // 后到的调用不能直接拿到 false: 页面会把 false 当成「标记失败」,
+  // 于是同一批已读在另一个入口不置位
+  it('同一批标记请求在途时, 两个调用等到同一个成功结果', async () => {
+    const store = useNotificationStore()
+    await store.fetchList()
+
+    let resolve
+    api.readNotifications.mockReset().mockImplementation(() => new Promise((r) => {
+      resolve = r
+    }))
+    const first = store.read()
+    const second = store.read()
+    resolve({ code: 0, data: 2 })
+
+    expect(await first).toBe(true)
+    expect(await second).toBe(true)
+  })
+
+  // 连点「全部已读」和打开下拉会连着刷新未读数, 旧数字晚回来不能盖掉新的
+  it('旧的未读数响应晚回来不覆盖新数字', async () => {
+    const store = useNotificationStore()
+    const resolvers = []
+    api.getUnreadNotificationCount.mockReset().mockImplementation(() => new Promise((r) => {
+      resolvers.push(r)
+    }))
+
+    const first = store.fetchUnreadCount()
+    const second = store.fetchUnreadCount()
+    resolvers[1]({ code: 0, data: 3 })
+    await second
+    resolvers[0]({ code: 0, data: 9 })
+    await first
+
+    expect(store.unreadCount).toBe(3)
+  })
+
+  // 标记成功后的未读数校准失败: 红点也要立刻消失, 不能停在上一次的数字
+  it('全部已读成功但未读数刷新失败时, 未读数先归零', async () => {
+    const store = useNotificationStore()
+    await store.fetchList()
+    store.unreadCount = 2
+    api.getUnreadNotificationCount.mockRejectedValue(new Error('boom'))
+
+    const ok = await store.read()
+
+    expect(ok).toBe(true)
+    expect(store.unreadCount).toBe(0)
+    expect(store.list.every(e => e.is_read)).toBe(true)
+  })
+
+  // 下拉列表里见过的未读条目被标记后, 未读数刷新失败也要先本地减一
+  it('标记下拉里已有的未读通知后, 未读数先本地减一', async () => {
+    const store = useNotificationStore()
+    await store.fetchList()
+    store.unreadCount = 2
+    api.getUnreadNotificationCount.mockRejectedValue(new Error('boom'))
+
+    const ok = await store.read([1])
+
+    expect(ok).toBe(true)
+    expect(store.unreadCount).toBe(1)
+    expect(store.list[0].is_read).toBe(true)
+    expect(store.list[1].is_read).toBe(false)
+  })
+
+  // 通知页翻到第 N 页标记的通知不在下拉的 10 条里, 本地也要先减一
+  it('标记下拉列表里没有的通知时, 未读数先本地减一', async () => {
+    const store = useNotificationStore()
+    await store.fetchList()
+    store.unreadCount = 3
+    api.getUnreadNotificationCount.mockRejectedValue(new Error('boom'))
+
+    const ok = await store.read([99])
+
+    expect(ok).toBe(true)
+    expect(store.unreadCount).toBe(2)
+  })
+
   it('不同 id 的标记请求可以同时进行', async () => {
     const store = useNotificationStore()
     await store.fetchList()

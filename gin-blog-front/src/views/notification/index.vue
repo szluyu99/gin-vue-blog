@@ -113,14 +113,27 @@ async function readAll() {
 // 删除中: 同一条连点「删除」以前会发两次请求, 第二次是 404
 const deleting = reactive(new Set())
 
+// 头部下拉的「全部已读」只把 store 里那份名单标为已读, 这一页是独立的列表:
+// 订阅成功次数, 否则页面上还留着一堆红点和一个还能按的「全部标为已读」
+watch(() => notificationStore.readAllVersion, () => {
+  for (const item of list.value) {
+    item.is_read = true
+  }
+})
+
 // 删除一条: 列表、总数、头部铃铛里的那份列表一起更新
 async function remove(item) {
   if (deleting.has(item.id)) {
     return
   }
   deleting.add(item.id)
+  // 请求在途时退出 / 换账号: 响应回来不能再减新账号的总数, 也不能过滤新账号的列表
+  const epoch = userStore.authEpoch
   try {
     await api.deleteNotifications([item.id])
+    if (epoch !== userStore.authEpoch || !userStore.loggedIn) {
+      return
+    }
     list.value = list.value.filter(e => e.id !== item.id)
     total.value = Math.max(0, total.value - 1)
     notificationStore.list = notificationStore.list.filter(e => e.id !== item.id)

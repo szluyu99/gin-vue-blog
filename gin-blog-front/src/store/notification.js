@@ -13,11 +13,16 @@ import { latestOnly } from '@/utils/latest'
 挂一个 setInterval 反而是每个访客每分钟给后端加一次请求。
 */
 // 同一批 id 的标记请求还没回来时, 再点不重复发: 页面上「全部标为已读」
-// 和头部下拉都会走到这里, 以前连点会发出多条一样的请求
-const readingKeys = new Set()
+// 和头部下拉都会走到这里, 以前连点会发出多条一样的请求。
+// 存 Promise 而不是布尔: 两处同时点时要等的是同一次请求的结果,
+// 后到的那个直接拿到 false 会被当成「标记失败」, 页面就不置已读了
+const readingKeys = new Map()
 // 下拉同时绑了 mouseenter 和 focus, 又可能和重试一起发;
 // 只认最新一次列表请求, 旧响应(尤其是旧的失败)不能盖掉新结果
 const latestList = latestOnly()
+// 未读数也一样: 连点「全部已读」和打开下拉会连着刷新, 旧的数字晚回来
+// 不能把新数字盖掉
+const latestUnread = latestOnly()
 
 // 登录代际: 退出 / 换账号时自增。通知接口都要带登录态, 退出后晚到的
 // 响应不能再写回状态; 退出后再发请求还会被拦截器当成"未登录"弹登录框,
@@ -38,24 +43,30 @@ export const useNotificationStore = defineStore('notification', {
     listError: false,
     // 「全部标为已读」是否在请求中, 给按钮做禁用/文案用
     reading: false,
+    // 「全部已读」成功过几次: 头部下拉和通知页各有一份列表, 页面上自己那份
+    // 订阅这个值同步已读状态, 不用重拉整页
+    readAllVersion: 0,
   }),
   actions: {
     reset() {
       // 退出 / 换账号: 作废在途的列表请求, 并让未读数 / 标记请求回来时丢弃结果
-      authEpoch += 1
+      const next = authEpoch + 1
       latestList()
+      latestUnread()
       this.$reset()
+      authEpoch = next
     },
     async fetchUnreadCount() {
       // 没登录就不发: 拦截器会把这种请求当成"未登录"并弹出登录框
       if (!loggedIn()) {
         return
       }
+      const isLatest = latestUnread()
       const epoch = authEpoch
       try {
         // 后台同步未读数: 失败时页面还有上一次的数字, 不该再弹一条错误提示
         const resp = await api.getUnreadNotificationCount({ silent: true })
-        if (epoch !== authEpoch || !loggedIn()) {
+        if (!isLatest() || epoch !== authEpoch || !loggedIn()) {
           return
         }
         // 后端直接返回数字, 失败时不要把 unreadCount 变成 undefined
@@ -97,12 +108,18 @@ export const useNotificationStore = defineStore('notification', {
     },
     // ids 为空表示全部已读, 与后端一致
     // 返回是否真的成功: 页面据此决定要不要把本地条目置为已读, 失败不能假装已读
-    async read(ids = []) {
+    read(ids = []) {
       const key = ids.length ? [...ids].sort((a, b) => a - b).join(',') : 'all'
-      if (readingKeys.has(key)) {
-        return false
+      // 同一批还在途: 复用这次请求的 Promise, 两个入口等到的是同一个结果
+      const inflight = readingKeys.get(key)
+      if (inflight) {
+        return inflight
       }
-      readingKeys.add(key)
+      const task = this.applyRead(ids, key)
+      readingKeys.set(key, task)
+      return task
+    },
+    async applyRead(ids, key) {
       if (key === 'all') {
         this.reading = true
       }
@@ -113,12 +130,26 @@ export const useNotificationStore = defineStore('notification', {
         if (epoch !== authEpoch || !loggedIn()) {
           return false
         }
+        // 要先按「标记前」的状态数, 再置位, 否则 seen 里的都已经变成已读了
+        // 列表里见过且原本未读的才算, 列表里没有的 id (通知页翻到第 N 页)
+        // 默认按未读处理: 调用方只会标记未读条目
+        const known = ids.length ? this.list.filter(e => ids.includes(e.id) && !e.is_read).length : 0
+        const unseen = ids.filter(id => !this.list.some(e => e.id === id)).length
         for (const item of this.list) {
           if (!ids.length || ids.includes(item.id)) {
             item.is_read = true
           }
         }
-        // 未读数从后端重新取, 而不是本地减: 别的标签页也可能已经读过了
+        if (!ids.length) {
+          // 先本地归零再回后端校准: 校准失败时红点和「全部已读」按钮
+          // 也要立刻消失, 不能停在上一次的数字
+          this.unreadCount = 0
+          this.readAllVersion += 1
+        }
+        else {
+          this.unreadCount = Math.max(0, this.unreadCount - known - unseen)
+        }
+        // 未读数从后端重新取, 而不是只靠本地算: 别的标签页也可能已经读过了
         await this.fetchUnreadCount()
         return true
       }
