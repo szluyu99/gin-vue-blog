@@ -15,7 +15,8 @@ import (
 // 现在返回「xxx不存在」, 前端照常回滚并提示。
 func TestToggleEndpointsRejectMissingRecord(t *testing.T) {
 	env := newTestEnv(t)
-	env.loginAs(9, "blogger")
+	// 资源匿名开关只允许超管改, 这里要看的是「记录不存在」的报错, 用超管隔离权限判断
+	env.loginAs(9, "blogger").IsSuper = true
 
 	article := &Article{}
 	resource := &Resource{}

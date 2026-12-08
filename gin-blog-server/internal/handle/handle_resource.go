@@ -167,6 +167,17 @@ func (*Resource) UpdateAnonymous(c *gin.Context) {
 		return
 	}
 
+	// 匿名开关会同时关掉该接口的登录要求和权限校验: 拿到「资源管理」一项权限
+	// 就能把「删除文章」「评论审核」这类后台写接口对所有人开放。只允许超管改
+	current, ok := MustCurrentUserAuth(c)
+	if !ok {
+		return
+	}
+	if !current.IsSuper {
+		ReturnError(c, g.ErrPermission, nil)
+		return
+	}
+
 	err := model.UpdateResourceAnonymous(GetDB(c), req.ID, req.Anonymous)
 	if err != nil {
 		returnSaveError(c, err, "资源")

@@ -73,7 +73,8 @@ func TestResourceAPI(t *testing.T) {
 
 	child := tree[0].Children[0]
 
-	// 修改匿名访问
+	// 修改匿名访问 (匿名开关会关掉接口鉴权, 只有超管能改)
+	env.user = &model.UserAuth{Model: model.Model{ID: 1}, Username: "super", IsSuper: true}
 	resp = env.do(t, http.MethodPut, "/resource/anonymous", map[string]any{
 		"id": child.ID, "is_anonymous": true,
 	})
@@ -104,4 +105,30 @@ func TestResourceAPI(t *testing.T) {
 	assert.Equal(t, g.SUCCESS, resp.Code)
 	resp = env.do(t, http.MethodDelete, "/resource/"+itoa(module.ID), nil)
 	assert.Equal(t, g.SUCCESS, resp.Code)
+}
+
+// 匿名开关会同时关掉接口的登录要求和权限校验, 只允许超管改
+func TestResourceAnonymousRequiresSuper(t *testing.T) {
+	env := newTestEnv(t)
+	env.engine.PUT("/resource/anonymous", (&Resource{}).UpdateAnonymous)
+
+	resource, err := model.AddResource(env.db, "删除文章", "/article", "DELETE", false)
+	assert.Nil(t, err)
+
+	env.user = createUser(t, env, "operator", "操作人", "123456")
+	resp := env.do(t, http.MethodPut, "/resource/anonymous", map[string]any{
+		"id": resource.ID, "is_anonymous": true,
+	})
+	assert.Equal(t, g.ErrPermission.Code(), resp.Code)
+	var got model.Resource
+	assert.Nil(t, env.db.First(&got, resource.ID).Error)
+	assert.False(t, got.Anonymous)
+
+	env.user = &model.UserAuth{Model: model.Model{ID: 1}, Username: "super", IsSuper: true}
+	resp = env.do(t, http.MethodPut, "/resource/anonymous", map[string]any{
+		"id": resource.ID, "is_anonymous": true,
+	})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	assert.Nil(t, env.db.First(&got, resource.ID).Error)
+	assert.True(t, got.Anonymous)
 }

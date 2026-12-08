@@ -452,8 +452,12 @@ func fillRoleRelations(db *gorm.DB, list []RoleVO) error {
 }
 
 func GetRoleIdsByUserId(db *gorm.DB, userAuthId int) (ids []int, err error) {
+	// 查询里的 Model 只指定表, 结构体里的字段不会变成条件: 以前写成
+	// Model(&UserAuthRole{UserAuthId: userAuthId}) 实际查出的是整张表,
+	// 每个用户都拿到全部用户的角色 id (登录响应、角色「自己正在用」标记都会错)
 	result := db.
-		Model(&UserAuthRole{UserAuthId: userAuthId}).
+		Model(&UserAuthRole{}).
+		Where("user_auth_id = ?", userAuthId).
 		Pluck("role_id", &ids)
 	return ids, result.Error
 }
@@ -634,6 +638,10 @@ const DefaultAvatar = "https://raw.githubusercontent.com/szluyu99/gin-vue-blog/m
 // GET 权限的只读演示账号。等于任何人注册一下就能看后台的用户邮箱、登录日志、
 // 草稿和私密文章。现在单独建一个没有任何后台资源的 user 角色, 按名字查。
 const FrontUserRoleName = "user"
+
+// 后台内置的全权角色: 种子数据里所有后台资源都授给它。
+// 它和超管账号不是一回事, 但同样不该被普通管理员改权限 / 禁用 / 删除
+const AdminRoleName = "admin"
 
 // 注册新用户: 用户信息 + 账号 + 前台角色, 三步在一个事务里
 //

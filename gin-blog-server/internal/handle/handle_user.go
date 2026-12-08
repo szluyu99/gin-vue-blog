@@ -236,6 +236,18 @@ func (*User) Update(c *gin.Context) {
 		return
 	}
 
+	// 只能授予 / 撤销自己拥有的角色: 否则拿到「用户管理」一项权限, 就能给
+	// 自己控制的账号挂上 admin 角色, 绕过整套资源鉴权
+	allowed, err := canChangeUserRoles(db, current, roleIdsOf(target.Roles), req.RoleIds)
+	if err != nil {
+		ReturnError(c, g.ErrDbOp, err)
+		return
+	}
+	if !allowed {
+		ReturnError(c, g.ErrPermission, nil)
+		return
+	}
+
 	// 空角色原来被模型层静默忽略: 提示保存成功, 角色却没变
 	if len(req.RoleIds) == 0 {
 		ReturnError(c, g.ErrRequest, userErr("请至少为用户选择一个角色"))
@@ -336,6 +348,19 @@ func (*User) UpdateDisable(c *gin.Context) {
 		ReturnError(c, g.ErrPermission, nil)
 		return
 	}
+	// 也不能动角色范围比自己大的账号: admin 角色持有全部资源, 但不是超管,
+	// 只拦 is_super 的话拿到「用户管理」权限就能把它禁用掉
+	if target != nil {
+		allowed, err := canOperateUser(GetDB(c), current, target)
+		if err != nil {
+			ReturnError(c, g.ErrDbOp, err)
+			return
+		}
+		if !allowed {
+			ReturnError(c, g.ErrPermission, nil)
+			return
+		}
+	}
 
 	err = model.UpdateUserDisable(GetDB(c), req.UserAuthId, req.IsDisable)
 	if err != nil {
@@ -431,6 +456,17 @@ func (*User) UpdatePassword(c *gin.Context) {
 
 	// 超管密码只能由超管重置, 否则拿到这个权限的管理员可以接管超管账号
 	if target.IsSuper && !current.IsSuper {
+		ReturnError(c, g.ErrPermission, nil)
+		return
+	}
+	// admin 角色持有全部资源但不是超管: 非超管同样不能重置它的密码,
+	// 否则拿到「重置用户密码」就能接管最有权限的账号
+	allowed, err := canOperateUser(GetDB(c), current, target)
+	if err != nil {
+		ReturnError(c, g.ErrDbOp, err)
+		return
+	}
+	if !allowed {
 		ReturnError(c, g.ErrPermission, nil)
 		return
 	}
@@ -580,6 +616,16 @@ func (*User) ForceOffline(c *gin.Context) {
 
 	// 非超管不能把超管踢下线 (和禁用、重置密码同一条原则)
 	if target.IsSuper && !auth.IsSuper {
+		ReturnError(c, g.ErrPermission, nil)
+		return
+	}
+	// 角色范围超过自己的账号也不能踢
+	allowed, err := canOperateUser(GetDB(c), auth, target)
+	if err != nil {
+		ReturnError(c, g.ErrDbOp, err)
+		return
+	}
+	if !allowed {
 		ReturnError(c, g.ErrPermission, nil)
 		return
 	}
