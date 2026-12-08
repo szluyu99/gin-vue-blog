@@ -1,5 +1,17 @@
-import { describe, expect, it } from 'vitest'
-import { convertImgUrl, formatDate, formatJson, IMG_PLACEHOLDER, parseJson, setupThemeVars } from '@/utils'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { apiUrl, convertImgUrl, formatDate, formatJson, IMG_PLACEHOLDER, parseJson, setupThemeVars } from '@/utils'
+
+describe('apiUrl', () => {
+  afterEach(() => vi.unstubAllEnvs())
+
+  // NUpload 的 action、编辑器上传、文章导入 / 导出都绕开 axios, 也要跟随 VITE_BASE_API
+  it('跟随 VITE_BASE_API 配置, 拼接时不会出现双斜杠', () => {
+    expect(apiUrl('/upload')).toBe('/api/upload')
+    vi.stubEnv('VITE_BASE_API', '/blog/api/')
+    expect(apiUrl('upload')).toBe('/blog/api/upload')
+    expect(apiUrl('/article/import')).toBe('/blog/api/article/import')
+  })
+})
 
 describe('convertImgUrl', () => {
   // 占位图从 dummyimage.com 换成内联 SVG: 图片本身挂了之后, 兜底不该再依赖一次外网

@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { convertImgUrl } from '@/utils'
+import { apiUrl, convertImgUrl } from '@/utils'
 import { IMAGE_TOO_LARGE_TEXT, imageTooLarge, uploadErrorText } from '@/utils/upload-limit'
 
 const props = defineProps({
@@ -42,7 +42,7 @@ async function uploadFile(file) {
   formData.append('file', file)
   try {
     // 同源 fetch 默认带上 cookie, 凭据不用再手动塞请求头
-    const response = await fetch('/api/front/upload', {
+    const response = await fetch(apiUrl('/front/upload'), {
       method: 'POST',
       body: formData,
     })

@@ -39,6 +39,20 @@ describe('拖拽上传头像', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+  })
+
+  // 部署到非默认 API 前缀时, 上传地址要跟着 VITE_API 走, 不能写死 /api
+  it('上传地址跟随 VITE_API 配置', async () => {
+    vi.stubEnv('VITE_API', '/blog/api/')
+    const wrapper = mount(UploadOne)
+
+    await wrapper.find('label').trigger('drop', {
+      dataTransfer: { files: [new File(['x'], 'avatar.png', { type: 'image/png' })] },
+    })
+
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled())
+    expect(fetchMock.mock.calls[0][0]).toBe('/blog/api/front/upload')
   })
 
   it('拖拽图片上传成功后回传预览地址', async () => {

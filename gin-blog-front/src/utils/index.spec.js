@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { avatarUrl, convertImgUrl, coverUrl, imageUrl, IMG_PLACEHOLDER, notificationActionText, notificationTarget, stripMarkdown } from '@/utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { apiUrl, avatarUrl, convertImgUrl, coverUrl, imageUrl, IMG_PLACEHOLDER, notificationActionText, notificationTarget, stripMarkdown } from '@/utils'
 import { hasMath } from '@/utils/mathjax'
 
 describe('convertImgUrl', () => {
@@ -21,6 +21,19 @@ describe('convertImgUrl', () => {
     // 拼上 localhost 后从别的机器访问页面时图片会裂
     expect(convertImgUrl('public/uploaded/a.png')).toBe('/public/uploaded/a.png')
     expect(convertImgUrl('/public/uploaded/a.png')).toBe('/public/uploaded/a.png')
+  })
+})
+
+describe('apiUrl', () => {
+  afterEach(() => vi.unstubAllEnvs())
+
+  // 上传 / 缩略图 / 错误上报这些绕开 axios 的地址也要跟随 VITE_API,
+  // 否则部署到非默认前缀时只有它们 404
+  it('跟随 VITE_API 配置, 拼接时不会出现双斜杠', () => {
+    expect(apiUrl('/thumb')).toBe('/api/thumb')
+    vi.stubEnv('VITE_API', '/blog/api/')
+    expect(apiUrl('thumb')).toBe('/blog/api/thumb')
+    expect(apiUrl('/front/upload')).toBe('/blog/api/front/upload')
   })
 })
 

@@ -14,7 +14,17 @@ describe('uploadEditorImages', () => {
     vi.stubGlobal('fetch', fetchMock)
     window.$message = { error: vi.fn() }
   })
-  afterEach(() => vi.unstubAllGlobals())
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+  })
+
+  it('上传地址跟随 VITE_BASE_API 配置', async () => {
+    vi.stubEnv('VITE_BASE_API', '/blog/api/')
+    fetchMock.mockResolvedValue({ status: 200, json: async () => ({ code: 0, data: 'public/uploaded/a.png' }) })
+    await uploadEditorImages([file('a.png')], vi.fn())
+    expect(fetchMock.mock.calls[0][0]).toBe('/blog/api/upload')
+  })
 
   it('上传成功后插入站内地址', async () => {
     fetchMock.mockResolvedValue({ status: 200, json: async () => ({ code: 0, data: 'public/uploaded/a.png' }) })

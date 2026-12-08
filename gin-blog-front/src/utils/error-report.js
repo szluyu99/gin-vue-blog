@@ -7,6 +7,7 @@
  *
  * 只报未捕获的: 业务里已经 try/catch 过的错误是预期内的, 不该占位。
  */
+import { apiUrl } from './api-base'
 
 // 同一条错误在单次会话里只报一次: 上报接口有按 IP 配额,
 // 一个死循环里的报错会把配额吃光, 真正需要看的错误反而被丢掉
@@ -14,7 +15,7 @@ const reported = new Set()
 
 // 上报路径不能走 api.js: 那里的响应拦截器出错时会弹提示,
 // 而上报本身失败绝不能再产生用户可见的动静
-const REPORT_URL = `${import.meta.env.VITE_API}/front/error/report`
+const REPORT_URL = apiUrl('/front/error/report')
 
 function post(payload) {
   // 用 fetch 而不是 axios: 绕开项目里的拦截器(错误提示 / token 处理),
