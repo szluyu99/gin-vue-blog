@@ -73,7 +73,7 @@ async function getNotifications() {
   }
 }
 
-// 点一条: 先标已读再跳到文章里的那条评论
+// 点一条: 立即跳到文章里的那条评论, 标已读放后台
 async function open(item, event) {
   const target = notificationTarget(item)
   // 打开区域是 role=button 而不是 <a>, Ctrl / Cmd / Shift+点击仍按浏览器习惯新标签打开。
@@ -83,11 +83,14 @@ async function open(item, event) {
     window.open(target, '_blank', 'noopener,noreferrer')
   }
   if (!item.is_read) {
-    // 标记失败就别把本地条目改成已读, 否则下次刷新又变回未读
-    const ok = await notificationStore.read([item.id])
-    if (ok) {
-      item.is_read = true
-    }
+    // 不能等标记完再跳: read() 里还有一次取未读数, 弱网下点一条通知
+    // 要等两次往返, 期间页面毫无反应. 标记失败也不影响跳转,
+    // 下次刷新还是未读, 本地也就别置位
+    notificationStore.read([item.id]).then((ok) => {
+      if (ok) {
+        item.is_read = true
+      }
+    })
   }
   if (newTab || !target) {
     return
