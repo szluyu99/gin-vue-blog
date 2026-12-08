@@ -42,6 +42,13 @@ describe('formatDate', () => {
   it('支持自定义格式', () => {
     expect(formatDate('2024-03-05 10:20:30', 'YYYY/MM/DD HH:mm:ss')).toBe('2024/03/05 10:20:30')
   })
+
+  // 接口里的可空时间是 null (从没登录过的 last_login_time), dayjs(null) 会得到 Invalid Date
+  it('空值返回空串, 不显示 Invalid Date', () => {
+    expect(formatDate(null)).toBe('')
+    expect(formatDate(undefined)).toBe('')
+    expect(formatDate('')).toBe('')
+  })
 })
 
 describe('parseJson', () => {

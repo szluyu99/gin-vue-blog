@@ -282,6 +282,8 @@ func TestCreateNewUser(t *testing.T) {
 	got, err := GetUserAuthInfoByName(db, "newbie")
 	assert.Nil(t, err)
 	assert.Equal(t, auth.ID, got.ID)
+	// 注册只支持邮箱, 登录方式要落库, 后台按邮箱筛选才查得到
+	assert.Equal(t, LoginTypeEmail, got.LoginType)
 
 	gotInfo, err := GetUserInfoById(db, info.ID)
 	assert.Nil(t, err)
@@ -463,4 +465,23 @@ func TestUpdateUserNicknameAndRoleRollsBack(t *testing.T) {
 	roleIds, err := GetRoleIdsByUserId(db, user.ID)
 	assert.Nil(t, err)
 	assert.Equal(t, []int{role1.ID}, roleIds, "失败时原角色不能丢")
+}
+
+// 存量账号回填登录方式: 早期版本从没写过 login_type, 邮箱账号全是 0,
+// 后台「登录方式」筛选查不到他们; admin 这类手写用户名保持 0
+func TestMakeMigrateBackfillsLoginType(t *testing.T) {
+	db := newModelDB(t)
+
+	email := UserAuth{Username: "old@example.com", Password: "x", UserInfo: &UserInfo{Nickname: "老用户"}}
+	admin := UserAuth{Username: "admin", Password: "x", UserInfo: &UserInfo{Nickname: "管理员"}}
+	assert.Nil(t, db.Create(&email).Error)
+	assert.Nil(t, db.Create(&admin).Error)
+
+	assert.Nil(t, MakeMigrate(db))
+
+	var gotEmail, gotAdmin UserAuth
+	assert.Nil(t, db.First(&gotEmail, email.ID).Error)
+	assert.Nil(t, db.First(&gotAdmin, admin.ID).Error)
+	assert.Equal(t, LoginTypeEmail, gotEmail.LoginType)
+	assert.Zero(t, gotAdmin.LoginType)
 }

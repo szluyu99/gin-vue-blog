@@ -14,6 +14,9 @@ import (
 // 注册时邮箱已存在, 由 handle 层翻译成对应的业务错误码
 var ErrUsernameTaken = errors.New("该邮箱已经注册")
 
+// 登录方式: 目前只有邮箱账号 + 密码, 第三方登录还没接 (后台筛选按这个值查)
+const LoginTypeEmail = 1
+
 // 权限控制: 7 张表（4 模型 + 3 关联）
 
 type UserAuth struct {
@@ -682,6 +685,8 @@ func CreateNewUserWithHash(db *gorm.DB, username, pass string) (*UserAuth, *User
 		userauth.Username = username
 		userauth.Password = pass
 		userauth.UserInfoId = userinfo.ID
+		// 注册只支持邮箱, 登录方式落在库上, 后台用户列表的筛选才查得到
+		userauth.LoginType = LoginTypeEmail
 		if err := tx.Create(userauth).Error; err != nil {
 			return err
 		}

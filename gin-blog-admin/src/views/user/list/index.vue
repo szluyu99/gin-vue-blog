@@ -129,10 +129,15 @@ const columns = [
     width: 40,
     align: 'center',
     render(row) {
+      // 0 是没登记登录方式的账号 (管理员 / 演示账号), 不是数据异常
+      const type = loginTypeMap[row.login_type]
+      if (!type) {
+        return h('span', '—')
+      }
       return h(
         NTag,
-        { type: loginTypeMap[row.login_type]?.tag },
-        { default: () => loginTypeMap[row.login_type]?.name || '未知' },
+        { type: type.tag },
+        { default: () => type.name },
       )
     },
   },
@@ -199,7 +204,7 @@ const columns = [
         NButton,
         { size: 'small', type: 'text', ghost: true },
         {
-          default: () => formatDate(row.last_login_time),
+          default: () => row.last_login_time ? formatDate(row.last_login_time) : '—',
           icon: () => h('i', { class: 'i-mdi:update' }),
         },
       )
