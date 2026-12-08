@@ -99,45 +99,59 @@ func GetUserList(db *gorm.DB, page, size int, loginType int8, nickname, username
 	return list, total, result.Error
 }
 
-// 更新用户昵称及角色信息
+var (
+	ErrUserRoleRequired = errors.New("至少需要保留一个角色")
+	ErrRoleNotFound     = errors.New("角色不存在")
+)
+
+// 更新用户昵称及角色信息。
+// 昵称和角色在同一个事务里: 先删后插的中间状态不能让用户变成无角色,
+// 角色 id 不合法时也不能先改了昵称再报错。
 func UpdateUserNicknameAndRole(db *gorm.DB, authId int, nickname string, roleIds []int) error {
-	userAuth, err := GetUserAuthInfoById(db, authId)
-	if err != nil {
-		return err
-	}
-
-	userInfo := UserInfo{
-		Model:    Model{ID: userAuth.UserInfoId},
-		Nickname: nickname,
-	}
-	result := db.Model(&userInfo).Updates(userInfo)
-	if result.Error != nil {
-		return result.Error
-	}
-
-	// 至少有一个角色
+	// 空角色原来被静默忽略: 管理员在后台取消全部角色后保存, 提示成功但角色没变
 	if len(roleIds) == 0 {
-		return nil
+		return ErrUserRoleRequired
 	}
+	unique := dedupeIds(roleIds)
 
-	// 更新用户角色, 清空原本的 user_role 关系, 添加新的关系
-	// 注意这里是 user_auth_id, 用 UserInfoId 会删掉别人的角色并留下自己的旧角色
-	result = db.Where(UserAuthRole{UserAuthId: userAuth.ID}).Delete(UserAuthRole{})
-	if result.Error != nil {
-		return result.Error
-	}
+	return db.Transaction(func(tx *gorm.DB) error {
+		userAuth, err := GetUserAuthInfoById(tx, authId)
+		if err != nil {
+			return err
+		}
 
-	var userRoles []UserAuthRole
-	// 去重: 重复的角色 id 会撞 user_auth_role 的联合主键
-	for _, id := range dedupeIds(roleIds) {
-		userRoles = append(userRoles, UserAuthRole{
-			RoleId:     id,
-			UserAuthId: userAuth.ID,
-		})
-	}
-	result = db.Create(&userRoles)
+		// 先校验角色都存在, 否则删完旧关联插入失败, 用户会变成无角色
+		var roleCount int64
+		if err := tx.Model(&Role{}).Where("id IN ?", unique).Count(&roleCount).Error; err != nil {
+			return err
+		}
+		if int(roleCount) != len(unique) {
+			return ErrRoleNotFound
+		}
 
-	return result.Error
+		userInfo := UserInfo{
+			Model:    Model{ID: userAuth.UserInfoId},
+			Nickname: nickname,
+		}
+		if err := tx.Model(&userInfo).Updates(userInfo).Error; err != nil {
+			return err
+		}
+
+		// 更新用户角色, 清空原本的 user_role 关系, 添加新的关系
+		// 注意这里是 user_auth_id, 用 UserInfoId 会删掉别人的角色并留下自己的旧角色
+		if err := tx.Where(UserAuthRole{UserAuthId: userAuth.ID}).Delete(UserAuthRole{}).Error; err != nil {
+			return err
+		}
+
+		userRoles := make([]UserAuthRole, 0, len(unique))
+		for _, id := range unique {
+			userRoles = append(userRoles, UserAuthRole{
+				RoleId:     id,
+				UserAuthId: userAuth.ID,
+			})
+		}
+		return tx.Create(&userRoles).Error
+	})
 }
 
 func UpdateUserPassword(db *gorm.DB, id int, password string) error {
