@@ -76,6 +76,46 @@ describe('crudTable', () => {
     expect(wrapper.vm.tableData).toHaveLength(1)
   })
 
+  // 重试时先清 loadError 会立刻切回空表格 + 「共 0 条」, 看起来像数据没了
+  it('重试过程中保持错误条, 不闪空表格', async () => {
+    const getData = vi.fn().mockRejectedValueOnce(new Error('boom'))
+    const wrapper = mountTable(getData)
+    await wrapper.vm.handleQuery()
+    expect(wrapper.vm.loadError).toBe(true)
+    expect(wrapper.findComponent(NDataTable).exists()).toBe(false)
+
+    let resolveRetry
+    getData.mockImplementationOnce(() => new Promise((r) => {
+      resolveRetry = r
+    }))
+    const pending = wrapper.vm.handleQuery()
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.vm.loading).toBe(true)
+    expect(wrapper.vm.loadError).toBe(true)
+    expect(wrapper.findComponent(NDataTable).exists()).toBe(false)
+    expect(wrapper.text()).toContain('数据加载失败')
+    expect(wrapper.text()).not.toContain('暂无数据')
+
+    resolveRetry({ code: 0, data: { page_data: [{ id: 1, title: 'a' }], total: 1 } })
+    await pending
+
+    expect(wrapper.vm.loadError).toBe(false)
+    expect(wrapper.findComponent(NDataTable).exists()).toBe(true)
+  })
+
+  // 全局拦截器已经弹过错误提示, 表格再弹一次就是两条一样的 toast
+  it('请求失败时只保留常驻错误条, 不重复弹 toast', async () => {
+    const error = vi.fn()
+    window.$message = { error }
+    const wrapper = mountTable(vi.fn().mockRejectedValue(new Error('boom')))
+
+    await wrapper.vm.handleQuery()
+
+    expect(error).not.toHaveBeenCalled()
+    expect(wrapper.text()).toContain('数据加载失败')
+  })
+
   // 曾经的 bug: data 为 null 时 `data?.total ?? data.length` 抛 TypeError,
   // 又被空 catch 吞掉, 表现是「点了搜索什么都没发生」
   it('接口返回 data 为 null 时当成空列表, 并给出提示', async () => {
