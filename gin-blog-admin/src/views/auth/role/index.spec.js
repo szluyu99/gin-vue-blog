@@ -110,6 +110,29 @@ describe('角色管理', () => {
     expect(wrapper.vm.menuOption.map(e => e.label)).toContain('新菜单')
   })
 
+  // 选项是异步拉的: 先点 A 再点 B 时, A 后回来不能把弹窗改回 A,
+  // 否则保存会整体替换 A 的权限, 而用户以为在改 B
+  it('快速点两个角色时只打开最后点的那个', async () => {
+    const resolvers = []
+    api.getMenuOption.mockImplementation(() => new Promise((resolve) => {
+      resolvers.push(resolve)
+    }))
+    const wrapper = mountPage()
+
+    const first = wrapper.vm.openPermission({ id: 1, name: 'A', label: 'a' }, true)
+    const second = wrapper.vm.openPermission({ id: 2, name: 'B', label: 'b' }, false)
+
+    // 后点的 B 先返回, 先点的 A 更晚返回
+    resolvers[1]({ code: 0, data: menus })
+    await second
+    resolvers[0]({ code: 0, data: menus })
+    await first
+
+    expect(wrapper.vm.modalAction).toBe('edit')
+    expect(wrapper.vm.modalForm.id).toBe(2)
+    expect(wrapper.vm.showMenu).toBe(false)
+  })
+
   // 回归 A15: 开关原来写死 checkedValue: 1 / uncheckedValue: 0, 而后端 is_disable 是布尔值,
   // 已禁用的角色也一直显示成关闭
   it('禁用开关按布尔值渲染', () => {
