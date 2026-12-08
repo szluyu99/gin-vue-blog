@@ -132,7 +132,7 @@ cd gin-vue-blog/deploy
 
 > Windows 下 clone 前建议执行 `git config --global core.autocrlf false`，本项目使用 lf 换行符，crlf 会导致 Docker 构建异常。
 >
-> Docker 部署若开启了邮箱验证注册（`Captcha.SendEmail: true`），把 `SITE_URL` 设为站点域名即可，验证邮件里的链接按它拼接（不设置时按请求 Host 推断）。
+> Docker 部署若开启了邮箱验证注册（`Captcha.SendEmail: true`），需要把 `SITE_URL` 设为站点域名：验证邮件里的链接只用 `SITE_URL`（或 `ALLOWED_ORIGINS` 白名单）拼接，不会用请求 Host。没配置时接口返回 6107，不发送邮件。
 
 ## 测试与 CI
 

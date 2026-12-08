@@ -5,7 +5,6 @@ import (
 	"html"
 	"html/template"
 	"log/slog"
-	"strings"
 
 	g "gin-blog/internal/global"
 	"gin-blog/internal/model"
@@ -64,8 +63,14 @@ func notifyCommentEmail(c *gin.Context, n *model.Notification) {
 	}
 
 	action, subject, path := notifyEmailAction(n, target)
+	// 邮件里的链接不能用请求 Host 拼 (可被伪造): 没配可信站点地址时跳过这封信
+	baseURL, ok := trustedSiteBaseURL()
+	if !ok {
+		slog.Warn("未配置 SITE_URL / 跨域白名单, 跳过评论通知邮件", "notification_id", n.ID)
+		return
+	}
 	// 和站内通知点进去的落点一致: ?comment= 会定位并高亮那条评论
-	url := strings.TrimRight(siteBaseURL(c), "/") + fmt.Sprintf(path, n.ArticleId, n.CommentId)
+	url := baseURL + fmt.Sprintf(path, n.ArticleId, n.CommentId)
 
 	data := &utils.EmailData{
 		URL:       template.URL(url),
