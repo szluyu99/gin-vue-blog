@@ -376,6 +376,11 @@ func TestDeleteArticleRemovesComments(t *testing.T) {
 		UserId: 1, Type: NOTIFY_TALK_COMMENT, ArticleId: gone.ID, CommentId: 0, Content: "同 id 的说说通知",
 	}))
 
+	// 收藏关系: 文章删了还留着会让收藏总数多算, id 复用时新文章直接继承旧收藏
+	assert.Nil(t, AddArticleFavorite(db, 1, gone.ID))
+	assert.Nil(t, AddArticleFavorite(db, 2, gone.ID))
+	assert.Nil(t, AddArticleFavorite(db, 1, kept.ID))
+
 	// 修订历史也要跟着删, 否则正文快照永远留在库里
 	assert.Nil(t, AddArticleRevision(db, gone, 1))
 	var revCount int64
@@ -391,6 +396,10 @@ func TestDeleteArticleRemovesComments(t *testing.T) {
 	assert.Nil(t, db.Model(&Comment{}).Pluck("id", &ids).Error)
 	assert.ElementsMatch(t, []int{keptComment.ID, linkComment.ID}, ids,
 		"其他文章的评论和友链留言不受影响")
+
+	var favArticleIds []int
+	assert.Nil(t, db.Model(&ArticleFavorite{}).Pluck("article_id", &favArticleIds).Error)
+	assert.ElementsMatch(t, []int{kept.ID}, favArticleIds, "被删文章的收藏关系要清掉, 其他文章不动")
 
 	var left []Notification
 	assert.Nil(t, db.Order("id").Find(&left).Error)

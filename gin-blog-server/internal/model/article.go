@@ -365,6 +365,12 @@ func DeleteArticle(db *gorm.DB, ids []int) (rows int64, commentIds []int, err er
 			return err
 		}
 
+		// 收藏关系也要清: 文章都没了还留着行, 收藏总数会多算;
+		// id 被新文章复用时还会直接继承旧文章的收藏
+		if err := tx.Where("article_id IN ?", ids).Delete(&ArticleFavorite{}).Error; err != nil {
+			return err
+		}
+
 		// 删除 [文章]
 		result := tx.Where("id IN ?", ids).Delete(&Article{})
 		if result.Error != nil {
