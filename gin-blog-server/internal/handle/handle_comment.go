@@ -32,6 +32,9 @@ func (*Comment) Delete(c *gin.Context) {
 		ReturnError(c, g.ErrRequest, err)
 		return
 	}
+	if tooManyBatchIds(c, len(ids)) {
+		return
+	}
 
 	rows, deletedIds, err := model.DeleteComments(GetDB(c), ids)
 	if err != nil {
@@ -60,6 +63,9 @@ func (*Comment) UpdateReview(c *gin.Context) {
 	var req UpdateReviewReq
 	if err := c.ShouldBindJSON(&req); err != nil {
 		ReturnError(c, g.ErrRequest, err)
+		return
+	}
+	if tooManyBatchIds(c, len(req.Ids)) {
 		return
 	}
 	db := GetDB(c)
@@ -101,6 +107,7 @@ func (*Comment) GetList(c *gin.Context) {
 		ReturnError(c, g.ErrRequest, err)
 		return
 	}
+	query.Normalize()
 	list, total, err := model.GetCommentList(GetDB(c), query.Page, query.Size, query.Type, query.IsReview, query.Nickname)
 	if err != nil {
 		ReturnError(c, g.ErrDbOp, err)

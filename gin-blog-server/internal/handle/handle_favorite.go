@@ -101,14 +101,7 @@ func (*Front) GetFavoriteList(c *gin.Context) {
 		ReturnError(c, g.ErrRequest, err)
 		return
 	}
-	if query.Page <= 0 {
-		query.Page = 1
-	}
-	// PageSizeAll 是「不分页」的哨兵值 -1, 不能拿来当上限比较;
-	// 上限由 model 里的 Paginate 统一截到 100
-	if query.Size <= 0 {
-		query.Size = 10
-	}
+	query.Normalize()
 
 	list, total, err := model.GetFavoriteArticleList(GetDB(c), auth.ID, query.Page, query.Size)
 	if err != nil {

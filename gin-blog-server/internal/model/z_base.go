@@ -1,6 +1,7 @@
 package model
 
 import (
+	"math"
 	"time"
 
 	"gorm.io/gorm"
@@ -87,26 +88,50 @@ type OptionVO struct {
 // 超出的数据在前台直接消失。只允许服务端代码使用这个值, 不要让它从请求参数进来。
 const PageSizeAll = -1
 
+// NormalizePage 把非法页码收成第 1 页
+func NormalizePage(page int) int {
+	if page <= 0 {
+		return 1
+	}
+	return page
+}
+
+// NormalizeSize 把缺省 / 越界的每页条数收成实际使用的值
+func NormalizeSize(size int) int {
+	switch {
+	case size > 100:
+		return 100
+	case size <= 0:
+		return 10
+	}
+	return size
+}
+
 // 分页
 func Paginate(page, size int) func(db *gorm.DB) *gorm.DB {
 	return func(db *gorm.DB) *gorm.DB {
 		if size == PageSizeAll {
 			return db
 		}
-		if page <= 0 {
-			page = 1
-		}
-		switch {
-		case size > 100:
-			size = 100
-		case size <= 0:
-			size = 10
-		}
+		page = NormalizePage(page)
+		size = NormalizeSize(size)
 
-		// 用 int64 算 offset: page 传得极大时 int 乘法可能溢出成负 offset
-		offset := int(int64(page-1) * int64(size))
-		return db.Offset(offset).Limit(size)
+		return db.Offset(PageOffset(page, size)).Limit(size)
 	}
+}
+
+// PageOffset 计算分页 offset。
+// page 传得极大时 (page-1)*size 会溢出成负数, GORM 只在 offset > 0 时才输出
+// OFFSET, 于是反而返回第 1 页。先比再乘, 并把 offset 收在 int32 上限内:
+// 超出部分数据库本来也查不到数据, 返回空页, 而不是错误的第一页。
+func PageOffset(page, size int) int {
+	if page <= 1 || size <= 0 {
+		return 0
+	}
+	if int64(page-1) > math.MaxInt32/int64(size) {
+		return math.MaxInt32
+	}
+	return (page - 1) * size
 }
 
 // 通用 CRUD

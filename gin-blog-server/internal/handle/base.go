@@ -2,6 +2,7 @@ package handle
 
 import (
 	"errors"
+	"fmt"
 	g "gin-blog/internal/global"
 	"gin-blog/internal/model"
 	"gin-blog/internal/utils"
@@ -113,6 +114,14 @@ type PageQuery struct {
 	Keyword string `form:"keyword"` // 搜索关键字
 }
 
+// Normalize 把缺省 / 越界的分页参数收成实际使用的值。
+// 分页查询和响应回显都用归一化后的数字: 请求 page_size=0 时后端实际按 10 条
+// 查询, 若回显 0, 客户端按响应里的 page_size 算页数就会错位
+func (p *PageQuery) Normalize() {
+	p.Page = model.NormalizePage(p.Page)
+	p.Size = model.NormalizeSize(p.Size)
+}
+
 // 分页响应数据
 type PageResult[T any] struct {
 	Page  int   `json:"page_num"`  // 每页条数
@@ -200,6 +209,22 @@ func (e *userError) Error() string { return e.msg }
 
 // userErr 构造一条给用户看的提示
 func userErr(msg string) error { return &userError{msg: msg} }
+
+// 批量操作的 id 上限。GORM 会把切片展开成同样多的 SQL 占位符, 不会自动分块,
+// 超过 SQLite (32766) / MySQL (65535) 的参数上限时整条语句直接报错,
+// 请求整体失败。500 也够后台一页全选 (每页最多 20 条)。
+const maxBatchIds = 500
+
+// tooManyBatchIds 批量 id 超过上限时写回参数错误并返回 true
+func tooManyBatchIds(c *gin.Context, counts ...int) bool {
+	for _, n := range counts {
+		if n > maxBatchIds {
+			ReturnError(c, g.ErrRequest, userErr(fmt.Sprintf("一次最多操作 %d 条", maxBatchIds)))
+			return true
+		}
+	}
+	return false
+}
 
 // returnNotFound 记录已经不在了时返回参数错误, 提示「xxx不存在或已被删除」;
 // 以前 ErrRecordNotFound 一路落到 ErrDbOp, 用户只看到「数据库操作异常」

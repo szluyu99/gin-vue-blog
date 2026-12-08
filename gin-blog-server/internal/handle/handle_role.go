@@ -53,6 +53,7 @@ func (*Role) GetTreeList(c *gin.Context) {
 		ReturnError(c, g.ErrRequest, err)
 		return
 	}
+	query.Normalize()
 
 	db := GetDB(c)
 
@@ -172,6 +173,10 @@ func (*Role) SaveOrUpdate(c *gin.Context) {
 		return
 	}
 
+	if tooManyBatchIds(c, len(req.ResourceIds), len(req.MenuIds)) {
+		return
+	}
+
 	// 只能授予 / 收回自己拥有的资源与菜单, 否则拿到「角色管理」一项权限
 	// 就能新建一个全权角色再挂到自己账号上
 	allowed, err := canChangeRoleGrants(db, current, req.ID, req.ResourceIds, req.MenuIds)
@@ -222,6 +227,9 @@ func (*Role) Delete(c *gin.Context) {
 	var ids []int
 	if err := c.ShouldBindJSON(&ids); err != nil {
 		ReturnError(c, g.ErrRequest, err)
+		return
+	}
+	if tooManyBatchIds(c, len(ids)) {
 		return
 	}
 

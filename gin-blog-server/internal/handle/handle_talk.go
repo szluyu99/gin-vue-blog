@@ -43,6 +43,7 @@ func (*Talk) GetList(c *gin.Context) {
 		ReturnError(c, g.ErrRequest, err)
 		return
 	}
+	query.Normalize()
 
 	data, total, err := model.GetTalkList(GetDB(c), query.Page, query.Size, query.Status)
 	if err != nil {
@@ -142,6 +143,9 @@ func (*Talk) Delete(c *gin.Context) {
 	var ids []int
 	if err := c.ShouldBindJSON(&ids); err != nil {
 		ReturnError(c, g.ErrRequest, err)
+		return
+	}
+	if tooManyBatchIds(c, len(ids)) {
 		return
 	}
 

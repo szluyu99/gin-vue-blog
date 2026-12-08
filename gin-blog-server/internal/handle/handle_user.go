@@ -236,6 +236,10 @@ func (*User) Update(c *gin.Context) {
 		return
 	}
 
+	if tooManyBatchIds(c, len(req.RoleIds)) {
+		return
+	}
+
 	// 只能授予 / 撤销自己拥有的角色: 否则拿到「用户管理」一项权限, 就能给
 	// 自己控制的账号挂上 admin 角色, 绕过整套资源鉴权
 	allowed, err := canChangeUserRoles(db, current, roleIdsOf(target.Roles), req.RoleIds)
@@ -293,6 +297,7 @@ func (*User) GetList(c *gin.Context) {
 		ReturnError(c, g.ErrRequest, err)
 		return
 	}
+	query.Normalize()
 
 	list, count, err := model.GetUserList(GetDB(c), query.Page, query.Size, query.LoginType, query.Nickname, query.Username)
 	if err != nil {

@@ -199,6 +199,10 @@ func (*Article) UpdateSoftDelete(c *gin.Context) {
 		return
 	}
 
+	if tooManyBatchIds(c, len(req.Ids)) {
+		return
+	}
+
 	rows, err := model.UpdateArticleSoftDelete(GetDB(c), req.Ids, req.IsDelete)
 	if err != nil {
 		ReturnError(c, g.ErrDbOp, err)
@@ -221,6 +225,9 @@ func (*Article) Delete(c *gin.Context) {
 	var ids []int
 	if err := c.ShouldBindJSON(&ids); err != nil {
 		ReturnError(c, g.ErrRequest, err)
+		return
+	}
+	if tooManyBatchIds(c, len(ids)) {
 		return
 	}
 
@@ -348,6 +355,7 @@ func (*Article) GetList(c *gin.Context) {
 		ReturnError(c, g.ErrRequest, err)
 		return
 	}
+	query.Normalize()
 
 	db := GetDB(c)
 	rdb := GetRDB(c)

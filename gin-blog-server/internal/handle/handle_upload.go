@@ -140,6 +140,7 @@ func (*Upload) GetList(c *gin.Context) {
 		ReturnError(c, g.ErrRequest, err)
 		return
 	}
+	query.Normalize()
 
 	list, total, err := model.GetUploadList(GetDB(c), query.Keyword, query.Page, query.Size)
 	if err != nil {
@@ -167,6 +168,9 @@ func (*Upload) Delete(c *gin.Context) {
 	var ids []int
 	if err := c.ShouldBindJSON(&ids); err != nil {
 		ReturnError(c, g.ErrRequest, err)
+		return
+	}
+	if tooManyBatchIds(c, len(ids)) {
 		return
 	}
 	if len(ids) == 0 {

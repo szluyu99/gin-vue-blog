@@ -286,6 +286,7 @@ func (*Front) GetTalkList(c *gin.Context) {
 		ReturnError(c, g.ErrRequest, err)
 		return
 	}
+	query.Normalize()
 
 	list, total, err := model.GetBlogTalkList(GetDB(c), query.Page, query.Size)
 	if err != nil {
@@ -515,6 +516,7 @@ func (*Front) GetCommentList(c *gin.Context) {
 		ReturnError(c, g.ErrRequest, err)
 		return
 	}
+	query.Normalize()
 
 	db := GetDB(c)
 	rdb := GetRDB(c)
@@ -584,6 +586,7 @@ func (*Front) GetReplyListByCommentId(c *gin.Context) {
 		ReturnError(c, g.ErrRequest, err)
 		return
 	}
+	query.Normalize()
 
 	db := GetDB(c)
 	rdb := GetRDB(c)
@@ -638,6 +641,7 @@ func (*Front) LocateComment(c *gin.Context) {
 		ReturnError(c, g.ErrRequest, err)
 		return
 	}
+	query.Normalize()
 
 	vo, err := model.LocateComment(GetDB(c), id, query.Size)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -728,6 +732,7 @@ func (*Front) GetArticleList(c *gin.Context) {
 		ReturnError(c, g.ErrRequest, err)
 		return
 	}
+	query.Normalize()
 
 	list, total, err := model.GetBlogArticleList(GetDB(c), query.Page, query.Size, query.CategoryId, query.TagId)
 	if err != nil {
@@ -867,6 +872,7 @@ func (*Front) GetArchiveList(c *gin.Context) {
 		ReturnError(c, g.ErrRequest, err)
 		return
 	}
+	query.Normalize()
 
 	list, total, err := model.GetBlogArticleArchiveList(GetDB(c), query.Page, query.Size)
 	if err != nil {
@@ -1003,6 +1009,7 @@ func (*Front) SearchArticlePage(c *gin.Context) {
 		ReturnError(c, g.ErrRequest, err)
 		return
 	}
+	query.Normalize()
 
 	keyword, err := normalizeSearchKeyword(query.Keyword)
 	if err != nil {

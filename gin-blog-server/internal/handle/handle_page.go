@@ -142,6 +142,9 @@ func (*Page) Delete(c *gin.Context) {
 		ReturnError(c, g.ErrRequest, err)
 		return
 	}
+	if tooManyBatchIds(c, len(ids)) {
+		return
+	}
 
 	result := GetDB(c).Delete(model.Page{}, "id in ?", ids)
 	if result.Error != nil {

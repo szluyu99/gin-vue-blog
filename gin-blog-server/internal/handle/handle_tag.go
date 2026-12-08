@@ -39,6 +39,7 @@ func (*Tag) GetList(c *gin.Context) {
 		ReturnError(c, g.ErrRequest, err)
 		return
 	}
+	query.Normalize()
 
 	data, total, err := model.GetTagList(GetDB(c), query.Page, query.Size, query.Keyword, query.OrderBy, query.Order, true)
 	if err != nil {
@@ -116,6 +117,9 @@ func (*Tag) Delete(c *gin.Context) {
 	var ids []int
 	if err := c.ShouldBindJSON(&ids); err != nil {
 		ReturnError(c, g.ErrRequest, err)
+		return
+	}
+	if tooManyBatchIds(c, len(ids)) {
 		return
 	}
 	db := GetDB(c)

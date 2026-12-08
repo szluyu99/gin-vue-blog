@@ -37,6 +37,9 @@ func (*Message) Delete(c *gin.Context) {
 		ReturnError(c, g.ErrRequest, err)
 		return
 	}
+	if tooManyBatchIds(c, len(ids)) {
+		return
+	}
 
 	rows, err := model.DeleteMessages(GetDB(c), ids)
 	if err != nil {
@@ -60,6 +63,10 @@ func (*Message) UpdateReview(c *gin.Context) {
 	var req UpdateReviewReq
 	if err := c.ShouldBindJSON(&req); err != nil {
 		ReturnError(c, g.ErrRequest, err)
+		return
+	}
+
+	if tooManyBatchIds(c, len(req.Ids)) {
 		return
 	}
 
@@ -89,6 +96,7 @@ func (*Message) GetList(c *gin.Context) {
 		ReturnError(c, g.ErrRequest, err)
 		return
 	}
+	query.Normalize()
 
 	data, total, err := model.GetMessageList(GetDB(c), query.Page, query.Size, query.Nickname, query.IsReview)
 	if err != nil {
