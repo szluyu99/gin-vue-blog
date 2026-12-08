@@ -23,6 +23,13 @@ export function installImageFallback(target = document) {
     }
     img.dataset.fallbackApplied = '1'
     img.src = IMG_PLACEHOLDER
+    // 正文里换成占位图的图片不能再点开放大: 放大的只是一张占位图
+    if (img.classList.contains('content-img-zoom')) {
+      img.classList.remove('content-img-zoom')
+      img.removeAttribute('tabindex')
+      img.removeAttribute('role')
+      img.removeAttribute('aria-label')
+    }
   }
   target.addEventListener('error', onError, true)
   return () => target.removeEventListener('error', onError, true)

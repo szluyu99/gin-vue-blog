@@ -120,4 +120,51 @@ describe('正文图片点击放大', () => {
     expect(findZoomableImage(root.querySelector('p'))).toBeNull()
     expect(findZoomableImage(null)).toBeNull()
   })
+
+  it('换成占位图的图片不再可放大', () => {
+    const root = makeRoot(enhanceContentImagesInHtml('<img src="/a.png">'))
+    const img = root.querySelector('img')
+    img.dataset.fallbackApplied = '1'
+
+    expect(findZoomableImage(img)).toBeNull()
+  })
+})
+
+describe('正文插图缩略图', () => {
+  it('本地上传的静态插图换成缩略图 srcset, 原图留给放大层', () => {
+    const root = makeRoot(enhanceContentImagesInHtml('<img src="/public/uploaded/a.png" alt="架构图">'))
+    const img = root.querySelector('img')
+
+    expect(img.dataset.original).toBe('/public/uploaded/a.png')
+    expect(img.getAttribute('src')).toContain('/thumb?name=a.png')
+    expect(img.getAttribute('src')).toContain('w=1280')
+    const srcset = img.getAttribute('srcset')
+    expect(srcset).toContain('640w')
+    expect(srcset).toContain('960w')
+    expect(srcset).toContain('1280w')
+    expect(img.getAttribute('sizes')).toBe('(min-width: 1024px) 800px, 100vw')
+    expect(img.getAttribute('tabindex')).toBe('0')
+  })
+
+  it('外链图片和 GIF 保持原地址', () => {
+    const root = makeRoot(enhanceContentImagesInHtml(
+      '<img src="https://cdn.example.com/a.png"><img src="public/uploaded/a.gif">',
+    ))
+    const external = root.querySelector('img[src^="https://"]')
+    const gif = root.querySelector('img[src$=".gif"]')
+
+    expect(external.dataset.original).toBeUndefined()
+    expect(external.hasAttribute('srcset')).toBe(false)
+    expect(gif.dataset.original).toBeUndefined()
+    expect(gif.hasAttribute('srcset')).toBe(false)
+  })
+
+  it('链接里的本地上传图片也换缩略图, 只是不做放大', () => {
+    const root = makeRoot(enhanceContentImagesInHtml('<a href="/x"><img src="/public/uploaded/a.png"></a>'))
+    const img = root.querySelector('img')
+
+    expect(img.dataset.original).toBe('/public/uploaded/a.png')
+    expect(img.getAttribute('src')).toContain('/thumb?name=a.png')
+    expect(img.classList.contains('content-img-zoom')).toBe(false)
+  })
 })

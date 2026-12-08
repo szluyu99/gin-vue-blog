@@ -58,6 +58,21 @@ describe('installImageFallback', () => {
     expect(script.dataset.fallbackApplied).toBeUndefined()
   })
 
+  // 正文图片换成占位图后, 再点开放大只会看到同一张占位图
+  it('正文占位图不再保留放大入口', () => {
+    cleanup = installImageFallback(document)
+    document.body.innerHTML = '<img class="content-img-zoom" tabindex="0" role="button" aria-label="查看大图" src="https://dead.example.com/a.png">'
+    const img = document.querySelector('img')
+
+    img.dispatchEvent(new Event('error'))
+
+    expect(img.src).toBe(IMG_PLACEHOLDER)
+    expect(img.classList.contains('content-img-zoom')).toBe(false)
+    expect(img.hasAttribute('tabindex')).toBe(false)
+    expect(img.hasAttribute('role')).toBe(false)
+    expect(img.hasAttribute('aria-label')).toBe(false)
+  })
+
   it('取消监听后不再替换', () => {
     const stop = installImageFallback(document)
     stop()
