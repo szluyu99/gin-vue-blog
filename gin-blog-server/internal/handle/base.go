@@ -107,7 +107,9 @@ func ReturnError(c *gin.Context, r g.Result, data any) {
 type PageQuery struct {
 	Page int `form:"page_num"` // 当前页数（从1开始）
 	// 每页条数; 限制成正数, 避免请求参数传进 model.PageSizeAll 变成全表查询
-	Size    int    `form:"page_size" binding:"omitempty,min=1"`
+	// 上限与 model.Paginate 的 100 保持一致: 超过时直接报参数错误,
+	// 不能静默截断却把请求值回显给客户端, 否则客户端按 200/页 翻页会重复/漏数据
+	Size    int    `form:"page_size" binding:"omitempty,min=1,max=100"`
 	Keyword string `form:"keyword"` // 搜索关键字
 }
 
