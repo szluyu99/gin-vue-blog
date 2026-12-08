@@ -273,6 +273,22 @@ describe('文章详情', () => {
     expect(wrapper.vm.data.content).toContain('loading="lazy"')
     expect(wrapper.html()).toContain('loading="lazy"')
   })
+
+  // 宽表格不能把整页顶出横向滚动条: 渲染前包一层可横向滚动的容器
+  it('正文表格在渲染前包上横向滚动容器', async () => {
+    api.getArticleDetail.mockResolvedValue({
+      code: 0,
+      data: { ...article, content: '| 参数 | 说明 |\n| --- | --- |\n| a | b |' },
+    })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
+
+    expect(wrapper.vm.data.content).toContain('table-scroll')
+    const wrap = wrapper.find('.table-scroll')
+    expect(wrap.exists()).toBe(true)
+    expect(wrap.attributes('tabindex')).toBe('0')
+    expect(wrap.find('table').exists()).toBe(true)
+  })
 })
 
 describe('阅读位置记忆', () => {

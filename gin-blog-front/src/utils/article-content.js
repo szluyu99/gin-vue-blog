@@ -46,3 +46,36 @@ export function lazyLoadImagesInHtml(html) {
   lazyLoadImages(tpl.content)
   return tpl.innerHTML
 }
+
+/**
+ * 给正文里的表格包一层可横向滚动的容器, 必须在交给 v-html 之前做。
+ *
+ * 表格宽度由列数和内容决定, 写一篇参数对照表就能比手机屏幕宽出两倍,
+ * 把整页顶出横向滚动条 (表格本身没有 overflow, 只能滚整个页面)。
+ * 包一层 overflow-x:auto 的 div 后只滚表格; tabindex 让键盘用户也能聚焦后
+ * 用方向键横向滚动, 否则这块内容只能用鼠标拖。
+ *
+ * @param {string} html 已消毒的正文 HTML
+ * @returns {string} 表格包好滚动容器的 HTML
+ */
+export function wrapWideTablesInHtml(html) {
+  if (!html || !html.includes('<table')) {
+    return html ?? ''
+  }
+  const tpl = document.createElement('template')
+  tpl.innerHTML = html
+  tpl.content.querySelectorAll('table').forEach((table) => {
+    // 调用方可能已经包过一遍, 不重复包
+    if (table.parentElement?.classList.contains('table-scroll')) {
+      return
+    }
+    const wrap = document.createElement('div')
+    wrap.className = 'table-scroll'
+    wrap.setAttribute('role', 'region')
+    wrap.setAttribute('tabindex', '0')
+    wrap.setAttribute('aria-label', '表格，可横向滚动')
+    table.replaceWith(wrap)
+    wrap.appendChild(table)
+  })
+  return tpl.innerHTML
+}
