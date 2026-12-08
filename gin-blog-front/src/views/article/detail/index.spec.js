@@ -441,4 +441,35 @@ describe('阅读位置写到当前文章', () => {
     delete document.documentElement.scrollHeight
     routeState.params.id = '1'
   })
+
+  // 已经离开文章页, 晚到的响应不能再改当前页面的标题, 也不能把人踢到 404
+  it('卸载后晚到的响应不再改 meta 或跳 404', async () => {
+    let resolve
+    api.getArticleDetail.mockImplementationOnce(() => new Promise((r) => {
+      resolve = r
+    }))
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getArticleDetail).toHaveBeenCalled())
+
+    wrapper.unmount()
+    document.title = '别的页面'
+    resolve({ code: 0, data: { ...article, title: '已经离开的文章' } })
+    await flushPromises()
+
+    expect(document.title).toBe('别的页面')
+    expect(document.getElementById('gvb-structured-data')?.textContent ?? '').not.toContain('已经离开的文章')
+    expect(routerMock.replace).not.toHaveBeenCalled()
+
+    let reject
+    api.getArticleDetail.mockImplementationOnce(() => new Promise((_, rj) => {
+      reject = rj
+    }))
+    const wrapper2 = mountPage()
+    await vi.waitFor(() => expect(api.getArticleDetail).toHaveBeenCalledTimes(2))
+    wrapper2.unmount()
+    reject({ code: 6002 })
+    await flushPromises()
+
+    expect(routerMock.replace).not.toHaveBeenCalled()
+  })
 })

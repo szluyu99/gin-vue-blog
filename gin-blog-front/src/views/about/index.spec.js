@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -86,8 +86,7 @@ describe('关于我', () => {
   it('内容为空时给出提示', async () => {
     api.about.mockResolvedValue({ code: 0, data: '' })
     const wrapper = mountPage()
-    await vi.waitFor(() => expect(api.about).toHaveBeenCalled())
-    await wrapper.vm.$nextTick()
+    await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
 
     expect(wrapper.text()).toContain('博主还没有填写关于信息')
   })
@@ -174,5 +173,54 @@ describe('关于我', () => {
     await wrapper.vm.$nextTick()
 
     expect(wrapper.find('img').attributes('src')).toBe('/images/common/header.jpeg')
+  })
+
+  // 断网时不能把「加载失败」显示成「博主还没有填写关于信息」
+  it('接口失败时显示失败提示和重试, 不显示空内容文案', async () => {
+    api.about.mockRejectedValue(new Error('boom'))
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(true))
+
+    expect(wrapper.text()).toContain('关于我的内容没加载出来')
+    expect(wrapper.text()).not.toContain('博主还没有填写关于信息')
+  })
+
+  it('失败后点重试能恢复内容', async () => {
+    api.about.mockRejectedValueOnce(new Error('boom'))
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(true))
+
+    let resolveRetry
+    api.about.mockImplementationOnce(() => new Promise((r) => {
+      resolveRetry = r
+    }))
+    await wrapper.findAll('button').find(b => b.text() === '重新加载').trigger('click')
+    await wrapper.vm.$nextTick()
+
+    // 重试在途时失败提示和按钮加载态都保留, 不先闪回空内容
+    expect(wrapper.vm.loading).toBe(true)
+    expect(wrapper.vm.loadError).toBe(true)
+    expect(wrapper.text()).toContain('关于我的内容没加载出来')
+
+    resolveRetry({ code: 0, data: '# 关于我\n\n回来了' })
+    await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(false))
+    expect(wrapper.vm.html).toContain('回来了')
+  })
+
+  // 已经离开关于页, 晚到的响应不能改新页面的标题/描述
+  it('卸载后晚到的响应不再写页面 meta', async () => {
+    let resolve
+    api.about.mockImplementationOnce(() => new Promise((r) => {
+      resolve = r
+    }))
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.about).toHaveBeenCalled())
+
+    wrapper.unmount()
+    document.title = '别的页面'
+    resolve({ code: 0, data: '# 关于我\n\n已经离开' })
+    await flushPromises()
+
+    expect(document.title).toBe('别的页面')
   })
 })

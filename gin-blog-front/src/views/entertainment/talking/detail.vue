@@ -1,6 +1,6 @@
 <script setup>
 import dayjs from 'dayjs'
-import { onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import api from '@/api'
@@ -8,6 +8,7 @@ import BannerPage from '@/components/BannerPage.vue'
 import Comment from '@/components/comment/Comment.vue'
 import LoadFailed from '@/components/ui/LoadFailed.vue'
 import { avatarUrl } from '@/utils'
+import { latestOnly } from '@/utils/latest'
 import { setPageMeta } from '@/utils/meta'
 
 const route = useRoute()
@@ -16,6 +17,10 @@ const router = useRouter()
 const loading = ref(true)
 const loadError = ref(false)
 const talk = ref(null)
+
+// 卸载或重试时只认最后一次请求: 晚到的成功响应会改全站 meta,
+// 晚到的 6002 还会把已经离开的用户跳到 /404
+const latest = latestOnly()
 
 // 说说详情原来不更新分享元信息: 转发出去的卡片只有通用的「说说」,
 // 读的人看不到内容. 取正文开头做标题和摘要, 和文章详情保持一致
@@ -35,10 +40,14 @@ function applyTalkMeta(t) {
 }
 
 async function loadTalk() {
+  const isLatest = latest()
   loading.value = true
   // loadError 只在成功时清: 重试期间保持失败提示和按钮加载态, 不先闪回旧内容
   try {
     const resp = await api.getTalk(route.params.id)
+    if (!isLatest()) {
+      return
+    }
     if (!resp.data) {
       loadError.value = true
       return
@@ -48,6 +57,9 @@ async function loadTalk() {
     applyTalkMeta(talk.value)
   }
   catch (err) {
+    if (!isLatest()) {
+      return
+    }
     // 私密说说在后端就当作不存在 (6002), 跳 404; 网络错误、限流等就留在原页
     console.error(err)
     if (err?.code === 6002) {
@@ -58,11 +70,14 @@ async function loadTalk() {
     }
   }
   finally {
-    loading.value = false
+    if (isLatest()) {
+      loading.value = false
+    }
   }
 }
 
 onMounted(loadTalk)
+onBeforeUnmount(() => latest())
 </script>
 
 <template>

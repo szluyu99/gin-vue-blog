@@ -253,6 +253,9 @@ onMounted(() => {
   }
 })
 onBeforeUnmount(() => {
+  // 让在途的文章请求失效: 卸载后晚到的响应还会写 meta / 跳 404,
+  // 用户已经去了别的页面, 不能被旧文章改标题或踢走
+  latest()
   if (scrollRestorationBefore !== null) {
     window.history.scrollRestoration = scrollRestorationBefore
     scrollRestorationBefore = null
