@@ -64,14 +64,16 @@ export const useTagStore = defineStore('tag', {
      * @param {string} path 标签对应的路由路径
      */
     removeTag(path) {
-      // 如果关闭的是当前标签
+      const index = this.tags.findIndex(tag => tag.path === path)
+      if (index === -1) {
+        return
+      }
+      // 如果关闭的是当前标签: 优先选右边的, 没有就选左边; 只剩它一个就回首页。
+      // 原来第一个标签固定取 tags[1], 标签栏只剩一个时是 undefined, 保存文章后
+      // 这里抛 TypeError, 页面既不跳走也不再响应后续操作
       if (path === this.activeTag) {
-        if (this.activeIndex === 0) { // 如果是第一个标签, 则选中第二个标签
-          router.push(this.tags[1].path)
-        }
-        else { // 否则选中左边的标签
-          router.push(this.tags[this.activeIndex - 1].path)
-        }
+        const next = index === 0 ? this.tags[1] : this.tags[index - 1]
+        router.push(next?.path ?? '/')
       }
       this.setTags(this.tags.filter(tag => tag.path !== path))
     },
@@ -82,7 +84,7 @@ export const useTagStore = defineStore('tag', {
     removeOther(path = this.activeTag) {
       this.setTags(this.tags.filter(tag => tag.path === path))
       // 如果点击的不是当前标签, 会将当前标签关闭, 那么跳转到第一个标签
-      if (path !== this.activeTag) {
+      if (path !== this.activeTag && this.tags[0]) {
         router.push(this.tags[0].path) // 关闭其他后只剩一个标签
       }
     },

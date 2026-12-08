@@ -78,6 +78,9 @@ const formModel = ref({
 })
 const btnLoading = ref(false)
 const modalVisible = ref(false)
+// 发布弹窗里选中的发布形式: 草稿的 status=3 不在「公开 / 私密」两个选项里,
+// 原来单选框直接绑 formModel.status, 打开时一个都不选中, 不点就保存会继续按草稿存
+const publishStatus = ref(1)
 const newTag = ref(null) // 新增标签
 
 // 监听已选标签, 实时更新可选择的标签
@@ -221,7 +224,25 @@ async function selectRevision(item) {
   }
 }
 
-async function handleRestore() {
+function handleRestore() {
+  if (!selectedRevision.value || restoring.value) {
+    return
+  }
+  // 回滚直接用服务端版本覆盖表单, 未保存的修改不会进历史; 说清楚再覆盖
+  if (isDirty.value) {
+    window.$dialog.warning({
+      title: '有未保存的修改',
+      content: '回滚会用历史版本覆盖编辑器里的内容，未保存的修改会丢失，且不会留在历史里。',
+      positiveText: '仍然回滚',
+      negativeText: '取消',
+      onPositiveClick: doRestoreRevision,
+    })
+    return
+  }
+  doRestoreRevision()
+}
+
+async function doRestoreRevision() {
   if (!selectedRevision.value || restoring.value) {
     return
   }
@@ -247,6 +268,8 @@ function handlePublish() {
     $message.info('请输入标题')
     return
   }
+  // 草稿(3)打开发布弹窗时默认公开, 用户仍可改成私密
+  publishStatus.value = [1, 2].includes(formModel.value.status) ? formModel.value.status : 1
   modalVisible.value = true
 }
 
@@ -255,9 +278,16 @@ async function handleSave() {
   formRef.value?.validate(async (err) => {
     if (!err) {
       btnLoading.value = true
+      // 发布形式只在确认发布时写回: 草稿的 status=3 不进表单, 改成用户选的公开 / 私密
+      formModel.value.status = publishStatus.value
       // $message.loading('正在保存...')
       try {
-        await api.saveOrUpdateArticle(formModel.value)
+        const resp = await api.saveOrUpdateArticle(formModel.value)
+        // 新文章也要记下 id: 否则关闭标签页失败留在编辑器里时, 再点发布会新建第二篇
+        const savedId = resp.data?.id || formModel.value.id
+        if (savedId) {
+          formModel.value.id = savedId
+        }
         modalVisible.value = false
         markSaved()
         $message.success('操作成功!')
@@ -437,7 +467,7 @@ function renderTag(tag, index) {
             <NSwitch v-model:value="formModel.is_top" />
           </NFormItem>
           <NFormItem label="发布形式" path="status">
-            <NRadioGroup v-model:value="formModel.status" name="radiogroup">
+            <NRadioGroup v-model:value="publishStatus" name="radiogroup">
               <NSpace>
                 <NRadio :value="1">
                   公开
@@ -481,7 +511,7 @@ function renderTag(tag, index) {
                     回滚到此版本
                   </NButton>
                 </template>
-                当前内容会被该版本覆盖（原内容仍留在历史里），确定吗？
+                回滚会用该版本覆盖编辑器内容；未保存的修改会丢失，已保存的内容仍留在历史里。确定吗？
               </NPopconfirm>
             </div>
           </div>

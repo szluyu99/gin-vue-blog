@@ -73,6 +73,28 @@ describe('tag store', () => {
     expect(router.push).toHaveBeenCalledWith('/article')
   })
 
+  // 标签栏只剩一个时保存文章, 原来的 tags[1].path 会抛 TypeError
+  it('removeTag 只剩一个标签时回首页, 不抛错', async () => {
+    const { router } = await import('@/router')
+    store.setTags([tag('/article/write')])
+    store.activeTag = '/article/write'
+
+    expect(() => store.removeTag('/article/write')).not.toThrow()
+    expect(router.push).toHaveBeenCalledWith('/')
+    expect(store.tags).toEqual([])
+  })
+
+  it('removeTag 关闭不存在的标签时不跳转', async () => {
+    const { router } = await import('@/router')
+    store.setTags([tag('/home')])
+    store.activeTag = '/home'
+
+    store.removeTag('/nope')
+
+    expect(router.push).not.toHaveBeenCalled()
+    expect(store.tags).toHaveLength(1)
+  })
+
   it('removeOther 只保留指定标签, 关掉当前标签时会跳转', async () => {
     const { router } = await import('@/router')
     store.setTags([tag('/home'), tag('/article'), tag('/user')])

@@ -49,6 +49,7 @@ describe('写文章', () => {
     routeParams = {}
     window.$message = { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() }
     window.$loadingBar = { start: vi.fn(), finish: vi.fn(), error: vi.fn() }
+    window.$dialog = { warning: vi.fn() }
   })
 
   afterEach(() => {
@@ -132,6 +133,42 @@ describe('写文章', () => {
     expect(wrapper.vm.formModel.status).toBe(1)
   })
 
+  // 草稿的 status=3 不在「公开 / 私密」里, 打开发布弹窗时原来一个都不选中,
+  // 不点就直接保存会继续按草稿存, 却提示成功
+  it('草稿点发布默认选公开', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getCategoryOption).toHaveBeenCalled())
+
+    wrapper.vm.formModel.title = '草稿标题'
+    wrapper.vm.formModel.status = 3
+    wrapper.vm.handlePublish()
+
+    expect(wrapper.vm.publishStatus).toBe(1)
+    expect(wrapper.vm.modalVisible).toBe(true)
+
+    // 私密草稿仍然默认私密
+    wrapper.vm.modalVisible = false
+    wrapper.vm.formModel.status = 2
+    wrapper.vm.handlePublish()
+    expect(wrapper.vm.publishStatus).toBe(2)
+  })
+
+  // 新文章发布后要把 id 写回表单: 否则关闭标签失败留在编辑器里, 再点发布会新建第二篇
+  it('发布成功后写回新文章 id, 按选中的发布形式保存', async () => {
+    api.saveOrUpdateArticle.mockResolvedValue({ code: 0, data: { id: 21 } })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getCategoryOption).toHaveBeenCalled())
+
+    wrapper.vm.formModel.title = '草稿标题'
+    wrapper.vm.formModel.status = 3
+    wrapper.vm.handlePublish()
+    wrapper.vm.formRef = { validate: cb => cb(null) }
+    await wrapper.vm.handleSave()
+
+    expect(api.saveOrUpdateArticle).toHaveBeenCalledWith(expect.objectContaining({ status: 1 }))
+    expect(wrapper.vm.formModel.id).toBe(21)
+  })
+
   it('编辑已有草稿时保存不跳转', async () => {
     routeParams = { id: '4' }
     api.getArticleById.mockResolvedValue({
@@ -172,6 +209,32 @@ describe('写文章', () => {
     await wrapper.vm.handleRestore()
     expect(api.restoreArticleRevision).toHaveBeenCalledWith(7)
     expect(window.$message.success).toHaveBeenCalledWith('已恢复到该版本')
+  })
+
+  // 回滚直接覆盖表单, 未保存的修改不会进历史; 有改动要先确认
+  it('有未保存修改时回滚先确认, 取消则不回滚', async () => {
+    routeParams = { id: '4' }
+    api.getArticleById.mockResolvedValue({
+      code: 0,
+      data: { id: 4, title: '草稿', content: '当前正文', category: null, tags: [], status: 3 },
+    })
+    api.getArticleRevisions.mockResolvedValue({
+      code: 0,
+      data: [{ id: 7, article_id: 4, title: '旧版', created_at: '2026-12-01T10:00:00.000Z' }],
+    })
+    api.getArticleRevision.mockResolvedValue({ code: 0, data: { id: 7, content: '旧正文' } })
+    api.restoreArticleRevision.mockClear()
+
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.formModel.title).toBe('草稿'))
+    await wrapper.vm.openRevisions()
+
+    wrapper.vm.formModel.content = '改了还没保存'
+    await wrapper.vm.$nextTick()
+    wrapper.vm.handleRestore()
+
+    expect(window.$dialog.warning).toHaveBeenCalled()
+    expect(api.restoreArticleRevision).not.toHaveBeenCalled()
   })
 
   it('新建文章时不请求历史版本', async () => {
