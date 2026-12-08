@@ -301,7 +301,8 @@ async function logout() {
                           <p class="truncate text-xs color-muted">
                             {{ decodeHtml(item.content) }}
                           </p>
-                          <p class="mt-0.5 text-xs color-muted">
+                          <!-- 说说通知没有文章标题: 后端只给文章评论 join 标题, 空字符串不要占一行 -->
+                          <p v-if="item.article_title" class="mt-0.5 text-xs color-muted">
                             {{ item.article_title }}
                           </p>
                         </div>
