@@ -2,12 +2,14 @@ package handle
 
 import (
 	"archive/zip"
+	"bytes"
 	"fmt"
 	g "gin-blog/internal/global"
 	"gin-blog/internal/model"
 	"io"
 	"log/slog"
 	"mime/multipart"
+	"net/http"
 	"path"
 	"strconv"
 	"strings"
@@ -534,26 +536,34 @@ func (*Article) Export(c *gin.Context) {
 		return
 	}
 
-	// 直接流式写 zip: 正文已经在内存里, 不再多拼一份完整压缩包
-	c.Header("Content-Type", "application/zip")
-	c.Header("Content-Disposition",
-		fmt.Sprintf(`attachment; filename="articles-%s.zip"`, time.Now().Format("20060102-150405")))
-	zw := zip.NewWriter(c.Writer)
+	// 先在内存里拼好 zip 再写响应: 流式写到一半失败时响应头已经发出去,
+	// 改不成 JSON 错误, 客户端会拿到一个缺文章的 zip 还提示导出成功
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
 	for _, article := range articles {
 		file, err := zw.Create(exportFileName(article.Title, article.ID))
 		if err != nil {
 			slog.Error("导出文章创建 zip 条目失败", "article_id", article.ID, "err", err)
-			break
+			ReturnError(c, g.ErrDbOp, err)
+			return
 		}
 		if _, err := io.WriteString(file, article.Content); err != nil {
 			slog.Error("导出文章写入 zip 失败", "article_id", article.ID, "err", err)
-			break
+			ReturnError(c, g.ErrDbOp, err)
+			return
 		}
 	}
-	// 已经写出去的响应改不成 JSON 错误了, 失败只能记日志
 	if err := zw.Close(); err != nil {
 		slog.Error("导出文章关闭 zip 失败", "err", err)
+		ReturnError(c, g.ErrDbOp, err)
+		return
 	}
+
+	c.Header("Content-Disposition",
+		fmt.Sprintf(`attachment; filename="articles-%s.zip"`, time.Now().Format("20060102-150405")))
+	// 选中的 id 里可能有的文章已经被删了: 告诉前端实际导出多少篇, 成功提示别按选中数算
+	c.Header("X-Exported-Count", strconv.Itoa(len(articles)))
+	c.Data(http.StatusOK, "application/zip", buf.Bytes())
 }
 
 // exportFileName 用标题做文件名: 路径分隔符和 Windows 不允许的字符替换掉,

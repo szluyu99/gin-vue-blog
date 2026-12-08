@@ -567,6 +567,8 @@ func TestArticleExportZip(t *testing.T) {
 	assert.Equal(t, http.StatusOK, w.Code)
 	assert.Contains(t, w.Header().Get("Content-Type"), "zip")
 	assert.Contains(t, w.Header().Get("Content-Disposition"), `filename="articles-`)
+	// 前端用这个头部显示实际导出篇数, 不按选中数算
+	assert.Equal(t, "2", w.Header().Get("X-Exported-Count"))
 
 	zr, err := zip.NewReader(bytes.NewReader(w.Body.Bytes()), int64(w.Body.Len()))
 	assert.Nil(t, err)
@@ -587,6 +589,25 @@ func TestArticleExportZip(t *testing.T) {
 	assert.NotEqual(t, firstName, secondName, "同名文章靠 id 区分, 不能互相覆盖")
 	assert.Equal(t, "# 一", contents[firstName])
 	assert.Equal(t, "二", contents[secondName])
+}
+
+// 选中的 id 里有已被删除的文章时, 导出数量按实际存在的算
+func TestArticleExportSkipsMissingIDs(t *testing.T) {
+	env := newArticleEnv(t)
+	article := &model.Article{Title: "还在的文章", Content: "正文", Status: model.STATUS_DRAFT}
+	assert.Nil(t, env.db.Create(article).Error)
+
+	req := httptest.NewRequest(http.MethodPost, "/article/export",
+		strings.NewReader(fmt.Sprintf("[%d,999999]", article.ID)))
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	env.engine.ServeHTTP(w, req)
+
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Equal(t, "1", w.Header().Get("X-Exported-Count"))
+	zr, err := zip.NewReader(bytes.NewReader(w.Body.Bytes()), int64(w.Body.Len()))
+	assert.Nil(t, err)
+	assert.Len(t, zr.File, 1)
 }
 
 // 没选文章时不返回空 zip, 直接给业务错误

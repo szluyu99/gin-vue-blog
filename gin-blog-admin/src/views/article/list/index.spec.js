@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import api from '@/api'
 import CrudTable from '@/components/crud/CrudTable.vue'
+import { useAuthStore } from '@/store'
 import ArticleList from './index.vue'
 
 vi.mock('@/api', () => ({
@@ -279,6 +280,52 @@ describe('文章列表', () => {
 
     expect(click).not.toHaveBeenCalled()
     expect(window.$message.error).toHaveBeenCalledWith('TOKEN 不存在，请重新登陆')
+    click.mockRestore()
+  })
+
+  // 导出走原生 fetch, 绕过了拦截器: 登录过期也要强制下线
+  it('导出接口返回登录过期时强制下线', async () => {
+    const authStore = useAuthStore()
+    const offline = vi.spyOn(authStore, 'forceOffline').mockImplementation(() => {})
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: { get: () => 'application/json; charset=utf-8' },
+      json: async () => ({ code: 1210, message: '登录已过期' }),
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const wrapper = mountPage()
+
+    await wrapper.vm.exportArticles([3])
+
+    expect(offline).toHaveBeenCalled()
+    offline.mockRestore()
+  })
+
+  // 选中的文章可能已被别人删掉: 按后端给的实际篇数提示, 不按选中数
+  it('导出数量按实际存在的文章提示', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: {
+        get: key => ({
+          'Content-Type': 'application/zip',
+          'Content-Disposition': 'attachment; filename="articles.zip"',
+          'X-Exported-Count': '1',
+        })[key] ?? null,
+      },
+      blob: async () => new Blob(['zip']),
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    URL.createObjectURL = vi.fn(() => 'blob:mock')
+    URL.revokeObjectURL = vi.fn()
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    const wrapper = mountPage()
+
+    await wrapper.vm.exportArticles([3, 4])
+
+    expect(window.$message.warning).toHaveBeenCalledWith('已导出 1 篇文章，1 篇已不存在')
+    expect(window.$message.success).not.toHaveBeenCalled()
     click.mockRestore()
   })
 

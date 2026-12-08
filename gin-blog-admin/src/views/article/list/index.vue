@@ -10,6 +10,7 @@ import CommonPage from '@/components/common/CommonPage.vue'
 import CrudTable from '@/components/crud/CrudTable.vue'
 import QueryItem from '@/components/crud/QueryItem.vue'
 import { useCRUD } from '@/composables'
+import { useAuthStore } from '@/store'
 import { apiUrl, convertImgUrl, downloadBlob, formatDate, IMG_PLACEHOLDER, parseJson } from '@/utils'
 
 // 需要 KeepAlive 必须写 name 属性, 并且和 router 中 name 对应
@@ -24,6 +25,7 @@ const articleStatusMap = {
 
 const route = useRoute()
 const router = useRouter()
+const authStore = useAuthStore()
 
 const categoryOptions = ref([])
 const tagOptions = ref([])
@@ -354,12 +356,23 @@ async function exportArticles(ids) {
     const contentType = resp.headers.get('Content-Type') ?? ''
     if (!resp.ok || !contentType.includes('application/zip')) {
       const body = await resp.json().catch(() => null)
+      // 导出走原生 fetch, 绕过了 http 拦截器: 登录过期这类业务码要在这里补上强制下线
+      if ([1201, 1202, 1203, 1204, 1207, 1209, 1210].includes(body?.code)) {
+        authStore.forceOffline()
+      }
       throw new Error(body?.message || `导出失败 (${resp.status})`)
     }
     const disposition = resp.headers.get('Content-Disposition') ?? ''
     const fileName = disposition.match(/filename="?([^";]+)"?/)?.[1] || 'articles.zip'
     downloadBlob(await resp.blob(), fileName)
-    $message?.success(`已导出 ${ids.length} 篇文章`)
+    // 选中的文章可能已经被别人删了: 用后端给的实际篇数, 别按选中数报成功
+    const exported = Number(resp.headers.get('X-Exported-Count')) || ids.length
+    if (exported < ids.length) {
+      $message?.warning(`已导出 ${exported} 篇文章，${ids.length - exported} 篇已不存在`)
+    }
+    else {
+      $message?.success(`已导出 ${exported} 篇文章`)
+    }
   }
   catch (err) {
     console.error(err)
