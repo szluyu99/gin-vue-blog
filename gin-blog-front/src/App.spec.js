@@ -1,7 +1,8 @@
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import api from '@/api'
 import App from './App.vue'
 
 // App 挂载时会拉站点配置 / 页面封面并上报访问, 测试里只关心骨架, 接口给空数据
@@ -27,6 +28,24 @@ describe('页面骨架', () => {
     setActivePinia(createPinia())
     localStorage.clear()
     sessionStorage.clear()
+    api.getPageList.mockReset().mockResolvedValue({ code: 0, data: [] })
+    api.getHomeData.mockReset().mockResolvedValue({ code: 0, data: { blog_config: {} } })
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  // 后端短暂不可用时三处初始化请求一起失败, 原来会成为未捕获的 rejection,
+  // 被错误上报当成前端异常记下来
+  it('初始化请求失败时不留未捕获的 rejection', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    api.getPageList.mockRejectedValue(new Error('page'))
+    api.getHomeData.mockRejectedValue(new Error('home'))
+
+    mount(App, { global: { stubs } })
+
+    await vi.waitFor(() => expect(errorSpy).toHaveBeenCalledTimes(2))
   })
 
   it('键盘第一个 Tab 能跳到正文, 目标就是主内容地标', () => {
