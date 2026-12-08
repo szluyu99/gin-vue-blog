@@ -511,7 +511,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "分类下存在文章时不允许删除",
+                "description": "分类下存在未删除的文章时不允许删除; 回收站里的文章会变成未分类",
                 "consumes": [
                     "application/json"
                 ],
@@ -3502,7 +3502,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "标签下存在文章时不允许删除",
+                "description": "标签下存在未删除的文章时不允许删除; 回收站里的文章会被清掉标签关联",
                 "consumes": [
                     "application/json"
                 ],
