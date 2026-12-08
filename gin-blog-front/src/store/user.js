@@ -55,7 +55,8 @@ export const useUserStore = defineStore('user', {
     },
     async logout() {
       if (loggingOut) {
-        return
+        // 重复调用没有真正执行退出: 调用方据此决定是否再弹一次成功提示
+        return false
       }
       loggingOut = true
       try {
@@ -72,6 +73,7 @@ export const useUserStore = defineStore('user', {
       finally {
         loggingOut = false
       }
+      return true
     },
     // $reset 会把 lastUsername 一起清掉, 但退出登录不该忘记用户名 ——
     // 下次进来还是给他填好, 只是要重新输密码

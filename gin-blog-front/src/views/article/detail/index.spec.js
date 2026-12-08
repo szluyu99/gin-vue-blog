@@ -1,6 +1,6 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import api from '@/api'
 import ArticleDetail from './index.vue'
@@ -9,6 +9,7 @@ vi.mock('@/api', () => ({
   default: {
     getArticleDetail: vi.fn(),
     getComments: vi.fn().mockResolvedValue({ code: 0, data: { page_data: [], total: 0 } }),
+    getHotArticles: vi.fn().mockResolvedValue({ code: 0, data: [] }),
   },
 }))
 
@@ -68,6 +69,11 @@ describe('文章详情', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     api.getArticleDetail.mockReset().mockResolvedValue({ code: 0, data: { ...article } })
+  })
+
+  // 结构化数据写在全局 document 上, 上一个用例的晚到响应不能留给下一个用例
+  afterEach(() => {
+    document.getElementById('gvb-structured-data')?.remove()
   })
 
   it('markdown 正文被解析成 HTML', async () => {
@@ -243,6 +249,42 @@ describe('文章详情', () => {
     expect(wrapper.vm.data.title).toBe('')
     expect(wrapper.vm.data.newest_articles).toEqual([])
     expect(wrapper.vm.loadError).toBe(true)
+  })
+
+  // is_favorite / favorite_count 按当前登录用户返回: 登录 / 退出后要重新拉文章
+  it('登录或退出后重新拉取文章, 刷新收藏状态', async () => {
+    const { useUserStore } = await import('@/store')
+    const store = useUserStore()
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
+    expect(api.getArticleDetail).toHaveBeenCalledTimes(1)
+
+    store.userInfo = { id: 1 }
+    await vi.waitFor(() => expect(api.getArticleDetail).toHaveBeenCalledTimes(2))
+  })
+
+  // 登录触发的重新请求和首屏请求可能同时在途: 先发的旧响应晚回来不能覆盖新数据
+  it('登录后旧的首屏响应晚回来不覆盖新数据', async () => {
+    const { useUserStore } = await import('@/store')
+    const store = useUserStore()
+    let resolveFirst
+    api.getArticleDetail
+      .mockReset()
+      .mockImplementationOnce(() => new Promise((r) => {
+        resolveFirst = r
+      }))
+      .mockResolvedValueOnce({ code: 0, data: { ...article, title: '登录后拉到的标题' } })
+
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getArticleDetail).toHaveBeenCalledTimes(1))
+
+    store.userInfo = { id: 1 }
+    await vi.waitFor(() => expect(api.getArticleDetail).toHaveBeenCalledTimes(2))
+    await vi.waitFor(() => expect(wrapper.vm.data.title).toBe('登录后拉到的标题'))
+
+    resolveFirst({ code: 0, data: { ...article, title: '匿名旧响应' } })
+    await flushPromises()
+    expect(wrapper.vm.data.title).toBe('登录后拉到的标题')
   })
 
   // 结构化数据让搜索引擎把详情页识别成文章, 而不是普通网页

@@ -85,7 +85,10 @@ watchThrottled(y, () => {
 }, { throttle: 100 })
 
 async function logout() {
-  await userStore.logout()
+  // 连点时只有真正执行那次弹成功提示, 否则会出来两条「退出登录成功」
+  if (!await userStore.logout()) {
+    return
+  }
   if (route.name === 'User') {
     router.push('/')
   }
@@ -224,10 +227,11 @@ async function logout() {
                   <button
                     v-if="notificationStore.unreadCount"
                     type="button"
-                    class="cursor-pointer text-xs text-primary"
+                    class="cursor-pointer text-xs text-primary disabled:cursor-not-allowed disabled:opacity-60"
+                    :disabled="notificationStore.reading"
                     @click="notificationStore.read()"
                   >
-                    全部已读
+                    {{ notificationStore.reading ? '标记中…' : '全部已读' }}
                   </button>
                 </li>
                 <li v-if="notificationStore.loading" class="px-3 py-4 text-center text-sm color-muted">

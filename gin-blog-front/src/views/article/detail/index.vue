@@ -16,10 +16,11 @@ import AppFooter from '@/components/layout/AppFooter.vue'
 import LoadFailed from '@/components/ui/LoadFailed.vue'
 import UDrawer from '@/components/ui/UDrawer.vue'
 import { useContentImageZoom } from '@/composables/useContentImageZoom'
-import { useAppStore } from '@/store'
+import { useAppStore, useUserStore } from '@/store'
 import { convertImgUrl, coverUrl } from '@/utils'
 import { enhanceContentImagesInHtml, lazyLoadImagesInHtml, wrapWideTablesInHtml } from '@/utils/article-content'
 import { addCopyButtons } from '@/utils/code-block'
+import { latestOnly } from '@/utils/latest'
 import { typesetMath } from '@/utils/mathjax'
 import { absoluteUrl, setPageMeta } from '@/utils/meta'
 import { scrollBehavior } from '@/utils/motion'
@@ -49,6 +50,7 @@ const router = useRouter()
 // 后端 g.ErrResourceNotExist
 const RESOURCE_NOT_EXIST = 6002
 const appStore = useAppStore()
+const userStore = useUserStore()
 const { imageZoom, handleContentClick, handleContentKeydown } = useContentImageZoom()
 
 const data = ref({
@@ -162,11 +164,18 @@ const tocOpen = ref(false)
 // 站点配置(作者、头像)是异步加载的, 比文章晚回来时补一次结构化数据
 watch(() => appStore.blogConfig, applyArticleMeta, { deep: true })
 
+// 登录 / 退出会重新拉文章, 和切文章、点重试也可能同时在途: 只认最后一次
+const latest = latestOnly()
+
 async function loadArticle() {
+  const isLatest = latest()
   loading.value = true
   loadError.value = false
   try {
     const resp = await api.getArticleDetail(route.params.id)
+    if (!isLatest()) {
+      return
+    }
     if (!resp.data) {
       loadError.value = true
       return
@@ -201,6 +210,9 @@ async function loadArticle() {
     resumedAt.value = loadPosition(route.params.id)
   }
   catch (err) {
+    if (!isLatest()) {
+      return
+    }
     console.error(err)
     // 文章不存在 / 私密 / 在回收站: 跳 404, 别停在一个空白的详情页上
     if (err?.code === RESOURCE_NOT_EXIST) {
@@ -211,11 +223,21 @@ async function loadArticle() {
     }
   }
   finally {
-    loading.value = false
+    if (isLatest()) {
+      loading.value = false
+    }
   }
 }
 
 onMounted(loadArticle)
+
+// is_favorite / favorite_count 是按当前登录用户返回的: 登录、退出或换账号后
+// 要重新拉一次, 否则收藏按钮沿用上一个账号的状态, 点一下还会把收藏数算错
+watch(() => userStore.userId, () => {
+  if (route.params.id) {
+    loadArticle()
+  }
+})
 
 /*
 刷新文章页时浏览器会恢复上次的滚动位置, 这会把目录的 #小节 定位盖掉。

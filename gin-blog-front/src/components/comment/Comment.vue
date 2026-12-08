@@ -293,8 +293,9 @@ async function changeReplyCurrent(comment, pageNum) {
 }
 
 // 正在请求中的评论 id: 点赞接口是「切换」语义, 连点两下会发两次请求,
-// 后端点了又取消, 前端却按两次计数, 数字和高亮都对不上
-const likePending = new Set()
+// 后端点了又取消, 前端却按两次计数, 数字和高亮都对不上。
+// 用响应式 Set 才能让模板把在途按钮置灰
+const likePending = reactive(new Set())
 
 async function likeComment(comment) {
   // 判断是否登录
@@ -306,9 +307,14 @@ async function likeComment(comment) {
     return
   }
   likePending.add(comment.id)
+  // 请求在途时退出登录 / token 过期: 响应回来时账号已经换了, 本地状态不能再改
+  const uid = userStore.userId
 
   try {
     await api.saveLikeComment(comment.id)
+    if (userStore.userId !== uid) {
+      return
+    }
     // 判断是否点赞
     if (userStore.commentLikeSet.includes(comment.id)) {
       comment.like_count--
@@ -388,10 +394,12 @@ const isLike = computed(() => id => userStore.commentLikeSet.includes(id))
               <span> {{ dayjs(comment.created_at).format('YYYY-MM-DD') }} </span>
               <button
                 type="button"
-                class="i-mdi:thumb-up cursor-pointer hover-bg-red"
+                class="i-mdi:thumb-up cursor-pointer disabled:cursor-not-allowed hover-bg-red disabled:opacity-50"
                 :class="isLike(comment.id) ? 'bg-red' : ''"
+                :disabled="likePending.has(comment.id)"
                 :aria-label="isLike(comment.id) ? '取消点赞' : '点赞'"
                 :aria-pressed="isLike(comment.id) ? 'true' : 'false'"
+                :aria-busy="likePending.has(comment.id)"
                 @click="likeComment(comment)"
               />
               <span v-show="comment.like_count"> {{ comment.like_count }} </span>
@@ -430,10 +438,12 @@ const isLike = computed(() => id => userStore.commentLikeSet.includes(id))
                   <span> {{ dayjs(reply.created_at).format('YYYY-MM-DD') }} </span>
                   <button
                     type="button"
-                    class="i-mdi:thumb-up cursor-pointer hover-bg-red"
+                    class="i-mdi:thumb-up cursor-pointer disabled:cursor-not-allowed hover-bg-red disabled:opacity-50"
                     :class="isLike(reply.id) ? 'bg-red' : ''"
+                    :disabled="likePending.has(reply.id)"
                     :aria-label="isLike(reply.id) ? '取消点赞' : '点赞'"
                     :aria-pressed="isLike(reply.id) ? 'true' : 'false'"
+                    :aria-busy="likePending.has(reply.id)"
                     @click="likeComment(reply)"
                   />
                   <span v-show="reply.like_count"> {{ reply.like_count }} </span>

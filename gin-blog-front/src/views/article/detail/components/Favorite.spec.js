@@ -81,4 +81,53 @@ describe('文章收藏按钮', () => {
   it('没有收藏时不显示 0', () => {
     expect(mountButton({ favoriteCount: 0 }).find('button').text()).not.toContain('0')
   })
+
+  // 弱网下第一次点击后按钮毫无变化, 再点又被静默吞掉, 像没点上
+  it('请求在途时按钮置灰, 连点只发一次', async () => {
+    useUserStore().userInfo = { id: 1 }
+    let resolve
+    api.saveFavorite.mockImplementationOnce(() => new Promise((r) => {
+      resolve = r
+    }))
+    const wrapper = mountButton()
+    const btn = wrapper.find('button')
+
+    const first = btn.trigger('click')
+    await wrapper.vm.$nextTick()
+    expect(btn.attributes('disabled')).toBeDefined()
+    expect(btn.attributes('aria-busy')).toBe('true')
+
+    await btn.trigger('click')
+    expect(api.saveFavorite).toHaveBeenCalledTimes(1)
+
+    resolve({ code: 0 })
+    await first
+  })
+
+  // 请求在途时退出登录, 响应回来不能把上一个账号的收藏状态写回来
+  it('退出登录后旧请求的结果不改变状态和计数', async () => {
+    const store = useUserStore()
+    store.userInfo = { id: 1 }
+    let resolve
+    api.saveFavorite.mockImplementationOnce(() => new Promise((r) => {
+      resolve = r
+    }))
+    const wrapper = mountButton({ favoriteCount: 5 })
+
+    const pending = wrapper.find('button').trigger('click')
+    await wrapper.vm.$nextTick()
+    store.userInfo = {}
+    resolve({ code: 0 })
+    await pending
+
+    expect(wrapper.find('button').text()).toContain('收藏')
+    expect(wrapper.find('button').text()).toContain('5')
+    expect(window.$message.success).not.toHaveBeenCalled()
+  })
+
+  // 详情还在加载时 articleId 是 0, 这时点收藏会请求一篇不存在的文章
+  it('文章 id 还没加载出来时按钮不可点', () => {
+    const wrapper = mountButton({ articleId: 0 })
+    expect(wrapper.find('button').attributes('disabled')).toBeDefined()
+  })
 })

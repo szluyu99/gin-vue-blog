@@ -34,7 +34,10 @@ function openLogin() {
 
 async function logout() {
   appStore.setCollapsed(false)
-  await userStore.logout()
+  // 连点时只有真正执行那次弹成功提示
+  if (!await userStore.logout()) {
+    return
+  }
   if (route.name === 'User') { // 如果在个人信息页登出则回到首页
     router.push('/')
   }
