@@ -151,6 +151,31 @@ func getConfigCache(rdb *redis.Client) (cache map[string]string, err error) {
 	return rdb.HGetAll(rctx, g.CONFIG).Result()
 }
 
+// Home
+
+// 首页统计的缓存时间: 文章 / 留言刚发出来晚 1 分钟反映到首页数字上可以接受,
+// 换掉的是一次请求 5 个 COUNT(*) 的数据库开销
+const frontStatsTTL = time.Minute
+
+func addFrontStatsCache(rdb *redis.Client, data model.FrontHomeVO) error {
+	// 配置单独缓存, 不跟计数一起过期: 后台改完配置只要清了 config 缓存就立即生效
+	data.Config = nil
+	raw, err := json.Marshal(data)
+	if err != nil {
+		return err
+	}
+	return rdb.Set(rctx, g.FRONT_STATS, raw, frontStatsTTL).Err()
+}
+
+func getFrontStatsCache(rdb *redis.Client) (data model.FrontHomeVO, err error) {
+	raw, err := rdb.Get(rctx, g.FRONT_STATS).Bytes()
+	if err != nil {
+		return data, err
+	}
+	err = json.Unmarshal(raw, &data)
+	return data, err
+}
+
 // email
 /*
 待验证的注册信息。

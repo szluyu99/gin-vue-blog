@@ -170,6 +170,7 @@ func TestFrontGetHomeInfo(t *testing.T) {
 	assert.Nil(t, env.db.Create(&model.Article{Title: "草稿", Status: model.STATUS_DRAFT}).Error)
 	assert.Nil(t, env.db.Create(&model.Category{Name: "后端"}).Error)
 	assert.Nil(t, env.db.Create(&model.Tag{Name: "Go"}).Error)
+	assert.Nil(t, env.db.Create(&model.Config{Key: "about", Value: "旧简介"}).Error)
 	env.rdb.Set(rctx, g.VIEW_COUNT, 233, 0)
 
 	resp := env.do(t, http.MethodGet, "/front/home", nil)
@@ -180,7 +181,47 @@ func TestFrontGetHomeInfo(t *testing.T) {
 	assert.Equal(t, int64(1), data.ArticleCount, "只统计已发布的文章")
 	assert.Equal(t, int64(1), data.CategoryCount)
 	assert.Equal(t, int64(1), data.TagCount)
-	assert.Equal(t, int64(233), data.ViewCount)
+	assert.Equal(t, int64(233), data.ViewCount, "访问量不在统计缓存里, 每次都读最新的")
+	assert.Equal(t, "旧简介", data.Config["about"])
+
+	// 统计数缓存 1 分钟: 期间新发的文章不会立刻反映
+	assert.Nil(t, env.db.Create(&model.Article{Title: "再发一篇", Status: model.STATUS_PUBLIC}).Error)
+	resp = env.do(t, http.MethodGet, "/front/home", nil)
+	decodeData(t, resp.Data, &data)
+	assert.Equal(t, int64(1), data.ArticleCount)
+
+	// 缓存过期 / 被删后回到实时数字
+	env.rdb.Del(rctx, g.FRONT_STATS)
+	resp = env.do(t, http.MethodGet, "/front/home", nil)
+	decodeData(t, resp.Data, &data)
+	assert.Equal(t, int64(2), data.ArticleCount)
+
+	// 配置走单独的缓存: 改完配置清了 config 缓存就立刻生效, 不用等统计缓存
+	assert.Nil(t, env.db.Model(&model.Config{}).Where("key", "about").Update("value", "新简介").Error)
+	resp = env.do(t, http.MethodGet, "/front/home", nil)
+	decodeData(t, resp.Data, &data)
+	assert.Equal(t, "旧简介", data.Config["about"])
+	env.rdb.Del(rctx, g.CONFIG)
+	resp = env.do(t, http.MethodGet, "/front/home", nil)
+	decodeData(t, resp.Data, &data)
+	assert.Equal(t, "新简介", data.Config["about"])
+}
+
+// Redis 挂掉时首页仍然可用: 统计和配置各自回退到数据库, 只是不再缓存
+func TestFrontGetHomeInfoWithoutRedis(t *testing.T) {
+	env := newTestEnv(t)
+	env.engine.GET("/front/home", (&Front{}).GetHomeInfo)
+	assert.Nil(t, env.db.Create(&model.Article{Title: "公开", Status: model.STATUS_PUBLIC}).Error)
+
+	env.mr.Close()
+
+	resp := env.do(t, http.MethodGet, "/front/home", nil)
+	assert.Equal(t, g.SUCCESS, resp.Code)
+
+	var data model.FrontHomeVO
+	decodeData(t, resp.Data, &data)
+	assert.Equal(t, int64(1), data.ArticleCount)
+	assert.Equal(t, int64(0), data.ViewCount, "Redis 不可读时访问量只能显示 0")
 }
 
 // 前台的几个只读列表接口
