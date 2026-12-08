@@ -282,6 +282,65 @@ describe('文章列表', () => {
     click.mockRestore()
   })
 
+  // 批量删除在途时再次确认不能重复发同一批 DELETE
+  it('批量删除在途时重复确认只发一次请求', async () => {
+    const wrapper = mountPage()
+    const confirms = []
+    window.$dialog = { confirm: opts => confirms.push(opts) }
+    const table = wrapper.findComponent(CrudTable)
+    table.vm.$.exposed.selections.value = [3]
+    await wrapper.vm.$nextTick()
+    await wrapper.findAll('button').find(b => b.text().includes('批量删除')).trigger('click')
+
+    let resolveDelete
+    api.softDeleteArticle.mockReset().mockImplementation(() => new Promise((r) => {
+      resolveDelete = r
+    }))
+    const first = confirms[0].confirm()
+    const second = confirms[0].confirm()
+    await wrapper.vm.$nextTick()
+
+    expect(api.softDeleteArticle).toHaveBeenCalledTimes(1)
+    expect(wrapper.vm.deleting).toBe(true)
+
+    resolveDelete({ code: 0 })
+    await Promise.all([first, second])
+  })
+
+  // 批量恢复没有确认框, 弱网下连点两次会发两次 PUT
+  it('批量恢复在途时重复点击只发一次请求', async () => {
+    let resolveRestore
+    api.softDeleteArticle.mockReset().mockImplementation(() => new Promise((r) => {
+      resolveRestore = r
+    }))
+    const wrapper = mountPage()
+
+    const first = wrapper.vm.handleBatchRestore([3])
+    const second = wrapper.vm.handleBatchRestore([3])
+    await wrapper.vm.$nextTick()
+
+    expect(api.softDeleteArticle).toHaveBeenCalledTimes(1)
+    expect(wrapper.vm.restoring).toBe(true)
+
+    resolveRestore({ code: 0 })
+    await Promise.all([first, second])
+    expect(wrapper.vm.restoring).toBe(false)
+  })
+
+  // 导出在途时连点会下载两份, 还会重复生成 zip
+  it('导出在途时重复点击只发一次请求', async () => {
+    const fetchMock = vi.fn(() => new Promise(() => {}))
+    vi.stubGlobal('fetch', fetchMock)
+    const wrapper = mountPage()
+
+    wrapper.vm.exportArticles([3])
+    wrapper.vm.exportArticles([3])
+    await wrapper.vm.$nextTick()
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(wrapper.vm.exporting).toBe(true)
+  })
+
   it('导出时没选文章只提示, 不发请求', async () => {
     const fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)

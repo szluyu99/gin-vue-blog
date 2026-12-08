@@ -27,6 +27,8 @@ export function useCRUD({ name, initForm = {}, doCreate, doDelete, doUpdate, ref
   const modalAction = ref('')
   /** 弹窗加载状态 */
   const modalLoading = ref(false)
+  /** 删除请求在途: 批量删除按钮据此显示 loading, 并挡住重复提交 */
+  const deleting = ref(false)
   /** 弹窗标题 */
   const modalTitle = computed(() => ACTIONS[modalAction.value] + name) // 弹窗标题
 
@@ -102,6 +104,11 @@ export function useCRUD({ name, initForm = {}, doCreate, doDelete, doUpdate, ref
 
     // 调用删除接口
     const callDeleteAPI = async () => {
+      // 确认框关掉后按钮仍可点: 请求在途时再点一次会重复删除同一批 id
+      if (deleting.value) {
+        return
+      }
+      deleting.value = true
       try {
         modalLoading.value = true
 
@@ -125,6 +132,9 @@ export function useCRUD({ name, initForm = {}, doCreate, doDelete, doUpdate, ref
         console.error(error)
         modalLoading.value = false
       }
+      finally {
+        deleting.value = false
+      }
     }
 
     if (needConfirm) {
@@ -143,6 +153,7 @@ export function useCRUD({ name, initForm = {}, doCreate, doDelete, doUpdate, ref
     modalAction,
     modalTitle,
     modalLoading,
+    deleting,
     handleAdd,
     handleDelete,
     handleEdit,

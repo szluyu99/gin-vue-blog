@@ -29,6 +29,9 @@ const categoryOptions = ref([])
 const tagOptions = ref([])
 
 const $table = ref(null)
+// 批量恢复 / 导出在途: 防止确认后又快速点一次, 重复发同一批请求
+const restoring = ref(false)
+const exporting = ref(false)
 
 const queryItems = ref({
   title: '', // 标题
@@ -49,7 +52,7 @@ const deleteConfirmText = computed(() => isRecycleBin.value
   ? '回收站里的删除是永久删除，文章和评论都会被清掉，不可恢复。确定删除？'
   : '确定删除该文章吗？')
 
-const { handleDelete } = useCRUD({
+const { deleting, handleDelete } = useCRUD({
   name: '文章',
   doDelete: updateOrDeleteArticles, // 软删除
   refresh: () => $table.value?.handleSearch(),
@@ -311,6 +314,10 @@ async function handleBatchRestore(ids = []) {
     $message?.info('请选择要恢复的数据')
     return
   }
+  if (restoring.value) {
+    return
+  }
+  restoring.value = true
   try {
     await api.softDeleteArticle(keys, false)
     $message?.success(`已恢复 ${keys.length} 篇文章`)
@@ -318,6 +325,9 @@ async function handleBatchRestore(ids = []) {
   }
   catch (err) {
     console.error(err)
+  }
+  finally {
+    restoring.value = false
   }
 }
 
@@ -327,6 +337,10 @@ async function exportArticles(ids) {
     $message?.info('请选择要导出的数据')
     return
   }
+  if (exporting.value) {
+    return
+  }
+  exporting.value = true
   try {
     // zip 是二进制响应, 不能走 axios 拦截器(它按 JSON 解析业务码), 这里直接用 fetch
     const resp = await fetch(apiUrl('/article/export'), {
@@ -350,6 +364,9 @@ async function exportArticles(ids) {
   catch (err) {
     console.error(err)
     $message?.error(err?.message || '导出失败, 请稍后重试')
+  }
+  finally {
+    exporting.value = false
   }
 }
 
@@ -443,6 +460,7 @@ function afterUpload({ event }) {
         type="success"
         secondary
         :disabled="!$table?.selections.length"
+        :loading="restoring"
         @click="handleBatchRestore($table?.selections)"
       >
         <template #icon>
@@ -454,6 +472,7 @@ function afterUpload({ event }) {
         type="error"
         secondary
         :disabled="!$table?.selections.length"
+        :loading="deleting"
         @click="handleDelete($table?.selections, true, deleteConfirmText)"
       >
         <template #icon>
@@ -464,6 +483,7 @@ function afterUpload({ event }) {
       <NButton
         secondary
         :disabled="!$table?.selections.length"
+        :loading="exporting"
         @click="exportArticles($table?.selections)"
       >
         <template #icon>

@@ -1,6 +1,6 @@
 <script setup>
 import { NButton, NImage, NInput, NPopconfirm } from 'naive-ui'
-import { h, onMounted, ref } from 'vue'
+import { h, onMounted, reactive, ref } from 'vue'
 
 import api from '@/api'
 import CommonPage from '@/components/common/CommonPage.vue'
@@ -20,6 +20,8 @@ function isSelf(row) {
 }
 
 const $table = ref(null)
+// 强制下线在途的用户 id: 确认框关掉后按钮仍可点, 用它挡掉重复请求
+const offlinePending = reactive(new Set())
 const queryItems = ref({
   keyword: '', // 用户名 | 昵称
 })
@@ -123,6 +125,7 @@ const columns = [
                 size: 'small',
                 type: 'warning',
                 disabled: isSelf(row),
+                loading: offlinePending.has(row.id),
                 title: isSelf(row) ? '不能强制下线当前登录的账号' : undefined,
               },
               {
@@ -139,6 +142,10 @@ const columns = [
 
 // 强制用户下线
 async function handleForceOffline(row) {
+  if (offlinePending.has(row.id)) {
+    return
+  }
+  offlinePending.add(row.id)
   try {
     await api.forceOfflineUser(row.id)
     window.$message.success('该用户已被强制下线!')
@@ -146,6 +153,9 @@ async function handleForceOffline(row) {
   }
   catch (err) {
     console.error(err)
+  }
+  finally {
+    offlinePending.delete(row.id)
   }
 }
 </script>
