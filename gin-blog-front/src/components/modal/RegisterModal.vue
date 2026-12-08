@@ -21,6 +21,22 @@ const form = ref({
 // 注册中: 连点「注册」以前会重复建号 / 第二次报"邮箱已存在"
 const registering = ref(false)
 
+// 只排除明显的非邮箱: local part 允许 . / +, 域名允许多级, TLD 不限制 2-4 位。
+// 原来的正则把 john.doe@example.com、user+tag@example.com、user@mail.example.com
+// 都判成非法, 这些地址后端和 mail.ParseAddress 都接受。
+// 不用正则是为了避免两边 [^\s@]+ 的首尾重叠触发 ReDoS 检查
+function isEmailLike(value) {
+  if (!value || /\s/.test(value)) {
+    return false
+  }
+  const at = value.indexOf('@')
+  if (at <= 0 || at !== value.lastIndexOf('@')) {
+    return false
+  }
+  const domain = value.slice(at + 1)
+  return domain.includes('.') && !domain.startsWith('.') && !domain.endsWith('.')
+}
+
 // 注册
 async function handleRegister() {
   if (registering.value) {
@@ -28,8 +44,10 @@ async function handleRegister() {
   }
   const { email, password } = form.value
 
-  const reg = /^[a-z0-9][\w-]+@[a-z0-9]+\.[a-z]{2,4}$/i
-  if (!reg.test(email)) {
+  // 只排除明显的非邮箱: local part 允许 . / +, 域名允许多级, TLD 不限制 2-4 位。
+  // 原来的正则把 john.doe@example.com、user+tag@example.com、user@mail.example.com
+  // 都判成非法, 这些地址后端和 mail.ParseAddress 都接受
+  if (!isEmailLike(email)) {
     window.$message?.warning('请输入正确的邮箱格式')
     return
   }

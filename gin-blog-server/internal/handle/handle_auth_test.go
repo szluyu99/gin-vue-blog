@@ -559,3 +559,22 @@ func TestCurrentUserAuthIgnoresSession(t *testing.T) {
 	env.engine.ServeHTTP(w, req)
 	assert.Equal(t, "anonymous", w.Body.String())
 }
+
+// user_info.email 列宽要和注册接口的 usernameMax 一致:
+// 列宽 30 时, 31-50 位的合法邮箱在 MySQL 严格模式下插入失败
+func TestUserInfoEmailColumnMatchesUsernameLimit(t *testing.T) {
+	env := newTestEnv(t)
+
+	cols, err := env.db.Migrator().ColumnTypes(&model.UserInfo{})
+	assert.Nil(t, err)
+	for _, col := range cols {
+		if col.Name() != "email" {
+			continue
+		}
+		length, ok := col.Length()
+		assert.True(t, ok)
+		assert.GreaterOrEqual(t, length, int64(usernameMax))
+		return
+	}
+	t.Fatal("user_info.email 列不存在")
+}
