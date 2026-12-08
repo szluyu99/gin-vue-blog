@@ -213,6 +213,35 @@ describe('前台评论列表', () => {
     expect(api.getCommentReplies).toHaveBeenCalledWith(1, { page_size: 5, page_num: 2 })
   })
 
+  // 待审核的回复不会出现在公开列表里: 回复数不能 +1, 否则「共 N 条」比实际多
+  it('提交待审核回复不增加回复数', async () => {
+    const comment = makeComment(1, 8)
+    const wrapper = await mountComment([comment])
+    await wrapper.find('button[data-action="check-replies"]').trigger('click')
+    await wrapper.vm.$nextTick()
+
+    await wrapper.findAll('button[data-action="reply"]')[0].trigger('click')
+    const reply = wrapper.findAllComponents(CommentField)[1]
+    reply.vm.$emit('afterSubmit', { id: 99, is_review: false })
+    await wrapper.vm.$nextTick()
+
+    expect(comment.reply_count).toBe(8)
+  })
+
+  it('公开回复仍按原逻辑增加回复数', async () => {
+    const comment = makeComment(1, 8)
+    const wrapper = await mountComment([comment])
+    await wrapper.find('button[data-action="check-replies"]').trigger('click')
+    await wrapper.vm.$nextTick()
+
+    await wrapper.findAll('button[data-action="reply"]')[0].trigger('click')
+    const reply = wrapper.findAllComponents(CommentField)[1]
+    reply.vm.$emit('afterSubmit', { id: 100, is_review: true })
+    await wrapper.vm.$nextTick()
+
+    expect(comment.reply_count).toBe(9)
+  })
+
   // 回归: 回复加载失败只在 console 里, 点了「点击查看」页面完全没反应
   it('回复加载失败显示重试, 重试成功后展开', async () => {
     api.getCommentReplies.mockRejectedValueOnce(new Error('boom'))

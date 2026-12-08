@@ -521,7 +521,7 @@ const isLike = computed(() => id => userStore.commentLikeSet.includes(id))
             :reply-user-id="activeReply.replyUserId"
             :parent-id="activeReply.parentId"
             @cancel="activeReply = null"
-            @after-submit="reloadReplies(comment)"
+            @after-submit="created => reloadReplies(comment, created)"
           />
           <!-- 分隔线: 注意最后一个评论没有线 (比的是已加载条数, 不是总数) -->
           <div v-if="(idx + 1) !== commentList.length" class="my-2.5 h-0.5 bg-light-500" />
