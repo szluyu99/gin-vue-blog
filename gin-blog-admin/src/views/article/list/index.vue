@@ -446,13 +446,22 @@ function afterUpload({ event }) {
       $message.success('文章导入成功！')
     }
   }
-  else if (event?.target?.status === 413) {
-    // Nginx 挡下的超大文件, 响应是 HTML
-    $message.error(IMPORT_TOO_LARGE_TEXT)
-  }
   else {
     $message.error(res?.message || '文章导入失败！')
   }
+}
+
+// NUpload 对非 2xx / 网络错误只触发 error, 不触发 finish:
+// 原来没绑这个事件, 导入超时、413、502 都是静默失败, 文件直接丢了
+function afterUploadError({ event }) {
+  const status = event?.target?.status
+  if (status === 413) {
+    // Nginx 挡下的超大文件, 响应是 HTML
+    $message.error(IMPORT_TOO_LARGE_TEXT)
+    return
+  }
+  const res = parseJson(event?.target?.response)
+  $message.error(res?.message || '文章导入失败，请稍后重试')
 }
 </script>
 
@@ -512,6 +521,7 @@ function afterUpload({ event }) {
           multiple
           @before-upload="beforeUpload"
           @finish="afterUpload"
+          @error="afterUploadError"
         >
           <NButton secondary>
             <template #icon>

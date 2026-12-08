@@ -220,11 +220,16 @@ describe('文章列表', () => {
     expect(window.$message.error).toHaveBeenCalledWith('文件太大：Markdown 最大 5MB，WordPress 导出最大 20MB')
   })
 
-  it('网关 413 时提示文件太大', async () => {
+  // NUpload 对非 2xx 只触发 error: 413/502/超时原来都没绑, 导入静默失败
+  it('导入上传失败时提示, 413 说明大小限制', async () => {
     api.getArticles.mockResolvedValue({ code: 0, data: { page_data: [], total: 0 } })
     const wrapper = mountPage()
-    wrapper.vm.afterUpload({ event: { target: { status: 413, response: '<html>413</html>' } } })
+
+    wrapper.vm.afterUploadError({ event: { target: { status: 413, response: '<html>413</html>' } } })
     expect(window.$message.error).toHaveBeenCalledWith('文件太大：Markdown 最大 5MB，WordPress 导出最大 20MB')
+
+    wrapper.vm.afterUploadError({ event: {} })
+    expect(window.$message.error).toHaveBeenCalledWith('文章导入失败，请稍后重试')
   })
 
   it('wordpress 导入后提示导入/跳过数量', async () => {
