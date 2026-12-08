@@ -54,4 +54,35 @@ describe('uploadEditorImages', () => {
     await uploadEditorImages([file('a.png')], vi.fn())
     expect(window.$message.error).toHaveBeenCalledWith('不支持的图片格式')
   })
+
+  // 回归: 原来用 Promise.all, 一张失败就 callback([]), 已经传成功的几张也插不进去
+  it('部分图片失败时, 成功的仍然插入并按原顺序返回', async () => {
+    fetchMock.mockImplementation(async (url, { body }) => {
+      const name = body.get('file').name
+      if (name === 'bad.png') {
+        return { status: 200, json: async () => ({ code: 9002, message: '不支持的图片格式' }) }
+      }
+      return { status: 200, json: async () => ({ code: 0, data: `public/uploaded/${name}` }) }
+    })
+    const callback = vi.fn()
+
+    await uploadEditorImages([file('a.png'), file('bad.png'), file('c.png')], callback)
+
+    expect(callback).toHaveBeenCalledWith(['/public/uploaded/a.png', '/public/uploaded/c.png'])
+    expect(window.$message.error).toHaveBeenCalledWith('已插入 2 张图片，1 张上传失败：不支持的图片格式')
+  })
+
+  it('全部失败时不插入图片, 只弹第一张的错误', async () => {
+    let n = 0
+    fetchMock.mockImplementation(async () => {
+      n++
+      return { status: 200, json: async () => ({ code: 9002, message: `第 ${n} 张失败` }) }
+    })
+    const callback = vi.fn()
+
+    await uploadEditorImages([file('a.png'), file('b.png')], callback)
+
+    expect(callback).toHaveBeenCalledWith([])
+    expect(window.$message.error).toHaveBeenCalledTimes(1)
+  })
 })
