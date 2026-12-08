@@ -108,6 +108,9 @@ func (*Comment) GetList(c *gin.Context) {
 		return
 	}
 	query.Normalize()
+	if !checkFilterKeyword(c, query.Nickname) {
+		return
+	}
 	list, total, err := model.GetCommentList(GetDB(c), query.Page, query.Size, query.Type, query.IsReview, query.Nickname)
 	if err != nil {
 		ReturnError(c, g.ErrDbOp, err)

@@ -298,6 +298,9 @@ func (*User) GetList(c *gin.Context) {
 		return
 	}
 	query.Normalize()
+	if !checkFilterKeyword(c, query.Username, query.Nickname) {
+		return
+	}
 
 	list, count, err := model.GetUserList(GetDB(c), query.Page, query.Size, query.LoginType, query.Nickname, query.Username)
 	if err != nil {

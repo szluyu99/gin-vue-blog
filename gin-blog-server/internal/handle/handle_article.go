@@ -356,6 +356,9 @@ func (*Article) GetList(c *gin.Context) {
 		return
 	}
 	query.Normalize()
+	if !checkFilterKeyword(c, query.Title) {
+		return
+	}
 
 	db := GetDB(c)
 	rdb := GetRDB(c)
