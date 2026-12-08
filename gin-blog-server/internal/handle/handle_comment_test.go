@@ -104,6 +104,14 @@ func TestCommentDeleteCleansRepliesAndRedis(t *testing.T) {
 		env.rdb.SAdd(rctx, likeKey, itoa(id))
 	}
 
+	// 计数备份表里也留一份: 删除后要同步清, 否则 Redis 清空时会补回已删评论的点赞
+	assert.Nil(t, model.SaveCounterSnapshots(env.db, []model.CounterSnapshot{
+		{Key: g.COMMENT_LIKE_COUNT, Member: itoa(top.ID)},
+		{Key: g.COMMENT_LIKE_COUNT, Member: itoa(reply.ID)},
+		{Key: g.COMMENT_LIKE_COUNT, Member: itoa(other.ID)},
+		{Key: g.COMMENT_LIKE_COUNT, Member: itoa(otherReply.ID)},
+	}))
+
 	// 只删顶级评论, 它的回复应该一起消失
 	resp := env.do(t, http.MethodDelete, "/comment", []int{top.ID})
 	assert.Equal(t, g.SUCCESS, resp.Code)
@@ -126,6 +134,15 @@ func TestCommentDeleteCleansRepliesAndRedis(t *testing.T) {
 		assert.True(t, env.rdb.HExists(rctx, g.COMMENT_LIKE_COUNT, itoa(id)).Val(), itoa(id))
 		assert.True(t, env.rdb.SIsMember(rctx, likeKey, itoa(id)).Val(), itoa(id))
 	}
+
+	// 备份表同样只留下没被删的两条
+	snaps, err := model.GetCounterSnapshots(env.db, g.COMMENT_LIKE_COUNT)
+	assert.Nil(t, err)
+	members := make([]string, 0, len(snaps))
+	for _, snap := range snaps {
+		members = append(members, snap.Member)
+	}
+	assert.ElementsMatch(t, []string{itoa(other.ID), itoa(otherReply.ID)}, members)
 }
 
 func TestMessageAPI(t *testing.T) {

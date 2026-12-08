@@ -234,8 +234,28 @@ func (*Article) Delete(c *gin.Context) {
 	// 否则新文章复用到同一个 id 时会直接继承旧文章的浏览量和点赞数
 	cleanArticleCounters(GetRDB(c), ids)
 	cleanCommentCounters(GetRDB(c), commentIds)
+	// 备份表里也要删: Redis 被清空 / 换机 Redis 后 RestoreCounters 会把
+	// 已删除 id 的计数补回来, id 被复用就继承了旧数据
+	db := GetDB(c)
+	deleteCounterSnapshots(db, g.ARTICLE_VIEW_COUNT, ids)
+	deleteCounterSnapshots(db, g.ARTICLE_LIKE_COUNT, ids)
+	deleteCounterSnapshots(db, g.COMMENT_LIKE_COUNT, commentIds)
 
 	ReturnSuccess(c, rows)
+}
+
+// 按 id 清理 counter_snapshot 里的备份行 (只针对 Hash / ZSet 这类按成员存的键)
+func deleteCounterSnapshots(db *gorm.DB, key string, ids []int) {
+	if len(ids) == 0 {
+		return
+	}
+	members := make([]string, 0, len(ids))
+	for _, id := range ids {
+		members = append(members, strconv.Itoa(id))
+	}
+	if err := model.DeleteCounterSnapshots(db, key, members); err != nil {
+		slog.Warn("清理计数备份失败", "key", key, "ids", ids, "err", err)
+	}
 }
 
 // 清理文章相关的 Redis 计数: 浏览量、点赞数、用户点赞记录、浏览去重 key

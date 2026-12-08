@@ -516,3 +516,19 @@ func TestGetRoleIdsByUserIdOnlyOwn(t *testing.T) {
 	assert.Nil(t, err)
 	assert.Empty(t, ids)
 }
+
+// IP 归属地解析不出来时 (ip 库没加载 / 内网地址不在库里) ip_source 是空串:
+// 结构体 Updates 会跳过零值, 保留上一次的旧归属地, 和刚更新的 ip_address 对不上
+func TestUpdateUserLoginInfoClearsStaleIpSource(t *testing.T) {
+	db := newModelDB(t)
+	u := UserAuth{Username: "a@b.com", Password: "x"}
+	assert.Nil(t, db.Create(&u).Error)
+
+	assert.Nil(t, UpdateUserLoginInfo(db, u.ID, "1.2.3.4", "江苏省苏州市 电信"))
+	assert.Nil(t, UpdateUserLoginInfo(db, u.ID, "5.6.7.8", ""))
+
+	got, err := GetUserAuthInfoById(db, u.ID)
+	assert.Nil(t, err)
+	assert.Equal(t, "5.6.7.8", got.IpAddress)
+	assert.Equal(t, "", got.IpSource)
+}
