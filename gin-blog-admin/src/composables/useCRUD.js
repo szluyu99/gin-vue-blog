@@ -104,8 +104,10 @@ export function useCRUD({ name, initForm = {}, doCreate, doDelete, doUpdate, ref
 
     // 调用删除接口
     const callDeleteAPI = async () => {
-      // 确认框关掉后按钮仍可点: 请求在途时再点一次会重复删除同一批 id
+      // 确认框关掉后按钮仍可点: 请求在途时再点一次会重复删除同一批 id。
+      // 行内删除按钮没有 loading, 只 return 会让用户以为已经删掉了, 给一句提示
       if (deleting.value) {
+        window.$message.info('正在删除，请稍候')
         return
       }
       deleting.value = true
