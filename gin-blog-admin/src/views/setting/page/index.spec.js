@@ -91,6 +91,27 @@ describe('页面管理', () => {
     expect(wrapper.text()).toContain('首页')
   })
 
+  // 回归: 重试时先清 loadError 会让错误条消失、只剩空白, 看起来像页面真的没了
+  it('重试在途时保持错误提示和按钮加载态', async () => {
+    api.getPages.mockRejectedValueOnce(new Error('boom'))
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(true))
+
+    let resolveRetry
+    api.getPages.mockImplementationOnce(() => new Promise((r) => {
+      resolveRetry = r
+    }))
+    await wrapper.findAll('button').find(b => b.text() === '重新加载').trigger('click')
+    await vi.waitFor(() => expect(wrapper.vm.loading).toBe(true))
+
+    expect(wrapper.text()).toContain('页面列表没加载出来')
+    expect(wrapper.findAll('button').find(b => b.text().includes('加载中')).attributes('disabled')).toBeDefined()
+
+    resolveRetry({ code: 0, data: pages })
+    await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(false))
+    expect(wrapper.text()).not.toContain('页面列表没加载出来')
+  })
+
   it('后端返回空数据时列表不会变成 undefined', async () => {
     api.getPages.mockResolvedValue({ code: 0, data: null })
     const wrapper = mountPage()

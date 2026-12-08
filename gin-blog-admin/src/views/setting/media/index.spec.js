@@ -100,6 +100,27 @@ describe('媒体库', () => {
     expect(wrapper.text()).toContain('共 1 个文件')
   })
 
+  // 回归: 重试时先清 loadError 会让错误条消失、只剩空白, 看起来像媒体库被清空了
+  it('重试在途时保持错误提示和按钮加载态', async () => {
+    api.getUploads.mockRejectedValueOnce(new Error('boom'))
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(true))
+
+    let resolveRetry
+    api.getUploads.mockImplementationOnce(() => new Promise((r) => {
+      resolveRetry = r
+    }))
+    await wrapper.findAll('button').find(b => b.text() === '重新加载').trigger('click')
+    await vi.waitFor(() => expect(wrapper.vm.loading).toBe(true))
+
+    expect(wrapper.text()).toContain('媒体库没加载出来')
+    expect(wrapper.findAll('button').find(b => b.text().includes('加载中')).attributes('disabled')).toBeDefined()
+
+    resolveRetry({ code: 0, data: { page_data: [item], total: 1 } })
+    await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(false))
+    expect(wrapper.text()).not.toContain('媒体库没加载出来')
+  })
+
   // 中文输入法组词时按回车是在选词, 不能顺手查一次
   it('中文输入法组词回车不重新查询', async () => {
     const wrapper = mountPage()

@@ -27,7 +27,8 @@ const latest = latestOnly()
 async function fetchList() {
   const isLatest = latest()
   loading.value = true
-  loadError.value = false
+  // loadError 留到成功再清: 重试时先清掉会让错误条消失、只剩一片空白,
+  // 看起来像媒体库真的被清空了
   try {
     const resp = await api.getUploads({
       keyword: keyword.value,
@@ -37,6 +38,7 @@ async function fetchList() {
     if (!isLatest()) {
       return
     }
+    loadError.value = false
     list.value = resp.data?.page_data ?? []
     total.value = resp.data?.total ?? 0
   }
@@ -126,8 +128,8 @@ onMounted(fetchList)
     <NAlert v-if="loadError" type="error" class="mb-4" title="媒体库没加载出来">
       <div class="flex items-center justify-between gap-4">
         <span>请检查网络或服务状态后重试，列表里的条目并没有丢。</span>
-        <NButton size="small" @click="fetchList">
-          重新加载
+        <NButton size="small" :loading="loading" :disabled="loading" @click="fetchList">
+          {{ loading ? '加载中' : '重新加载' }}
         </NButton>
       </div>
     </NAlert>

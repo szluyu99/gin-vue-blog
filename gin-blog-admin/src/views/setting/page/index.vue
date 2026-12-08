@@ -52,12 +52,14 @@ async function fetchData() {
   // 裸 await 会在接口失败时产生未捕获的 rejection; data 为空时也不能让 pageList 变成 undefined
   const isLatest = latest()
   loading.value = true
-  loadError.value = false
+  // loadError 留到成功再清: 重试时先清掉会让错误条消失、页面只剩一块空白,
+  // 看起来像页面真的没了
   try {
     const resp = await api.getPages()
     if (!isLatest()) {
       return
     }
+    loadError.value = false
     pageList.value = resp.data ?? []
   }
   catch (err) {
@@ -99,8 +101,8 @@ function refreshImg(img) {
     <NAlert v-if="loadError" type="error" class="mb-4" title="页面列表没加载出来">
       <div class="flex items-center justify-between gap-4">
         <span>请检查网络或服务状态后重试，别急着重建成一样的页面。</span>
-        <NButton size="small" @click="fetchData">
-          重新加载
+        <NButton size="small" :loading="loading" :disabled="loading" @click="fetchData">
+          {{ loading ? '加载中' : '重新加载' }}
         </NButton>
       </div>
     </NAlert>
