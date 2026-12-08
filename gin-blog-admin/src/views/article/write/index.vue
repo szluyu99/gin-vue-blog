@@ -378,7 +378,6 @@ async function handleSave() {
         $message.success('操作成功!')
         // 关闭当前标签, 并跳转回文章列表
         tagStore.removeTag(route.path)
-        // await router.replace({ path: '/article/list', query: { needRefresh: true } })
       }
       catch (err) {
         console.error(err)

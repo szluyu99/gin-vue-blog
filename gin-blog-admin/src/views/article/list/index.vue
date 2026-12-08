@@ -74,8 +74,17 @@ onMounted(() => {
   handleChangeTab(initialTab)
 })
 
-// ! 切换页面时, 如果是 [写文章] 页面跳转过来, 会携带 needRefresh 参数
+// ! 页面是 keep-alive 的: 切走期间可能有新文章、分类/标签改名或删除;
+// 再次激活时连同下拉选项一起刷新, 不能只靠 [写文章] 页跳转时带的参数
+let activatedOnce = false
 onActivated(() => {
+  // 首次挂载之后 activated 也会触发一次, 跳过避免首屏请求两遍
+  if (!activatedOnce) {
+    activatedOnce = true
+    return
+  }
+  loadCategoryOptions()
+  loadTagOptions()
   // keep-alive 会把上次看的标签页一起缓存: 从仪表盘点「回收站文章」进来时,
   // 地址里的 tab 变了要跟着切, 否则还停在「全部」
   const wanted = TAB_NAMES.includes(route.query.tab) ? route.query.tab : ''
@@ -83,8 +92,7 @@ onActivated(() => {
     handleChangeTab(wanted)
     return
   }
-  const { needRefresh } = route.query
-  needRefresh && ($table.value?.handleSearch())
+  $table.value?.handleSearch()
 })
 
 // 拦截器已经弹过一次错误提示, 这里只维护下拉框自己的失败态
