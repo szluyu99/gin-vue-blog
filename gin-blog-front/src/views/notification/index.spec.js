@@ -333,4 +333,52 @@ describe('站内通知页', () => {
     await Promise.all([first, second])
     expect(wrapper.vm.list.map(e => e.id)).toEqual([2])
   })
+
+  // 换账号后不能沿用上一个账号的列表和页码: 新账号请求回来前也不能露出旧通知
+  it('切换账号时清空旧数据并从第一页重新拉取', async () => {
+    login()
+    routeState.query = { page: '3' }
+    let resolveB
+    api.getNotifications
+      .mockResolvedValueOnce({ code: 0, data: { page_data: items.map(e => ({ ...e })), total: 25 } })
+      .mockImplementationOnce(() => new Promise((r) => {
+        resolveB = r
+      }))
+    window.scrollTo = vi.fn()
+
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(2))
+    expect(api.getNotifications).toHaveBeenCalledWith({ page_num: 3, page_size: 10 })
+
+    const userStore = useUserStore()
+    userStore.userInfo = { id: 2, nickname: 'B' }
+    await vi.waitFor(() => expect(wrapper.vm.list).toEqual([]))
+    expect(wrapper.vm.total).toBe(0)
+    expect(wrapper.vm.current).toBe(1)
+    await vi.waitFor(() => expect(api.getNotifications).toHaveBeenLastCalledWith({ page_num: 1, page_size: 10 }))
+
+    resolveB({ code: 0, data: { page_data: [{ ...items[0], id: 9, from_nickname: 'B 的通知' }], total: 1 } })
+    await vi.waitFor(() => expect(wrapper.vm.list.map(e => e.id)).toEqual([9]))
+  })
+
+  // 退出登录时在途的请求晚回来, 也不能把上一个账号的通知填回列表
+  it('退出登录时旧请求的结果不会填回列表', async () => {
+    login()
+    let resolveA
+    api.getNotifications.mockImplementationOnce(() => new Promise((r) => {
+      resolveA = r
+    }))
+
+    const wrapper = mountPage()
+    const userStore = useUserStore()
+    userStore.userInfo = {}
+    await vi.waitFor(() => expect(wrapper.text()).toContain('登录后才能查看站内通知'))
+    expect(api.getNotifications).toHaveBeenCalledTimes(1)
+
+    resolveA({ code: 0, data: { page_data: items.map(e => ({ ...e })), total: 2 } })
+    await new Promise(r => setTimeout(r, 0))
+
+    expect(wrapper.vm.list).toEqual([])
+    expect(wrapper.vm.total).toBe(0)
+  })
 })
