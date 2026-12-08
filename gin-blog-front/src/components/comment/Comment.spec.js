@@ -557,6 +557,36 @@ describe('前台评论列表', () => {
     expect(wrapper.text()).toContain('评论 1')
   })
 
+  // 刷新/发评论后列表只带 3 条回复预览: 旧的展开状态不清掉,
+  // 展开过的评论会只剩 3 条且没有「点击查看」入口
+  it('刷新列表时清掉回复展开状态', async () => {
+    const wrapper = await mountComment([makeComment(1, 4)])
+    const id = wrapper.vm.commentList[0].id
+    wrapper.vm.expandedIds.add(id)
+    wrapper.vm.replyPages[id] = 2
+    await wrapper.vm.$nextTick()
+
+    wrapper.vm.reloadComments()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(wrapper.vm.expandedIds.has(id)).toBe(false)
+    expect(wrapper.vm.replyPages[id]).toBeUndefined()
+    expect(wrapper.text()).toContain('点击查看')
+  })
+
+  // 定位评论时接口一直失败: 不能对同一页重试 10 次、连弹 10 条错误提示
+  it('定位评论时加载失败就停止, 不重复请求同一页', async () => {
+    const wrapper = await mountComment([makeComment(1)])
+    wrapper.vm.commentCount = 30
+    api.getComments.mockClear()
+    api.getComments.mockRejectedValue(new Error('boom'))
+
+    await wrapper.vm.locateComment(99)
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(api.getComments).toHaveBeenCalledTimes(1)
+  })
+
   it('「加载更多」在途时刷新列表, 旧的那页不会被追加进来', async () => {
     const wrapper = await mountComment([makeComment(1)])
 

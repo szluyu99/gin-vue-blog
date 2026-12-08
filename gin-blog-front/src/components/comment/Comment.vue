@@ -54,6 +54,8 @@ onUnmounted(() => {
 // 旧的那页晚到会被追加到新列表后面, 页码也会多加一次
 const latest = latestOnly()
 
+// 返回是否真的加载成功: 通知定位要据此停止, 否则接口一直失败时会
+// 对同一页重试 10 次, 每次都弹一条错误提示
 async function getComments() {
   const isLatest = latest()
   const pageNum = params.page_num
@@ -67,7 +69,7 @@ async function getComments() {
     // 以前这里人为等 0.8s 再显示, 首屏和发完评论后的刷新都白白慢了一截
     const resp = await api.getComments({ ...params, page_num: pageNum })
     if (!isLatest()) {
-      return
+      return false
     }
     const list = resp.data?.page_data ?? []
     pageNum === 1
@@ -76,6 +78,7 @@ async function getComments() {
     commentCount.value = resp.data?.total ?? 0
     params.page_num = pageNum + 1
     loadMoreError.value = false
+    return true
   }
   catch (err) {
     console.error(err)
@@ -88,6 +91,7 @@ async function getComments() {
         loadMoreError.value = true
       }
     }
+    return false
   }
   finally {
     // 不复位 listLoading 的话, "点击加载更多" (v-if="!listLoading") 会永久消失
@@ -115,7 +119,12 @@ async function locateComment(id) {
     if (isLoaded(id) || commentList.value.length >= commentCount.value) {
       break
     }
-    await getComments()
+    // 加载失败就别再翻下一页了: 页码没变, 继续循环只会对同一页
+    // 连发 10 次请求, 每次失败都弹一条错误提示; 交给评论区的重试入口
+    const ok = await getComments()
+    if (!ok) {
+      break
+    }
   }
 
   await nextTick()
@@ -148,12 +157,6 @@ watch(() => route.query.comment, (val) => {
     locateComment(id)
   }
 })
-
-// 重新加载评论(提交评论以后)
-function reloadComments() {
-  params.page_num = 1 // 页数重置
-  getComments()
-}
 
 // 回复相关的状态一律按评论 id 记, 不再按 v-for 下标访问模板 ref:
 // Vue 不保证模板 ref 数组的顺序与源数组一致, 新增评论后刷新列表就会点到别人的回复框
@@ -188,6 +191,23 @@ const replyLoading = reactive(new Set())
 const replyError = reactive(new Set())
 // 翻页失败时记下想去的页码, 重试还是去那一页, 而不是退回当前页
 const replyRetryPages = reactive({})
+
+// 重新加载评论(提交评论以后)
+function reloadComments() {
+  params.page_num = 1 // 页数重置
+  // 刷新后的列表只带 3 条回复预览, 旧的展开状态和页码属于上一份列表:
+  // 不清掉会出现「已展开」但只剩 3 条、又没有「点击查看」入口的评论
+  expandedIds.clear()
+  replyLoading.clear()
+  replyError.clear()
+  for (const id of Object.keys(replyPages)) {
+    delete replyPages[id]
+  }
+  for (const id of Object.keys(replyRetryPages)) {
+    delete replyRetryPages[id]
+  }
+  getComments()
+}
 
 // 提交回复后重新加载这条评论的回复失败, 也可以从这里重试
 function retryReplies(comment) {
