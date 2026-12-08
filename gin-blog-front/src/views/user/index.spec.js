@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -72,6 +72,41 @@ describe('个人中心', () => {
     expect(wrapper.vm.form.website).toBe('https://a.com')
     expect(wrapper.vm.form.email).toBe('a@b.com')
     expect(push).not.toHaveBeenCalled()
+  })
+
+  // 会话失效后重新登录不会重新挂载这个页面: 不监听账号变化的话,
+  // 表单和收藏还是上一个账号的, 直接点「修改」会写进新账号
+  it('账号变化时清掉旧资料并重新拉取', async () => {
+    api.getUser.mockResolvedValue({ code: 0, data: userData })
+    const store = useUserStore()
+    store.setLoggedIn()
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.profileReady).toBe(true))
+    await vi.waitFor(() => expect(api.getFavorites).toHaveBeenCalled())
+    const favCalls = api.getFavorites.mock.calls.length
+
+    const other = { ...userData, id: 8, nickname: '另一个账号', intro: 'B 的简介' }
+    api.getUser.mockResolvedValue({ code: 0, data: other })
+    store.userInfo = other
+
+    await vi.waitFor(() => expect(wrapper.vm.form.nickname).toBe('另一个账号'))
+    expect(wrapper.vm.form.intro).toBe('B 的简介')
+    expect(api.getFavorites.mock.calls.length).toBeGreaterThan(favCalls)
+  })
+
+  // 退出 / 会话失效后留在个人中心只能看到一份不能提交的旧表单, 回首页
+  it('退出登录后回到首页, 表单不再可提交', async () => {
+    api.getUser.mockResolvedValue({ code: 0, data: userData })
+    const store = useUserStore()
+    store.setLoggedIn()
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.profileReady).toBe(true))
+
+    store.resetLoginState()
+    await flushPromises()
+
+    expect(push).toHaveBeenCalledWith('/')
+    expect(wrapper.vm.profileReady).toBe(false)
   })
 
   // 后端按列宽拒绝超长值, 输入框上先拦住, 不用等保存后才看到「太长了」

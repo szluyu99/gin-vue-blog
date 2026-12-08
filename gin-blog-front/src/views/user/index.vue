@@ -1,6 +1,6 @@
 <script setup>
 import dayjs from 'dayjs'
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import api from '@/api'
@@ -92,6 +92,8 @@ const profileError = ref(false)
 // 资料还没拿到时表单是空壳: 不允许提交, 也不渲染空表单
 const profileLoading = ref(false)
 const profileReady = ref(false)
+// 当前表单 / 收藏属于哪个账号: 换账号后必须清掉, 否则 A 的数据会被提交到 B
+let loadedUserId = ''
 
 async function initPage() {
   profileLoading.value = true
@@ -122,9 +124,37 @@ async function initPage() {
     email: userStore.email,
   })
   profileReady.value = true
+  loadedUserId = userStore.userId
   markSaved()
   loadFavorites()
 }
+
+// 这个页面的表单和收藏属于某个账号: 会话失效后在弹框里重新登录,
+// 页面不会重新挂载, 不清掉的话显示的还是上一个账号的资料和收藏,
+// 直接点「修改」会把 A 的昵称 / 头像 / 简介写进 B
+watch(() => userStore.userId, (id) => {
+  if (id === loadedUserId) {
+    return
+  }
+  if (!id) {
+    // 退出登录 / 会话失效: 这个页面只属于登录用户
+    loadedUserId = ''
+    profileReady.value = false
+    router.push('/')
+    return
+  }
+  // 首次加载中已经会把表单同步成当前账号, 不重复请求
+  if (profileLoading.value) {
+    return
+  }
+  profileReady.value = false
+  favorites.value = []
+  favTotal.value = 0
+  favPage.value = 0
+  favError.value = false
+  favMoreError.value = false
+  initPage()
+})
 
 onMounted(initPage)
 
