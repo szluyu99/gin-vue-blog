@@ -304,11 +304,16 @@ jobs:
           # 压缩在 http 级别打开: 入口 HTML、SVG 这类不在 js/css location 里的也要 gzip
           curl -s -o /dev/null -D - -H 'Accept-Encoding: gzip' http://127.0.0.1/ | grep -qi '^Content-Encoding: gzip'
           curl -s -o /dev/null -D - -H 'Accept-Encoding: gzip' http://127.0.0.1/favicon.svg | grep -qi '^Content-Encoding: gzip'
-          # 不带哈希的首屏脚本不能长缓存, 带哈希的产物照常缓存
+          # 不带哈希的首屏脚本不能长缓存, 带哈希的产物缓存一年
           curl -sI http://127.0.0.1/js/theme.js | grep -qi '^Cache-Control: no-cache'
           curl -sI http://127.0.0.1/admin/resource/loading.js | grep -qi '^Cache-Control: no-cache'
           asset=$(curl -s http://127.0.0.1/ | grep -oE '/assets/[^"]+\.js' | head -1)
-          curl -sI "http://127.0.0.1$asset" | grep -qi '^Cache-Control: max-age=604800'
+          curl -sI "http://127.0.0.1$asset" | grep -qi '^Cache-Control: max-age=31536000'
+          # 字体也在 /assets/ 里: 原来 .woff2 不匹配 js|json|css, 每次访问都要回源协商
+          css=$(curl -s http://127.0.0.1/ | grep -oE '/assets/[^"]+\.css' | head -1)
+          font=$(curl -s "http://127.0.0.1$css" | grep -oE '/assets/[^)]+\.woff2' | head -1)
+          test -n "$font"
+          curl -sI "http://127.0.0.1$font" | grep -qi '^Cache-Control: max-age=31536000'
           # LIKE 带 ESCAPE '!' 在 MySQL 上也要能跑: 搜 100% / a_b 返回成功而不是 SQL 报错
           curl -s 'http://127.0.0.1/api/front/article/search?keyword=100%25' | grep -q '"code":0'
           curl -s 'http://127.0.0.1/api/front/article/search/page?keyword=a_b&page_num=1&page_size=5' | grep -q '"code":0'

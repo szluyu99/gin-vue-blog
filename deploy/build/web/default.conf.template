@@ -139,15 +139,24 @@ server {
     location ^~ /admin/resource/ {
         expires -1;
     }
+    # Vite 产物全部带内容哈希, 放在 /assets/ 和 /admin/assets/ 下, 可以缓存一年。
+    # 字体、图片也在这些目录里: 原来 .woff2 不在下面的 js|json|css 正则里, 字体每次访问都要回源协商。
+    # ^~ 让它们先于下面的正则; expires 只加缓存头, 不会覆盖 server 级的安全响应头
+    location ^~ /assets/ {
+        expires 1y;
+    }
+    location ^~ /admin/assets/ {
+        expires 1y;
+    }
     location ~ .*\.(js|json|css)$ {
         gzip on;
-        gzip_static on; 
+        gzip_static on;
         gzip_min_length 1k;
         gzip_http_version 1.1;
         gzip_comp_level 9;
         gzip_types text/css application/javascript application/json;
         root /usr/share/nginx/html;
-        # Vite 产物名带内容哈希, 缓存 7 天; 不带哈希的首屏脚本走上面的 /js/、/admin/resource/
+        # 兜底: 不在 /assets/ 下、但带哈希的 js/json/css (缓存 7 天); 不带哈希的首屏脚本走上面的 /js/、/admin/resource/
         expires 7d;
     }
     ######### 静态资源 end ########
