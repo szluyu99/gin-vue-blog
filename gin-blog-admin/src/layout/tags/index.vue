@@ -101,13 +101,18 @@ function handleRefresh(tag) {
       :bordered="tagStore.activeTag === tag.path"
       :type="tagStore.activeTag === tag.path ? 'primary' : 'default'"
       :closable="tagStore.tags.length > 1"
+      role="link"
+      tabindex="0"
+      :aria-current="tagStore.activeTag === tag.path ? 'page' : undefined"
       @click="handleTagClick(tag.path)"
+      @keydown.enter.self.prevent="handleTagClick(tag.path)"
+      @keydown.space.self.prevent="handleTagClick(tag.path)"
       @close.stop="tagStore.removeTag(tag.path)"
       @contextmenu.prevent="handleContextMenu($event, tag)"
     >
       <template #icon>
         <!-- 用 useRoute() 拿到的 route, 不再混用模板里的全局 $route -->
-        <div :class="{ 'cursor-pointer': route.name === tag.name }" @click="handleRefresh(tag)">
+        <div :class="{ 'cursor-pointer': route.name === tag.name }" @click.stop="handleRefresh(tag)">
           <TheIcon v-if="tag.icon" :icon="tag.icon" :size="16" />
           <i v-else class="i-mdi:refresh" />
         </div>

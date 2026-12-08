@@ -96,6 +96,24 @@ describe('标签栏', () => {
     expect(handleScroll).not.toHaveBeenCalled()
   })
 
+  // 标签原来是 span + @click, 不可聚焦; 现在要能 Tab 到、回车切页
+  it('标签可以键盘聚焦并回车切换', async () => {
+    const tagStore = useTagStore()
+    tagStore.setTags(tags)
+    const wrapper = await mountTags()
+
+    const first = wrapper.findAll('.n-tag')[0]
+    expect(first.attributes('tabindex')).toBe('0')
+    expect(first.attributes('role')).toBe('link')
+
+    await first.trigger('keydown', { key: 'Enter' })
+    expect(push).toHaveBeenCalledWith('/a')
+
+    push.mockClear()
+    await first.trigger('keydown', { key: ' ' })
+    expect(push).toHaveBeenCalledWith('/a')
+  })
+
   it('关闭当前标签会跳到左边那个', async () => {
     const tagStore = useTagStore()
     tagStore.setTags(tags)

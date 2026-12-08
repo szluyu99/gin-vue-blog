@@ -1,16 +1,13 @@
 <script setup>
 import { NBreadcrumb, NBreadcrumbItem } from 'naive-ui'
-import { useRoute, useRouter } from 'vue-router'
+import { computed } from 'vue'
+import { RouterLink, useRoute } from 'vue-router'
 import { renderIcon } from '@/utils'
 
-const router = useRouter()
 const route = useRoute()
 
-function handleBreadClick(path) {
-  if (path !== route.path) {
-    router.push(path)
-  }
-}
+// 只保留有标题的层级: 前端路由里目录级的父路由只有 path, 没有 meta.title
+const crumbs = computed(() => route.matched.filter(item => !!item.meta?.title))
 
 function getIcon(meta) {
   if (meta?.icon) {
@@ -22,13 +19,17 @@ function getIcon(meta) {
 
 <template>
   <NBreadcrumb>
-    <NBreadcrumbItem
-      v-for="item in route.matched.filter((item) => !!item.meta?.title)"
-      :key="item.path"
-      @click="handleBreadClick(item.path)"
-    >
-      <component :is="getIcon(item.meta)" />
-      {{ item.meta?.title }}
+    <!-- 用 RouterLink 而不是给 NBreadcrumbItem 挂 @click: 后者渲染出来是普通
+         span, 键盘聚焦不到, 也没法中键新开或复制链接 -->
+    <NBreadcrumbItem v-for="(item, index) in crumbs" :key="item.path">
+      <RouterLink
+        :to="item.path"
+        class="inline-flex items-center gap-1 hover:text-primary"
+        :aria-current="index === crumbs.length - 1 ? 'page' : undefined"
+      >
+        <component :is="getIcon(item.meta)" />
+        {{ item.meta?.title }}
+      </RouterLink>
     </NBreadcrumbItem>
   </NBreadcrumb>
 </template>
