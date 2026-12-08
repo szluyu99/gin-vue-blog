@@ -9,6 +9,7 @@ import LoadFailed from '@/components/ui/LoadFailed.vue'
 import { resetSkipUnsavedGuard, skipUnsavedGuard, useUnsavedGuard } from '@/composables/useUnsavedGuard'
 
 import { useAppStore, useUserStore } from '@/store'
+import { latestOnly } from '@/utils/latest'
 import { FIELD_LIMITS } from '@/utils/limits'
 import UploadOne from './UploadOne.vue'
 
@@ -58,9 +59,14 @@ const favError = ref(false)
 const favMoreError = ref(false)
 const hasMoreFavorites = computed(() => favorites.value.length < favTotal.value)
 
+// 只认最新一次收藏请求: 换账号后旧账号晚回来的响应
+// 不能写进新账号的列表, 否则 B 看到的是 A 的收藏, 而且不会再自动纠正
+const latestFavorites = latestOnly()
+
 async function loadFavorites(append = false) {
   if (favLoading.value)
     return
+  const isLatest = latestFavorites()
   favLoading.value = true
   if (!append) {
     favError.value = false
@@ -69,6 +75,9 @@ async function loadFavorites(append = false) {
   const page = append ? favPage.value + 1 : 1
   try {
     const resp = await api.getFavorites({ page_num: page, page_size: FAV_PAGE_SIZE })
+    if (!isLatest()) {
+      return
+    }
     const list = resp.data?.page_data ?? []
     favPage.value = page
     favTotal.value = resp.data?.total ?? list.length
@@ -76,6 +85,9 @@ async function loadFavorites(append = false) {
     favMoreError.value = false
   }
   catch (err) {
+    if (!isLatest()) {
+      return
+    }
     console.error(err)
     favError.value = true
     if (append) {
@@ -83,8 +95,22 @@ async function loadFavorites(append = false) {
     }
   }
   finally {
-    favLoading.value = false
+    if (isLatest()) {
+      favLoading.value = false
+    }
   }
+}
+
+// 换账号时作废在途请求并清空列表: 只清数据的话,
+// 新账号的加载会被 favLoading 挡掉, 旧响应随后又把 A 的收藏写回来
+function clearFavorites() {
+  latestFavorites()
+  favLoading.value = false
+  favorites.value = []
+  favTotal.value = 0
+  favPage.value = 0
+  favError.value = false
+  favMoreError.value = false
 }
 
 // 用户信息没拉下来时不能继续用一份空表单, 也不能误以为没登录直接跳首页
@@ -152,11 +178,7 @@ watch(() => userStore.userId, (id) => {
     return
   }
   profileReady.value = false
-  favorites.value = []
-  favTotal.value = 0
-  favPage.value = 0
-  favError.value = false
-  favMoreError.value = false
+  clearFavorites()
   initPage()
 })
 
