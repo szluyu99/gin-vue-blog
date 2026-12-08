@@ -203,6 +203,18 @@ func (*User) Update(c *gin.Context) {
 		ReturnError(c, g.ErrDbOp, err)
 		return
 	}
+
+	// 不能改自己的角色: 去掉最后一个管理角色同样会把自己锁在后台外面。
+	// 只改昵称时前端也会原样带上角色, 所以只在角色集合真的变了才拦
+	current, ok := MustCurrentUserAuth(c)
+	if !ok {
+		return
+	}
+	if req.UserAuthId == current.ID && !current.IsSuper && !sameIdSet(roleIdsOf(target.Roles), req.RoleIds) {
+		ReturnError(c, g.ErrUpdateSelfRoles, nil)
+		return
+	}
+
 	nickname, ok := checkNickname(c, db, req.Nickname, target.UserInfoId)
 	if !ok {
 		return
@@ -543,4 +555,30 @@ func (*User) ForceOffline(c *gin.Context) {
 	rdb.Set(rctx, offlineKey, auth, time.Hour)
 
 	ReturnSuccess(c, "强制离线成功")
+}
+
+// 用户挂着的角色 id; target 由 GetUserAuthInfoById 预加载, 这里只做提取
+func roleIdsOf(roles []*model.Role) []int {
+	ids := make([]int, 0, len(roles))
+	for _, role := range roles {
+		ids = append(ids, role.ID)
+	}
+	return ids
+}
+
+// 只比较集合, 不比较顺序 (前端树形选择的顺序不固定)
+func sameIdSet(a, b []int) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	set := make(map[int]struct{}, len(a))
+	for _, id := range a {
+		set[id] = struct{}{}
+	}
+	for _, id := range b {
+		if _, ok := set[id]; !ok {
+			return false
+		}
+	}
+	return true
 }

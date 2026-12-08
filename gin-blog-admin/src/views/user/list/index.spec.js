@@ -66,6 +66,24 @@ describe('用户列表', () => {
     expect(wrapper.vm.modalForm.nickname).toBe('游客')
   })
 
+  // 编辑自己时不能改角色: 去掉最后一个管理角色会把自己锁在后台外面 (超管不受限)
+  it('编辑自己时角色勾选被锁住, 编辑别人或超管自己不受影响', async () => {
+    const store = useUserStore()
+    store.userInfo = { ...store.userInfo, id: 11 }
+    const wrapper = mountPage()
+    const actions = wrapper.vm.columns.find(e => e.key === 'actions')
+    const edit = row => actions.render(row)[0].props.onClick()
+
+    edit({ ...user, user_info_id: 11, is_super: false })
+    expect(wrapper.vm.roleEditLocked).toBe(true)
+
+    edit({ ...user, user_info_id: 12, is_super: false })
+    expect(wrapper.vm.roleEditLocked).toBe(false)
+
+    edit({ ...user, user_info_id: 11, is_super: true })
+    expect(wrapper.vm.roleEditLocked).toBe(false)
+  })
+
   // 没有任何角色的用户 roles 可能是 null, 以前直接 .map 会抛在 onClick 里
   it('没有角色的用户点编辑不会抛异常', async () => {
     const wrapper = mountPage()

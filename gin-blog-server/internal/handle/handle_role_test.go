@@ -12,6 +12,7 @@ import (
 // 角色接口: 新增/编辑时维护 role_resource 与 role_menu 关联
 func TestRoleAPI(t *testing.T) {
 	env := newTestEnv(t)
+	env.user = &model.UserAuth{Model: model.Model{ID: 1}, Username: "super", IsSuper: true}
 	api := Role{}
 	env.engine.GET("/role/list", api.GetTreeList)
 	env.engine.GET("/role/option", api.GetOption)
@@ -95,6 +96,7 @@ func TestRoleAPI(t *testing.T) {
 // 新增角色时带上的资源与菜单要保存下来, 以前这两个字段在新增分支被丢弃了
 func TestRoleCreateKeepsRelations(t *testing.T) {
 	env := newTestEnv(t)
+	env.user = &model.UserAuth{Model: model.Model{ID: 1}, Username: "super", IsSuper: true}
 	api := Role{}
 	env.engine.POST("/role", api.SaveOrUpdate)
 	env.engine.GET("/role/list", api.GetTreeList)
@@ -126,6 +128,7 @@ func TestRoleCreateKeepsRelations(t *testing.T) {
 // 不能带着空权限返回 (编辑弹窗回填后一保存就把权限清空了)
 func TestRoleListRelationsBatch(t *testing.T) {
 	env := newTestEnv(t)
+	env.user = &model.UserAuth{Model: model.Model{ID: 1}, Username: "super", IsSuper: true}
 	api := Role{}
 	env.engine.GET("/role/list", api.GetTreeList)
 
@@ -163,4 +166,54 @@ func TestRoleListRelationsBatch(t *testing.T) {
 	assert.Nil(t, env.db.Migrator().DropTable(&model.RoleMenu{}))
 	resp = env.do(t, http.MethodGet, "/role/list?page_num=1&page_size=10", nil)
 	assert.Equal(t, g.ErrDbOp.Code(), resp.Code)
+}
+
+// 不能禁用 / 删除自己正在用的角色: 禁用的角色不参与鉴权, 删掉连关联都没了,
+// 自己的后台权限会一起消失, 而且再也进不了这个页面把它恢复
+func TestRoleCannotDisableOrDeleteSelfRole(t *testing.T) {
+	env := newTestEnv(t)
+	api := Role{}
+	env.engine.POST("/role", api.SaveOrUpdate)
+	env.engine.DELETE("/role", api.Delete)
+	env.engine.GET("/role/list", api.GetTreeList)
+
+	mine := model.Role{Name: "mine", Label: "我的角色"}
+	other := model.Role{Name: "other", Label: "别的角色"}
+	assert.Nil(t, env.db.Create(&mine).Error)
+	assert.Nil(t, env.db.Create(&other).Error)
+	user := createUser(t, env, "admin", "管理员", "123456")
+	assert.Nil(t, env.db.Create(&model.UserAuthRole{UserAuthId: user.ID, RoleId: mine.ID}).Error)
+	env.user = user
+
+	resp := env.do(t, http.MethodPost, "/role", map[string]any{
+		"id": mine.ID, "name": mine.Name, "label": mine.Label, "is_disable": true,
+	})
+	assert.Equal(t, g.ErrRoleSelfUse.Code(), resp.Code)
+	var got model.Role
+	assert.Nil(t, env.db.First(&got, mine.ID).Error)
+	assert.False(t, got.IsDisable)
+
+	// 列表里标出当前账号在用的角色, 前端据此置灰
+	var page PageResult[model.RoleVO]
+	decodeData(t, env.do(t, http.MethodGet, "/role/list?page_num=1&page_size=10", nil).Data, &page)
+	assert.Len(t, page.List, 2)
+	for _, role := range page.List {
+		assert.Equal(t, role.ID == mine.ID, role.IsSelfRole, role.Name)
+	}
+
+	// 删除自己的角色也要拦下
+	resp = env.do(t, http.MethodDelete, "/role", []int{mine.ID})
+	assert.Equal(t, g.ErrRoleSelfUse.Code(), resp.Code)
+	assert.Nil(t, env.db.First(&model.Role{}, mine.ID).Error)
+
+	// 别的角色照常可以删
+	resp = env.do(t, http.MethodDelete, "/role", []int{other.ID})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+
+	// 超管不靠角色鉴权, 自己的角色照样能禁用
+	env.user = &model.UserAuth{Model: model.Model{ID: user.ID}, Username: user.Username, IsSuper: true}
+	resp = env.do(t, http.MethodPost, "/role", map[string]any{
+		"id": mine.ID, "name": mine.Name, "label": mine.Label, "is_disable": true,
+	})
+	assert.Equal(t, g.SUCCESS, resp.Code)
 }

@@ -109,13 +109,16 @@ type RoleMenu struct {
 }
 
 type RoleVO struct {
-	ID          int       `json:"id"`
-	CreatedAt   time.Time `json:"created_at"`
-	Name        string    `json:"name"`
-	Label       string    `json:"label"`
-	IsDisable   bool      `json:"is_disable"`
-	ResourceIds []int     `json:"resource_ids" gorm:"-"`
-	MenuIds     []int     `json:"menu_ids" gorm:"-"`
+	ID        int       `json:"id"`
+	CreatedAt time.Time `json:"created_at"`
+	Name      string    `json:"name"`
+	Label     string    `json:"label"`
+	IsDisable bool      `json:"is_disable"`
+	// 当前登录账号是否在用这个角色 (超管不靠角色鉴权, 统一给 false)
+	// 前端据此把自己的角色置灰, 避免误点后把自己锁在后台外面
+	IsSelfRole  bool  `json:"is_self_role" gorm:"-"`
+	ResourceIds []int `json:"resource_ids" gorm:"-"`
+	MenuIds     []int `json:"menu_ids" gorm:"-"`
 }
 
 // Menu

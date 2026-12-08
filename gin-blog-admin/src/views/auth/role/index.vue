@@ -163,6 +163,8 @@ const columns = [
         'rubberBand': false,
         'value': row.is_disable,
         'loading': !!row.publishing, // 修改 ing 动画
+        'disabled': !!row.is_self_role,
+        'title': row.is_self_role ? '不能禁用当前登录账号正在使用的角色' : undefined,
         'aria-label': `禁用角色 ${row.name}`,
         'onUpdateValue': () => handleUpdateDisable(row),
       })
@@ -216,6 +218,8 @@ const columns = [
                   size: 'small',
                   type: 'error',
                   style: 'margin-left: 15px;',
+                  disabled: !!row.is_self_role,
+                  title: row.is_self_role ? '不能删除当前登录账号正在使用的角色' : undefined,
                 },
                 {
                   default: () => '删除',

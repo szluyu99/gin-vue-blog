@@ -65,6 +65,24 @@ func (*Role) GetTreeList(c *gin.Context) {
 		result = make([]model.RoleVO, 0)
 	}
 
+	// 标出当前登录账号在用的角色, 前端把自己的角色置灰
+	// (超管不靠角色鉴权, 禁用 / 删除自己的角色不会锁死, 不需要标)
+	if current, err := CurrentUserAuth(c); err == nil && !current.IsSuper {
+		ids, err := model.GetRoleIdsByUserId(db, current.ID)
+		if err != nil {
+			ReturnError(c, g.ErrDbOp, err)
+			return
+		}
+		for i := range result {
+			for _, id := range ids {
+				if result[i].ID == id {
+					result[i].IsSelfRole = true
+					break
+				}
+			}
+		}
+	}
+
 	ReturnSuccess(c, PageResult[model.RoleVO]{
 		Size:  query.Size,
 		Page:  query.Page,
@@ -90,6 +108,28 @@ func (*Role) SaveOrUpdate(c *gin.Context) {
 	}
 
 	db := GetDB(c)
+
+	// 不能禁用自己正在用的角色: 停用后该角色不参与鉴权, 自己的后台权限会一起消失,
+	// 而且再也进不了这个页面把它打开。超管不靠角色鉴权, 不受影响
+	if req.ID != 0 && req.IsDisable {
+		current, ok := MustCurrentUserAuth(c)
+		if !ok {
+			return
+		}
+		if !current.IsSuper {
+			ids, err := model.GetRoleIdsByUserId(db, current.ID)
+			if err != nil {
+				ReturnError(c, g.ErrDbOp, err)
+				return
+			}
+			for _, id := range ids {
+				if id == req.ID {
+					ReturnError(c, g.ErrRoleSelfUse, nil)
+					return
+				}
+			}
+		}
+	}
 
 	// 名称、标识都有唯一索引: 重复时以前只看到「数据库操作异常」
 	var dup int64
@@ -138,6 +178,27 @@ func (*Role) Delete(c *gin.Context) {
 	}
 
 	db := GetDB(c)
+
+	// 不能删除自己正在用的角色: 关联会一起清掉, 自己的后台权限立刻全没
+	current, ok := MustCurrentUserAuth(c)
+	if !ok {
+		return
+	}
+	if !current.IsSuper {
+		mine, err := model.GetRoleIdsByUserId(db, current.ID)
+		if err != nil {
+			ReturnError(c, g.ErrDbOp, err)
+			return
+		}
+		for _, id := range ids {
+			for _, mineId := range mine {
+				if id == mineId {
+					ReturnError(c, g.ErrRoleSelfUse, nil)
+					return
+				}
+			}
+		}
+	}
 
 	// 前台用户角色是注册流程依赖的内置角色: 删掉之后新用户注册会直接失败,
 	// 已有用户也会失去角色, 这里直接挡下来
