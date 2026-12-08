@@ -109,6 +109,90 @@ describe('顶部导航', () => {
     await flushPromises()
   })
 
+  // 通知内容是评论正文, 落库时已经做过一次 HTML 转义; 通知页会解码后再显示,
+  // 头部下拉原来直接插值, 读者看到的是 &amp; 这类实体本身
+  it('通知下拉里的内容按实体解码显示', () => {
+    const userStore = useUserStore()
+    userStore.userInfo = { ...userStore.userInfo, id: 1 }
+    userStore.loggedIn = true
+    useNotificationStore().list = [{
+      id: 1,
+      is_read: true,
+      type: 2,
+      from_nickname: 'A',
+      content: 'Tom &amp; Jerry &lt;3',
+      article_id: 5,
+      comment_id: 9,
+      article_title: '文章',
+    }]
+    const wrapper = mountHeader()
+
+    expect(wrapper.text()).toContain('Tom & Jerry <3')
+    expect(wrapper.text()).not.toContain('&amp;')
+  })
+
+  // 以前点一条通知要等「标记已读 + 重取未读数」两次往返都回来才跳转,
+  // 弱网下点了像没反应。标记已读应该放后台
+  it('点通知立即跳转, 不等标记已读回来', async () => {
+    const userStore = useUserStore()
+    userStore.userInfo = { ...userStore.userInfo, id: 1 }
+    userStore.loggedIn = true
+    let resolveRead
+    api.readNotifications.mockReset().mockImplementation(() => new Promise((r) => {
+      resolveRead = r
+    }))
+    useNotificationStore().list = [{
+      id: 1,
+      is_read: false,
+      type: 2,
+      from_nickname: 'A',
+      content: '评论内容',
+      article_id: 5,
+      comment_id: 9,
+    }]
+    const pushSpy = vi.spyOn(router, 'push')
+    const wrapper = mountHeader()
+
+    await wrapper.find('[role="button"][aria-label="A评论了你的文章的通知"]').trigger('click')
+
+    expect(pushSpy).toHaveBeenCalledWith('/article/5?comment=9')
+
+    resolveRead({ code: 0 })
+    await flushPromises()
+    pushSpy.mockRestore()
+  })
+
+  // Ctrl / Cmd / Shift+点击应该新标签打开: 以前用了 RouterLink + click.prevent,
+  // 默认行为被拦掉, 只能在当前页跳
+  it('按 Ctrl 点击通知在新标签打开, 当前页不跳转', async () => {
+    const userStore = useUserStore()
+    userStore.userInfo = { ...userStore.userInfo, id: 1 }
+    userStore.loggedIn = true
+    useNotificationStore().list = [{
+      id: 1,
+      is_read: true,
+      type: 2,
+      from_nickname: 'A',
+      content: '评论内容',
+      article_id: 5,
+      comment_id: 9,
+    }]
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null)
+    const pushSpy = vi.spyOn(router, 'push')
+    const wrapper = mountHeader()
+
+    await wrapper.find('[role="button"][aria-label="A评论了你的文章的通知"]').trigger('click', { ctrlKey: true })
+
+    expect(openSpy).toHaveBeenCalledWith(
+      expect.stringContaining('/article/5?comment=9'),
+      '_blank',
+      'noopener,noreferrer',
+    )
+    expect(pushSpy).not.toHaveBeenCalled()
+    openSpy.mockRestore()
+    pushSpy.mockRestore()
+  })
+
   // 连点退出登录原来会弹两条「退出登录成功」
   it('连点退出登录只弹一次成功提示', async () => {
     const userStore = useUserStore()
