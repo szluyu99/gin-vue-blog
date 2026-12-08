@@ -131,6 +131,49 @@ describe('顶部导航', () => {
     expect(wrapper.text()).not.toContain('&amp;')
   })
 
+  // 说说通知的 article_title 是空字符串 (后端只给文章评论 join 标题),
+  // 原来照样渲染一个空段落, 下拉里会多出一截空白
+  it('说说通知不渲染空的文章标题行', () => {
+    const userStore = useUserStore()
+    userStore.userInfo = { ...userStore.userInfo, id: 1 }
+    userStore.loggedIn = true
+    useNotificationStore().list = [{
+      id: 1,
+      is_read: true,
+      type: 4,
+      from_nickname: 'A',
+      content: '评论内容',
+      article_id: 3,
+      comment_id: 7,
+      article_title: '',
+    }]
+    const wrapper = mountHeader()
+
+    expect(wrapper.text()).toContain('评论了你的说说')
+    expect(wrapper.findAll('[class*="mt-0.5"]')).toHaveLength(0)
+  })
+
+  it('文章通知仍然显示标题行', () => {
+    const userStore = useUserStore()
+    userStore.userInfo = { ...userStore.userInfo, id: 1 }
+    userStore.loggedIn = true
+    useNotificationStore().list = [{
+      id: 1,
+      is_read: true,
+      type: 2,
+      from_nickname: 'A',
+      content: '评论内容',
+      article_id: 5,
+      comment_id: 9,
+      article_title: '文章标题',
+    }]
+    const wrapper = mountHeader()
+
+    const title = wrapper.findAll('[class*="mt-0.5"]')
+    expect(title).toHaveLength(1)
+    expect(title[0].text()).toBe('文章标题')
+  })
+
   // 以前点一条通知要等「标记已读 + 重取未读数」两次往返都回来才跳转,
   // 弱网下点了像没反应。标记已读应该放后台
   it('点通知立即跳转, 不等标记已读回来', async () => {
