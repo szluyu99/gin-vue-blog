@@ -35,6 +35,8 @@ import (
 const (
 	passwordResetTTL      = 15 * time.Minute
 	passwordResetCooldown = time.Minute
+	// 同一个账号每天最多收几封重置邮件
+	passwordResetDailyLimit = 5
 )
 
 type ForgotPasswordReq struct {
@@ -100,6 +102,14 @@ func (*UserAuth) ForgotPassword(c *gin.Context) {
 		return
 	}
 	if !sent {
+		ReturnSuccess(c, nil)
+		return
+	}
+
+	// 每个账号每天最多发 5 封: 60 秒冷却只挡同一 IP 的连发, 换 IP 就能继续
+	// 对同一个邮箱轰炸; 超限时和冷却一样静默返回成功, 不暴露账号是否存在
+	if !AllowUserQuota(c, "password-reset-mail", auth.ID, passwordResetDailyLimit, 24*time.Hour) {
+		slog.Info("找回密码邮件超过当天上限, 跳过发信", "user_id", auth.ID)
 		ReturnSuccess(c, nil)
 		return
 	}

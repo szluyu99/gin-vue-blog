@@ -250,3 +250,21 @@ func TestUploadDeleteRemovesThumbnails(t *testing.T) {
 	_, err := os.Stat(kept)
 	assert.Nil(t, err, "别的图片的缩略图不能被删")
 }
+
+// 前台账号配额能被批量注册绕过: 同一 IP 还要有日上限
+func TestFrontUploadIPDailyQuota(t *testing.T) {
+	withUploadConf(t, "local")
+	env := newTestEnv(t)
+	env.engine.POST("/api/front/upload", (&Upload{}).UploadFile)
+
+	// 每个账号只传一次, 账号配额不会成为瓶颈
+	for i := 1; i <= frontUploadDailyIPLimit; i++ {
+		env.loginAs(i, "user"+itoa(i))
+		resp := env.upload(t, "/api/front/upload", "avatar.png", pngContent)
+		assert.Equal(t, g.SUCCESS, resp.Code, "第 %d 个账号", i)
+	}
+
+	env.loginAs(frontUploadDailyIPLimit+1, "one-more")
+	resp := env.upload(t, "/api/front/upload", "avatar.png", pngContent)
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code, "同一 IP 超过日上限")
+}
