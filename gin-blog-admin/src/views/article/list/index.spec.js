@@ -477,4 +477,46 @@ describe('文章列表', () => {
     expect(wrapper.findComponent(ArticleList).vm.extraParams.is_delete).toBe(1)
     wrapper.unmount()
   })
+
+  // 页面是 keep-alive 的: 切走期间新增/删除文章、分类或标签改名, 切回来要
+  // 重新拉列表和两个下拉选项, 否则表格和筛选框都是上一份快照
+  it('缓存页面再次激活时刷新列表和分类/标签选项', async () => {
+    api.getCategoryOption.mockClear()
+    api.getTagOption.mockClear()
+    const handleSearch = vi.fn()
+    const CrudTableStub = defineComponent({
+      setup(_, { expose }) {
+        expose({ handleSearch, selections: [], tableData: [], exporting: false })
+        return () => h('div')
+      },
+    })
+    const Host = defineComponent({
+      components: { ArticleList },
+      setup() {
+        const show = ref(true)
+        return { show }
+      },
+      template: '<KeepAlive><ArticleList v-if="show" /></KeepAlive>',
+    })
+    const wrapper = mount(Host, {
+      global: {
+        stubs: {
+          CrudTable: CrudTableStub,
+          CommonPage: { template: '<div><slot name="action" /><slot /></div>' },
+        },
+      },
+    })
+    await vi.waitFor(() => expect(handleSearch).toHaveBeenCalledTimes(1))
+    expect(api.getCategoryOption).toHaveBeenCalledTimes(1)
+    expect(api.getTagOption).toHaveBeenCalledTimes(1)
+
+    wrapper.vm.show = false
+    await wrapper.vm.$nextTick()
+    wrapper.vm.show = true
+    await vi.waitFor(() => expect(handleSearch).toHaveBeenCalledTimes(2))
+
+    expect(api.getCategoryOption).toHaveBeenCalledTimes(2)
+    expect(api.getTagOption).toHaveBeenCalledTimes(2)
+    wrapper.unmount()
+  })
 })
