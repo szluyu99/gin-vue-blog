@@ -199,23 +199,27 @@ function handleKeydown(e) {
           >
         </div>
         <hr class="my-4 border-1.5 border-color-divider border-dashed">
-        <div class="h-[420px] overflow-y-auto">
+        <!-- 结果区固定高度、自己滚动: 给容器加 tabindex, 键盘用户才能滚动它
+             (选项本身不可聚焦, axe 的 scrollable-region-focusable 会报) -->
+        <div class="search-results h-[420px] overflow-y-auto" tabindex="0" role="region" aria-label="搜索内容">
           <ul v-if="articleList.length" id="article-search-results" ref="resultList" role="listbox" aria-label="搜索结果">
             <li
               v-for="(item, index) of articleList"
               :id="`article-search-option-${index}`"
               :key="item.id"
-              class="rounded px-2 py-1 text-sm transition-colors"
+              class="cursor-pointer rounded px-2 py-1 text-sm transition-colors"
               :class="{ 'bg-surface-soft': index === activeIndex }"
               role="option"
               :aria-selected="index === activeIndex"
+              @click="openArticle(item)"
             >
-              <RouterLink :to="`/article/${item.id}`" @click="openArticle(item)">
-                <span class="border-b-1 border-line border-solid text-lg" v-html="sanitizeHtml(item.title)" />
-                <div class="ell-4 mt-1">
-                  <p class="color-muted" v-html="sanitizeHtml(item.content)" />
-                </div>
-              </RouterLink>
+              <!-- role=option 里不能再套链接: 读屏会把「选项」和「链接」念两层,
+                   axe 也会报 nested-interactive。点击由选项自己处理,
+                   键盘走输入框的 ↑↓ 选中、Enter 打开 -->
+              <span class="border-b-1 border-line border-solid text-lg" v-html="sanitizeHtml(item.title)" />
+              <div class="ell-4 mt-1">
+                <p class="color-muted" v-html="sanitizeHtml(item.content)" />
+              </div>
               <hr class="my-3 border-1 border-divider border-dashed">
             </li>
           </ul>
@@ -274,5 +278,12 @@ function handleKeydown(e) {
   text-overflow: ellipsis;
   -webkit-line-clamp: 4;
   -webkit-box-orient: vertical;
+}
+
+/* 结果区可以 Tab 聚焦后用方向键滚动, 要有看得见的焦点框 */
+.search-results:focus-visible {
+  outline: 2px solid rgb(var(--c-primary) / 0.6);
+  outline-offset: 2px;
+  border-radius: 8px;
 }
 </style>

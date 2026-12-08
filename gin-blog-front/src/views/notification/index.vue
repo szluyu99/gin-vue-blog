@@ -164,40 +164,45 @@ watch(() => userStore.userId, (id) => {
 
       <LoadFailed v-if="loadError" @retry="getNotifications" />
       <div v-else-if="list.length" class="space-y-2">
-        <!-- 整张卡片可点, 用 role=button + tabindex 让键盘也能打开;
-             里面的「删除」是独立按钮, .self 保证不会连带触发打开 -->
+        <!-- 卡片左边（头像 + 内容）是打开通知的按钮, 键盘能 Tab 到、回车 / 空格打开;
+             「删除」不能被包在 role=button 里, 否则读屏会把一个按钮套进另一个按钮,
+             axe 也会报 nested-interactive -->
         <div
           v-for="item of list" :key="item.id"
-          class="theme-card theme-card-hover flex cursor-pointer items-start gap-3 p-3"
-          role="button"
-          tabindex="0"
-          :aria-label="`${item.from_nickname || '有人'}${notificationActionText(item.type)}的通知`"
-          @click="open(item)"
-          @keydown.enter.self.prevent="open(item)"
-          @keydown.space.self.prevent="open(item)"
+          class="theme-card theme-card-hover flex items-start gap-3 p-3"
         >
-          <img
-            :src="avatarUrl(item.from_avatar)" :alt="item.from_nickname"
-            class="h-10 w-10 shrink-0 rounded-full bg-surface object-cover" loading="lazy"
+          <div
+            class="min-w-0 flex flex-1 cursor-pointer items-start gap-3"
+            role="button"
+            tabindex="0"
+            :aria-label="`${item.from_nickname || '有人'}${notificationActionText(item.type)}的通知`"
+            @click="open(item)"
+            @keydown.enter.prevent="open(item)"
+            @keydown.space.prevent="open(item)"
           >
-          <div class="min-w-0 flex-1">
-            <p class="text-sm">
-              <span class="font-bold">{{ item.from_nickname || '有人' }}</span>
-              {{ notificationActionText(item.type) }}
-              <span class="ml-1 whitespace-nowrap text-xs color-muted tabular-nums">{{ dayjs(item.created_at).format('YYYY-MM-DD HH:mm') }}</span>
-            </p>
-            <p class="mt-1 text-sm color-muted">
-              {{ decodeHtml(item.content) }}
-            </p>
-            <p v-if="item.article_title" class="mt-1 truncate text-xs color-muted">
-              来自《{{ item.article_title }}》
-            </p>
+            <img
+              :src="avatarUrl(item.from_avatar)" :alt="item.from_nickname"
+              class="h-10 w-10 shrink-0 rounded-full bg-surface object-cover" loading="lazy"
+            >
+            <div class="min-w-0 flex-1">
+              <p class="text-sm">
+                <span class="font-bold">{{ item.from_nickname || '有人' }}</span>
+                {{ notificationActionText(item.type) }}
+                <span class="ml-1 whitespace-nowrap text-xs color-muted tabular-nums">{{ dayjs(item.created_at).format('YYYY-MM-DD HH:mm') }}</span>
+              </p>
+              <p class="mt-1 text-sm color-muted">
+                {{ decodeHtml(item.content) }}
+              </p>
+              <p v-if="item.article_title" class="mt-1 truncate text-xs color-muted">
+                来自《{{ item.article_title }}》
+              </p>
+            </div>
           </div>
           <div class="mt-1 flex shrink-0 items-center gap-2">
             <span v-if="!item.is_read" class="h-2 w-2 rounded-full bg-accent" />
             <button
               class="text-xs color-muted disabled:cursor-not-allowed hover:color-red disabled:opacity-60"
-              :disabled="deleting.has(item.id)" @click.stop="remove(item)"
+              :disabled="deleting.has(item.id)" @click="remove(item)"
             >
               {{ deleting.has(item.id) ? '删除中…' : '删除' }}
             </button>

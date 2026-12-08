@@ -106,16 +106,17 @@ describe('搜索弹窗', () => {
   })
 
   it('点摘要也能进文章, 进之前关掉弹窗', async () => {
-    const { wrapper } = await mountModal()
+    const { wrapper, router } = await mountModal()
     await search(wrapper)
 
-    const link = wrapper.findAll('li a')[0]
-    expect(link.attributes('href')).toBe('/article/1')
-    // 标题和摘要都在同一个链接里, 不用精确点标题
-    expect(link.text()).toContain('goroutine')
+    const option = wrapper.findAll('li[role="option"]')[0]
+    // 标题和摘要都在同一个选项里, 不用精确点标题
+    expect(option.text()).toContain('goroutine')
 
-    await link.trigger('click')
+    await option.trigger('click')
+    await flushPromises()
     expect(wrapper.vm.searchFlag).toBe(false)
+    expect(router.currentRoute.value.path).toBe('/article/1')
   })
 
   it('输入法组词时方向键和回车不抢事件', async () => {
@@ -278,8 +279,19 @@ describe('搜索历史', () => {
     await search(wrapper)
     expect(localStorage.getItem('blog-search-history')).toBeNull()
 
-    await wrapper.findAll('li a')[0].trigger('click')
+    await wrapper.findAll('li[role="option"]')[0].trigger('click')
     expect(JSON.parse(localStorage.getItem('blog-search-history'))).toEqual(['Go'])
+  })
+
+  // 回归: 选项里原来套了一个 RouterLink, 读屏会念成「选项 > 链接」两层,
+  // axe 报 nested-interactive; 点击改由选项自己处理
+  it('结果选项里没有嵌套的可交互元素', async () => {
+    const { wrapper } = await mountModal()
+    await search(wrapper)
+
+    const options = wrapper.findAll('li[role="option"]')
+    expect(options.length).toBeGreaterThan(0)
+    expect(wrapper.findAll('li[role="option"] a, li[role="option"] button')).toHaveLength(0)
   })
 
   it('输入框为空时列出最近搜过的词, 点一下就填回去', async () => {
