@@ -42,10 +42,12 @@ const enterIndex = computed(() => props.idx % PAGE_SIZE)
         <span class="flex items-center">
           <span class="i-mdi-calendar-month-outline mr-1" /> {{ date.format('YYYY-MM-DD') }}
         </span>
-        <span class="mx-1.5">|</span>
-        <RouterLink :to="`/categories/${article.category_id}?name=${article.category?.name}`" class="flex items-center transition-colors hover:text-primary">
-          <span class="i-mdi-inbox-full mr-1" /> {{ article.category?.name }}
-        </RouterLink>
+        <template v-if="article.category?.name">
+          <span class="mx-1.5">|</span>
+          <RouterLink :to="`/categories/${article.category_id}?name=${article.category.name}`" class="flex items-center transition-colors hover:text-primary">
+            <span class="i-mdi-inbox-full mr-1" /> {{ article.category.name }}
+          </RouterLink>
+        </template>
         <template v-for="tag in article.tags" :key="tag.id">
           <span class="mx-1.5">|</span>
           <RouterLink :to="`/tags/${tag.id}?name=${tag.name}`" class="flex items-center transition-colors hover:text-primary">
@@ -84,8 +86,8 @@ const enterIndex = computed(() => props.idx % PAGE_SIZE)
           <span class="i-carbon:align-vertical-top mr-1 text-accent" aria-hidden="true" /> 置顶
         </span>
         <span class="mr-2 md:hidden">{{ date.format('YYYY-MM-DD') }}</span>
-        <RouterLink :to="`/categories/${article.category_id}?name=${article.category?.name}`" class="mr-2 transition-colors hover:text-primary">
-          {{ article.category?.name }}
+        <RouterLink v-if="article.category?.name" :to="`/categories/${article.category_id}?name=${article.category.name}`" class="mr-2 transition-colors hover:text-primary">
+          {{ article.category.name }}
         </RouterLink>
         <RouterLink v-for="tag in article.tags" :key="tag.id" :to="`/tags/${tag.id}?name=${tag.name}`" class="mr-2 transition-colors hover:text-primary">
           #{{ tag.name }}

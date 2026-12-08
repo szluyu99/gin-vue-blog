@@ -45,10 +45,12 @@ function formatDate(date) {
       <span class="i-mdi:calendar mr-1 text-lg" /> 发布于 {{ formatDate(article.created_at) }}
       <span class="px-2">|</span>
       <span class="i-mdi:update mr-1 text-lg" /> 更新于 {{ formatDate(article.updated_at) }}
-      <span class="px-2">|</span>
-      <RouterLink :to="`/categories/${article.category?.id}?name=${article.category?.name}`" class="f-c-c">
-        <span class="i-material-symbols:menu mr-1 text-lg" /> {{ article.category?.name }}
-      </RouterLink>
+      <template v-if="article.category?.name">
+        <span class="px-2">|</span>
+        <RouterLink :to="`/categories/${article.category.id}?name=${article.category.name}`" class="f-c-c">
+          <span class="i-material-symbols:menu mr-1 text-lg" /> {{ article.category.name }}
+        </RouterLink>
+      </template>
     </p>
     <div class="f-c-c">
       <span class="i-ic:twotone-text-snippet mr-1 text-lg" /> 字数统计：{{ wordNum }}
@@ -71,9 +73,9 @@ function formatDate(date) {
       <span class="i-mdi:update mr-1" /> 更新于 {{ formatDate(article.updated_at) }}
     </div>
     <div class="flex gap-2">
-      <div class="f-c-c">
-        <RouterLink :to="`/categories/${article.category?.id}?name=${article.category?.name}`">
-          <span class="i-material-symbols:menu mr-1" /> {{ article.category?.name }}
+      <div v-if="article.category?.name" class="f-c-c">
+        <RouterLink :to="`/categories/${article.category.id}?name=${article.category.name}`">
+          <span class="i-material-symbols:menu mr-1" /> {{ article.category.name }}
         </RouterLink>
       </div>
       <RouterLink v-for="tag of article.tags" :key="tag.id" :to="`/tags/${tag.id}?name=${tag.name}`">

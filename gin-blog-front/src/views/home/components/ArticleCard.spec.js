@@ -42,6 +42,17 @@ describe('首页文章卡片', () => {
     expect(wrapper.find('a').attributes('href')).toBe('/article/1')
   })
 
+  // 未分类文章: 不能留一个空的分类链接, 点了会进 /categories/undefined 的空页面
+  it('未分类文章不渲染分类链接和多余的分隔符', () => {
+    for (const idx of [0, 1]) {
+      const wrapper = mountCard({ idx, article: { ...article, category_id: 0, category: null } })
+      const hrefs = wrapper.findAll('a').map(a => a.attributes('href') ?? '')
+
+      expect(hrefs.some(href => href.startsWith('/categories/'))).toBe(false)
+      expect(hrefs.some(href => href.includes('undefined'))).toBe(false)
+    }
+  })
+
   // 封面原来是默认的 object-fit: fill(实测), 比例不一致的封面会被拉伸变形
   it('封面图不拉伸, 并给出 alt', () => {
     const img = mountCard().find('img')

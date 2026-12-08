@@ -31,7 +31,7 @@ const articles = [
 
 function mountPage() {
   return mount(ArticleListPage, {
-    global: { stubs: { BannerPage: { template: '<div><slot /></div>' }, RouterLink: { template: '<a><slot /></a>' } } },
+    global: { stubs: { BannerPage: { template: '<div><slot /></div>' }, RouterLink: { props: ['to'], template: '<a :href="to"><slot /></a>' } } },
   })
 }
 
@@ -64,6 +64,9 @@ describe('前台文章列表', () => {
     await vi.waitFor(() => expect(wrapper.vm.articleList).toHaveLength(2))
 
     expect(wrapper.text()).toContain('没有分类的文章')
+    // 未分类文章不能再渲染 /categories/undefined 这种空链接
+    const hrefs = wrapper.findAll('a').map(a => a.attributes('href') ?? '')
+    expect(hrefs.some(href => href.includes('undefined'))).toBe(false)
   })
 
   // 回归: 以前 loading 只在成功路径上复位, 接口失败页面永远停在加载态
