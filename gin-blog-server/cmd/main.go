@@ -10,9 +10,11 @@ import (
 	"gin-blog/internal/middleware"
 	"gin-blog/internal/model"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -81,13 +83,18 @@ func main() {
 		r.Static(conf.Upload.Path, conf.Upload.StorePath)
 	}
 
-	serverAddr := conf.Server.Port
+	serverAddr, err := normalizeListenAddr(conf.Server.Port)
+	if err != nil {
+		slog.Error("监听地址配置有误", "server.port", conf.Server.Port, "err", err)
+		os.Exit(1)
+	}
 	/*
 		启动横幅不走日志: slog 的级别由配置控制 (部署用的 config.docker.yml 是 error),
 		用 log/slog 输出会被直接丢掉, 容器起来后看不到监听地址。
 	*/
-	if serverAddr[0] == ':' || strings.HasPrefix(serverAddr, "0.0.0.0:") {
-		fmt.Printf("Serving HTTP on (http://localhost:%s/) ... \n", strings.Split(serverAddr, ":")[1])
+	host, port, _ := net.SplitHostPort(serverAddr)
+	if host == "" || host == "0.0.0.0" || host == "::" {
+		fmt.Printf("Serving HTTP on (http://localhost:%s/) ... \n", port)
 	} else {
 		fmt.Printf("Serving HTTP on (http://%s/) ... \n", serverAddr)
 	}
@@ -111,9 +118,11 @@ func main() {
 		IdleTimeout:       120 * time.Second,
 		MaxHeaderBytes:    1 << 20,
 	}
+	serveErr := make(chan error, 1)
 	go func() {
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			slog.Error("HTTP 服务启动失败", "addr", serverAddr, "err", err)
+			serveErr <- err
 			stop()
 		}
 	}()
@@ -135,6 +144,14 @@ func main() {
 	if err := srv.Shutdown(shutdownCtx); err != nil {
 		slog.Error("关闭 HTTP 服务失败", "err", err)
 		os.Exit(1)
+	}
+	// 监听失败(端口被占用、地址不可用等)不能以 0 退出: 进程管理器会当成
+	// 正常结束, on-failure 之类的重启策略就不再拉起服务了
+	select {
+	case err := <-serveErr:
+		slog.Error("HTTP 服务未能启动", "err", err)
+		os.Exit(1)
+	default:
 	}
 	slog.Info("已退出")
 }
@@ -190,4 +207,29 @@ func pruneLogsPeriodically(ctx context.Context, db *gorm.DB, days int) {
 			prune()
 		}
 	}
+}
+
+/*
+校验并规范化监听地址
+
+配置里支持 ":8765"(所有网卡)、"0.0.0.0:8765"、"127.0.0.1:8765" 这几种写法。
+空值或漏了冒号的 "8765" 会让 ListenAndServe 直接失败; 以前空值还会在打印
+启动横幅时先 index out of range panic, 这里提前给出可读的错误。
+*/
+func normalizeListenAddr(addr string) (string, error) {
+	addr = strings.TrimSpace(addr)
+	if addr == "" {
+		return "", errors.New("不能为空")
+	}
+
+	_, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return "", fmt.Errorf("格式应为 [host]:port, 例如 :8765: %w", err)
+	}
+	n, err := strconv.Atoi(port)
+	if err != nil || n < 1 || n > 65535 {
+		return "", fmt.Errorf("端口 %q 不是 1-65535 的数字", port)
+	}
+
+	return addr, nil
 }
