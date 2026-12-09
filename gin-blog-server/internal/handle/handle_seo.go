@@ -474,6 +474,100 @@ func talkPrerenderSnippet(content string, max int) string {
 	return plain
 }
 
+// @Summary 分类列表 HTML 快照(爬虫)
+// @Description 分类索引页对爬虫输出纯 HTML, 列出有公开文章的分类; /categories 在 sitemap 里, 不能只给 SPA 空壳
+// @Tags SEO
+// @Produce html
+// @Success 200 {string} string "分类列表 HTML 页面"
+// @Router /prerender/categories [get]
+func (*SEO) CategoriesPrerender(c *gin.Context) {
+	(&SEO{}).prerenderTermIndex(c, "category")
+}
+
+// @Summary 标签列表 HTML 快照(爬虫)
+// @Description 标签索引页对爬虫输出纯 HTML, 列出有公开文章的标签; /tags 在 sitemap 里, 不能只给 SPA 空壳
+// @Tags SEO
+// @Produce html
+// @Success 200 {string} string "标签列表 HTML 页面"
+// @Router /prerender/tags [get]
+func (*SEO) TagsPrerender(c *gin.Context) {
+	(&SEO{}).prerenderTermIndex(c, "tag")
+}
+
+// 分类 / 标签索引页共用: 只列有公开文章的词条, 链接到详情快照
+func (*SEO) prerenderTermIndex(c *gin.Context, kind string) {
+	db := GetDB(c)
+
+	type term struct {
+		id    int
+		name  string
+		count int
+	}
+	terms := make([]term, 0, 32)
+	path := "/categories"
+	label := "分类"
+	if kind == "tag" {
+		path = "/tags"
+		label = "标签"
+		tags, _, err := model.GetTagList(db, 1, model.PageSizeAll, "", "", "", false)
+		if err != nil {
+			ReturnError(c, g.ErrDbOp, err)
+			return
+		}
+		for _, tag := range tags {
+			if tag.ArticleCount > 0 {
+				terms = append(terms, term{id: int(tag.ID), name: tag.Name, count: tag.ArticleCount})
+			}
+		}
+	} else {
+		categories, _, err := model.GetCategoryList(db, 1, model.PageSizeAll, "", "", "", false)
+		if err != nil {
+			ReturnError(c, g.ErrDbOp, err)
+			return
+		}
+		for _, category := range categories {
+			if category.ArticleCount > 0 {
+				terms = append(terms, term{id: category.ID, name: category.Name, count: category.ArticleCount})
+			}
+		}
+	}
+
+	base := siteBaseURL(c)
+	url := base + path
+	siteName := model.GetConfig(db, "website_name")
+	if siteName == "" {
+		siteName = "Blog"
+	}
+
+	var b strings.Builder
+	writePrerenderHead(&b, label+" - "+siteName, "全部"+label, url, siteName, "website")
+	writePrerenderHeader(&b, base, siteName)
+	b.WriteString("<main>\n<h1>")
+	b.WriteString(html.EscapeString(label))
+	b.WriteString("</h1>\n")
+	if len(terms) == 0 {
+		b.WriteString("<p>暂无内容</p>\n")
+	} else {
+		b.WriteString("<ul>\n")
+		for _, item := range terms {
+			b.WriteString("<li><a href=\"")
+			b.WriteString(html.EscapeString(base + path + "/" + strconv.Itoa(item.id)))
+			b.WriteString("\">")
+			b.WriteString(html.EscapeString(item.name))
+			b.WriteString("</a>（")
+			b.WriteString(strconv.Itoa(item.count))
+			b.WriteString(" 篇）</li>\n")
+		}
+		b.WriteString("</ul>\n")
+	}
+	b.WriteString("<p><a href=\"")
+	b.WriteString(html.EscapeString(url))
+	b.WriteString("\">在浏览器中阅读</a></p>\n</main>\n</body>\n</html>\n")
+
+	c.Header("Cache-Control", "public, max-age=600")
+	c.Data(http.StatusOK, "text/html; charset=utf-8", []byte(b.String()))
+}
+
 // @Summary 分类 HTML 快照(爬虫)
 // @Description 分类页对爬虫输出纯 HTML, 列出该分类下的公开文章入口; 分类不存在返回 404
 // @Tags SEO

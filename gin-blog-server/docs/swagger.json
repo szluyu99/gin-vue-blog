@@ -2926,6 +2926,26 @@
                 }
             }
         },
+        "/prerender/categories": {
+            "get": {
+                "description": "分类索引页对爬虫输出纯 HTML, 列出有公开文章的分类; /categories 在 sitemap 里, 不能只给 SPA 空壳",
+                "produces": [
+                    "text/html"
+                ],
+                "tags": [
+                    "SEO"
+                ],
+                "summary": "分类列表 HTML 快照(爬虫)",
+                "responses": {
+                    "200": {
+                        "description": "分类列表 HTML 页面",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
         "/prerender/category/{id}": {
             "get": {
                 "description": "分类页对爬虫输出纯 HTML, 列出该分类下的公开文章入口; 分类不存在返回 404",
@@ -2989,6 +3009,26 @@
                     },
                     "404": {
                         "description": "标签不存在",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/prerender/tags": {
+            "get": {
+                "description": "标签索引页对爬虫输出纯 HTML, 列出有公开文章的标签; /tags 在 sitemap 里, 不能只给 SPA 空壳",
+                "produces": [
+                    "text/html"
+                ],
+                "tags": [
+                    "SEO"
+                ],
+                "summary": "标签列表 HTML 快照(爬虫)",
+                "responses": {
+                    "200": {
+                        "description": "标签列表 HTML 页面",
                         "schema": {
                             "type": "string"
                         }
