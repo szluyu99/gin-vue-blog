@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // 注册时邮箱已存在, 由 handle 层翻译成对应的业务错误码
@@ -141,7 +142,10 @@ func SaveOrUpdateMenu(db *gorm.DB, menu *Menu) error {
 			Select("name", "path", "component", "icon", "redirect", "parent_id", "order_num", "catalogue", "hidden", "keep_alive", "external", "external_link").
 			Updates(menu)
 	} else {
-		result = db.Create(menu)
+		// 请求体绑定的是完整的 model.Menu, 带 Roles 关联; GORM 的 Create 默认会
+		// 连带保存关联, 等于允许「新增菜单」权限顺带创建角色 / 资源 / 用户绑定。
+		// 菜单保存只写菜单自身, 关联一律走角色接口
+		result = db.Omit(clause.Associations).Create(menu)
 	}
 
 	return result.Error
