@@ -1,0 +1,34 @@
+import { existsSync, readFileSync, statSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { describe, expect, it } from 'vitest'
+
+// 添加到主屏幕依赖首页 <head> 里的 manifest / apple-touch-icon,
+// 以及 manifest 里声明的 PNG 图标真的存在。缺一个都不会报错, 只是安卓 / iOS
+// 上的图标变成网页截图或直接用系统默认方块, 平时很难发现。
+describe('添加到主屏幕', () => {
+  const root = resolve(__dirname, '..')
+  const html = readFileSync(resolve(root, 'index.html'), 'utf-8')
+  const manifest = JSON.parse(readFileSync(resolve(root, 'public/site.webmanifest'), 'utf-8'))
+  const publicFile = src => resolve(root, 'public', src.replace(/^\//, ''))
+
+  it('首页声明了 manifest 和 iOS 主屏图标', () => {
+    expect(html).toContain('<link rel="manifest" href="/site.webmanifest">')
+    expect(html).toContain('<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">')
+    expect(existsSync(publicFile('/icons/apple-touch-icon.png'))).toBe(true)
+  })
+
+  it('manifest 是独立窗口模式且覆盖安卓要求的两种图标尺寸', () => {
+    expect(manifest.start_url).toBe('/')
+    expect(manifest.display).toBe('standalone')
+    expect(manifest.theme_color).toBe('#f4f8fd')
+
+    const sizes = manifest.icons.map(icon => icon.sizes)
+    expect(sizes).toEqual(expect.arrayContaining(['192x192', '512x512']))
+    for (const icon of manifest.icons) {
+      // 安卓的安装条件要求 PNG, SVG 图标不会被采用
+      expect(icon.type).toBe('image/png')
+      expect(existsSync(publicFile(icon.src)), icon.src).toBe(true)
+      expect(statSync(publicFile(icon.src)).size).toBeGreaterThan(1024)
+    }
+  })
+})
