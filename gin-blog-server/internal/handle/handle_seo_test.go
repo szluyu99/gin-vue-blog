@@ -317,3 +317,30 @@ func TestTalkPrerender(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, seoRequest(t, env, "/prerender/talk/abc").Code)
 	assert.Equal(t, http.StatusNotFound, seoRequest(t, env, "/prerender/talk/9999").Code)
 }
+
+// 说说列表快照: /talks 在 sitemap 里, 爬虫要能拿到公开说说的入口;
+// 私密说说不能出现, 内容和摘要里的 HTML 都要转义。
+func TestTalksPrerender(t *testing.T) {
+	t.Setenv("SITE_URL", "https://blog.example.com")
+	env := newTestEnv(t)
+	env.engine.GET("/prerender/talks", (&SEO{}).TalksPrerender)
+	env.db.Create(&model.Config{Key: "website_name", Value: "我的博客"})
+
+	pub := &model.Talk{Content: "公开说说 <b>加粗</b>", Status: model.STATUS_PUBLIC}
+	assert.Nil(t, env.db.Create(pub).Error)
+	secret := &model.Talk{Content: "私密说说", Status: model.STATUS_SECRET}
+	assert.Nil(t, env.db.Create(secret).Error)
+
+	w := seoRequest(t, env, "/prerender/talks")
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Contains(t, w.Header().Get("Content-Type"), "text/html")
+	assert.Contains(t, w.Header().Get("Cache-Control"), "max-age=600")
+
+	body := w.Body.String()
+	assert.Contains(t, body, "<title>说说 - 我的博客</title>")
+	assert.Contains(t, body, "<link rel=\"canonical\" href=\"https://blog.example.com/talks\">")
+	assert.Contains(t, body, fmt.Sprintf("href=\"https://blog.example.com/talk/%d\"", pub.ID))
+	assert.Contains(t, body, "公开说说 &lt;b&gt;加粗&lt;/b&gt;")
+	assert.NotContains(t, body, "<b>加粗</b>")
+	assert.NotContains(t, body, "私密说说")
+}

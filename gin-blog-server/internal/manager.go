@@ -60,6 +60,8 @@ func RegisterHandlers(r *gin.Engine) {
 	r.GET("/prerender/article/:id", prerenderLimit, seoAPI.ArticlePrerender)
 	// 说说快照: sitemap 已收录说说地址, 只给爬虫输出正文, 私密说说照常 404
 	r.GET("/prerender/talk/:id", prerenderLimit, seoAPI.TalkPrerender)
+	// 说说列表快照: /talks 的爬虫入口, 列出最近的公开说说
+	r.GET("/prerender/talks", prerenderLimit, seoAPI.TalksPrerender)
 	// 分类 / 标签快照: 列出该分类或标签下的公开文章入口
 	r.GET("/prerender/category/:id", prerenderLimit, seoAPI.CategoryPrerender)
 	r.GET("/prerender/tag/:id", prerenderLimit, seoAPI.TagPrerender)

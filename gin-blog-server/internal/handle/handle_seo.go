@@ -402,6 +402,67 @@ func (*SEO) TalkPrerender(c *gin.Context) {
 	c.Data(http.StatusOK, "text/html; charset=utf-8", []byte(b.String()))
 }
 
+// @Summary 说说列表 HTML 快照(爬虫)
+// @Description 说说列表对爬虫输出纯 HTML, 列出最近的公开说说入口; /talks 在 sitemap 里, 不能只给 SPA 空壳
+// @Tags SEO
+// @Produce html
+// @Success 200 {string} string "说说列表 HTML 页面"
+// @Router /prerender/talks [get]
+func (*SEO) TalksPrerender(c *gin.Context) {
+	db := GetDB(c)
+	// 和分类 / 标签快照一样只给入口, 不做分页
+	talks, _, err := model.GetBlogTalkList(db, 1, prerenderListLimit)
+	if err != nil {
+		ReturnError(c, g.ErrDbOp, err)
+		return
+	}
+
+	base := siteBaseURL(c)
+	url := base + "/talks"
+	siteName := model.GetConfig(db, "website_name")
+	if siteName == "" {
+		siteName = "Blog"
+	}
+
+	var b strings.Builder
+	writePrerenderHead(&b, "说说 - "+siteName, "最近的说说", url, siteName, "website")
+	writePrerenderHeader(&b, base, siteName)
+	b.WriteString("<main>\n<h1>说说</h1>\n")
+	if len(talks) == 0 {
+		b.WriteString("<p>暂无说说</p>\n")
+	} else {
+		b.WriteString("<ul>\n")
+		for _, talk := range talks {
+			b.WriteString("<li><a href=\"")
+			b.WriteString(html.EscapeString(base + "/talk/" + strconv.Itoa(talk.ID)))
+			b.WriteString("\">")
+			b.WriteString(html.EscapeString(talkPrerenderSnippet(talk.Content, 60)))
+			b.WriteString("</a> <time datetime=\"")
+			b.WriteString(talk.CreatedAt.Format(time.RFC3339))
+			b.WriteString("\">")
+			b.WriteString(talk.CreatedAt.Format("2006-01-02"))
+			b.WriteString("</time></li>\n")
+		}
+		b.WriteString("</ul>\n")
+	}
+	b.WriteString("<p><a href=\"")
+	b.WriteString(html.EscapeString(url))
+	b.WriteString("\">在浏览器中阅读</a></p>\n</main>\n</body>\n</html>\n")
+
+	c.Header("Cache-Control", "public, max-age=600")
+	c.Data(http.StatusOK, "text/html; charset=utf-8", []byte(b.String()))
+}
+
+// 列表里每条只说开头: 空白压成单个空格, 超长按字符截断
+func talkPrerenderSnippet(content string, max int) string {
+	plain := strings.Join(strings.Fields(content), " ")
+	runes := []rune(plain)
+	if len(runes) > max {
+		return string(runes[:max]) + "…"
+	}
+	return plain
+}
+
 // @Summary 分类 HTML 快照(爬虫)
 // @Description 分类页对爬虫输出纯 HTML, 列出该分类下的公开文章入口; 分类不存在返回 404
 // @Tags SEO
