@@ -244,13 +244,21 @@ watch(() => userStore.userId, (id, prevId) => {
              axe 也会报 nested-interactive -->
         <div
           v-for="item of list" :key="item.id"
-          class="theme-card theme-card-hover flex items-start gap-3 p-3"
+          class="theme-card theme-card-hover relative flex items-start gap-3 overflow-hidden p-3"
+          :data-unread="!item.is_read ? 'true' : undefined"
         >
+          <!-- 未读标记原来是「删除」旁边一个 2px 的圆点, 看起来像删除按钮上的红点;
+               改成卡片左侧的强调色竖条, 扫一眼就能分出哪些还没读 -->
+          <span
+            v-if="!item.is_read"
+            class="absolute inset-y-0 left-0 w-0.5 bg-accent"
+            aria-hidden="true"
+          />
           <div
             class="min-w-0 flex flex-1 cursor-pointer items-start gap-3"
             role="button"
             tabindex="0"
-            :aria-label="`${item.from_nickname || '有人'}${notificationActionText(item.type)}的通知`"
+            :aria-label="`${item.from_nickname || '有人'}${notificationActionText(item.type)}的通知${item.is_read ? '' : '（未读）'}`"
             @click="open(item, $event)"
             @keydown.enter.prevent="open(item)"
             @keydown.space.prevent="open(item)"
@@ -274,7 +282,6 @@ watch(() => userStore.userId, (id, prevId) => {
             </div>
           </div>
           <div class="mt-1 flex shrink-0 items-center gap-2">
-            <span v-if="!item.is_read" class="h-2 w-2 rounded-full bg-accent" />
             <button
               class="text-xs color-muted disabled:cursor-not-allowed hover:color-red disabled:opacity-60"
               :disabled="deleting.has(item.id)" @click="remove(item)"
