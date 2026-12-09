@@ -45,6 +45,28 @@ func TestDeployNginxForwardsHostToSEOEndpoints(t *testing.T) {
 	}
 }
 
+// 说说地址已经进了 sitemap, 爬虫 UA 访问 /talk/1 时必须内转到后端快照,
+// 否则拿到的是没有正文的 SPA 空壳。这里直接读部署模板做断言。
+func TestDeployNginxPrerendersTalkPages(t *testing.T) {
+	templates := []string{
+		"../../deploy/build/web/default.conf.template",
+		"../../deploy/build/web/default.conf.ssl.template",
+	}
+
+	required := []string{
+		`location ~ ^/(article|talk|categories|tags)/\d+$ {`,
+		`rewrite ^/talk/(\d+)$ /prerender/talk/$1 break;`,
+	}
+
+	for _, path := range templates {
+		raw, err := os.ReadFile(path)
+		require.NoError(t, err)
+		for _, line := range required {
+			assert.Containsf(t, string(raw), line, "%s 缺少 %q", path, line)
+		}
+	}
+}
+
 // nginxLocationBlock 取出 `location = <endpoint> { ... }` 的整段文本。
 // 模板里这些块都是最内层的一级块, 按缩进找同级的右花括号即可。
 func nginxLocationBlock(content, endpoint string) (string, bool) {

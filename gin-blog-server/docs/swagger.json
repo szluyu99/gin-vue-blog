@@ -2996,6 +2996,41 @@
                 }
             }
         },
+        "/prerender/talk/{id}": {
+            "get": {
+                "description": "说说详情对爬虫输出纯 HTML; sitemap 已经收录了说说地址, 再给 SPA 空壳爬虫抓不到内容",
+                "produces": [
+                    "text/html"
+                ],
+                "tags": [
+                    "SEO"
+                ],
+                "summary": "说说 HTML 快照(爬虫)",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "说说 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "说说 HTML 页面",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "404": {
+                        "description": "说说不存在",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
         "/register": {
             "post": {
                 "description": "校验邮箱是否已注册; Captcha.SendEmail 为 false 时直接创建用户, 为 true 时发送验证邮件, 待验证后才创建",

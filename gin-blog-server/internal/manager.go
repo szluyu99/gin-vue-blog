@@ -58,6 +58,8 @@ func RegisterHandlers(r *gin.Engine) {
 	// 快照接口是公开的, 加一层限流防止被当成免登录的全文出口反复刷
 	prerenderLimit := middleware.RateLimit("prerender", 120, time.Minute)
 	r.GET("/prerender/article/:id", prerenderLimit, seoAPI.ArticlePrerender)
+	// 说说快照: sitemap 已收录说说地址, 只给爬虫输出正文, 私密说说照常 404
+	r.GET("/prerender/talk/:id", prerenderLimit, seoAPI.TalkPrerender)
 	// 分类 / 标签快照: 列出该分类或标签下的公开文章入口
 	r.GET("/prerender/category/:id", prerenderLimit, seoAPI.CategoryPrerender)
 	r.GET("/prerender/tag/:id", prerenderLimit, seoAPI.TagPrerender)

@@ -330,6 +330,78 @@ func (*SEO) ArticlePrerender(c *gin.Context) {
 	c.Data(http.StatusOK, "text/html; charset=utf-8", []byte(b.String()))
 }
 
+// @Summary 说说 HTML 快照(爬虫)
+// @Description 说说详情对爬虫输出纯 HTML; sitemap 已经收录了说说地址, 再给 SPA 空壳爬虫抓不到内容
+// @Tags SEO
+// @Produce html
+// @Param id path int true "说说 ID"
+// @Success 200 {string} string "说说 HTML 页面"
+// @Failure 404 {string} string "说说不存在"
+// @Router /prerender/talk/{id} [get]
+func (*SEO) TalkPrerender(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil || id <= 0 {
+		c.String(http.StatusNotFound, "说说不存在")
+		return
+	}
+
+	db := GetDB(c)
+	talk, err := model.GetBlogTalk(db, id)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			// 私密说说和不存在一样处理, 不能借快照接口探测
+			c.String(http.StatusNotFound, "说说不存在")
+			return
+		}
+		ReturnError(c, g.ErrDbOp, err)
+		return
+	}
+
+	base := siteBaseURL(c)
+	url := base + "/talk/" + strconv.Itoa(talk.ID)
+	siteName := model.GetConfig(db, "website_name")
+	if siteName == "" {
+		siteName = "Blog"
+	}
+	// 说说没有标题: 取正文开头做标题和摘要, 和前台详情页的分享元信息同一口径
+	plain := strings.Join(strings.Fields(talk.Content), " ")
+	runes := []rune(plain)
+	title := "说说"
+	if len(runes) > 20 {
+		title = string(runes[:20]) + "…"
+	} else if len(runes) > 0 {
+		title = plain
+	}
+	desc := plain
+	if len(runes) > 160 {
+		desc = string(runes[:160]) + "…"
+	}
+
+	var b strings.Builder
+	writePrerenderHead(&b, title+" - "+siteName, desc, url, siteName, "article")
+	writePrerenderHeader(&b, base, siteName)
+	b.WriteString("<main>\n<article>\n<h1>")
+	b.WriteString(html.EscapeString(title))
+	b.WriteString("</h1>\n<p>")
+	if talk.Nickname != "" {
+		b.WriteString(html.EscapeString(talk.Nickname))
+		b.WriteString(" · ")
+	}
+	b.WriteString("<time datetime=\"")
+	b.WriteString(talk.CreatedAt.Format(time.RFC3339))
+	b.WriteString("\">")
+	b.WriteString(talk.CreatedAt.Format("2006-01-02"))
+	b.WriteString("</time></p>\n")
+	b.WriteString("<pre style=\"white-space:pre-wrap;word-break:break-word\">")
+	b.WriteString(html.EscapeString(talk.Content))
+	b.WriteString("</pre>\n</article>\n<p><a href=\"")
+	b.WriteString(html.EscapeString(url))
+	b.WriteString("\">在浏览器中阅读全文</a></p>\n</main>\n</body>\n</html>\n")
+
+	c.Header("Cache-Control", "public, max-age=600")
+	c.Data(http.StatusOK, "text/html; charset=utf-8", []byte(b.String()))
+}
+
 // @Summary 分类 HTML 快照(爬虫)
 // @Description 分类页对爬虫输出纯 HTML, 列出该分类下的公开文章入口; 分类不存在返回 404
 // @Tags SEO
