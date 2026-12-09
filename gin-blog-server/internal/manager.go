@@ -70,6 +70,8 @@ func RegisterHandlers(r *gin.Engine) {
 	r.GET("/prerender/tags", prerenderLimit, seoAPI.TagsPrerender)
 	// 归档快照: 按月份列出公开文章入口
 	r.GET("/prerender/archives", prerenderLimit, seoAPI.ArchivesPrerender)
+	// 首页快照: 列出最新文章和站内各索引页入口
+	r.GET("/prerender/home", prerenderLimit, seoAPI.HomePrerender)
 
 	registerBaseHandler(r)
 	registerAdminHandler(r)

@@ -27,6 +27,19 @@ func GetPublicArticlesForRSS(db *gorm.DB, limit int) ([]SitemapArticle, error) {
 	return getPublicArticles(db, limit, "id, title, `desc`, content, category_id, updated_at, created_at")
 }
 
+// GetPublicArticlesForHome 首页快照需要的最小字段集。
+// 排序必须和前台首页一致: 置顶优先, 其余按发布时间倒序 (导入的旧文 id 大但时间早)。
+func GetPublicArticlesForHome(db *gorm.DB, limit int) ([]SitemapArticle, error) {
+	list := make([]SitemapArticle, 0, limit)
+	err := db.Model(&Article{}).
+		Select("id, title, `desc`, created_at").
+		Where("is_delete = 0 AND status = ?", STATUS_PUBLIC).
+		Order("is_top DESC, created_at DESC, id DESC").
+		Limit(limit).
+		Scan(&list).Error
+	return list, err
+}
+
 // GetPublicArticleByID 取一篇公开文章的正文, 供爬虫 HTML 快照使用
 func GetPublicArticleByID(db *gorm.DB, id int) (*SitemapArticle, error) {
 	article := &SitemapArticle{}

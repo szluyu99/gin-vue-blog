@@ -62,6 +62,9 @@ const prerenderListLimit = 50
 // 就够爬虫顺着入口抓, 完整列表在 sitemap 里
 const prerenderArchiveLimit = 500
 
+// 首页快照列出多少篇文章: 前台首屏一页 8 条, 多给一些入口, 其余由归档页接住
+const prerenderHomeArticles = 20
+
 func siteBaseURL(c *gin.Context) string {
 	if site := strings.TrimSpace(os.Getenv("SITE_URL")); site != "" {
 		return strings.TrimRight(site, "/")
@@ -522,6 +525,89 @@ func (*SEO) ArchivesPrerender(c *gin.Context) {
 		}
 		b.WriteString("</ul>\n")
 	}
+	b.WriteString("<p><a href=\"")
+	b.WriteString(html.EscapeString(url))
+	b.WriteString("\">在浏览器中阅读</a></p>\n</main>\n</body>\n</html>\n")
+
+	c.Header("Cache-Control", "public, max-age=600")
+	c.Data(http.StatusOK, "text/html; charset=utf-8", []byte(b.String()))
+}
+
+// @Summary 首页 HTML 快照(爬虫)
+// @Description 首页对爬虫输出纯 HTML, 列出最新文章和站内索引页入口; / 在 sitemap 里, 不能只给 SPA 空壳
+// @Tags SEO
+// @Produce html
+// @Success 200 {string} string "首页 HTML 页面"
+// @Router /prerender/home [get]
+func (*SEO) HomePrerender(c *gin.Context) {
+	db := GetDB(c)
+	// 和前台首页同序: 置顶优先, 其余按发布时间倒序
+	articles, err := model.GetPublicArticlesForHome(db, prerenderHomeArticles)
+	if err != nil {
+		ReturnError(c, g.ErrDbOp, err)
+		return
+	}
+
+	base := siteBaseURL(c)
+	url := base + "/"
+	siteName := model.GetConfig(db, "website_name")
+	if siteName == "" {
+		siteName = "Blog"
+	}
+	intro := strings.Join(strings.Fields(model.GetConfig(db, "website_intro")), " ")
+	desc := intro
+	if desc == "" {
+		desc = siteName + " 的最新文章"
+	}
+
+	var b strings.Builder
+	writePrerenderHead(&b, siteName, desc, url, siteName, "website")
+	writePrerenderHeader(&b, base, siteName)
+	b.WriteString("<main>\n<h1>")
+	b.WriteString(html.EscapeString(siteName))
+	b.WriteString("</h1>\n")
+	if intro != "" {
+		b.WriteString("<p>")
+		b.WriteString(html.EscapeString(intro))
+		b.WriteString("</p>\n")
+	}
+	b.WriteString("<h2>最新文章</h2>\n")
+	if len(articles) == 0 {
+		b.WriteString("<p>暂无文章</p>\n")
+	} else {
+		b.WriteString("<ul>\n")
+		for _, article := range articles {
+			b.WriteString("<li><a href=\"")
+			b.WriteString(html.EscapeString(base + "/article/" + strconv.Itoa(article.ID)))
+			b.WriteString("\">")
+			b.WriteString(html.EscapeString(article.Title))
+			b.WriteString("</a> <time datetime=\"")
+			b.WriteString(article.CreatedAt.Format(time.RFC3339))
+			b.WriteString("\">")
+			b.WriteString(article.CreatedAt.Format("2006-01-02"))
+			b.WriteString("</time>")
+			if snippet := articlePrerenderDesc(&article); snippet != "" {
+				b.WriteString(" <span>")
+				b.WriteString(html.EscapeString(snippet))
+				b.WriteString("</span>")
+			}
+			b.WriteString("</li>\n")
+		}
+		b.WriteString("</ul>\n")
+	}
+	// 爬虫从首页继续抓站内其他入口, 不用只依赖 sitemap
+	b.WriteString("<nav>\n")
+	for _, entry := range []struct{ path, label string }{
+		{"/archives", "归档"}, {"/categories", "分类"}, {"/tags", "标签"},
+		{"/talks", "说说"}, {"/links", "友链"}, {"/about", "关于"}, {"/message", "留言"},
+	} {
+		b.WriteString("<a href=\"")
+		b.WriteString(html.EscapeString(base + entry.path))
+		b.WriteString("\">")
+		b.WriteString(html.EscapeString(entry.label))
+		b.WriteString("</a>\n")
+	}
+	b.WriteString("</nav>\n")
 	b.WriteString("<p><a href=\"")
 	b.WriteString(html.EscapeString(url))
 	b.WriteString("\">在浏览器中阅读</a></p>\n</main>\n</body>\n</html>\n")
