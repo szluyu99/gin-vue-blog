@@ -9,7 +9,13 @@ hash 化的 chunk 是带内容指纹的文件名, 每次发版都会变。旧标
 重复刷新: 万一刷新后仍然失败(比如服务器确实挂了), 不能变成无限刷新。
 */
 
+import { safeSessionStorage } from './safe-storage'
+
 const KEY = 'gvb_chunk_reload_at'
+
+// 站点数据被禁用时 sessionStorage 写不进去, 只靠存储里的时间戳会变成
+// 「每次 chunk 失败都刷新」的死循环。内存里再记一份, 同一页面内仍然限流。
+let lastReloadAt = 0
 
 export function isChunkLoadError(err) {
   const msg = String(err?.message ?? err ?? '')
@@ -28,12 +34,14 @@ export function reloadOnChunkError(err, now = Date.now(), reload = () => window.
   if (!isChunkLoadError(err)) {
     return false
   }
-  const last = Number(sessionStorage.getItem(KEY) || 0)
+  // 读不到上次时间 (站点数据禁用 / 首次) 时不能直接放行: 内存里有就用手里的
+  const last = Math.max(Number(safeSessionStorage.getItem(KEY) || 0), lastReloadAt)
   // last 为 0 说明还没刷过, 不能因为 now 很小(测试 / 时钟回拨)就当成刚刷过
   if (last > 0 && now - last < 10000) {
     return false
   }
-  sessionStorage.setItem(KEY, String(now))
+  lastReloadAt = now
+  safeSessionStorage.setItem(KEY, String(now))
   reload()
   return true
 }
