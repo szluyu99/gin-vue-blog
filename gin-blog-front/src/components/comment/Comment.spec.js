@@ -686,6 +686,35 @@ describe('前台评论列表', () => {
     expect(wrapper.text()).toContain('点击查看')
   })
 
+  // 回归: 刷新时「点击查看」的请求还在途。它持有的是刷新前的 comment 对象,
+  // 晚回来会把新列表里同 id 的评论标成已展开; 新对象只有 3 条预览,
+  // 「点击查看」又被藏掉, 多出来的回复在当前页面没有入口
+  it('刷新列表后晚到的回复响应不再把新列表标成已展开', async () => {
+    const wrapper = await mountComment([makeComment(1, 5)])
+    let resolveReplies
+    api.getCommentReplies.mockReset().mockImplementationOnce(() => new Promise((r) => {
+      resolveReplies = r
+    }))
+
+    const oldComment = wrapper.vm.commentList[0]
+    const pending = wrapper.vm.checkReplies(oldComment)
+
+    // 刷新: 列表换成新的 comment 对象, 只带 3 条回复预览
+    api.getComments.mockResolvedValue({ code: 0, data: { page_data: [makeComment(1, 5)], total: 1 } })
+    wrapper.vm.reloadComments()
+    await vi.advanceTimersByTimeAsync(0)
+    await wrapper.vm.$nextTick()
+
+    resolveReplies({ code: 0, data: [{ id: 101 }, { id: 102 }, { id: 103 }, { id: 104 }, { id: 105 }] })
+    await pending
+    await vi.advanceTimersByTimeAsync(0)
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.vm.expandedIds.has(1)).toBe(false)
+    expect(wrapper.vm.replyPages[1]).toBeUndefined()
+    expect(wrapper.text()).toContain('点击查看')
+  })
+
   // 定位评论时接口一直失败: 不能对同一页重试 10 次、连弹 10 条错误提示
   it('定位评论时加载失败就停止, 不重复请求同一页', async () => {
     const wrapper = await mountComment([makeComment(1)])

@@ -285,6 +285,12 @@ function reloadComments() {
   for (const id of Object.keys(replyRetryPages)) {
     delete replyRetryPages[id]
   }
+  // 作废所有在途的回复请求: 它们持有的是刷新前那批 comment 对象, 晚回来
+  // 会把新列表里同 id 的评论标成「已展开」(reply_list 却还是 3 条预览),
+  // 而「点击查看」入口被 expandedIds 藏掉, 多出来的回复就没有入口了
+  for (const latest of replyLatest.values()) {
+    latest()
+  }
   getComments()
 }
 
