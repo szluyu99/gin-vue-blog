@@ -1,6 +1,7 @@
 package handle
 
 import (
+	"fmt"
 	g "gin-blog/internal/global"
 	"gin-blog/internal/model"
 	"net/http"
@@ -584,6 +585,36 @@ func TestFrontSearchArticlePage(t *testing.T) {
 	decodeData(t, env.do(t, http.MethodGet, "/front/article/search/page", nil).Data, &page)
 	assert.Empty(t, page.List)
 	assert.Equal(t, int64(0), page.Total)
+}
+
+// 搜索页按分类筛选: 只返回该分类下命中的公开文章, total 也只算这一类
+func TestFrontSearchArticlePageCategoryFilter(t *testing.T) {
+	env := newTestEnv(t)
+	env.engine.GET("/front/article/search/page", (&Front{}).SearchArticlePage)
+
+	goCat := &model.Category{Name: "Go"}
+	vueCat := &model.Category{Name: "Vue"}
+	assert.Nil(t, env.db.Create(goCat).Error)
+	assert.Nil(t, env.db.Create(vueCat).Error)
+
+	for _, a := range []model.Article{
+		{Title: "并发关键字 A", Content: "并发关键字", Status: model.STATUS_PUBLIC, CategoryId: goCat.ID},
+		{Title: "并发关键字 B", Content: "并发关键字", Status: model.STATUS_PUBLIC, CategoryId: goCat.ID},
+		{Title: "并发关键字 C", Content: "并发关键字", Status: model.STATUS_PUBLIC, CategoryId: vueCat.ID},
+		{Title: "并发关键字 D", Content: "并发关键字", Status: model.STATUS_SECRET, CategoryId: goCat.ID},
+	} {
+		assert.Nil(t, env.db.Create(&a).Error)
+	}
+
+	var page PageResult[ArticleSearchVO]
+	decodeData(t, env.do(t, http.MethodGet,
+		fmt.Sprintf("/front/article/search/page?keyword=并发&category_id=%d", goCat.ID), nil).Data, &page)
+	assert.Equal(t, int64(2), page.Total)
+	assert.Len(t, page.List, 2)
+
+	// 不传分类仍是全部分类, 私密文章始终不参与
+	decodeData(t, env.do(t, http.MethodGet, "/front/article/search/page?keyword=并发", nil).Data, &page)
+	assert.Equal(t, int64(3), page.Total)
 }
 
 // 搜索结果前台是用 v-html 渲染的, 关键字和正文都必须转义后再插高亮标签
