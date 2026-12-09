@@ -73,6 +73,21 @@ describe('评论表情框', () => {
     wrapper.unmount()
   })
 
+  // 键盘打开后焦点仍在按钮上, Esc 要能关掉并把焦点留在原处, 不能掉到 body
+  it('按 Esc 关闭表情框并把焦点还给表情按钮', async () => {
+    const wrapper = mountField()
+    const toggle = wrapper.find('button[aria-label="插入表情"]')
+    toggle.element.focus()
+    await toggle.trigger('click')
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(true)
+
+    await toggle.trigger('keydown', { key: 'Escape' })
+
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+    expect(document.activeElement).toBe(toggle.element)
+    wrapper.unmount()
+  })
+
   // 刷新后登录标记还在, 资料请求可能还没回来: 不能因此弹登录框
   it('已登录但资料未返回时也能提交评论', async () => {
     const wrapper = mountField()
