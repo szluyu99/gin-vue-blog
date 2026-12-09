@@ -22,3 +22,22 @@ func TestRedactDSN(t *testing.T) {
 		assert.NotContains(t, got, "secret")
 	}
 }
+
+// SQLite 连接串补 pragma 时, 已有 query 必须用 & 续接。以前相对路径 +
+// 已有 query 会被拼成 "?...?...", busy_timeout 被吞掉, 并发写又回到
+// database is locked。
+func TestSQLiteDSNKeepsExistingQuery(t *testing.T) {
+	pragmas := "_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)"
+	cases := map[string]string{
+		"gvb.db":                                 "file:gvb.db?" + pragmas,
+		"gvb.db?cache=shared":                    "file:gvb.db?cache=shared&" + pragmas,
+		"/data/gvb.db?mode=rwc":                  "file:/data/gvb.db?mode=rwc&" + pragmas,
+		"file:gvb.db?cache=shared":               "file:gvb.db?cache=shared&" + pragmas,
+		"file:gvb.db?_pragma=busy_timeout(1000)": "file:gvb.db?_pragma=busy_timeout(1000)",
+		"file::memory:":                          "file::memory:",
+		":memory:":                               ":memory:",
+	}
+	for in, want := range cases {
+		assert.Equal(t, want, sqliteDSN(in), in)
+	}
+}
