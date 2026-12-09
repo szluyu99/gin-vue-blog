@@ -29,11 +29,13 @@ const $table = ref(null)
 let activatedOnce = false
 // keep-alive 会把上一个标签页一起缓存下来; 从仪表盘再点待办进来时,
 // 地址里的 tab 变了要跟着切, 否则还停在上次看的「全部」
-let currentTab = initialTab
+// 受控: default-value 只在创建时生效, keep-alive 复用实例时
+// 从 ?tab= 进来数据切了, 标签栏却还高亮着上一个
+const currentTab = ref(initialTab)
 onActivated(() => {
   if (activatedOnce) {
     const wanted = TAB_NAMES.includes(route.query.tab) ? route.query.tab : ''
-    if (wanted && wanted !== currentTab) {
+    if (wanted && wanted !== currentTab.value) {
       handleChangeTab(wanted)
     }
     else {
@@ -225,7 +227,7 @@ async function handleUpdateReview(ids, is_review) {
 
 // 切换标签页: [全部, 通过, 审核中]
 function handleChangeTab(value) {
-  currentTab = value
+  currentTab.value = value
   switch (value) {
     case 'all':
       extraParams.value.is_review = null
@@ -270,7 +272,7 @@ function handleChangeTab(value) {
     <NTabs
       type="line"
       animated
-      :default-value="initialTab"
+      :value="currentTab"
       @update:value="handleChangeTab"
     >
       <template #prefix>

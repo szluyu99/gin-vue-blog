@@ -527,6 +527,8 @@ describe('文章列表', () => {
     await vi.waitFor(() => expect(handleSearch).toHaveBeenCalledTimes(2))
 
     expect(wrapper.findComponent(ArticleList).vm.extraParams.is_delete).toBe(1)
+    const active = wrapper.findAll('.n-tabs-tab').find(e => e.classes().includes('n-tabs-tab--active'))
+    expect(active?.text()).toContain('回收站')
     wrapper.unmount()
   })
 

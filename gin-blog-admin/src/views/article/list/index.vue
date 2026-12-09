@@ -67,7 +67,9 @@ const { deleting, handleDelete } = useCRUD({
 const TAB_NAMES = ['all', 'public', 'secret', 'draft', 'delete']
 // 仪表盘的「回收站文章」带着 ?tab=delete 进来, 直接落在回收站
 const initialTab = TAB_NAMES.includes(route.query.tab) ? route.query.tab : 'all'
-let currentTab = initialTab
+// 受控: NTabs 的 default-value 只在创建时生效, keep-alive 复用实例时
+// 从 ?tab=delete 进来数据切到了回收站, 标签栏却还高亮着「全部」
+const currentTab = ref(initialTab)
 
 onMounted(() => {
   loadCategoryOptions()
@@ -89,7 +91,7 @@ onActivated(() => {
   // keep-alive 会把上次看的标签页一起缓存: 从仪表盘点「回收站文章」进来时,
   // 地址里的 tab 变了要跟着切, 否则还停在「全部」
   const wanted = TAB_NAMES.includes(route.query.tab) ? route.query.tab : ''
-  if (wanted && wanted !== currentTab) {
+  if (wanted && wanted !== currentTab.value) {
     handleChangeTab(wanted)
     return
   }
@@ -439,7 +441,7 @@ async function exportArticles(ids) {
 
 // 切换标签页: [全部, 公开, 私密, 草稿箱, 回收站]
 function handleChangeTab(value) {
-  currentTab = value
+  currentTab.value = value
   switch (value) {
     case 'all':
       extraParams.value.is_delete = 0
@@ -588,7 +590,7 @@ function afterUploadError({ event }) {
       </div>
     </template>
 
-    <NTabs type="line" animated :default-value="initialTab" @update:value="handleChangeTab">
+    <NTabs type="line" animated :value="currentTab" @update:value="handleChangeTab">
       <template #prefix>
         状态
       </template>
