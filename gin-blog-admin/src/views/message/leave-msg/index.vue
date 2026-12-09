@@ -1,7 +1,7 @@
 <script setup>
 import { NButton, NImage, NInput, NPopconfirm, NTabPane, NTabs, NTag } from 'naive-ui'
 import { h, onActivated, onMounted, reactive, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 
 import api from '@/api'
 import CommonPage from '@/components/common/CommonPage.vue'
@@ -14,6 +14,7 @@ import { convertImgUrl, decodeHtml, formatDate, IMG_PLACEHOLDER } from '@/utils'
 defineOptions({ name: '留言管理' })
 
 const route = useRoute()
+const router = useRouter()
 const TAB_NAMES = ['all', 'has_review', 'not_review']
 // 仪表盘的「待审核留言」带着 ?tab=not_review 进来, 直接落在审核中
 const initialTab = TAB_NAMES.includes(route.query.tab) ? route.query.tab : 'all'
@@ -241,6 +242,20 @@ function handleChangeTab(value) {
   }
   $table.value?.handleSearch()
 }
+
+// 用户主动切换筛选时把 tab 写回地址: keep-alive 页面重新激活 / 从标签栏
+// 回来时才能停在最后选择的筛选, 否则会按进来时的 ?tab= 复原
+function handleTabChange(value) {
+  handleChangeTab(value)
+  const query = { ...route.query }
+  if (value === 'all') {
+    delete query.tab
+  }
+  else {
+    query.tab = value
+  }
+  router.replace({ path: route.path, query })
+}
 </script>
 
 <template>
@@ -273,7 +288,7 @@ function handleChangeTab(value) {
       type="line"
       animated
       :value="currentTab"
-      @update:value="handleChangeTab"
+      @update:value="handleTabChange"
     >
       <template #prefix>
         状态

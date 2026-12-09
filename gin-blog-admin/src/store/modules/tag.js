@@ -2,6 +2,13 @@ import { defineStore } from 'pinia'
 import { nextTick } from 'vue'
 import { router } from '@/router'
 
+// 标签去重看页面路径: /message/comment?tab=not_review 和 /message/comment
+// 是同一个页面, 只是筛选不同, 不能各占一个标签
+function samePagePath(a = '', b = '') {
+  const strip = path => path.split(/[?#]/)[0]
+  return strip(a) === strip(b)
+}
+
 export const useTagStore = defineStore('tag', {
   persist: {
     key: 'gvb_admin_tag',
@@ -50,7 +57,11 @@ export const useTagStore = defineStore('tag', {
      * @param {{ name, path, title, icon }} tag 标签对象
      */
     addTag(tag = {}) {
-      const index = this.tags.findIndex(item => item.path === tag.path)
+      // 按页面路径 (忽略 ?query / #hash) 去重: 仪表盘点「待审核评论」进来是
+      // /message/comment?tab=not_review, 侧边栏已有 /message/comment,
+      // 按完整地址比较会多出一个一模一样的标签。path 仍存完整地址, 点标签
+      // 能回到对应的筛选
+      const index = this.tags.findIndex(item => samePagePath(item.path, tag.path))
       if (index !== -1) {
         this.tags.splice(index, 1, tag)
       }

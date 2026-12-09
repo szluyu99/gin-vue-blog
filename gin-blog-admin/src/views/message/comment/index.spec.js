@@ -15,12 +15,12 @@ vi.mock('@/api', () => ({
   },
 }))
 
-const push = vi.fn()
+const routerMock = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }))
 const routeQuery = vi.hoisted(() => ({}))
 vi.mock('vue-router', async importOriginal => ({
   ...await importOriginal(),
-  useRoute: () => ({ query: routeQuery }),
-  useRouter: () => ({ push }),
+  useRoute: () => ({ path: '/message/comment', query: routeQuery }),
+  useRouter: () => routerMock,
 }))
 
 function mountPage() {
@@ -193,6 +193,20 @@ describe('评论管理', () => {
     const wrapper = mountPage()
 
     expect(wrapper.vm.extraParams.is_review).toBe(false)
+  })
+
+  // 用户手动换筛选要写回地址: keep-alive 重新激活 / 点回标签时按最后选择的
+  // 筛选恢复, 而不是进来时的 ?tab=
+  it('手动切换筛选把 tab 写回地址', () => {
+    const wrapper = mountPage()
+    routerMock.replace.mockClear()
+
+    wrapper.vm.handleTabChange('has_review')
+    expect(routerMock.replace).toHaveBeenCalledWith({ path: '/message/comment', query: { tab: 'has_review' } })
+
+    routerMock.replace.mockClear()
+    wrapper.vm.handleTabChange('all')
+    expect(routerMock.replace).toHaveBeenCalledWith({ path: '/message/comment', query: {} })
   })
 
   // keep-alive 会保留上次看的标签页: 已经缓存过本页时再从仪表盘点进来,
