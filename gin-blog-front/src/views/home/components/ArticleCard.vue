@@ -66,10 +66,11 @@ const enterIndex = computed(() => props.idx % PAGE_SIZE)
     </div>
   </article>
 
-  <!-- 其余: 日期一列 + 标题摘要 + 小图, 用分隔线而不是一张张卡片 -->
+  <!-- 其余: 日期一列 + 标题摘要 + 小图。和首篇一样放在卡片底上:
+       直接铺在页面背景上的列表行, 文字又用次级色, 整块看起来像没加载完的半透明区域 -->
   <article
     v-else
-    class="group flex gap-4 border-b border-line py-6 md:gap-8"
+    class="theme-card theme-card-hover group flex items-center gap-4 p-4 md:gap-6 md:p-5"
     :style="{ '--i': enterIndex }"
   >
     <div class="hidden w-20 shrink-0 text-right md:block">
@@ -102,7 +103,7 @@ const enterIndex = computed(() => props.idx % PAGE_SIZE)
         {{ article.content }}
       </p>
     </div>
-    <RouterLink :to="`/article/${article.id}`" class="hidden w-40 shrink-0 overflow-hidden rounded md:block">
+    <RouterLink :to="`/article/${article.id}`" class="hidden w-44 shrink-0 overflow-hidden rounded-lg md:block">
       <img
         class="aspect-video w-full object-cover transition-700 group-hover:scale-105"
         :src="imageUrl(article.img, 640)" :alt="article.title" loading="lazy"

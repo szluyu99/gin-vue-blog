@@ -62,6 +62,20 @@ describe('前台文章列表', () => {
     expect(imgs[0].attributes('src')).toBe('/api/thumb?name=a.png&w=640')
   })
 
+  // 列表行原来直接铺在页面背景上、只有分隔线, 配上次级色文字看起来像半透明的
+  // 未加载区域; 现在和首页一样放在主题卡片底上
+  it('文章行是主题卡片, 不再用分隔线', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.articleList).toHaveLength(2))
+
+    const rows = wrapper.findAll('article')
+    expect(rows).toHaveLength(2)
+    for (const row of rows) {
+      expect(row.classes()).toEqual(expect.arrayContaining(['theme-card', 'theme-card-hover']))
+    }
+    expect(wrapper.find('.divide-y').exists()).toBe(false)
+  })
+
   // 后端 category 是指针, 未分类的文章返回 null
   it('分类为 null 的文章不会让页面崩掉', async () => {
     const wrapper = mountPage()

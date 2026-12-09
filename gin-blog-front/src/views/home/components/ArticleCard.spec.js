@@ -62,14 +62,15 @@ describe('首页文章卡片', () => {
     expect(img.attributes('loading')).toBe('lazy')
   })
 
-  // 首篇是 hero, 其余是编辑式列表行
-  it('首篇做大图 hero, 其余是带分隔线的列表行', () => {
+  // 首篇是 hero, 其余是列表行; 两种都放在主题卡片底上,
+  // 列表行直接铺在页面背景上会显得像半透明的未加载区域
+  it('首篇做大图 hero, 其余是卡片式列表行', () => {
     const first = mountCard({ idx: 0 })
-    expect(first.find('[data-hero="true"]').exists()).toBe(true)
-    expect(first.html()).not.toContain('border-b')
+    expect(first.find('[data-hero="true"]').classes()).toContain('theme-card')
 
     const rest = mountCard({ idx: 1 })
     expect(rest.find('[data-hero="true"]').exists()).toBe(false)
-    expect(rest.html()).toContain('border-b')
+    expect(rest.find('article').classes()).toEqual(expect.arrayContaining(['theme-card', 'theme-card-hover']))
+    expect(rest.find('article').classes()).not.toContain('border-b')
   })
 })
