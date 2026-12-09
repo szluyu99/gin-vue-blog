@@ -18,25 +18,42 @@ const route = useRoute()
 // 未读数只在登录后才有意义; 退出登录要连列表一起清掉, 否则下一个人登录
 // 会先看到上一个人的通知
 // 首屏已经按 cookie 拉过一次未读数; 强刷时资料加载完成 (userId '' → 真实 id)
-// 不是换账号, 不能再拉一遍
-let fetchedOnLoad = false
+// 不是换账号, 不能再拉一遍。但首屏请求失败、或旧 cookie 失效后被重置时,
+// 这次「首屏加载」不算数, 登录后要补拉一次
+let fetchedEpoch = null
+
+// allowRetry: 失败后资料若已经回来, 允许立刻补一次; 补的那次再失败就等
+// 下一次 userId 变化, 不能无限重试
+function refreshUnread(allowRetry = true) {
+  const epoch = userStore.authEpoch
+  fetchedEpoch = epoch
+  notificationStore.fetchUnreadCount().then((ok) => {
+    if (ok || fetchedEpoch !== epoch) {
+      return
+    }
+    // 这次没拉到: 首屏失败 / 旧 cookie 被作废, 不能挡住登录后的补拉
+    fetchedEpoch = null
+    if (allowRetry && userStore.userId && userStore.loggedIn) {
+      refreshUnread(false)
+    }
+  })
+}
+
 onMounted(() => {
   if (userStore.loggedIn) {
-    fetchedOnLoad = true
-    notificationStore.fetchUnreadCount()
+    refreshUnread()
   }
 })
 
 watch(() => userStore.userId, (id, prevId) => {
   if (id) {
-    if (!prevId && fetchedOnLoad) {
+    if (!prevId && fetchedEpoch === userStore.authEpoch) {
       return
     }
-    fetchedOnLoad = true
-    notificationStore.fetchUnreadCount()
+    refreshUnread()
   }
   else {
-    fetchedOnLoad = false
+    fetchedEpoch = null
     notificationStore.reset()
   }
 })

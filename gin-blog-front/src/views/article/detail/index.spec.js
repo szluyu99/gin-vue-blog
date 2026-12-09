@@ -323,6 +323,23 @@ describe('文章详情', () => {
     expect(api.getArticleDetail).toHaveBeenCalledTimes(1)
   })
 
+  // 旧 cookie 失效: 首屏拿到的是匿名 is_favorite, 登录态被重置后重新登录
+  // 代际对不上, 必须补拉, 否则收藏按钮一直是未收藏 / 收藏数偏大
+  it('旧 cookie 失效后重新登录会补拉文章收藏状态', async () => {
+    const store = useUserStore()
+    store.setLoggedIn()
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
+    expect(api.getArticleDetail).toHaveBeenCalledTimes(1)
+
+    // 拦截器收到 1201 后清掉登录态; 用户在弹窗里重新登录
+    store.resetLoginState()
+    store.setLoggedIn()
+    store.userInfo = { ...store.userInfo, id: 7 }
+
+    await vi.waitFor(() => expect(api.getArticleDetail).toHaveBeenCalledTimes(2))
+  })
+
   // 登录触发的重新请求和首屏请求可能同时在途: 先发的旧响应晚回来不能覆盖新数据
   it('登录后旧的首屏响应晚回来不覆盖新数据', async () => {
     const { useUserStore } = await import('@/store')

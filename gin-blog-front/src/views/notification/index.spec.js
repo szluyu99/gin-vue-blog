@@ -460,6 +460,23 @@ describe('站内通知页', () => {
     expect(wrapper.vm.current).toBe(2)
   })
 
+  // 旧 cookie 失效时首屏请求被 1201 拒绝, 拦截器清掉登录态: 用户重新登录后
+  // 代际对不上, 必须补拉, 不能停在「加载失败」面板上
+  it('首屏请求失败后重新登录会按当前页补拉', async () => {
+    const userStore = useUserStore()
+    userStore.setLoggedIn()
+    api.getNotifications.mockRejectedValueOnce({ code: 1201, message: '请重新登录' })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(true))
+
+    userStore.resetLoginState()
+    userStore.setLoggedIn()
+    userStore.userInfo = { ...userStore.userInfo, id: 1 }
+
+    await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(2))
+    expect(wrapper.vm.loadError).toBe(false)
+  })
+
   // 换账号后不能沿用上一个账号的列表和页码: 新账号请求回来前也不能露出旧通知
   it('切换账号时清空旧数据并从第一页重新拉取', async () => {
     login()
