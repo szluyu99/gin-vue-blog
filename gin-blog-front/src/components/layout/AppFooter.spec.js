@@ -5,6 +5,12 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { useAppStore } from '@/store'
 import AppFooter from './AppFooter.vue'
 
+function mountFooter() {
+  return mount(AppFooter, {
+    global: { stubs: { RouterLink: { props: ['to'], template: '<a :href="to"><slot /></a>' } } },
+  })
+}
+
 describe('页脚', () => {
   beforeEach(() => setActivePinia(createPinia()))
 
@@ -12,7 +18,7 @@ describe('页脚', () => {
   it('作者和起始年份来自站点配置', () => {
     const store = useAppStore()
     store.blog_config = { ...store.blog_config, website_author: '小明', website_createtime: '2020-05-01' }
-    const wrapper = mount(AppFooter)
+    const wrapper = mountFooter()
 
     expect(wrapper.text()).toContain('By 小明')
     expect(wrapper.text()).toContain(`2020 - ${new Date().getFullYear()}`)
@@ -22,7 +28,7 @@ describe('页脚', () => {
   it('没有备案号时不渲染备案链接, 建站时间无效时只显示今年', () => {
     const store = useAppStore()
     store.blog_config = { ...store.blog_config, website_createtime: '' }
-    const wrapper = mount(AppFooter)
+    const wrapper = mountFooter()
 
     expect(wrapper.find('a[href="https://beian.miit.gov.cn/"]').exists()).toBe(false)
     expect(wrapper.text()).toContain(String(new Date().getFullYear()))
@@ -32,18 +38,27 @@ describe('页脚', () => {
   it('配了备案号时显示链接', () => {
     const store = useAppStore()
     store.blogInfo = { ...store.blogInfo, blog_config: { website_record: '粤ICP备123号' } }
-    const wrapper = mount(AppFooter)
+    const wrapper = mountFooter()
 
     expect(wrapper.find('a[href="https://beian.miit.gov.cn/"]').text()).toBe('粤ICP备123号')
   })
 
   // /rss.xml 由后端生成, 页脚给一个入口, 顺带补 index.html 之外的显式发现
   it('页脚有 RSS 订阅入口', () => {
-    const wrapper = mount(AppFooter)
+    const wrapper = mountFooter()
     const feed = wrapper.find('a[href="/rss.xml"]')
 
     expect(feed.exists()).toBe(true)
     expect(feed.text()).toContain('RSS 订阅')
     expect(feed.attributes('aria-label')).toBe('RSS 订阅')
+  })
+
+  // 专栏页从页脚进: 文章里的专栏目录只覆盖正在读系列的人
+  it('页脚有专栏入口', () => {
+    const wrapper = mountFooter()
+    const link = wrapper.find('a[href="/series"]')
+
+    expect(link.exists()).toBe(true)
+    expect(link.text()).toContain('专栏')
   })
 })

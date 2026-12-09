@@ -44,6 +44,7 @@ var seoStaticPages = []struct {
 	{"/archives", "0.8"},
 	{"/categories", "0.7"},
 	{"/tags", "0.7"},
+	{"/series", "0.6"},
 	{"/talks", "0.6"},
 	{"/links", "0.5"},
 	{"/about", "0.5"},
@@ -144,6 +145,12 @@ func (*SEO) Sitemap(c *gin.Context) {
 		ReturnError(c, g.ErrDbOp, err)
 		return
 	}
+	// 专栏页同样是有公开文章的入口; 专栏名放在 query 里, 前后端都用 url 编码
+	seriesList, err := model.GetSeriesList(GetDB(c))
+	if err != nil {
+		ReturnError(c, g.ErrDbOp, err)
+		return
+	}
 
 	var b strings.Builder
 	b.WriteString("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
@@ -163,6 +170,11 @@ func (*SEO) Sitemap(c *gin.Context) {
 	for _, tag := range tags {
 		b.WriteString("  <url><loc>")
 		b.WriteString(html.EscapeString(base + "/tags/" + strconv.Itoa(tag.ID)))
+		b.WriteString("</loc><priority>0.5</priority></url>\n")
+	}
+	for _, series := range seriesList {
+		b.WriteString("  <url><loc>")
+		b.WriteString(html.EscapeString(base + "/series?name=" + url.QueryEscape(series.Name)))
 		b.WriteString("</loc><priority>0.5</priority></url>\n")
 	}
 	for _, article := range articles {
@@ -808,6 +820,88 @@ func talkPrerenderSnippet(content string, max int) string {
 // @Router /prerender/categories [get]
 func (*SEO) CategoriesPrerender(c *gin.Context) {
 	(&SEO{}).prerenderTermIndex(c, "category")
+}
+
+// @Summary 专栏页 HTML 快照(爬虫)
+// @Description 专栏索引与专栏详情对爬虫输出纯 HTML; /series 在 sitemap 里, 不能只给 SPA 空壳
+// @Tags SEO
+// @Produce html
+// @Param name query string false "专栏名称, 为空时输出全部专栏"
+// @Success 200 {string} string "专栏 HTML 页面"
+// @Router /prerender/series [get]
+func (*SEO) SeriesPrerender(c *gin.Context) {
+	db := GetDB(c)
+	name := strings.TrimSpace(c.Query("name"))
+	base := siteBaseURL(c)
+	siteName := model.GetConfig(db, "website_name")
+	if siteName == "" {
+		siteName = "Blog"
+	}
+
+	var b strings.Builder
+	if name == "" {
+		list, err := model.GetSeriesList(db)
+		if err != nil {
+			ReturnError(c, g.ErrDbOp, err)
+			return
+		}
+		pageURL := base + "/series"
+		writePrerenderHead(&b, "专栏 - "+siteName, "全部专栏", pageURL, siteName, "website", "")
+		writePrerenderHeader(&b, base, siteName)
+		b.WriteString("<main>\n<h1>专栏</h1>\n")
+		if len(list) == 0 {
+			b.WriteString("<p>暂无内容</p>\n")
+		} else {
+			b.WriteString("<ul>\n")
+			for _, series := range list {
+				href := base + "/series?name=" + url.QueryEscape(series.Name)
+				b.WriteString("<li><a href=\"")
+				b.WriteString(html.EscapeString(href))
+				b.WriteString("\">")
+				b.WriteString(html.EscapeString(series.Name))
+				b.WriteString("</a>（")
+				b.WriteString(strconv.Itoa(series.Count))
+				b.WriteString(" 篇）</li>\n")
+			}
+			b.WriteString("</ul>\n")
+		}
+		b.WriteString("<p><a href=\"")
+		b.WriteString(html.EscapeString(pageURL))
+		b.WriteString("\">在浏览器中阅读</a></p>\n</main>\n</body>\n</html>\n")
+	} else {
+		page, err := model.GetSeriesPage(db, name)
+		if err != nil {
+			ReturnError(c, g.ErrDbOp, err)
+			return
+		}
+		pageURL := base + "/series?name=" + url.QueryEscape(page.Name)
+		writePrerenderHead(&b, "专栏 · "+page.Name+" - "+siteName, "专栏 "+page.Name, pageURL, siteName, "website", "")
+		writePrerenderHeader(&b, base, siteName)
+		b.WriteString("<main>\n<h1>专栏 · ")
+		b.WriteString(html.EscapeString(page.Name))
+		b.WriteString("</h1>\n")
+		if len(page.Articles) == 0 {
+			b.WriteString("<p>暂无内容</p>\n")
+		} else {
+			b.WriteString("<ol>\n")
+			for _, article := range page.Articles {
+				b.WriteString("<li><a href=\"")
+				b.WriteString(html.EscapeString(base + "/article/" + strconv.Itoa(article.ID)))
+				b.WriteString("\">")
+				b.WriteString(html.EscapeString(article.Title))
+				b.WriteString("</a> <time>")
+				b.WriteString(article.CreatedAt.Format("2006-01-02"))
+				b.WriteString("</time></li>\n")
+			}
+			b.WriteString("</ol>\n")
+		}
+		b.WriteString("<p><a href=\"")
+		b.WriteString(html.EscapeString(pageURL))
+		b.WriteString("\">在浏览器中阅读</a></p>\n</main>\n</body>\n</html>\n")
+	}
+
+	c.Header("Cache-Control", "public, max-age=600")
+	c.Data(http.StatusOK, "text/html; charset=utf-8", []byte(b.String()))
 }
 
 // @Summary 标签列表 HTML 快照(爬虫)

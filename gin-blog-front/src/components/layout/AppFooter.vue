@@ -30,6 +30,10 @@ const showFeed = import.meta.env.VITE_USE_MOCK !== 'true'
         <a v-if="record" href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer" class="transition-opacity hover:opacity-80">
           {{ record }}
         </a>
+        <RouterLink to="/series" class="inline-flex items-center gap-1 transition-opacity hover:opacity-80">
+          <span class="i-mdi:bookshelf" aria-hidden="true" />
+          专栏
+        </RouterLink>
         <a
           v-if="showFeed"
           href="/rss.xml" type="application/rss+xml"

@@ -160,6 +160,14 @@ server {
         try_files $uri /index.html;
         expires -1;
     }
+    # 专栏: 索引和 ?name= 详情共用一个入口, 爬虫走 /prerender/series
+    location = /series {
+        if ($gvb_search_crawler) {
+            return 418;
+        }
+        try_files $uri /index.html;
+        expires -1;
+    }
     # 友链 / 关于: 爬虫拿到带正文的 HTML
     location = /links {
         if ($gvb_search_crawler) {
@@ -196,6 +204,7 @@ server {
         rewrite ^/message$ /prerender/message break;
         rewrite ^/categories$ /prerender/categories break;
         rewrite ^/tags$ /prerender/tags break;
+        rewrite ^/series$ /prerender/series break;
         rewrite ^/categories/(\d+)$ /prerender/category/$1 break;
         rewrite ^/tags/(\d+)$ /prerender/tag/$1 break;
         proxy_pass http://${BACKEND_HOST}:${SERVER_PORT};
