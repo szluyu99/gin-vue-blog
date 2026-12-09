@@ -450,6 +450,25 @@ func UpdateArticleSoftDelete(db *gorm.DB, ids []int, isDelete bool) (int64, erro
 	return result.RowsAffected, nil
 }
 
+// firstOrCreateByName: 并发保存同名分类 / 标签时, 两个事务可能都先 SELECT
+// 未命中再 INSERT, 后插入的撞唯一索引会把整篇文章回滚。插入失败后按名字
+// 再查一次: MySQL 在 REPEATABLE READ 下普通 SELECT 看不到别的事务刚提交的
+// 行, 用锁读; SQLite 每条语句都看最新提交, 普通查询即可
+func firstOrCreateByName(tx *gorm.DB, dest any, name string) error {
+	createErr := tx.Where("name = ?", name).FirstOrCreate(dest).Error
+	if createErr == nil {
+		return nil
+	}
+	query := tx.Where("name = ?", name)
+	if tx.Dialector.Name() == "mysql" {
+		query = query.Clauses(clause.Locking{Strength: "UPDATE"})
+	}
+	if err := query.First(dest).Error; err == nil {
+		return nil
+	}
+	return createErr
+}
+
 // 新增/编辑文章, 同时根据 分类名称, 标签名称 维护关联表
 func SaveOrUpdateArticle(db *gorm.DB, article *Article, categoryName string, tagNames []string) error {
 	return db.Transaction(func(tx *gorm.DB) error {
@@ -457,9 +476,8 @@ func SaveOrUpdateArticle(db *gorm.DB, article *Article, categoryName string, tag
 		var result *gorm.DB
 		if categoryName != "" {
 			category := Category{Name: categoryName}
-			result = tx.Model(&Category{}).Where("name", categoryName).FirstOrCreate(&category)
-			if result.Error != nil {
-				return result.Error
+			if err := firstOrCreateByName(tx, &category, categoryName); err != nil {
+				return err
 			}
 			article.CategoryId = category.ID
 		} else if article.ID == 0 {
@@ -509,9 +527,8 @@ func SaveOrUpdateArticle(db *gorm.DB, article *Article, categoryName string, tag
 			seenTags[tagName] = true
 			// 标签不存在则创建
 			tag := Tag{Name: tagName}
-			result := tx.Model(&Tag{}).Where("name", tagName).FirstOrCreate(&tag)
-			if result.Error != nil {
-				return result.Error
+			if err := firstOrCreateByName(tx, &tag, tagName); err != nil {
+				return err
 			}
 			articleTags = append(articleTags, ArticleTag{
 				ArticleId: article.ID,

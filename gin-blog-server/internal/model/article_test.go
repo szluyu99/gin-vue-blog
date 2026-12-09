@@ -1,6 +1,7 @@
 package model
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/glebarez/sqlite"
@@ -92,6 +93,56 @@ func TestSaveDraftWithoutCategory(t *testing.T) {
 	assert.Nil(t, db.First(&got, article.ID).Error)
 	assert.Equal(t, STATUS_DRAFT, got.Status)
 	assert.Equal(t, "草稿", got.Title)
+}
+
+// 两个请求同时保存「包含全新分类 / 标签名」的文章: 后插入者撞唯一索引,
+// 不能因此把整篇文章回滚。用一个 Create 钩子模拟「另一事务抢先插入」:
+// 插入同名行后返回唯一键错误, 保存逻辑应重新查到它并继续
+func TestSaveOrUpdateArticleReusesConcurrentlyCreatedCategory(t *testing.T) {
+	db := newModelDB(t)
+
+	conflicts := map[string]bool{"category": true, "tag": true}
+	assert.Nil(t, db.Callback().Create().Before("gorm:create").Register(
+		"simulate_concurrent_category_or_tag",
+		func(tx *gorm.DB) {
+			table := tx.Statement.Table
+			if !conflicts[table] {
+				return
+			}
+			conflicts[table] = false
+
+			var name string
+			switch table {
+			case "category":
+				name = "新分类"
+			case "tag":
+				name = "新标签"
+			default:
+				return
+			}
+			// 模拟另一事务已经插入同名行并提交; 我们这次 INSERT 撞唯一索引
+			if err := tx.Exec("INSERT INTO "+table+" (name) VALUES (?)", name).Error; err != nil {
+				return
+			}
+			tx.AddError(errors.New("UNIQUE constraint failed: " + table + ".name"))
+		}))
+
+	article := Article{Title: "并发保存", Status: STATUS_DRAFT}
+	err := SaveOrUpdateArticle(db, &article, "新分类", []string{"新标签"})
+	assert.Nil(t, err)
+	assert.NotZero(t, article.CategoryId)
+
+	var categories int64
+	assert.Nil(t, db.Model(&Category{}).Where("name = ?", "新分类").Count(&categories).Error)
+	assert.Equal(t, int64(1), categories, "同名分类只应有一条")
+
+	var tags []Tag
+	assert.Nil(t, db.Where("name = ?", "新标签").Find(&tags).Error)
+	assert.Len(t, tags, 1, "同名标签只应有一条")
+
+	var links int64
+	assert.Nil(t, db.Model(&ArticleTag{}).Where("article_id = ? AND tag_id = ?", article.ID, tags[0].ID).Count(&links).Error)
+	assert.Equal(t, int64(1), links)
 }
 
 // 管理员编辑别人的文章时 handler 会把自己的 id 放进 Article.UserId:
