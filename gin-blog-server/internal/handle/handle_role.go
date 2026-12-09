@@ -143,9 +143,10 @@ func (*Role) SaveOrUpdate(c *gin.Context) {
 			ReturnError(c, g.ErrPermission, nil)
 			return
 		}
-		// 启用一个已禁用的角色等于把它的权限重新发出去: 非超管必须自己拥有
-		// 这些权限。否则「禁用」只是把入口关掉, 照着原样提交一次就能打开
-		if existing.IsDisable && !req.IsDisable && !current.IsSuper {
+		// 切换启用状态等于给角色发 / 收权限, 非超管只能动权限不超过自己的角色:
+		// 启用的效果是把权限重新发出去, 禁用的效果是让持有者瞬间失去后台入口
+		// (而且非超管此后无法再启用)。两头都和删除同一口径
+		if existing.IsDisable != req.IsDisable && !current.IsSuper {
 			within, err := rolesWithinCaller(db, current, []int{req.ID})
 			if err != nil {
 				ReturnError(c, g.ErrDbOp, err)

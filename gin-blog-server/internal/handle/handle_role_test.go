@@ -445,6 +445,53 @@ func TestRoleReenableRequiresOwnership(t *testing.T) {
 	assert.False(t, got.IsDisable)
 }
 
+// 禁用权限更高的角色会让持有者瞬间失去后台入口, 非超管此后也无法再启用:
+// 和删除同一口径, 只能禁权限不超过自己的角色
+func TestRoleDisableRequiresOwnership(t *testing.T) {
+	env := newTestEnv(t)
+	api := Role{}
+	env.engine.POST("/role", api.SaveOrUpdate)
+
+	r1, err := model.AddResource(env.db, "文章列表", "/article/list", "GET", false)
+	assert.Nil(t, err)
+	r2, err := model.AddResource(env.db, "评论审核", "/comment/review", "PUT", false)
+	assert.Nil(t, err)
+
+	own := model.Role{Name: "operator-role", Label: "操作人角色"}
+	assert.Nil(t, env.db.Create(&own).Error)
+	assert.Nil(t, env.db.Create(&[]model.RoleResource{{RoleId: own.ID, ResourceId: r1.ID}}).Error)
+	operator := createUser(t, env, "operator", "操作人", "123456")
+	assert.Nil(t, env.db.Create(&model.UserAuthRole{UserAuthId: operator.ID, RoleId: own.ID}).Error)
+
+	privileged := model.Role{Name: "privileged", Label: "高权角色"}
+	assert.Nil(t, env.db.Create(&privileged).Error)
+	assert.Nil(t, env.db.Create(&[]model.RoleResource{{RoleId: privileged.ID, ResourceId: r2.ID}}).Error)
+
+	env.user = operator
+	// 原样提交(资源没变)也不能禁用: 生效的是把 r2 的权限收走
+	resp := env.do(t, http.MethodPost, "/role", map[string]any{
+		"id": privileged.ID, "name": privileged.Name, "label": privileged.Label,
+		"is_disable": true, "resource_ids": []int{r2.ID},
+	})
+	assert.Equal(t, g.ErrPermission.Code(), resp.Code)
+	var got model.Role
+	assert.Nil(t, env.db.First(&got, privileged.ID).Error)
+	assert.False(t, got.IsDisable, "权限更高的角色不能被禁用")
+
+	// 和自己权限相同的角色可以禁用
+	same := model.Role{Name: "same-role", Label: "同级角色"}
+	assert.Nil(t, env.db.Create(&same).Error)
+	assert.Nil(t, env.db.Create(&[]model.RoleResource{{RoleId: same.ID, ResourceId: r1.ID}}).Error)
+	resp = env.do(t, http.MethodPost, "/role", map[string]any{
+		"id": same.ID, "name": same.Name, "label": same.Label,
+		"is_disable": true, "resource_ids": []int{r1.ID},
+	})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	var gotSame model.Role
+	assert.Nil(t, env.db.First(&gotSame, same.ID).Error)
+	assert.True(t, gotSame.IsDisable)
+}
+
 // 拿到「删除角色」一项权限不等于能删掉权限更高的角色
 func TestRoleDeleteRequiresOwnership(t *testing.T) {
 	env := newTestEnv(t)
