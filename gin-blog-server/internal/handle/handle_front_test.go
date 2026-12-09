@@ -617,6 +617,48 @@ func TestFrontSearchArticlePageCategoryFilter(t *testing.T) {
 	assert.Equal(t, int64(3), page.Total)
 }
 
+// 搜索页按标签筛选: 多标签文章只算一次, 分类和标签可以叠加
+func TestFrontSearchArticlePageTagFilter(t *testing.T) {
+	env := newTestEnv(t)
+	env.engine.GET("/front/article/search/page", (&Front{}).SearchArticlePage)
+
+	goTag := &model.Tag{Name: "Go"}
+	vueTag := &model.Tag{Name: "Vue"}
+	goCat := &model.Category{Name: "后端"}
+	vueCat := &model.Category{Name: "前端"}
+	for _, row := range []any{goTag, vueTag, goCat, vueCat} {
+		assert.Nil(t, env.db.Create(row).Error)
+	}
+
+	goArticle := &model.Article{Title: "并发关键字 A", Content: "并发关键字", Status: model.STATUS_PUBLIC, CategoryId: goCat.ID}
+	both := &model.Article{Title: "并发关键字 B", Content: "并发关键字", Status: model.STATUS_PUBLIC, CategoryId: vueCat.ID}
+	vueArticle := &model.Article{Title: "并发关键字 C", Content: "并发关键字", Status: model.STATUS_PUBLIC, CategoryId: vueCat.ID}
+	for _, a := range []*model.Article{goArticle, both, vueArticle} {
+		assert.Nil(t, env.db.Create(a).Error)
+	}
+	for _, link := range []model.ArticleTag{
+		{ArticleId: goArticle.ID, TagId: goTag.ID},
+		{ArticleId: both.ID, TagId: goTag.ID},
+		{ArticleId: both.ID, TagId: vueTag.ID},
+		{ArticleId: vueArticle.ID, TagId: vueTag.ID},
+	} {
+		assert.Nil(t, env.db.Create(&link).Error)
+	}
+
+	var page PageResult[ArticleSearchVO]
+	decodeData(t, env.do(t, http.MethodGet,
+		fmt.Sprintf("/front/article/search/page?keyword=并发&tag_id=%d", goTag.ID), nil).Data, &page)
+	// B 同时挂着 Go 标签也只出现一次
+	assert.Equal(t, int64(2), page.Total)
+	assert.Len(t, page.List, 2)
+
+	// 叠加分类: 只有 A 同时属于「后端」分类和 Go 标签
+	decodeData(t, env.do(t, http.MethodGet,
+		fmt.Sprintf("/front/article/search/page?keyword=并发&tag_id=%d&category_id=%d", goTag.ID, goCat.ID), nil).Data, &page)
+	assert.Equal(t, int64(1), page.Total)
+	assert.Len(t, page.List, 1)
+}
+
 // 搜索结果前台是用 v-html 渲染的, 关键字和正文都必须转义后再插高亮标签
 func TestFrontSearchArticleEscapesHTML(t *testing.T) {
 	env := newTestEnv(t)

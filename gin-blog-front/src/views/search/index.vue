@@ -28,11 +28,13 @@ const loading = ref(false)
 const loadError = ref(false)
 // 最近搜索: 和搜索弹窗共用同一份 localStorage, 两边搜过的词都能看到
 const history = ref(loadHistory())
-// 分类筛选: 地址里没有 category_id 就是全部分类
+// 分类 / 标签筛选: 地址里没有对应参数就是不限
 const categories = ref([])
 const categoryId = ref('')
+const tags = ref([])
+const tagId = ref('')
 
-// 分类列表只用于筛选下拉, 拉不到就不显示筛选, 不能挡搜索
+// 筛选项只用于下拉, 拉不到就不显示, 不能挡搜索
 onMounted(async () => {
   try {
     const resp = await api.getCategorys()
@@ -41,6 +43,14 @@ onMounted(async () => {
   catch (err) {
     console.error(err)
     categories.value = []
+  }
+  try {
+    const resp = await api.getTags()
+    tags.value = resp.data ?? []
+  }
+  catch (err) {
+    console.error(err)
+    tags.value = []
   }
 })
 const pageCount = computed(() => Math.ceil(total.value / PAGE_SIZE))
@@ -63,6 +73,7 @@ async function search() {
     const resp = await api.searchArticlesPage({
       keyword: keyword.value,
       category_id: Number(categoryId.value) || undefined,
+      tag_id: Number(tagId.value) || undefined,
       page_num: page.value,
       page_size: PAGE_SIZE,
     })
@@ -104,16 +115,17 @@ function handleSubmit() {
   router.push({ path: '/search', query: buildQuery(kw) })
 }
 
-// 搜索页的地址参数: 关键字 + 当前分类, 翻页和分享都能带上
+// 搜索页的地址参数: 关键字 + 当前分类 / 标签, 翻页和分享都能带上
 function buildQuery(kw = keyword.value) {
   return {
     keyword: kw || undefined,
     category_id: categoryId.value || undefined,
+    tag_id: tagId.value || undefined,
   }
 }
 
-// 切分类时回到第 1 页: 第 3 页的页码在筛选后通常已经没有对应数据
-function handleCategoryChange() {
+// 切换筛选时回到第 1 页: 第 3 页的页码在筛选后通常已经没有对应数据
+function handleFilterChange() {
   page.value = 1
   router.push({ path: '/search', query: buildQuery() })
 }
@@ -125,11 +137,12 @@ function handlePageChange(value) {
 }
 
 // 地址栏的 keyword 是唯一来源: 从搜索弹窗「查看全部」跳进来、浏览器前进后退
-// 都靠这个 watcher 同步; category_id 同理
-watch(() => [route.query.keyword, route.query.category_id], ([value, category]) => {
+// 都靠这个 watcher 同步; category_id / tag_id 同理
+watch(() => [route.query.keyword, route.query.category_id, route.query.tag_id], ([value, category, tag]) => {
   keyword.value = String(value ?? '').trim()
   input.value = keyword.value
   categoryId.value = String(category ?? '')
+  tagId.value = String(tag ?? '')
   // 独立搜索页也记历史: 以前只有搜索弹窗会记, 在页面里搜完再打开弹窗看不到
   if (keyword.value) {
     history.value = addHistory(keyword.value)
@@ -142,9 +155,9 @@ watch(() => [route.query.keyword, route.query.category_id], ([value, category]) 
   })
 }, { immediate: true })
 
-// 关键字、页码、分类任意一个变了就重新搜一次; 新的关键字会把网址里的 page 去掉,
+// 关键字、页码、分类、标签任意一个变了就重新搜一次; 新的关键字会把网址里的 page 去掉,
 // 页码由 usePageQuery 同步回 1, 几条路径最终都落到这里
-watch([keyword, page, categoryId], () => search(), { immediate: true })
+watch([keyword, page, categoryId, tagId], () => search(), { immediate: true })
 
 function useHistory(word) {
   router.push({ path: '/search', query: buildQuery(word) })
@@ -181,22 +194,40 @@ function clearAllHistory() {
       </button>
     </form>
 
-    <!-- 分类筛选: 只在拉到了分类列表时出现, 拉取失败不影响正常搜索 -->
-    <div v-if="categories.length" class="mb-4 flex items-center gap-2 text-sm">
-      <label for="search-category" class="color-muted">分类</label>
-      <select
-        id="search-category"
-        v-model="categoryId"
-        class="border-0 rounded-full bg-surface px-3 py-1.5 text-main outline-none ring-1 ring-line ring-inset focus:ring-2 focus:ring-primary/60"
-        @change="handleCategoryChange"
-      >
-        <option value="">
-          全部分类
-        </option>
-        <option v-for="category in categories" :key="category.id" :value="String(category.id)">
-          {{ category.name }}
-        </option>
-      </select>
+    <!-- 分类 / 标签筛选: 只在拉到了列表时出现, 拉取失败不影响正常搜索 -->
+    <div v-if="categories.length || tags.length" class="mb-4 flex flex-wrap items-center gap-3 text-sm">
+      <template v-if="categories.length">
+        <label for="search-category" class="color-muted">分类</label>
+        <select
+          id="search-category"
+          v-model="categoryId"
+          class="border-0 rounded-full bg-surface px-3 py-1.5 text-main outline-none ring-1 ring-line ring-inset focus:ring-2 focus:ring-primary/60"
+          @change="handleFilterChange"
+        >
+          <option value="">
+            全部分类
+          </option>
+          <option v-for="category in categories" :key="category.id" :value="String(category.id)">
+            {{ category.name }}
+          </option>
+        </select>
+      </template>
+      <template v-if="tags.length">
+        <label for="search-tag" class="color-muted">标签</label>
+        <select
+          id="search-tag"
+          v-model="tagId"
+          class="border-0 rounded-full bg-surface px-3 py-1.5 text-main outline-none ring-1 ring-line ring-inset focus:ring-2 focus:ring-primary/60"
+          @change="handleFilterChange"
+        >
+          <option value="">
+            全部标签
+          </option>
+          <option v-for="tag in tags" :key="tag.id" :value="String(tag.id)">
+            {{ tag.name }}
+          </option>
+        </select>
+      </template>
     </div>
 
     <!-- 加载中不显示条数: total 还是上一次关键词的结果, 配上新关键词会像在报错。

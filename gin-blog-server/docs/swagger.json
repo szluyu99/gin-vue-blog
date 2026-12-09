@@ -1156,6 +1156,12 @@
                     },
                     {
                         "type": "integer",
+                        "description": "只搜该标签, 不传为全部",
+                        "name": "tag_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
                         "description": "页码",
                         "name": "page_num",
                         "in": "query"

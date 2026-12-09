@@ -19,6 +19,7 @@ vi.mock('@/api', () => ({
   default: {
     searchArticlesPage: vi.fn(),
     getCategorys: vi.fn(),
+    getTags: vi.fn(),
   },
 }))
 
@@ -38,6 +39,10 @@ describe('搜索页', () => {
     api.getCategorys.mockReset().mockResolvedValue({
       code: 0,
       data: [{ id: 1, name: 'Go' }, { id: 2, name: 'Vue' }],
+    })
+    api.getTags.mockReset().mockResolvedValue({
+      code: 0,
+      data: [{ id: 7, name: '并发' }, { id: 8, name: 'Gin' }],
     })
     api.searchArticlesPage.mockReset().mockResolvedValue({
       code: 0,
@@ -84,6 +89,28 @@ describe('搜索页', () => {
     await vi.waitFor(() => expect(api.searchArticlesPage).toHaveBeenCalled())
 
     expect(api.searchArticlesPage).toHaveBeenCalledWith(expect.objectContaining({ category_id: 2 }))
+  })
+
+  it('标签下拉列出标签, 切换后写回地址', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.tags).toHaveLength(2))
+
+    const select = wrapper.find('#search-tag')
+    expect(select.findAll('option').map(o => o.text())).toEqual(['全部标签', '并发', 'Gin'])
+
+    await select.setValue('8')
+    expect(routerMock.push).toHaveBeenCalledWith(expect.objectContaining({
+      path: '/search',
+      query: expect.objectContaining({ tag_id: '8' }),
+    }))
+  })
+
+  it('地址里的标签筛选传给搜索接口', async () => {
+    routeState.query = { keyword: '并发', tag_id: '7' }
+    mountPage()
+    await vi.waitFor(() => expect(api.searchArticlesPage).toHaveBeenCalled())
+
+    expect(api.searchArticlesPage).toHaveBeenCalledWith(expect.objectContaining({ tag_id: 7 }))
   })
 
   it('地址栏带 page 时直接从那一页开始, 翻页写回地址', async () => {
