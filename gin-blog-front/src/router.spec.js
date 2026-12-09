@@ -34,6 +34,18 @@ describe('详情路由只接受数字 id', () => {
       expect(resolved.matched.at(-1).redirect, path).toBe('/404')
     }
   })
+
+  // 分类 / 标签只接受正整数: 非数字后端绑定失败会永久停在重试页;
+  // 0 / 01 会被后端当成「不过滤 / 1」, 和页面上的「不存在」自相矛盾
+  it('分类 / 标签 id 只接受正整数', () => {
+    expect(router.resolve('/categories/12').name).toBe('CategoryArticles')
+    expect(router.resolve('/tags/3').name).toBe('TagArticles')
+    for (const path of ['/categories/abc', '/categories/0', '/categories/01', '/tags/abc', '/tags/0', '/tags/01']) {
+      const resolved = router.resolve(path)
+      expect(resolved.name, path).toBe('NotFound')
+      expect(resolved.matched.at(-1).redirect, path).toBe('/404')
+    }
+  })
 })
 
 describe('路由分享元信息', () => {
