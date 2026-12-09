@@ -85,6 +85,22 @@ html[data-font-size='l'] .article-content {
   outline-offset: 2px;
 }
 
+/* 正文图注: 作者在 Markdown 里写的图片 title 显示在图片下方 */
+.content-figure {
+  margin: 1.75rem 0;
+  text-align: center;
+}
+
+.content-figure img {
+  margin: 0 auto;
+}
+
+.content-figure figcaption {
+  margin-top: 0.6rem;
+  font-size: 0.85em;
+  color: var(--c-text-muted);
+}
+
 /* 正文里可放大查看的图片: 光标提示能点开, 键盘聚焦时给出描边 */
 .content-img-zoom {
   cursor: zoom-in;

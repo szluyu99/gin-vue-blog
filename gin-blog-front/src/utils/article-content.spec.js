@@ -130,6 +130,38 @@ describe('正文图片点击放大', () => {
   })
 })
 
+describe('正文图片图注', () => {
+  // Markdown 的 ![alt](src "说明") 里 title 是作者写的图注,
+  // 原来只有鼠标悬停 tooltip 能看到, 触屏完全看不到
+  it('独立图片的 title 变成图片下方的图注', () => {
+    const root = makeRoot(enhanceContentImagesInHtml('<p><img src="/a.png" alt="架构" title="整体架构"></p>'))
+
+    const figure = root.querySelector('figure.content-figure')
+    expect(figure).toBeTruthy()
+    expect(figure.querySelector('figcaption').textContent).toBe('整体架构')
+    // 包进 figure 后仍然可以点开放大
+    expect(figure.querySelector('img').classList.contains('content-img-zoom')).toBe(true)
+  })
+
+  it('链接图片也能加图注, 链接整条搬进 figure', () => {
+    const root = makeRoot(enhanceContentImagesInHtml('<p><a href="/x"><img src="/a.png" title="点击查看"></a></p>'))
+
+    const figure = root.querySelector('figure.content-figure')
+    expect(figure.querySelector('a').getAttribute('href')).toBe('/x')
+    expect(figure.querySelector('figcaption').textContent).toBe('点击查看')
+  })
+
+  it('行内图片、没有 title 或段落里还有文字时不包图注', () => {
+    const root = makeRoot(enhanceContentImagesInHtml(
+      '<p>文字<img src="/a.png" title="图"></p>'
+      + '<p><img src="/b.png"><img src="/c.png" title="图"></p>'
+      + '<p><img src="/d.png"></p>',
+    ))
+
+    expect(root.querySelectorAll('figure.content-figure')).toHaveLength(0)
+  })
+})
+
 describe('正文插图缩略图', () => {
   it('本地上传的静态插图换成缩略图 srcset, 原图留给放大层', () => {
     const root = makeRoot(enhanceContentImagesInHtml('<img src="/public/uploaded/a.png" alt="架构图">'))

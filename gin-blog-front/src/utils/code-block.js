@@ -38,6 +38,46 @@ async function writeClipboard(text) {
 }
 
 /**
+ * 代码块左上角的语言角标
+ *
+ * highlight.js 会把 fence 上的语言写成 `language-go` 之类的类名, 直接拿出来
+ * 当角标; 常见的缩写换成更眼熟的写法, 没写语言的代码块不显示角标。
+ */
+const LANGUAGE_LABELS = {
+  bash: 'Bash',
+  c: 'C',
+  cpp: 'C++',
+  css: 'CSS',
+  go: 'Go',
+  html: 'HTML',
+  java: 'Java',
+  javascript: 'JS',
+  js: 'JS',
+  json: 'JSON',
+  md: 'Markdown',
+  markdown: 'Markdown',
+  py: 'Python',
+  python: 'Python',
+  rust: 'Rust',
+  sh: 'Shell',
+  sql: 'SQL',
+  ts: 'TS',
+  typescript: 'TS',
+  xml: 'XML',
+  yaml: 'YAML',
+  yml: 'YAML',
+}
+
+function languageLabel(code) {
+  const matched = /(?:^|\s)language-([\w-]+)(?:\s|$)/.exec(code.className)
+  if (!matched) {
+    return ''
+  }
+  const name = matched[1].toLowerCase()
+  return LANGUAGE_LABELS[name] ?? name
+}
+
+/**
  * 给正文里的代码块加「复制」按钮
  *
  * 高亮由 highlight.js 处理, 它只管上色, 复制得自己加。
@@ -64,6 +104,26 @@ export function addCopyButtons(root) {
 
     // 按钮绝对定位在代码块右上角, pre 需要是定位父级
     pre.style.position = 'relative'
+
+    // 语言角标放左上角, 和右上角的复制按钮对称; 同样必须内联样式
+    const label = languageLabel(code)
+    if (label) {
+      const tag = document.createElement('span')
+      tag.dataset.codeLang = 'true'
+      tag.textContent = label
+      tag.setAttribute('aria-hidden', 'true')
+      tag.style.cssText = [
+        'position:absolute',
+        'left:10px',
+        'top:8px',
+        'font-size:11px',
+        'line-height:1.6',
+        'letter-spacing:.04em',
+        'color:rgba(255,255,255,.55)',
+        'pointer-events:none',
+      ].join(';')
+      pre.appendChild(tag)
+    }
 
     const btn = document.createElement('button')
     btn.dataset.copyBtn = 'true'
