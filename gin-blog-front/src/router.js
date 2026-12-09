@@ -12,8 +12,10 @@ const basicRoutes = [
     component: () => import('@/views/home/index.vue'),
   },
   {
+    // id 只接受数字: /article/hello 不落到详情页, 直接走 404,
+    // 否则后端返回参数错误, 页面只会显示「重新加载」, 重试永远失败
     name: 'Article',
-    path: '/article/:id',
+    path: '/article/:id(\\d+)',
     component: () => import('@/views/article/detail/index.vue'),
   },
   {
@@ -83,7 +85,7 @@ const basicRoutes = [
   {
     // 说说详情单独一页: 评论组件按 route.params.id 取 topic_id, 沿用文章那套
     name: 'TalkDetail',
-    path: '/talk/:id',
+    path: '/talk/:id(\\d+)',
     component: () => import('@/views/entertainment/talking/detail.vue'),
     meta: {
       title: '说说',
@@ -179,8 +181,10 @@ export const router = createRouter({
     : createWebHistory(import.meta.env.VITE_PUBLIC_PATH || '/'),
   routes: basicRoutes,
   // 带 ?comment= 的跳转是站内通知定位到某条评论, 位置交给评论组件自己滚 ——
-  // 这里再返回 top: 0 会把它刚滚到的位置拉回顶部(同一篇文章内点通知时尤其明显)
-  scrollBehavior: to => (to.query.comment ? false : { left: 0, top: 0 }),
+  // 这里再返回 top: 0 会把它刚滚到的位置拉回顶部(同一篇文章内点通知时尤其明显)。
+  // 只有「同一路径」才交给评论组件: 从别的页面点通知过来时评论可能找不到
+  // (已删除 / 未审核 / 超出定位页数), 不重置滚动会停在中途, 标题和导航都在屏幕外
+  scrollBehavior: (to, from) => (to.query.comment && to.path === from.path ? false : { left: 0, top: 0 }),
 })
 
 /**

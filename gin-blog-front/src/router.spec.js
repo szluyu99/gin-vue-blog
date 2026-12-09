@@ -2,15 +2,37 @@ import { describe, expect, it } from 'vitest'
 import { applyRouteMeta, router } from './router'
 
 describe('路由滚动行为', () => {
-  const scrollBehavior = to => router.options.scrollBehavior(to, {}, null)
+  const scrollBehavior = (to, from = {}) => router.options.scrollBehavior(to, from, null)
 
   it('普通跳转回到页面顶部', () => {
-    expect(scrollBehavior({ query: {} })).toEqual({ left: 0, top: 0 })
+    expect(scrollBehavior({ path: '/search', query: {} })).toEqual({ left: 0, top: 0 })
   })
 
   // 回归: 返回 top: 0 会把评论组件刚定位到的位置拉回顶部
-  it('带 ?comment= 时不接管滚动, 交给评论组件定位', () => {
-    expect(scrollBehavior({ query: { comment: '14' } })).toBe(false)
+  it('同一篇文章内带 ?comment= 时不接管滚动, 交给评论组件定位', () => {
+    expect(scrollBehavior({ path: '/article/1', query: { comment: '14' } }, { path: '/article/1' })).toBe(false)
+  })
+
+  // 回归: 从通知页跨页跳带 ?comment= 的文章时, 评论可能找不到, 不能沿用旧页面滚动位置
+  it('从别的页面跳带 ?comment= 的链接仍回到顶部', () => {
+    expect(scrollBehavior({ path: '/article/2', query: { comment: '55' } }, { path: '/notifications' }))
+      .toEqual({ left: 0, top: 0 })
+  })
+})
+
+describe('详情路由只接受数字 id', () => {
+  it('数字 id 正常匹配详情页', () => {
+    expect(router.resolve('/article/12').name).toBe('Article')
+    expect(router.resolve('/talk/3').name).toBe('TalkDetail')
+  })
+
+  // 回归: 非数字 id 后端返回参数错误, 详情页只会显示「重新加载」, 重试永远失败
+  it('非数字 id 交给 404 兜底路由', () => {
+    for (const path of ['/article/hello', '/article/1.5', '/talk/abc']) {
+      const resolved = router.resolve(path)
+      expect(resolved.name, path).toBe('NotFound')
+      expect(resolved.matched.at(-1).redirect, path).toBe('/404')
+    }
   })
 })
 
