@@ -12,10 +12,11 @@ const basicRoutes = [
     component: () => import('@/views/home/index.vue'),
   },
   {
-    // id 只接受数字: /article/hello 不落到详情页, 直接走 404,
-    // 否则后端返回参数错误, 页面只会显示「重新加载」, 重试永远失败
+    // id 只接受正整数: /article/hello 不落到详情页, 直接走 404,
+    // 否则后端返回参数错误, 页面只会显示「重新加载」, 重试永远失败;
+    // 0 查不到文章, 01 又会被后端当成 1, 等于同一篇文章有多个地址
     name: 'Article',
-    path: '/article/:id(\\d+)',
+    path: '/article/:id([1-9]\\d*)',
     component: () => import('@/views/article/detail/index.vue'),
   },
   {
@@ -89,8 +90,9 @@ const basicRoutes = [
   },
   {
     // 说说详情单独一页: 评论组件按 route.params.id 取 topic_id, 沿用文章那套
+    // 同样只接受正整数, 0 / 01 不能落到详情页
     name: 'TalkDetail',
-    path: '/talk/:id(\\d+)',
+    path: '/talk/:id([1-9]\\d*)',
     component: () => import('@/views/entertainment/talking/detail.vue'),
     meta: {
       title: '说说',
