@@ -121,6 +121,23 @@ describe('文章列表', () => {
     expect(text).toContain('2026-08-02')
   })
 
+  it('专栏列显示专栏名, 不属于专栏显示无', async () => {
+    api.getArticles.mockResolvedValue({
+      code: 0,
+      data: { page_data: [{ ...normal, series: 'Go 进阶' }, draft], total: 2 },
+    })
+
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.findComponent(NDataTable).props('data')).toHaveLength(2))
+    await wrapper.vm.$nextTick()
+
+    const seriesColumn = wrapper.vm.columns.find(c => c.key === 'series')
+    expect(seriesColumn).toBeTruthy()
+    const text = wrapper.text()
+    expect(text).toContain('Go 进阶')
+    expect(text).toContain('无')
+  })
+
   it('删除文章会把结果 return 出去, 让 useCRUD 能拿到业务码', async () => {
     // 回归 A3: updateOrDeleteArticles 少了 return, useCRUD 里 await 到 undefined,
     // 删成功不弹提示, 失败也捕获不到

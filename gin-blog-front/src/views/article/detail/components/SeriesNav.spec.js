@@ -22,17 +22,20 @@ describe('文章专栏目录', () => {
 
     expect(wrapper.text()).toContain('专栏 · Go 进阶')
     expect(wrapper.text()).toContain('2 / 3')
-    expect(wrapper.findAll('a')).toHaveLength(3)
-    expect(wrapper.findAll('a').map(a => a.attributes('href'))).toEqual([
+    // 标题链到整个专栏页, 长系列可以离开当前文章按顺序读
+    expect(wrapper.find('p a').attributes('href')).toBe(`/series?name=${encodeURIComponent('Go 进阶')}`)
+    const links = wrapper.findAll('ol a')
+    expect(links).toHaveLength(3)
+    expect(links.map(a => a.attributes('href'))).toEqual([
       '/article/11',
       '/article/12',
       '/article/13',
     ])
 
-    const current = wrapper.findAll('a')[1]
+    const current = links[1]
     expect(current.attributes('aria-current')).toBe('page')
     expect(current.classes()).toContain('text-primary')
-    expect(wrapper.findAll('a')[0].attributes('aria-current')).toBeUndefined()
+    expect(links[0].attributes('aria-current')).toBeUndefined()
   })
 
   it('只有一篇或没有专栏时不渲染', () => {

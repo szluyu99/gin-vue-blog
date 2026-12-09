@@ -321,6 +321,11 @@ func registerBlogHandler(r *gin.Engine) {
 	{
 		tag.GET("/list", frontAPI.GetTagList) // 前台标签列表
 	}
+	series := base.Group("/series")
+	{
+		series.GET("/list", frontAPI.GetSeriesList) // 前台专栏列表
+		series.GET("", frontAPI.GetSeriesPage)      // 前台专栏详情 (name 查询参数)
+	}
 	link := base.Group("/link")
 	{
 		link.GET("/list", frontAPI.GetLinkList) // 前台友链列表

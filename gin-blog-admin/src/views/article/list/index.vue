@@ -182,6 +182,16 @@ const columns = [
     },
   },
   {
+    title: '专栏',
+    key: 'series',
+    width: 70,
+    align: 'center',
+    ellipsis: { tooltip: true },
+    render(row) {
+      return h('div', row.series || '无')
+    },
+  },
+  {
     title: '标签',
     key: 'tags',
     width: 100,

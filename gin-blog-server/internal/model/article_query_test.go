@@ -597,3 +597,48 @@ func TestNewestListTieBreak(t *testing.T) {
 	assert.Equal(t, b.ID, list[0].ID)
 	assert.Equal(t, a.ID, list[1].ID)
 }
+
+// 专栏列表 / 专栏详情: 只算公开且未删除的文章, 详情按专栏序号排
+func TestSeriesListAndPage(t *testing.T) {
+	db := newModelDB(t)
+	now := time.Now()
+
+	first := seedArticle(t, db, Article{Title: "系列二", Status: STATUS_PUBLIC, Series: "Go 进阶", SeriesOrder: 2, Img: "img-b"})
+	second := seedArticle(t, db, Article{Title: "系列一", Status: STATUS_PUBLIC, Series: "Go 进阶", SeriesOrder: 1, Img: "img-a"})
+	// 私密 / 回收站 / 不属于专栏的文章都不能出现在列表和详情里
+	seedArticle(t, db, Article{Title: "私密", Status: STATUS_SECRET, Series: "Go 进阶", SeriesOrder: 3})
+	seedArticle(t, db, Article{Title: "回收站", Status: STATUS_PUBLIC, Series: "Go 进阶", IsDelete: true})
+	other := seedArticle(t, db, Article{Title: "Vue 专栏", Status: STATUS_PUBLIC, Series: "Vue 实战", SeriesOrder: 1})
+	seedArticle(t, db, Article{Title: "散篇", Status: STATUS_PUBLIC})
+
+	assert.Nil(t, db.Model(&Article{}).Where("id IN ?", []int{first.ID, second.ID}).UpdateColumn("created_at", now.Add(-time.Hour)).Error)
+	assert.Nil(t, db.Model(&Article{}).Where("id = ?", other.ID).UpdateColumn("created_at", now).Error)
+
+	list, err := GetSeriesList(db)
+	assert.Nil(t, err)
+	assert.Len(t, list, 2, "空专栏不计入")
+	// 最近有更新的专栏在前
+	assert.Equal(t, "Vue 实战", list[0].Name)
+	assert.Equal(t, "Go 进阶", list[1].Name)
+	assert.Equal(t, 1, list[0].Count)
+	assert.Equal(t, 2, list[1].Count)
+	assert.NotEmpty(t, list[1].Cover)
+
+	page, err := GetSeriesPage(db, "Go 进阶")
+	assert.Nil(t, err)
+	assert.Equal(t, "Go 进阶", page.Name)
+	got := make([]int, 0, len(page.Articles))
+	for _, a := range page.Articles {
+		got = append(got, a.ID)
+	}
+	assert.Equal(t, []int{second.ID, first.ID}, got, "按专栏序号升序, 私密和回收站的文章排除")
+	assert.Equal(t, second.Img, page.Articles[0].Img)
+
+	empty, err := GetSeriesPage(db, "  ")
+	assert.Nil(t, err)
+	assert.Empty(t, empty.Articles)
+
+	gone, err := GetSeriesPage(db, "不存在的专栏")
+	assert.Nil(t, err)
+	assert.Empty(t, gone.Articles)
+}

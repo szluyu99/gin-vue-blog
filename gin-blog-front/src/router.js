@@ -80,6 +80,16 @@ const basicRoutes = [
     },
   },
   {
+    name: 'Series',
+    // 专栏名放在 query 里: 名字可能有斜杠等不适合进路径的字符
+    path: '/series',
+    component: () => import('@/views/discover/series/index.vue'),
+    meta: {
+      title: '专栏',
+      description: '按专栏顺序阅读系列文章',
+    },
+  },
+  {
     name: 'Talk',
     path: '/talks',
     component: () => import('@/views/entertainment/talking/index.vue'),

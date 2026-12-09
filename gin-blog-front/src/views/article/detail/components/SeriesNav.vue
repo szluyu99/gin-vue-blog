@@ -17,7 +17,13 @@ const visible = computed(() => !!props.series && props.articles.length > 1)
   <nav v-if="visible" class="theme-card p-4" :aria-label="`专栏 ${series}`">
     <div class="mb-3 flex items-baseline justify-between gap-3">
       <p class="font-heading min-w-0 truncate font-bold">
-        专栏 · {{ series }}
+        <RouterLink
+          :to="`/series?name=${encodeURIComponent(series)}`"
+          class="hover:text-primary"
+          title="查看整个专栏"
+        >
+          专栏 · {{ series }}
+        </RouterLink>
       </p>
       <span v-if="currentIndex >= 0" class="shrink-0 text-xs color-muted tabular-nums">
         {{ currentIndex + 1 }} / {{ articles.length }}

@@ -1831,6 +1831,55 @@ const docTemplate = `{
                 }
             }
         },
+        "/front/series": {
+            "get": {
+                "description": "按专栏序号返回该专栏下已发布的文章",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Front"
+                ],
+                "summary": "前台专栏详情",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "专栏名称",
+                        "name": "name",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "0": {
+                        "description": "",
+                        "schema": {
+                            "$ref": "#/definitions/handle.Response-model_SeriesPageVO"
+                        }
+                    }
+                }
+            }
+        },
+        "/front/series/list": {
+            "get": {
+                "description": "按最近更新时间返回有公开文章的专栏",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Front"
+                ],
+                "summary": "前台专栏列表",
+                "responses": {
+                    "0": {
+                        "description": "",
+                        "schema": {
+                            "$ref": "#/definitions/handle.Response-array_model_SeriesSummaryVO"
+                        }
+                    }
+                }
+            }
+        },
         "/front/tag/list": {
             "get": {
                 "description": "获取全部标签",
@@ -5928,6 +5977,26 @@ const docTemplate = `{
                 }
             }
         },
+        "handle.Response-array_model_SeriesSummaryVO": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "description": "业务状态码",
+                    "type": "integer"
+                },
+                "data": {
+                    "description": "响应数据",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/model.SeriesSummaryVO"
+                    }
+                },
+                "message": {
+                    "description": "响应消息",
+                    "type": "string"
+                }
+            }
+        },
         "handle.Response-array_model_TagVO": {
             "type": "object",
             "properties": {
@@ -6690,6 +6759,27 @@ const docTemplate = `{
                     "allOf": [
                         {
                             "$ref": "#/definitions/model.Page"
+                        }
+                    ]
+                },
+                "message": {
+                    "description": "响应消息",
+                    "type": "string"
+                }
+            }
+        },
+        "handle.Response-model_SeriesPageVO": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "description": "业务状态码",
+                    "type": "integer"
+                },
+                "data": {
+                    "description": "响应数据",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/model.SeriesPageVO"
                         }
                     ]
                 },
@@ -8069,6 +8159,57 @@ const docTemplate = `{
                     "items": {
                         "type": "integer"
                     }
+                }
+            }
+        },
+        "model.SeriesArticleVO": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string"
+                },
+                "desc": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "img": {
+                    "type": "string"
+                },
+                "series_order": {
+                    "type": "integer"
+                },
+                "title": {
+                    "type": "string"
+                }
+            }
+        },
+        "model.SeriesPageVO": {
+            "type": "object",
+            "properties": {
+                "articles": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/model.SeriesArticleVO"
+                    }
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
+        "model.SeriesSummaryVO": {
+            "type": "object",
+            "properties": {
+                "count": {
+                    "type": "integer"
+                },
+                "cover": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
                 }
             }
         },

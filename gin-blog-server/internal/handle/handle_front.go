@@ -260,6 +260,37 @@ func (*Front) GetCategoryList(c *gin.Context) {
 	ReturnSuccess(c, list)
 }
 
+// @Summary 前台专栏列表
+// @Description 按最近更新时间返回有公开文章的专栏
+// @Tags Front
+// @Produce json
+// @Success 0 {object} Response[[]model.SeriesSummaryVO]
+// @Router /front/series/list [get]
+func (*Front) GetSeriesList(c *gin.Context) {
+	list, err := model.GetSeriesList(GetDB(c))
+	if err != nil {
+		ReturnError(c, g.ErrDbOp, err)
+		return
+	}
+	ReturnSuccess(c, list)
+}
+
+// @Summary 前台专栏详情
+// @Description 按专栏序号返回该专栏下已发布的文章
+// @Tags Front
+// @Produce json
+// @Param name query string true "专栏名称"
+// @Success 0 {object} Response[model.SeriesPageVO]
+// @Router /front/series [get]
+func (*Front) GetSeriesPage(c *gin.Context) {
+	vo, err := model.GetSeriesPage(GetDB(c), c.Query("name"))
+	if err != nil {
+		ReturnError(c, g.ErrDbOp, err)
+		return
+	}
+	ReturnSuccess(c, vo)
+}
+
 // @Summary 前台留言列表
 // @Description 只返回审核通过的最近 500 条留言, 不含发送者 IP 和属地
 // @Tags Front
