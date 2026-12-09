@@ -549,3 +549,36 @@ func TestAboutPrerender(t *testing.T) {
 	assert.Equal(t, http.StatusOK, w.Code)
 	assert.Contains(t, w.Body.String(), "暂无内容")
 }
+
+// 留言页在 sitemap 里, 快照只列审核通过的留言; 内容入库前已经转过义, 不能再转一层
+func TestMessagePrerender(t *testing.T) {
+	t.Setenv("SITE_URL", "https://blog.example.com")
+	env := newTestEnv(t)
+	env.engine.GET("/prerender/message", (&SEO{}).MessagePrerender)
+	env.db.Create(&model.Config{Key: "website_name", Value: "我的博客"})
+
+	// 真实留言在 SaveMessage 里做过一次 HTML 转义, 前台展示前再解码
+	approved := &model.Message{Nickname: "访客 <b>", Content: "你好 &amp; &lt;script&gt;alert(1)&lt;/script&gt;", IsReview: true}
+	// 历史数据里可能有没转过义的原始内容, 快照同样要按文本安全输出
+	legacy := &model.Message{Nickname: "老数据", Content: "裸 <i>HTML</i>", IsReview: true}
+	pending := &model.Message{Nickname: "待审", Content: "还没审核", IsReview: false}
+	assert.Nil(t, env.db.Create(approved).Error)
+	assert.Nil(t, env.db.Create(legacy).Error)
+	assert.Nil(t, env.db.Create(pending).Error)
+
+	w := seoRequest(t, env, "/prerender/message")
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Contains(t, w.Header().Get("Content-Type"), "text/html")
+	body := w.Body.String()
+	assert.Contains(t, body, "<title>留言 - 我的博客</title>")
+	assert.Contains(t, body, "<link rel=\"canonical\" href=\"https://blog.example.com/message\">")
+	assert.Contains(t, body, "访客 &lt;b&gt;")
+	// 只保留一层转义: 不能出现 &amp;amp; / &amp;lt; 这类双重转义
+	assert.Contains(t, body, "你好 &amp; &lt;script&gt;alert(1)&lt;/script&gt;")
+	assert.NotContains(t, body, "&amp;amp;")
+	assert.NotContains(t, body, "&amp;lt;")
+	assert.Contains(t, body, "裸 &lt;i&gt;HTML&lt;/i&gt;")
+	assert.NotContains(t, body, "<i>HTML</i>")
+	assert.NotContains(t, body, "<script>alert(1)</script>")
+	assert.NotContains(t, body, "还没审核")
+}

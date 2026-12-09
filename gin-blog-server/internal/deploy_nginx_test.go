@@ -75,6 +75,9 @@ func TestDeployNginxPrerendersTalkPages(t *testing.T) {
 		`rewrite ^/links$ /prerender/links break;`,
 		`location = /about {`,
 		`rewrite ^/about$ /prerender/about break;`,
+		// 留言页
+		`location = /message {`,
+		`rewrite ^/message$ /prerender/message break;`,
 	}
 
 	for _, path := range templates {

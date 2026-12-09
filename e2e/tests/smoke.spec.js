@@ -342,9 +342,9 @@ test('爬虫拿到文章 HTML 快照, 手机浏览器仍拿 SPA', async ({ reque
     expect(talkHtml).not.toContain('<div id="app">')
   }
 
-  // 其余 sitemap 固定页: 首页 / 归档 / 分类 / 标签索引 / 友链 / 关于,
+  // 其余 sitemap 固定页: 首页 / 归档 / 分类 / 标签索引 / 友链 / 关于 / 留言,
   // 爬虫都应拿到带 <h1> 和 canonical 的 HTML 快照, 而不是 SPA 空壳
-  for (const path of ['/', '/archives', '/categories', '/tags', '/links', '/about']) {
+  for (const path of ['/', '/archives', '/categories', '/tags', '/links', '/about', '/message']) {
     const page = await request.get(path, { headers: crawlerHeaders })
     expect(page.status(), path).toBe(200)
     const html = await page.text()

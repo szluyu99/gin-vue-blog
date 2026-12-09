@@ -3068,6 +3068,26 @@ const docTemplate = `{
                 }
             }
         },
+        "/prerender/message": {
+            "get": {
+                "description": "留言页对爬虫输出纯 HTML, 列出最近审核通过的留言; /message 在 sitemap 里, 不能只给 SPA 空壳",
+                "produces": [
+                    "text/html"
+                ],
+                "tags": [
+                    "SEO"
+                ],
+                "summary": "留言页 HTML 快照(爬虫)",
+                "responses": {
+                    "200": {
+                        "description": "留言 HTML 页面",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
         "/prerender/tag/{id}": {
             "get": {
                 "description": "标签页对爬虫输出纯 HTML, 列出该标签下的公开文章入口; 标签不存在返回 404",

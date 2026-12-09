@@ -75,6 +75,8 @@ func RegisterHandlers(r *gin.Engine) {
 	// 友链 / 关于快照: 这两个固定页也在 sitemap 里
 	r.GET("/prerender/links", prerenderLimit, seoAPI.LinksPrerender)
 	r.GET("/prerender/about", prerenderLimit, seoAPI.AboutPrerender)
+	// 留言页快照: 列出最近审核通过的留言
+	r.GET("/prerender/message", prerenderLimit, seoAPI.MessagePrerender)
 
 	registerBaseHandler(r)
 	registerAdminHandler(r)
