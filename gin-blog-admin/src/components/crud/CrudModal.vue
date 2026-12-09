@@ -16,7 +16,14 @@ const emit = defineEmits(['update:visible', 'save'])
 
 const show = computed({
   get: () => props.visible,
-  set: v => emit('update:visible', v),
+  // 保存请求在途时不允许关闭: 点取消、点遮罩、按 Esc、右上角 X 都会走到这里。
+  // 以前弹窗能关掉但请求照常提交, 成功回调还会把随后打开的新弹窗一起关掉
+  set: (v) => {
+    if (!v && props.loading) {
+      return
+    }
+    emit('update:visible', v)
+  },
 })
 </script>
 
@@ -29,6 +36,9 @@ const show = computed({
     :aria-label="title || undefined"
     size="huge"
     :bordered="false"
+    :closable="!loading"
+    :mask-closable="!loading"
+    :close-on-esc="!loading"
   >
     <slot />
     <template v-if="showFooter" #footer>
