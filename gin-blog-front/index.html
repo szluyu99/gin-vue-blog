@@ -5,6 +5,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <!-- 添加到主屏幕: manifest 让安卓以独立窗口打开, apple-touch-icon 给 iOS 用
+       (iOS 不认 SVG 图标, 没有这个的话主屏图标会是网页截图) -->
+  <link rel="manifest" href="/site.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="阵、雨">
   <!-- 手机浏览器地址栏颜色: 默认晴空浅色, /js/theme.js 和切换主题时会按当前风格改 -->
   <meta name="theme-color" content="#f4f8fd">
   <!-- RSS 订阅: 由后端按数据库里的公开文章生成, nginx 转发 /rss.xml -->
