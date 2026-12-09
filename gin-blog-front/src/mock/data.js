@@ -67,7 +67,7 @@ const CONTENT = {
 
 // 手写的几篇: 正文各不相同, 用来看 Markdown / 代码高亮 / 公式渲染
 const HANDWRITTEN = [
-  { id: 6, title: '前端工程化里那些容易被忽略的细节', created_at: '2024-01-05T10:20:00.000Z', category_id: 2, tag_ids: [5, 2], is_top: false },
+  { id: 6, title: '前端工程化里那些容易被忽略的细节', created_at: '2024-01-05T10:20:00.000Z', category_id: 2, tag_ids: [5, 2], is_top: false, series: '前端工程化', series_order: 1 },
   { id: 5, title: 'Vue3 组合式 API 的取舍', created_at: '2024-01-03T15:30:00.000Z', category_id: 2, tag_ids: [2, 5], is_top: false },
   { id: 4, title: 'Gin 中间件是怎么串起来的', created_at: '2024-01-01T09:00:00.000Z', category_id: 1, tag_ids: [1, 4], is_top: false },
   { id: 3, title: '项目介绍', created_at: '2023-12-27T22:48:43.727Z', category_id: 3, tag_ids: [1, 2], is_top: true },
@@ -98,6 +98,13 @@ const FILLER_TITLES = [
   '写文档这件事的投入产出',
 ]
 
+// 挑三篇批量文章和手写的那篇组成一个专栏, 详情页能直接看到系列目录
+const SERIES_ORDER = {
+  'UnoCSS 的 preset 与 shortcut': 2,
+  '为什么我的 CSS 类名没生成': 3,
+  '前端如何优雅地处理接口错误': 4,
+}
+
 const FILLER = FILLER_TITLES.map((title, i) => ({
   id: 7 + i,
   title,
@@ -106,6 +113,8 @@ const FILLER = FILLER_TITLES.map((title, i) => ({
   category_id: (i % 4) + 1,
   tag_ids: [(i % 5) + 1, ((i + 2) % 5) + 1],
   is_top: false,
+  series: SERIES_ORDER[title] ? '前端工程化' : '',
+  series_order: SERIES_ORDER[title] ?? 0,
   content: `## ${title}\n\n这是 Mock 模式下批量生成的样例文章, 用来验证列表分页和首页滚动加载。\n\n- 结论先写在前面\n- 代码片段尽量能直接跑\n- 需要注意的坑单独列出来\n\n\`\`\`go\nfmt.Println("mock article ${7 + i}")\n\`\`\`\n\n> ${title}\n`,
 }))
 
@@ -122,6 +131,8 @@ export const articles = [...HANDWRITTEN, ...FILLER]
     status: 1,
     is_delete: false,
     original_url: '',
+    series: e.series ?? '',
+    series_order: e.series_order ?? 0,
     like_count: (e.id * 7) % 23,
     view_count: e.id * 31,
   }))

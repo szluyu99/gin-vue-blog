@@ -40,6 +40,10 @@ type Article struct {
 	IsDelete    bool   `gorm:"index:idx_article_list,priority:1" json:"is_delete"`
 	OriginalUrl string `json:"original_url"`
 
+	// 专栏: 同名文章归为一组, 按 series_order 升序串成系列; 留空表示不属于专栏
+	Series      string `gorm:"type:varchar(50);index:idx_article_series;comment:专栏名称" json:"series"`
+	SeriesOrder int    `json:"series_order"`
+
 	CategoryId int `gorm:"index:idx_article_category" json:"category_id"`
 	UserId     int `gorm:"index:idx_article_user" json:"-"` // user_auth_id
 
@@ -65,10 +69,11 @@ type BlogArticleVO struct {
 	LikeCount     int64 `json:"like_count"`              // 点赞数量
 	ViewCount     int64 `json:"view_count"`              // 访问数量
 
-	LastArticle       ArticlePaginationVO  `gorm:"-" json:"last_article"`       // 上一篇
-	NextArticle       ArticlePaginationVO  `gorm:"-" json:"next_article"`       // 下一篇
-	RecommendArticles []RecommendArticleVO `gorm:"-" json:"recommend_articles"` // 推荐文章
-	NewestArticles    []RecommendArticleVO `gorm:"-" json:"newest_articles"`    // 最新文章
+	LastArticle       ArticlePaginationVO   `gorm:"-" json:"last_article"`       // 上一篇
+	NextArticle       ArticlePaginationVO   `gorm:"-" json:"next_article"`       // 下一篇
+	RecommendArticles []RecommendArticleVO  `gorm:"-" json:"recommend_articles"` // 推荐文章
+	NewestArticles    []RecommendArticleVO  `gorm:"-" json:"newest_articles"`    // 最新文章
+	SeriesArticles    []ArticlePaginationVO `gorm:"-" json:"series_articles"`    // 同专栏文章
 }
 
 type ArticlePaginationVO struct {
@@ -94,6 +99,20 @@ func GetArticle(db *gorm.DB, id int) (data *Article, err error) {
 		Where(Article{Model: Model{ID: id}}).
 		First(&data)
 	return data, result.Error
+}
+
+// GetSeriesArticles 取同一专栏的公开文章, 按专栏序号升序; 序号相同按发布时间
+func GetSeriesArticles(db *gorm.DB, series string) (list []ArticlePaginationVO, err error) {
+	list = make([]ArticlePaginationVO, 0)
+	if strings.TrimSpace(series) == "" {
+		return list, nil
+	}
+	err = db.Model(&Article{}).
+		Select("id", "img", "title").
+		Where("series = ? AND is_delete = 0 AND status = ?", series, STATUS_PUBLIC).
+		Order("series_order ASC, created_at ASC, id ASC").
+		Find(&list).Error
+	return list, err
 }
 
 // GetArticlesForExport 按 id 取文章正文, 供后台批量导出; 回收站里的也允许导出
@@ -511,7 +530,7 @@ func SaveOrUpdateArticle(db *gorm.DB, article *Article, categoryName string, tag
 			// 也不能更新 user_id: 管理员编辑别人的文章时 handler 会把自己的 id 放进来,
 			// 直接 Updates 会把作者改成当前管理员
 			result = tx.Model(&Article{}).Where("id", article.ID).
-				Select("title", "desc", "content", "img", "type", "status", "is_top", "original_url", "category_id").
+				Select("title", "desc", "content", "img", "type", "status", "is_top", "original_url", "series", "series_order", "category_id").
 				Updates(article)
 		}
 		if result.Error != nil {

@@ -4560,6 +4560,13 @@ const docTemplate = `{
                 "original_url": {
                     "type": "string"
                 },
+                "series": {
+                    "description": "专栏名称留空表示不属于专栏; 序号决定同专栏里的阅读顺序",
+                    "type": "string"
+                },
+                "series_order": {
+                    "type": "integer"
+                },
                 "status": {
                     "description": "状态: 1-公开 2-私密 3-草稿",
                     "type": "integer",
@@ -4813,6 +4820,13 @@ const docTemplate = `{
                 },
                 "original_url": {
                     "type": "string"
+                },
+                "series": {
+                    "description": "专栏: 同名文章归为一组, 按 series_order 升序串成系列; 留空表示不属于专栏",
+                    "type": "string"
+                },
+                "series_order": {
+                    "type": "integer"
                 },
                 "status": {
                     "description": "1-公开 2-私密",
@@ -6985,6 +6999,13 @@ const docTemplate = `{
                 "original_url": {
                     "type": "string"
                 },
+                "series": {
+                    "description": "专栏: 同名文章归为一组, 按 series_order 升序串成系列; 留空表示不属于专栏",
+                    "type": "string"
+                },
+                "series_order": {
+                    "type": "integer"
+                },
                 "status": {
                     "description": "1-公开 2-私密",
                     "type": "integer"
@@ -7177,6 +7198,20 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/model.RecommendArticleVO"
                     }
+                },
+                "series": {
+                    "description": "专栏: 同名文章归为一组, 按 series_order 升序串成系列; 留空表示不属于专栏",
+                    "type": "string"
+                },
+                "series_articles": {
+                    "description": "同专栏文章",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/model.ArticlePaginationVO"
+                    }
+                },
+                "series_order": {
+                    "type": "integer"
                 },
                 "status": {
                     "description": "1-公开 2-私密",
@@ -7473,6 +7508,13 @@ const docTemplate = `{
                 },
                 "original_url": {
                     "type": "string"
+                },
+                "series": {
+                    "description": "专栏: 同名文章归为一组, 按 series_order 升序串成系列; 留空表示不属于专栏",
+                    "type": "string"
+                },
+                "series_order": {
+                    "type": "integer"
                 },
                 "status": {
                     "description": "1-公开 2-私密",

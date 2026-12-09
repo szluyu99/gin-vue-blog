@@ -50,12 +50,16 @@ func TestArticleSaveOrUpdateClearsZeroValues(t *testing.T) {
 		"status":       model.STATUS_PUBLIC,
 		"desc":         "简介",
 		"original_url": "https://example.com/original",
+		"series":       "Go 进阶",
+		"series_order": 2,
 		"is_top":       true,
 	})
 	assert.Equal(t, g.SUCCESS, resp.Code)
 
 	var created model.Article
 	decodeData(t, resp.Data, &created)
+	assert.Equal(t, "Go 进阶", created.Series)
+	assert.Equal(t, 2, created.SeriesOrder)
 
 	resp = env.do(t, http.MethodPost, "/article", map[string]any{
 		"id":           created.ID,
@@ -65,6 +69,8 @@ func TestArticleSaveOrUpdateClearsZeroValues(t *testing.T) {
 		"status":       model.STATUS_PUBLIC,
 		"desc":         "",
 		"original_url": "",
+		"series":       "",
+		"series_order": 0,
 		"is_top":       false,
 	})
 	assert.Equal(t, g.SUCCESS, resp.Code)
@@ -75,6 +81,9 @@ func TestArticleSaveOrUpdateClearsZeroValues(t *testing.T) {
 	assert.False(t, detail.IsTop)
 	assert.Empty(t, detail.Desc)
 	assert.Empty(t, detail.OriginalUrl)
+	// 退出专栏也要能写回空值
+	assert.Empty(t, detail.Series)
+	assert.Zero(t, detail.SeriesOrder)
 }
 
 func TestArticleSaveOrUpdate(t *testing.T) {

@@ -22,6 +22,11 @@ definitions:
         type: boolean
       original_url:
         type: string
+      series:
+        description: 专栏名称留空表示不属于专栏; 序号决定同专栏里的阅读顺序
+        type: string
+      series_order:
+        type: integer
       status:
         description: '状态: 1-公开 2-私密 3-草稿'
         maximum: 3
@@ -198,6 +203,11 @@ definitions:
         type: integer
       original_url:
         type: string
+      series:
+        description: '专栏: 同名文章归为一组, 按 series_order 升序串成系列; 留空表示不属于专栏'
+        type: string
+      series_order:
+        type: integer
       status:
         description: 1-公开 2-私密
         type: integer
@@ -1643,6 +1653,11 @@ definitions:
         type: boolean
       original_url:
         type: string
+      series:
+        description: '专栏: 同名文章归为一组, 按 series_order 升序串成系列; 留空表示不属于专栏'
+        type: string
+      series_order:
+        type: integer
       status:
         description: 1-公开 2-私密
         type: integer
@@ -1770,6 +1785,16 @@ definitions:
         items:
           $ref: '#/definitions/model.RecommendArticleVO'
         type: array
+      series:
+        description: '专栏: 同名文章归为一组, 按 series_order 升序串成系列; 留空表示不属于专栏'
+        type: string
+      series_articles:
+        description: 同专栏文章
+        items:
+          $ref: '#/definitions/model.ArticlePaginationVO'
+        type: array
+      series_order:
+        type: integer
       status:
         description: 1-公开 2-私密
         type: integer
@@ -1968,6 +1993,11 @@ definitions:
         type: boolean
       original_url:
         type: string
+      series:
+        description: '专栏: 同名文章归为一组, 按 series_order 升序串成系列; 留空表示不属于专栏'
+        type: string
+      series_order:
+        type: integer
       status:
         description: 1-公开 2-私密
         type: integer

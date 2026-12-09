@@ -1,7 +1,7 @@
 <script setup>
 import { EditorView } from '@codemirror/view'
 import { config, MdEditor } from 'md-editor-v3'
-import { NAlert, NButton, NDrawer, NDrawerContent, NDynamicTags, NForm, NFormItem, NInput, NPopconfirm, NRadio, NRadioGroup, NSelect, NSpace, NSwitch, NTag } from 'naive-ui'
+import { NAlert, NButton, NDrawer, NDrawerContent, NDynamicTags, NForm, NFormItem, NInput, NInputNumber, NPopconfirm, NRadio, NRadioGroup, NSelect, NSpace, NSwitch, NTag } from 'naive-ui'
 import { computed, h, nextTick, onActivated, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import api from '@/api'
@@ -113,6 +113,8 @@ const formModel = ref({
   type: 1, // 默认原创
   tag_names: [],
   category_name: '',
+  series: '', // 专栏名称, 留空表示不属于专栏
+  series_order: 0, // 同专栏内的阅读顺序
 })
 const btnLoading = ref(false)
 const modalVisible = ref(false)
@@ -140,6 +142,8 @@ function formSnapshot(form = formModel.value) {
     status: form.status,
     is_top: !!form.is_top,
     original_url: form.original_url ?? '',
+    series: form.series ?? '',
+    series_order: form.series_order ?? 0,
     category_name: form.category_name ?? '',
     tag_names: form.tag_names ?? [],
   })
@@ -171,7 +175,7 @@ async function getArticleInfo() {
   if (!id) {
     loadError.value = false
     loadingArticle.value = false
-    formModel.value = { status: 1, is_top: false, title: '', type: 1, tag_names: [], category_name: '' }
+    formModel.value = { status: 1, is_top: false, title: '', type: 1, tag_names: [], category_name: '', series: '', series_order: 0 }
     markSaved()
     return
   }
@@ -595,6 +599,23 @@ function renderTag(tag, index) {
               v-model:value="formModel.original_url"
               type="text"
               placeholder="请填写原文连接"
+            />
+          </NFormItem>
+          <!-- 专栏: 同名文章在前台会按序号串成系列目录 -->
+          <NFormItem label="专栏" path="series">
+            <NInput
+              v-model:value="formModel.series"
+              type="text"
+              maxlength="50"
+              show-count
+              placeholder="留空表示不属于专栏，同名文章会聚在一起"
+            />
+          </NFormItem>
+          <NFormItem label="专栏序号" path="series_order">
+            <NInputNumber
+              v-model:value="formModel.series_order"
+              :min="0"
+              placeholder="同专栏内按序号从小到大排列"
             />
           </NFormItem>
           <NFormItem label="文章缩略图" path="img">
