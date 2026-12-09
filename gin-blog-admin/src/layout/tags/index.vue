@@ -87,9 +87,10 @@ async function handleContextMenu(e, tagItem) {
 }
 
 function handleRefresh(tag) {
-  // 只有当前标签会刷新
-  if (route.name === tag.name) {
-    tagStore.updateAliveKey(route.name)
+  // 按 path 判断而不是路由名: 多篇「修改文章」页签的 name 相同,
+  // 以前点另一个页签的刷新图标会刷新当前正在看的页面, 目标页反而没动
+  if (tagStore.activeTag === tag.path) {
+    tagStore.updateAliveKey(tag.name)
     tagStore.reloadTag()
   }
 }
@@ -115,8 +116,8 @@ function handleRefresh(tag) {
       @contextmenu.prevent="handleContextMenu($event, tag)"
     >
       <template #icon>
-        <!-- 用 useRoute() 拿到的 route, 不再混用模板里的全局 $route -->
-        <div :class="{ 'cursor-pointer': route.name === tag.name }" @click.stop="handleRefresh(tag)">
+        <!-- 刷新只作用于当前激活的标签, 见 handleRefresh -->
+        <div :class="{ 'cursor-pointer': tagStore.activeTag === tag.path }" @click.stop="handleRefresh(tag)">
           <TheIcon v-if="tag.icon" :icon="tag.icon" :size="16" />
           <i v-else class="i-mdi:refresh" />
         </div>

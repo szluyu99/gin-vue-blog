@@ -149,4 +149,29 @@ describe('标签栏', () => {
     expect(push).toHaveBeenCalledWith('/a')
     expect(tagStore.activeTag).toBe('/b')
   })
+
+  // 回归: 两篇「修改文章」页签路由名相同, 以前点非激活页签的刷新图标
+  // 会刷新当前正在看的页面, 目标页反而没动
+  it('刷新图标只作用于当前激活的标签', async () => {
+    const tagStore = useTagStore()
+    tagStore.setTags([
+      { name: 'Edit', path: '/article/write/5', title: '修改文章' },
+      { name: 'Edit', path: '/article/write/6', title: '修改文章' },
+    ])
+    const wrapper = await mountTags()
+    // 挂载时的路由 watcher 会把当前页 /b 加进标签并激活, 这里再切回文章 6
+    await tagStore.setActiveTag('/article/write/6')
+    const updateSpy = vi.spyOn(tagStore, 'updateAliveKey')
+    const reloadSpy = vi.spyOn(tagStore, 'reloadTag').mockResolvedValue(undefined)
+
+    const editTags = wrapper.findAll('.n-tag').filter(tag => tag.text().includes('修改文章'))
+    const [first, second] = editTags
+    await first.find('.i-mdi\\:refresh').trigger('click')
+    expect(updateSpy).not.toHaveBeenCalled()
+    expect(reloadSpy).not.toHaveBeenCalled()
+
+    await second.find('.i-mdi\\:refresh').trigger('click')
+    expect(updateSpy).toHaveBeenCalledWith('Edit')
+    expect(reloadSpy).toHaveBeenCalledTimes(1)
+  })
 })

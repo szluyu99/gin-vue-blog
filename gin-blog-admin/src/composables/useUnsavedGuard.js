@@ -1,5 +1,5 @@
 import { onBeforeUnmount } from 'vue'
-import { onBeforeRouteLeave } from 'vue-router'
+import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 
 /*
 退出登录 / 被强制下线时, 登录态已经清掉、必须离开当前页面。
@@ -41,6 +41,9 @@ export function useUnsavedGuard(isDirty) {
     })
   }
   onBeforeRouteLeave(() => confirmLeave())
+  // 同一路由记录内只换参数 (从一个「修改文章」页签切到另一个) 不会触发 leave,
+  // 页面会按新的 fullPath 重新拉取文章, 未保存内容无声丢失
+  onBeforeRouteUpdate(() => confirmLeave())
 
   function onBeforeUnload(e) {
     if (isDirty.value) {

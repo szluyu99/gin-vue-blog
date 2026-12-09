@@ -4,7 +4,11 @@ import { defineComponent, h, ref } from 'vue'
 import { resetSkipUnsavedGuard, skipUnsavedGuard, useUnsavedGuard } from './useUnsavedGuard'
 
 const leaveGuards = []
-vi.mock('vue-router', () => ({ onBeforeRouteLeave: fn => leaveGuards.push(fn) }))
+const updateGuards = []
+vi.mock('vue-router', () => ({
+  onBeforeRouteLeave: fn => leaveGuards.push(fn),
+  onBeforeRouteUpdate: fn => updateGuards.push(fn),
+}))
 
 function mountWith(isDirty) {
   let api
@@ -27,6 +31,21 @@ describe('useUnsavedGuard', () => {
 
     expect(guard()).toBe(true)
     isDirty.value = true
+    const result = guard()
+    confirm.mock.calls[0][0].cancel()
+    await expect(result).resolves.toBe(false)
+    wrapper.unmount()
+  })
+
+  // 回归: 两个「修改文章」页签共用 write/:id 路由记录, 切换只改参数,
+  // 不会触发 leave; 以前会直接重载目标文章, 未保存内容无声丢失
+  it('同一路由记录内换参数也要确认', async () => {
+    const isDirty = ref(true)
+    const confirm = vi.fn()
+    window.$dialog = { confirm }
+    const { wrapper } = mountWith(isDirty)
+    const guard = updateGuards.at(-1)
+
     const result = guard()
     confirm.mock.calls[0][0].cancel()
     await expect(result).resolves.toBe(false)
