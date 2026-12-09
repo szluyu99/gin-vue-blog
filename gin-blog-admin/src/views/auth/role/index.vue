@@ -83,10 +83,9 @@ async function openPermission(row, menuMode) {
     await loadOptions()
   }
   catch (err) {
+    // 请求拦截器已经弹过失败原因 (两个选项接口同时挂时还会各弹一条),
+    // 这里再弹一条只会让一次操作冒出两三个红条
     console.error(err)
-    if (isLatest()) {
-      $message?.error('权限选项加载失败, 请重试')
-    }
     return
   }
   if (!isLatest()) {
