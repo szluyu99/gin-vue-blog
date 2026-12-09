@@ -70,6 +70,11 @@ func TestDeployNginxPrerendersTalkPages(t *testing.T) {
 		// 首页
 		`location = / {`,
 		`rewrite ^/$ /prerender/home break;`,
+		// 友链 / 关于
+		`location = /links {`,
+		`rewrite ^/links$ /prerender/links break;`,
+		`location = /about {`,
+		`rewrite ^/about$ /prerender/about break;`,
 	}
 
 	for _, path := range templates {

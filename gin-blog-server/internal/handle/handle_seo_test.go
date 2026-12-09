@@ -502,3 +502,50 @@ func TestHomePrerender(t *testing.T) {
 		assert.Contains(t, body, "href=\"https://blog.example.com"+path+"\"")
 	}
 }
+
+// 友链页在 sitemap 里, 快照要列出全部友链, 名称 / 简介 / 地址都要转义
+func TestLinksPrerender(t *testing.T) {
+	t.Setenv("SITE_URL", "https://blog.example.com")
+	env := newTestEnv(t)
+	env.engine.GET("/prerender/links", (&SEO{}).LinksPrerender)
+	env.db.Create(&model.Config{Key: "website_name", Value: "我的博客"})
+
+	link := &model.FriendLink{Name: "友链 <b>", Address: "https://x.example/?a=1&b=2", Intro: "介绍 & 更多"}
+	assert.Nil(t, env.db.Create(link).Error)
+
+	w := seoRequest(t, env, "/prerender/links")
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Contains(t, w.Header().Get("Content-Type"), "text/html")
+	body := w.Body.String()
+	assert.Contains(t, body, "<title>友情链接 - 我的博客</title>")
+	assert.Contains(t, body, "<link rel=\"canonical\" href=\"https://blog.example.com/links\">")
+	assert.Contains(t, body, "href=\"https://x.example/?a=1&amp;b=2\"")
+	assert.Contains(t, body, "友链 &lt;b&gt;")
+	assert.Contains(t, body, "介绍 &amp; 更多")
+	assert.NotContains(t, body, "友链 <b>")
+}
+
+// 关于页正文是 Markdown 原文, 快照按纯文本转义输出, 不允许任何 HTML 透传
+func TestAboutPrerender(t *testing.T) {
+	t.Setenv("SITE_URL", "https://blog.example.com")
+	env := newTestEnv(t)
+	env.engine.GET("/prerender/about", (&SEO{}).AboutPrerender)
+	env.db.Create(&model.Config{Key: "website_name", Value: "我的博客"})
+	env.db.Create(&model.Config{Key: "about", Value: "# 关于我\n\n<script>alert(1)</script> 你好"})
+
+	w := seoRequest(t, env, "/prerender/about")
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Contains(t, w.Header().Get("Content-Type"), "text/html")
+	body := w.Body.String()
+	assert.Contains(t, body, "<title>关于 - 我的博客</title>")
+	assert.Contains(t, body, "<link rel=\"canonical\" href=\"https://blog.example.com/about\">")
+	assert.Contains(t, body, "# 关于我")
+	assert.Contains(t, body, "&lt;script&gt;alert(1)&lt;/script&gt;")
+	assert.NotContains(t, body, "<script>alert(1)</script>")
+
+	// 没填关于信息时也返回 200, 明确写「暂无内容」而不是空 body
+	assert.Nil(t, env.db.Model(&model.Config{}).Where("key = ?", "about").Update("value", "").Error)
+	w = seoRequest(t, env, "/prerender/about")
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Contains(t, w.Body.String(), "暂无内容")
+}

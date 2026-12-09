@@ -147,6 +147,21 @@ server {
         try_files $uri /index.html;
         expires -1;
     }
+    # 友链 / 关于: 爬虫拿到带正文的 HTML
+    location = /links {
+        if ($gvb_search_crawler) {
+            return 418;
+        }
+        try_files $uri /index.html;
+        expires -1;
+    }
+    location = /about {
+        if ($gvb_search_crawler) {
+            return 418;
+        }
+        try_files $uri /index.html;
+        expires -1;
+    }
     error_page 418 = @prerender_page;
     location @prerender_page {
         # 前台地址和快照接口路径不同, 先内改写再交给后端
@@ -155,6 +170,8 @@ server {
         rewrite ^/talk/(\d+)$ /prerender/talk/$1 break;
         rewrite ^/talks$ /prerender/talks break;
         rewrite ^/archives$ /prerender/archives break;
+        rewrite ^/links$ /prerender/links break;
+        rewrite ^/about$ /prerender/about break;
         rewrite ^/categories$ /prerender/categories break;
         rewrite ^/tags$ /prerender/tags break;
         rewrite ^/categories/(\d+)$ /prerender/category/$1 break;
