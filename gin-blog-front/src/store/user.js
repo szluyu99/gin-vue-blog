@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import api from '@/api'
+import { safeStorage } from '@/utils/safe-storage'
 
 // 默认头像: 原来是 bing 的一张外链图, 换成本仓库 images/ 下的图片
 const DEFAULT_AVATAR = 'https://raw.githubusercontent.com/szluyu99/gin-vue-blog/main/images/config/user_avatar.jpeg'
@@ -8,11 +9,22 @@ const DEFAULT_AVATAR = 'https://raw.githubusercontent.com/szluyu99/gin-vue-blog/
 // 第二次还会在已经清空登录态之后再弹一次提示
 let loggingOut = false
 
+// persistedstate 没配 storage 时会在创建 store 时直接取 window.localStorage
+// (`p.storage ?? options.storage ?? window.localStorage`), 这个取值不在插件的
+// try/catch 里。浏览器禁用站点数据时 getter 抛 SecurityError, App.vue setup 里
+// 的 useUserStore() 随之抛错, 整站白屏。显式传入容错存储, 读写失败只影响持久化
+const persistStorage = {
+  getItem: key => safeStorage.getItem(key),
+  setItem: (key, value) => safeStorage.setItem(key, value),
+  removeItem: key => safeStorage.removeItem(key),
+}
+
 export const useUserStore = defineStore('user', {
   persist: {
     key: 'gvb_blog_user',
     // 只持久化"是否登录"这个标记; 真正的凭据在 HttpOnly cookie 里, 脚本读不到
     pick: ['loggedIn', 'lastUsername'],
+    storage: persistStorage,
   },
   state: () => ({
     userInfo: {

@@ -1,6 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
+import piniaPluginPersistedstate from 'pinia-plugin-persistedstate'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed } from 'vue'
+import { computed, createApp } from 'vue'
 import { useUserStore } from '@/store/user'
 
 // store 里的 action 会调后端接口, 这里替换成假实现
@@ -202,6 +203,39 @@ describe('useUserStore', () => {
     expect(store.loggedIn).toBe(false)
     // 第二次没有真正执行, 调用方据此不再弹成功提示
     expect(await second).toBe(false)
+  })
+
+  // 回归: 浏览器禁用站点数据时 window.localStorage 的 getter 直接抛 SecurityError。
+  // persistedstate 默认在创建 store 时就取这个属性 (取值不在插件的 try/catch 里),
+  // App.vue setup 里的 useUserStore() 跟着抛错, 整站白屏。user store 必须显式传
+  // 容错 storage, 读不到持久化数据就退回默认值
+  it('站点数据被禁用时创建 store 不抛错', () => {
+    const original = Object.getOwnPropertyDescriptor(window, 'localStorage')
+    Object.defineProperty(window, 'localStorage', {
+      configurable: true,
+      get() {
+        throw new DOMException('The operation is insecure.', 'SecurityError')
+      },
+    })
+    try {
+      const pinia = createPinia()
+      pinia.use(piniaPluginPersistedstate)
+      // pinia 4 的插件在 install(app) 之前只是暂存, 不真正生效
+      createApp({}).use(pinia)
+      setActivePinia(pinia)
+
+      expect(() => useUserStore()).not.toThrow()
+      expect(useUserStore().loggedIn).toBe(false)
+      expect(useUserStore().lastUsername).toBe('')
+    }
+    finally {
+      if (original) {
+        Object.defineProperty(window, 'localStorage', original)
+      }
+      else {
+        delete window.localStorage
+      }
+    }
   })
 
   // 退出登录后, 之前发出的资料请求才回来: 不能把 userInfo 重新写回去
