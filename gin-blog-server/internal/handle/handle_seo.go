@@ -9,6 +9,7 @@ import (
 	"gin-blog/internal/model"
 	"html"
 	"net/http"
+	"net/url"
 	"os"
 	"regexp"
 	"strconv"
@@ -326,7 +327,7 @@ func (*SEO) ArticlePrerender(c *gin.Context) {
 	desc := articlePrerenderDesc(article)
 
 	var b strings.Builder
-	writePrerenderHead(&b, article.Title+" - "+siteName, desc, url, siteName, "article")
+	writePrerenderHead(&b, article.Title+" - "+siteName, desc, url, siteName, "article", prerenderImageURL(base, article.Img))
 	writePrerenderHeader(&b, base, siteName)
 	b.WriteString("<main>\n<article>\n<h1>")
 	b.WriteString(html.EscapeString(article.Title))
@@ -399,7 +400,7 @@ func (*SEO) TalkPrerender(c *gin.Context) {
 	}
 
 	var b strings.Builder
-	writePrerenderHead(&b, title+" - "+siteName, desc, url, siteName, "article")
+	writePrerenderHead(&b, title+" - "+siteName, desc, url, siteName, "article", "")
 	writePrerenderHeader(&b, base, siteName)
 	b.WriteString("<main>\n<article>\n<h1>")
 	b.WriteString(html.EscapeString(title))
@@ -446,7 +447,7 @@ func (*SEO) TalksPrerender(c *gin.Context) {
 	}
 
 	var b strings.Builder
-	writePrerenderHead(&b, "说说 - "+siteName, "最近的说说", url, siteName, "website")
+	writePrerenderHead(&b, "说说 - "+siteName, "最近的说说", url, siteName, "website", "")
 	writePrerenderHeader(&b, base, siteName)
 	b.WriteString("<main>\n<h1>说说</h1>\n")
 	if len(talks) == 0 {
@@ -497,7 +498,7 @@ func (*SEO) ArchivesPrerender(c *gin.Context) {
 	}
 
 	var b strings.Builder
-	writePrerenderHead(&b, "归档 - "+siteName, "按时间归档的文章", url, siteName, "website")
+	writePrerenderHead(&b, "归档 - "+siteName, "按时间归档的文章", url, siteName, "website", "")
 	writePrerenderHeader(&b, base, siteName)
 	b.WriteString("<main>\n<h1>归档</h1>\n")
 	if len(articles) == 0 {
@@ -564,7 +565,7 @@ func (*SEO) HomePrerender(c *gin.Context) {
 	}
 
 	var b strings.Builder
-	writePrerenderHead(&b, siteName, desc, url, siteName, "website")
+	writePrerenderHead(&b, siteName, desc, url, siteName, "website", "")
 	writePrerenderHeader(&b, base, siteName)
 	b.WriteString("<main>\n<h1>")
 	b.WriteString(html.EscapeString(siteName))
@@ -642,7 +643,7 @@ func (*SEO) LinksPrerender(c *gin.Context) {
 	}
 
 	var b strings.Builder
-	writePrerenderHead(&b, "友情链接 - "+siteName, "友情链接", url, siteName, "website")
+	writePrerenderHead(&b, "友情链接 - "+siteName, "友情链接", url, siteName, "website", "")
 	writePrerenderHeader(&b, base, siteName)
 	b.WriteString("<main>\n<h1>友情链接</h1>\n")
 	if len(links) == 0 {
@@ -696,7 +697,7 @@ func (*SEO) AboutPrerender(c *gin.Context) {
 	}
 
 	var b strings.Builder
-	writePrerenderHead(&b, "关于 - "+siteName, desc, url, siteName, "website")
+	writePrerenderHead(&b, "关于 - "+siteName, desc, url, siteName, "website", "")
 	writePrerenderHeader(&b, base, siteName)
 	b.WriteString("<main>\n<h1>关于</h1>\n")
 	if about == "" {
@@ -743,7 +744,7 @@ func (*SEO) MessagePrerender(c *gin.Context) {
 	}
 
 	var b strings.Builder
-	writePrerenderHead(&b, "留言 - "+siteName, "留言板", url, siteName, "website")
+	writePrerenderHead(&b, "留言 - "+siteName, "留言板", url, siteName, "website", "")
 	writePrerenderHeader(&b, base, siteName)
 	b.WriteString("<main>\n<h1>留言</h1>\n")
 	if len(messages) == 0 {
@@ -865,7 +866,7 @@ func (*SEO) prerenderTermIndex(c *gin.Context, kind string) {
 	}
 
 	var b strings.Builder
-	writePrerenderHead(&b, label+" - "+siteName, "全部"+label, url, siteName, "website")
+	writePrerenderHead(&b, label+" - "+siteName, "全部"+label, url, siteName, "website", "")
 	writePrerenderHeader(&b, base, siteName)
 	b.WriteString("<main>\n<h1>")
 	b.WriteString(html.EscapeString(label))
@@ -965,7 +966,7 @@ func (*SEO) prerenderTerm(c *gin.Context, kind string) {
 	desc := name + " 相关的文章"
 
 	var b strings.Builder
-	writePrerenderHead(&b, name+" - "+siteName, desc, url, siteName, "website")
+	writePrerenderHead(&b, name+" - "+siteName, desc, url, siteName, "website", "")
 	writePrerenderHeader(&b, base, siteName)
 	b.WriteString("<main>\n<h1>")
 	b.WriteString(html.EscapeString(name))
@@ -998,8 +999,9 @@ func (*SEO) prerenderTerm(c *gin.Context, kind string) {
 	c.Data(http.StatusOK, "text/html; charset=utf-8", []byte(b.String()))
 }
 
-// writePrerenderHead 输出 DOCTYPE + head, og:type 文章是 article, 列表页是 website
-func writePrerenderHead(b *strings.Builder, title, desc, canonical, siteName, ogType string) {
+// writePrerenderHead 输出 DOCTYPE + head, og:type 文章是 article, 列表页是 website。
+// image 为空时不输出 og:image —— 分享卡片宁可只显示标题, 也不要裂图。
+func writePrerenderHead(b *strings.Builder, title, desc, canonical, siteName, ogType, image string) {
 	b.WriteString("<!DOCTYPE html>\n<html lang=\"zh-CN\">\n<head>\n")
 	b.WriteString("<meta charset=\"utf-8\">\n")
 	b.WriteString("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n")
@@ -1028,7 +1030,51 @@ func writePrerenderHead(b *strings.Builder, title, desc, canonical, siteName, og
 	b.WriteString("<meta property=\"og:url\" content=\"")
 	b.WriteString(html.EscapeString(canonical))
 	b.WriteString("\">\n")
+	if image != "" {
+		b.WriteString("<meta property=\"og:image\" content=\"")
+		b.WriteString(html.EscapeString(image))
+		b.WriteString("\">\n")
+		b.WriteString("<meta property=\"og:image:alt\" content=\"")
+		b.WriteString(html.EscapeString(title))
+		b.WriteString("\">\n")
+		// Twitter 不认 summary_large_image 之外的 og:image 组合, 显式声明才会出大图卡
+		b.WriteString("<meta name=\"twitter:card\" content=\"summary_large_image\">\n")
+		b.WriteString("<meta name=\"twitter:title\" content=\"")
+		b.WriteString(html.EscapeString(title))
+		b.WriteString("\">\n")
+		b.WriteString("<meta name=\"twitter:description\" content=\"")
+		b.WriteString(html.EscapeString(desc))
+		b.WriteString("\">\n")
+		b.WriteString("<meta name=\"twitter:image\" content=\"")
+		b.WriteString(html.EscapeString(image))
+		b.WriteString("\">\n")
+	}
 	b.WriteString("</head>\n<body>\n")
+}
+
+// prerenderImageURL 把文章封面转成分享卡片能直接抓的绝对地址。
+// 本地图片走 /api/thumb 缩到 1280 宽: 上传原图可能几 MB, 微信/Twitter 抓取超时会
+// 直接放弃图片; 外链和七牛地址有自己的 CDN / 图片处理, 原样返回。
+func prerenderImageURL(base, img string) string {
+	img = strings.TrimSpace(img)
+	if img == "" {
+		return ""
+	}
+	if strings.HasPrefix(img, "//") {
+		return "https:" + img
+	}
+	if strings.HasPrefix(img, "http://") || strings.HasPrefix(img, "https://") {
+		return img
+	}
+	path := "/" + strings.TrimLeft(img, "/")
+	// 和前台 imageUrl 同口径: 只改写本地 /uploaded/ 路径, 其余按站内绝对路径处理
+	if i := strings.LastIndex(path, "/uploaded/"); i >= 0 {
+		name := path[i+len("/uploaded/"):]
+		if name != "" && !strings.ContainsAny(name, "/?#") {
+			return base + "/api/thumb?name=" + url.QueryEscape(name) + "&w=1280"
+		}
+	}
+	return base + path
 }
 
 func writePrerenderHeader(b *strings.Builder, base, siteName string) {

@@ -244,6 +244,7 @@ func TestArticlePrerender(t *testing.T) {
 		Title:   `标题 <script>alert(1)</script>`,
 		Desc:    "简介 & \"引号\"",
 		Content: "第一行\n第二行 <b>加粗</b>",
+		Img:     "public/uploaded/cover 1.jpg",
 		Status:  model.STATUS_PUBLIC,
 	}
 	assert.Nil(t, env.db.Create(pub).Error)
@@ -265,12 +266,32 @@ func TestArticlePrerender(t *testing.T) {
 	assert.Contains(t, body, "<link rel=\"canonical\" href=\"https://blog.example.com/article/"+strconv.Itoa(pub.ID)+"\">")
 	assert.Contains(t, body, "<meta name=\"description\" content=\"简介 &amp; &#34;引号&#34;\">")
 	assert.Contains(t, body, "第一行\n第二行 &lt;b&gt;加粗&lt;/b&gt;")
+	// 分享卡片: 封面用缩略图接口的绝对地址, 且给出 twitter 大图卡声明
+	assert.Contains(t, body, "<meta property=\"og:image\" content=\"https://blog.example.com/api/thumb?name=cover+1.jpg&amp;w=1280\">")
+	assert.Contains(t, body, "<meta name=\"twitter:card\" content=\"summary_large_image\">")
+	assert.Contains(t, body, "<meta name=\"twitter:image\" content=\"https://blog.example.com/api/thumb?name=cover+1.jpg&amp;w=1280\">")
 
 	for _, article := range []*model.Article{draft, deleted} {
 		assert.Equal(t, http.StatusNotFound, seoRequest(t, env, fmt.Sprintf("/prerender/article/%d", article.ID)).Code)
 	}
 	assert.Equal(t, http.StatusNotFound, seoRequest(t, env, "/prerender/article/abc").Code)
 	assert.Equal(t, http.StatusNotFound, seoRequest(t, env, "/prerender/article/9999").Code)
+}
+
+// 分享卡片的图片地址: 外链原样保留, 本地图片走缩略图, 空封面不出 og:image
+func TestPrerenderImageURL(t *testing.T) {
+	base := "https://blog.example.com"
+	assert.Equal(t, "", prerenderImageURL(base, "  "))
+	assert.Equal(t, "https://cdn.example.com/a.png", prerenderImageURL(base, "https://cdn.example.com/a.png"))
+	assert.Equal(t, "https:"+"//cdn.example.com/a.png", prerenderImageURL(base, "//cdn.example.com/a.png"))
+	assert.Equal(t, base+"/api/thumb?name=a.jpg&w=1280", prerenderImageURL(base, "/public/uploaded/a.jpg"))
+	assert.Equal(t, base+"/api/thumb?name=a.jpg&w=1280", prerenderImageURL(base, "public/uploaded/a.jpg"))
+	assert.Equal(t, base+"/images/cover.png", prerenderImageURL(base, "images/cover.png"))
+
+	var b strings.Builder
+	writePrerenderHead(&b, "标题", "摘要", base+"/article/1", "我的博客", "article", "")
+	assert.NotContains(t, b.String(), "og:image")
+	assert.NotContains(t, b.String(), "twitter:card")
 }
 
 // 没填摘要时用正文压成一行做 description, 过长按字符截断而不是按字节
