@@ -76,6 +76,25 @@ func TestHotArticlesSkipNonPublic(t *testing.T) {
 	assert.Equal(t, []string{"公开一", "公开二"}, hotTitles(list))
 }
 
+// 失效条目多到超过固定 3 倍时, 榜单不能空着或者缺名额。
+// 这里 limit=5, 前面 15 名都是草稿, 公开文章排在后面
+func TestHotArticlesRefillsAfterManyStaleEntries(t *testing.T) {
+	env := newHotEnv(t)
+	for i := 0; i < 15; i++ {
+		seedHotArticle(t, env, "草稿"+itoa(i), model.STATUS_DRAFT, false, int64(1000-i))
+	}
+	public := []string{"公开低一", "公开低二", "公开低三", "公开低四", "公开低五"}
+	for i, title := range public {
+		seedHotArticle(t, env, title, model.STATUS_PUBLIC, false, int64(50-i))
+	}
+
+	resp := env.do(t, http.MethodGet, "/api/front/article/hot?limit=5", nil)
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	var list []model.HotArticleVO
+	decodeData(t, resp.Data, &list)
+	assert.Equal(t, public, hotTitles(list))
+}
+
 // 新部署还没人读过: 返回空数组而不是报错, 前台据此不显示榜单
 func TestHotArticlesEmptyWhenNoViews(t *testing.T) {
 	env := newHotEnv(t)
