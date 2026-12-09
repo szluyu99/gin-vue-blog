@@ -971,6 +971,20 @@ definitions:
         description: 响应消息
         type: string
     type: object
+  handle.Response-array_model_SeriesSummaryVO:
+    properties:
+      code:
+        description: 业务状态码
+        type: integer
+      data:
+        description: 响应数据
+        items:
+          $ref: '#/definitions/model.SeriesSummaryVO'
+        type: array
+      message:
+        description: 响应消息
+        type: string
+    type: object
   handle.Response-array_model_TagVO:
     properties:
       code:
@@ -1448,6 +1462,19 @@ definitions:
       data:
         allOf:
         - $ref: '#/definitions/model.Page'
+        description: 响应数据
+      message:
+        description: 响应消息
+        type: string
+    type: object
+  handle.Response-model_SeriesPageVO:
+    properties:
+      code:
+        description: 业务状态码
+        type: integer
+      data:
+        allOf:
+        - $ref: '#/definitions/model.SeriesPageVO'
         description: 响应数据
       message:
         description: 响应消息
@@ -2364,6 +2391,39 @@ definitions:
         items:
           type: integer
         type: array
+    type: object
+  model.SeriesArticleVO:
+    properties:
+      created_at:
+        type: string
+      desc:
+        type: string
+      id:
+        type: integer
+      img:
+        type: string
+      series_order:
+        type: integer
+      title:
+        type: string
+    type: object
+  model.SeriesPageVO:
+    properties:
+      articles:
+        items:
+          $ref: '#/definitions/model.SeriesArticleVO'
+        type: array
+      name:
+        type: string
+    type: object
+  model.SeriesSummaryVO:
+    properties:
+      count:
+        type: integer
+      cover:
+        type: string
+      name:
+        type: string
     type: object
   model.Tag:
     properties:
@@ -3689,6 +3749,38 @@ paths:
       summary: 获取页面列表
       tags:
       - Page
+  /front/series:
+    get:
+      description: 按专栏序号返回该专栏下已发布的文章
+      parameters:
+      - description: 专栏名称
+        in: query
+        name: name
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "0":
+          description: ""
+          schema:
+            $ref: '#/definitions/handle.Response-model_SeriesPageVO'
+      summary: 前台专栏详情
+      tags:
+      - Front
+  /front/series/list:
+    get:
+      description: 按最近更新时间返回有公开文章的专栏
+      produces:
+      - application/json
+      responses:
+        "0":
+          description: ""
+          schema:
+            $ref: '#/definitions/handle.Response-array_model_SeriesSummaryVO'
+      summary: 前台专栏列表
+      tags:
+      - Front
   /front/tag/list:
     get:
       description: 获取全部标签

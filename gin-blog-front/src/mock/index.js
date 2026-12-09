@@ -291,6 +291,30 @@ const handlers = [
     article_count: state.articles.filter(a => a.tag_ids.includes(t.id)).length,
   })))],
 
+  ['GET', /^\/front\/series\/list$/, () => {
+    const groups = new Map()
+    for (const a of state.articles) {
+      if (!a.series || a.is_delete)
+        continue
+      const g = groups.get(a.series) ?? { name: a.series, count: 0, cover: a.img, latest: 0 }
+      g.count++
+      g.latest = Math.max(g.latest, new Date(a.created_at).getTime())
+      groups.set(a.series, g)
+    }
+    return ok([...groups.values()]
+      .sort((a, b) => b.latest - a.latest || a.name.localeCompare(b.name))
+      .map(({ latest, ...rest }) => rest))
+  }],
+
+  ['GET', /^\/front\/series$/, (params) => {
+    const name = String(params.name ?? '').trim()
+    const list = state.articles
+      .filter(a => name && a.series === name && !a.is_delete)
+      .sort((a, b) => a.series_order - b.series_order || new Date(a.created_at) - new Date(b.created_at) || a.id - b.id)
+      .map(a => ({ id: a.id, img: a.img, title: a.title, desc: a.desc, created_at: a.created_at, series_order: a.series_order }))
+    return ok({ name, articles: list })
+  }],
+
   ['GET', /^\/front\/message\/list$/, () => ok(state.messages)],
   ['POST', /^\/front\/message$/, (params, body) => {
     state.messages.push({ id: Date.now(), created_at: new Date().toISOString(), ...body })

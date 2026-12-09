@@ -37,6 +37,10 @@ export default {
   getCategorys: () => request.get('/category/list'),
   /** 标签列表 */
   getTags: () => request.get('/tag/list'),
+  /** 专栏列表 */
+  getSeriesList: () => request.get('/series/list'),
+  /** 专栏详情: 按专栏序号返回同专栏文章 */
+  getSeriesPage: name => request.get('/series', { params: { name } }),
   /** 留言列表 */
   getMessages: () => request.get('/message/list'),
   /** 友链列表 */

@@ -1106,3 +1106,31 @@ func TestFrontDetailNotFound(t *testing.T) {
 		assert.Contains(t, resp.Message, "不存在", path)
 	}
 }
+
+// 前台专栏接口: 列表带文章数, 详情按序号返回公开文章
+func TestFrontSeriesAPI(t *testing.T) {
+	env := newTestEnv(t)
+	env.engine.GET("/front/series/list", (&Front{}).GetSeriesList)
+	env.engine.GET("/front/series", (&Front{}).GetSeriesPage)
+
+	assert.Nil(t, env.db.Create(&model.Article{Title: "二", Status: model.STATUS_PUBLIC, Series: "Go 进阶", SeriesOrder: 2}).Error)
+	assert.Nil(t, env.db.Create(&model.Article{Title: "一", Status: model.STATUS_PUBLIC, Series: "Go 进阶", SeriesOrder: 1}).Error)
+	assert.Nil(t, env.db.Create(&model.Article{Title: "草稿", Status: model.STATUS_DRAFT, Series: "Go 进阶", SeriesOrder: 3}).Error)
+
+	resp := env.do(t, http.MethodGet, "/front/series/list", nil)
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	var list []model.SeriesSummaryVO
+	decodeData(t, resp.Data, &list)
+	assert.Len(t, list, 1)
+	assert.Equal(t, "Go 进阶", list[0].Name)
+	assert.Equal(t, 2, list[0].Count)
+
+	resp = env.do(t, http.MethodGet, "/front/series?name="+url.QueryEscape("Go 进阶"), nil)
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	var page model.SeriesPageVO
+	decodeData(t, resp.Data, &page)
+	assert.Equal(t, "Go 进阶", page.Name)
+	assert.Len(t, page.Articles, 2)
+	assert.Equal(t, "一", page.Articles[0].Title)
+	assert.Equal(t, "二", page.Articles[1].Title)
+}

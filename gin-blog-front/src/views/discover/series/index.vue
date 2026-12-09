@@ -1,0 +1,130 @@
+<script setup>
+import dayjs from 'dayjs'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
+
+import api from '@/api'
+import BannerPage from '@/components/BannerPage.vue'
+import LoadFailed from '@/components/ui/LoadFailed.vue'
+import UEmpty from '@/components/ui/UEmpty.vue'
+import { imageUrl } from '@/utils'
+
+const route = useRoute()
+
+// 地址上用 ?name= 而不是路径参数: 专栏名里可能有斜杠、空格等字符
+const name = computed(() => String(route.query.name ?? '').trim())
+
+const loading = ref(true)
+const loadError = ref(false)
+const seriesList = ref([])
+const detail = ref({ name: '', articles: [] })
+
+async function load() {
+  loading.value = true
+  // loadError 只在成功时清: 重试过程中先清会闪出空状态
+  try {
+    if (name.value) {
+      const resp = await api.getSeriesPage(name.value)
+      detail.value = {
+        name: resp.data?.name ?? name.value,
+        articles: resp.data?.articles ?? [],
+      }
+      seriesList.value = []
+    }
+    else {
+      const resp = await api.getSeriesList()
+      seriesList.value = resp.data ?? []
+      detail.value = { name: '', articles: [] }
+    }
+    loadError.value = false
+  }
+  catch (err) {
+    console.error(err)
+    loadError.value = true
+  }
+  finally {
+    loading.value = false
+  }
+}
+
+onMounted(load)
+// 同一个路由内从「全部专栏」切到某个专栏时组件不会重建
+watch(name, load)
+</script>
+
+<template>
+  <BannerPage :loading="loading" title="专栏" label="category" card>
+    <LoadFailed v-if="loadError" :loading="loading" @retry="load" />
+    <template v-else-if="name">
+      <div class="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+        <h2 class="font-heading text-xl font-bold">
+          {{ detail.name || name }}
+        </h2>
+        <span class="text-sm color-muted tabular-nums">
+          {{ detail.articles.length }} 篇
+        </span>
+      </div>
+      <RouterLink to="/series" class="mb-5 inline-flex items-center gap-1 text-sm text-primary hover:underline">
+        <span class="i-mdi:arrow-left" aria-hidden="true" />全部专栏
+      </RouterLink>
+      <!-- 按专栏序号排好的阅读顺序, 序号让读者知道从哪篇开始 -->
+      <ol class="space-y-3">
+        <li v-for="(item, index) in detail.articles" :key="item.id">
+          <RouterLink
+            :to="`/article/${item.id}`"
+            class="group theme-card theme-card-hover flex items-start gap-4 p-3"
+          >
+            <span class="w-8 shrink-0 text-center text-lg text-primary tabular-nums">{{ index + 1 }}</span>
+            <img
+              v-if="item.img"
+              :src="imageUrl(item.img, 240)"
+              :alt="item.title"
+              loading="lazy"
+              class="h-14 w-20 shrink-0 rounded object-cover"
+            >
+            <span class="min-w-0 flex-1">
+              <span class="block truncate font-medium group-hover:text-primary">{{ item.title }}</span>
+              <span v-if="item.desc" class="line-clamp-2 mt-1 block text-sm color-muted">{{ item.desc }}</span>
+              <span class="mt-1 block text-xs color-muted">{{ dayjs(item.created_at).format('YYYY-MM-DD') }}</span>
+            </span>
+          </RouterLink>
+        </li>
+      </ol>
+      <UEmpty
+        v-if="!loading && !detail.articles.length"
+        icon="i-mdi:bookshelf" title="这个专栏还没有公开文章" compact
+      />
+    </template>
+    <template v-else>
+      <p class="text-center text-muted">
+        共 {{ seriesList.length }} 个专栏
+      </p>
+      <ul class="grid grid-cols-1 mt-6 gap-4 lg:grid-cols-3 sm:grid-cols-2">
+        <li v-for="item of seriesList" :key="item.name">
+          <RouterLink
+            :to="{ path: '/series', query: { name: item.name } }"
+            class="group theme-card theme-card-hover flex items-center gap-3 p-3"
+          >
+            <img
+              v-if="item.cover"
+              :src="imageUrl(item.cover, 240)"
+              :alt="item.name"
+              loading="lazy"
+              class="h-12 w-16 shrink-0 rounded object-cover"
+            >
+            <span v-else class="h-12 w-16 shrink-0 rounded bg-primary/10" aria-hidden="true" />
+            <span class="min-w-0 flex-1">
+              <span class="block truncate text-lg group-hover:text-primary">{{ item.name }}</span>
+              <span class="text-xs color-muted">{{ item.count }} 篇</span>
+            </span>
+            <span class="i-mdi:chevron-right shrink-0 text-xl color-muted" aria-hidden="true" />
+          </RouterLink>
+        </li>
+      </ul>
+      <UEmpty
+        v-if="!loading && !seriesList.length"
+        icon="i-mdi:bookshelf" title="还没有专栏" description="后台给文章填上相同的专栏名就会出现在这里。" compact
+      />
+    </template>
+  </BannerPage>
+</template>

@@ -115,6 +115,55 @@ func GetSeriesArticles(db *gorm.DB, series string) (list []ArticlePaginationVO, 
 	return list, err
 }
 
+// 专栏入口: 列表页展示专栏名 / 文章数 / 封面
+type SeriesSummaryVO struct {
+	Name  string `json:"name"`
+	Count int    `json:"count"`
+	Cover string `json:"cover"`
+}
+
+// 专栏详情页: 按阅读顺序列出同专栏的公开文章
+type SeriesPageVO struct {
+	Name     string            `json:"name"`
+	Articles []SeriesArticleVO `json:"articles"`
+}
+
+type SeriesArticleVO struct {
+	ID          int       `json:"id"`
+	Img         string    `json:"img"`
+	Title       string    `json:"title"`
+	Desc        string    `json:"desc"`
+	CreatedAt   time.Time `json:"created_at"`
+	SeriesOrder int       `json:"series_order"`
+}
+
+// GetSeriesList 取所有有公开文章的专栏, 最近有更新的排在前面
+func GetSeriesList(db *gorm.DB) (list []SeriesSummaryVO, err error) {
+	list = make([]SeriesSummaryVO, 0)
+	err = db.Model(&Article{}).
+		Select("series AS name", "COUNT(*) AS count", "MAX(img) AS cover").
+		Where("series <> '' AND is_delete = 0 AND status = ?", STATUS_PUBLIC).
+		Group("series").
+		// 最近有更新的专栏排在前面: 读者更关心作者正在写哪个系列
+		Order("MAX(created_at) DESC, series ASC").
+		Find(&list).Error
+	return list, err
+}
+
+// GetSeriesPage 取某个专栏下已发布的文章, 空专栏返回空列表而不是错误
+func GetSeriesPage(db *gorm.DB, name string) (vo SeriesPageVO, err error) {
+	vo = SeriesPageVO{Name: strings.TrimSpace(name), Articles: make([]SeriesArticleVO, 0)}
+	if vo.Name == "" {
+		return vo, nil
+	}
+	err = db.Model(&Article{}).
+		Select("id", "img", "title", "desc", "created_at", "series_order").
+		Where("series = ? AND is_delete = 0 AND status = ?", vo.Name, STATUS_PUBLIC).
+		Order("series_order ASC, created_at ASC, id ASC").
+		Find(&vo.Articles).Error
+	return vo, err
+}
+
 // GetArticlesForExport 按 id 取文章正文, 供后台批量导出; 回收站里的也允许导出
 func GetArticlesForExport(db *gorm.DB, ids []int) (list []Article, err error) {
 	list = make([]Article, 0, len(ids))
