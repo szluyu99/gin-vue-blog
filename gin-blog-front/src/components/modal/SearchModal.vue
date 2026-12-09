@@ -289,6 +289,16 @@ function handleKeydown(e) {
               </button>
             </div>
           </div>
+          <!-- 第一次打开、没有历史词: 结果区是一块 420px 的空白, 给个提示和键盘用法 -->
+          <div v-else data-empty="search-hint" class="h-full flex flex-col items-center justify-center text-center">
+            <span class="i-mdi:magnify mb-3 text-4xl color-muted opacity-50" aria-hidden="true" />
+            <p class="text-sm font-bold">
+              输入关键字搜索站内文章
+            </p>
+            <p class="mt-2 text-xs color-muted">
+              ↑ ↓ 选择结果 · Enter 打开 · Esc 关闭
+            </p>
+          </div>
         </div>
         <!-- 弹窗最多显示 20 条, 长尾结果去独立搜索页翻页 -->
         <RouterLink

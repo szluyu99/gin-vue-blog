@@ -272,6 +272,18 @@ describe('搜索弹窗', () => {
     expect(wrapper.text()).not.toContain('找不到')
   })
 
+  // 第一次打开、还没有最近搜索时, 结果区原来是一整块 420px 的空白
+  it('没有历史词时显示搜索提示和键盘用法', async () => {
+    localStorage.clear()
+    const { wrapper } = await mountModal()
+
+    const hint = wrapper.find('[data-empty="search-hint"]')
+    expect(hint.exists()).toBe(true)
+    expect(hint.text()).toContain('输入关键字搜索站内文章')
+    expect(hint.text()).toContain('Enter')
+    expect(hint.find('[class*="magnify"]').exists()).toBe(true)
+  })
+
   it('请求还没回来时显示搜索中, 不提前说找不到', async () => {
     const { wrapper } = await mountModal()
     let resolveSearch
