@@ -439,6 +439,32 @@ func TestFrontGetArticleInfo(t *testing.T) {
 	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
 }
 
+// 详情返回同专栏文章: 按专栏序号升序, 私密文章和其他专栏不混进来
+func TestFrontGetArticleInfoSeries(t *testing.T) {
+	env := newTestEnv(t)
+	env.engine.GET("/front/article/:id", (&Front{}).GetArticleInfo)
+
+	s2 := model.Article{Title: "系列二", Status: model.STATUS_PUBLIC, Series: "Go 进阶", SeriesOrder: 2}
+	s1 := model.Article{Title: "系列一", Status: model.STATUS_PUBLIC, Series: "Go 进阶", SeriesOrder: 1}
+	s3 := model.Article{Title: "系列三", Status: model.STATUS_PUBLIC, Series: "Go 进阶", SeriesOrder: 3}
+	other := model.Article{Title: "别的专栏", Status: model.STATUS_PUBLIC, Series: "Vue 入门", SeriesOrder: 1}
+	secret := model.Article{Title: "系列私密", Status: model.STATUS_SECRET, Series: "Go 进阶", SeriesOrder: 4}
+	for _, a := range []*model.Article{&s2, &s1, &s3, &other, &secret} {
+		assert.Nil(t, env.db.Create(a).Error)
+	}
+
+	var data model.BlogArticleVO
+	decodeData(t, env.do(t, http.MethodGet, "/front/article/"+itoa(s2.ID), nil).Data, &data)
+	assert.Equal(t, "Go 进阶", data.Series)
+	assert.Equal(t, 2, data.SeriesOrder)
+
+	ids := make([]int, 0, len(data.SeriesArticles))
+	for _, item := range data.SeriesArticles {
+		ids = append(ids, item.ID)
+	}
+	assert.Equal(t, []int{s1.ID, s2.ID, s3.ID}, ids)
+}
+
 // 归档列表
 func TestFrontGetArchiveList(t *testing.T) {
 	env := newTestEnv(t)

@@ -246,6 +246,13 @@ const handlers = [
       next_article: toBrief(state.articles[idx - 1]),
       recommend_articles: state.articles.filter(e => e.id !== article.id).slice(0, 3).map(e => toBrief(e, true)),
       newest_articles: state.articles.slice(0, 5).map(e => toBrief(e, true)),
+      // 专栏目录: 和后端一致按专栏序号升序, 未设序号的排在最前
+      series_articles: article.series
+        ? state.articles
+            .filter(e => e.series === article.series && !e.is_delete)
+            .sort((a, b) => a.series_order - b.series_order || new Date(a.created_at) - new Date(b.created_at) || a.id - b.id)
+            .map(e => toBrief(e))
+        : [],
       is_favorite: state.user.favorite_ids.includes(article.id),
     })
   }],

@@ -23,11 +23,12 @@ import (
 
 type Article struct{}
 
-// 文章标题 / 分类名 / 标签名的列宽, 超长时 MySQL 直接报「数据库错误」
+// 文章标题 / 分类名 / 标签名 / 专栏名的列宽, 超长时 MySQL 直接报「数据库错误」
 const (
 	articleTitleMax = 100
 	categoryNameMax = 20
 	tagNameMax      = 20
+	seriesNameMax   = 50
 )
 
 // 导入文章的限制: 正文会整个读进内存, 所以要有大小上限。
@@ -61,6 +62,9 @@ type AddOrEditArticleReq struct {
 	Status      int    `json:"status" binding:"required,min=1,max=3"` // 状态: 1-公开 2-私密 3-草稿
 	IsTop       bool   `json:"is_top"`
 	OriginalUrl string `json:"original_url"`
+	// 专栏名称留空表示不属于专栏; 序号决定同专栏里的阅读顺序
+	Series      string `json:"series"`
+	SeriesOrder int    `json:"series_order"`
 
 	TagNames     []string `json:"tag_names"`
 	CategoryName string   `json:"category_name"`
@@ -118,8 +122,12 @@ func (*Article) SaveOrUpdate(c *gin.Context) {
 			return
 		}
 	}
-	// 分类 / 标签按名称关联, 带首尾空白会造出「前端」和「前端 」两个分类
+	// 分类 / 标签 / 专栏按名称关联, 带首尾空白会造出「前端」和「前端 」两个
 	req.CategoryName = strings.TrimSpace(req.CategoryName)
+	req.Series = strings.TrimSpace(req.Series)
+	if req.SeriesOrder < 0 {
+		req.SeriesOrder = 0
+	}
 	for i := range req.TagNames {
 		req.TagNames[i] = strings.TrimSpace(req.TagNames[i])
 	}
@@ -129,6 +137,7 @@ func (*Article) SaveOrUpdate(c *gin.Context) {
 	if msg := tooLong(map[string]fieldLimit{
 		"标题": {req.Title, articleTitleMax},
 		"分类": {req.CategoryName, categoryNameMax},
+		"专栏": {req.Series, seriesNameMax},
 	}); msg != "" {
 		ReturnError(c, g.ErrRequest, userErr(msg))
 		return
@@ -163,6 +172,8 @@ func (*Article) SaveOrUpdate(c *gin.Context) {
 		Type:        req.Type,
 		Status:      req.Status,
 		OriginalUrl: req.OriginalUrl,
+		Series:      req.Series,
+		SeriesOrder: req.SeriesOrder,
 		IsTop:       req.IsTop,
 		UserId:      auth.ID,
 	}

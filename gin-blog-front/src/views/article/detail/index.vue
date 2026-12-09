@@ -38,6 +38,7 @@ import LatestList from './components/LatestList.vue'
 import Recommend from './components/Recommend.vue'
 
 import Reward from './components/Reward.vue'
+import SeriesNav from './components/SeriesNav.vue'
 import 'highlight.js/styles/a11y-dark.css'
 
 hljs.registerLanguage('go', go)
@@ -404,7 +405,15 @@ const styleVal = computed(() =>
         <!-- 版权声明 -->
         <Copyright :article="data" class="my-5 lg:mx-5" />
         <!-- 标签、转发 -->
-        <Forward :tag-list="data.tags" class="mb-12 lg:mx-5" />
+        <Forward :tag-list="data.tags" class="mb-6 lg:mx-5" />
+        <!-- 同专栏文章: 读系列时常要接着看下一/上一篇 -->
+        <SeriesNav
+          v-if="data.series"
+          :series="data.series"
+          :articles="data.series_articles ?? []"
+          :current-id="data.id"
+          class="mb-10 lg:mx-5"
+        />
         <!-- 点赞、打赏、收藏 -->
         <div class="mb-10 flex flex-wrap items-center justify-center gap-3">
           <Reward

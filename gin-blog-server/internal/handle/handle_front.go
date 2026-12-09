@@ -819,6 +819,13 @@ func (*Front) GetArticleInfo(c *gin.Context) {
 		return
 	}
 
+	// 同专栏文章: 文章页据此显示系列目录和上下篇
+	article.SeriesArticles, err = model.GetSeriesArticles(db, val.Series)
+	if err != nil {
+		ReturnError(c, g.ErrDbOp, err)
+		return
+	}
+
 	// 更新文章浏览量: 同一访客在 articleViewInterval 内重复访问只算一次,
 	// 否则刷新页面就能刷量。SetNX 成功说明是这个窗口里的首次访问。
 	viewKey := g.ARTICLE_VIEW_VISITOR + strconv.Itoa(id) + ":" + visitorFingerprint(c)

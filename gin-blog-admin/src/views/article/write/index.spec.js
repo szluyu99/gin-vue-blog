@@ -78,6 +78,34 @@ describe('写文章', () => {
     expect(wrapper.vm.formModel.tag_names).toEqual(['Go'])
   })
 
+  // 专栏和序号存在文章上, 编辑时也要进表单并参与「未保存」判断
+  it('专栏和序号随文章载入, 修改后视为未保存', async () => {
+    routeState.params = { id: '9' }
+    api.getArticleById.mockResolvedValue({
+      code: 0,
+      data: {
+        id: 9,
+        title: '系列文章',
+        content: '正文',
+        type: 1,
+        status: 1,
+        series: 'Go 进阶',
+        series_order: 2,
+        tags: [],
+        category: null,
+      },
+    })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.formModel.series).toBe('Go 进阶'))
+
+    expect(wrapper.vm.formModel.series_order).toBe(2)
+    expect(wrapper.vm.isDirty).toBe(false)
+
+    wrapper.vm.formModel.series_order = 3
+    await wrapper.vm.$nextTick()
+    expect(wrapper.vm.isDirty).toBe(true)
+  })
+
   // 详情拉不下来时不能留一个空编辑器: 看着像正文被清空, 保存还可能新建一篇
   it('编辑时加载失败显示失败提示, 重试后恢复', async () => {
     routeState.params = { id: '4' }
