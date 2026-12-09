@@ -186,6 +186,9 @@ func TestMaskSensitive(t *testing.T) {
 
 func TestGetOptString(t *testing.T) {
 	assert.Equal(t, "新增或修改", GetOptString(http.MethodPost))
+	assert.Equal(t, "修改", GetOptString(http.MethodPut))
+	// PATCH /config 是保存网站设置的唯一入口, 以前 opt_type 落库为空
+	assert.Equal(t, "修改", GetOptString(http.MethodPatch))
 	assert.Equal(t, "删除", GetOptString(http.MethodDelete))
 	assert.Equal(t, "文章", GetOptString("Article"))
 	assert.Equal(t, "文件", GetOptString("Upload"))

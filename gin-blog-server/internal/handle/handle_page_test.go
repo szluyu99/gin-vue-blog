@@ -108,6 +108,27 @@ func TestBlogInfoConfigAPI(t *testing.T) {
 	assert.False(t, env.mr.Exists(g.CONFIG))
 }
 
+// Redis 能读但拒绝写 (只读副本 / maxmemory noeviction) 时, 配置已经落库,
+// 清理缓存失败不能让请求返回失败: 管理员会以为没保存, 读端也拿不到新值
+func TestConfigUpdateSucceedsWhenCacheInvalidationFails(t *testing.T) {
+	env := newTestEnv(t)
+	api := BlogInfo{}
+	env.engine.PATCH("/config", api.UpdateConfig)
+	env.engine.PUT("/setting/about", api.UpdateAbout)
+	assert.Nil(t, env.db.Create(&model.Config{Key: g.CONFIG_ABOUT, Value: "旧值"}).Error)
+
+	env.mr.SetError("READONLY You can't write against a read only replica")
+	defer env.mr.SetError("")
+
+	resp := env.do(t, http.MethodPatch, "/config", map[string]any{g.CONFIG_ABOUT: "新值"})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	assert.Equal(t, "新值", model.GetConfig(env.db, g.CONFIG_ABOUT))
+
+	resp = env.do(t, http.MethodPut, "/setting/about", map[string]any{"content": "新的关于我"})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	assert.Equal(t, "新的关于我", model.GetConfig(env.db, g.CONFIG_ABOUT))
+}
+
 // Redis 故障时页面列表 / 博客配置要回源数据库。数据库才是真源,
 // 缓存不可用不该让读接口跟着 500
 func TestPageAndConfigFallBackToDBWhenRedisFails(t *testing.T) {
