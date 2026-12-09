@@ -82,6 +82,11 @@ func TestMenuAPI(t *testing.T) {
 	assert.Len(t, tree[0].Children, 1)
 	assert.Equal(t, child.ID, tree[0].Children[0].ID)
 
+	// 超长关键字会触发 SQLite 的 LIKE 模式上限(数据库异常): 和其他后台列表一样先拦下
+	longKeyword := url.QueryEscape(strings.Repeat("长", filterKeywordMaxRunes+1))
+	resp = env.do(t, http.MethodGet, "/menu/list?keyword="+longKeyword, nil)
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+
 	// 选项列表
 	resp = env.do(t, http.MethodGet, "/menu/option", nil)
 	var options []TreeOptionVO
