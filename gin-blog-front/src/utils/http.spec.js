@@ -77,6 +77,37 @@ describe('http 拦截器', () => {
     expect(userStore.loggedIn).toBe(false)
   })
 
+  // 回归: 会话过期时可能有多个请求在途, 用户已经重新登录成功,
+  // 旧请求晚到的 1201 不能把新会话再踢下线、也不该再弹「token 已失效」
+  it('旧会话晚到的鉴权失败不会清掉新会话', async () => {
+    const userStore = useUserStore()
+    userStore.setLoggedIn()
+
+    let resolveOld
+    baseRequest.defaults.adapter = config => new Promise((resolve) => {
+      resolveOld = () => resolve({
+        data: { code: 1203, message: 'token 已失效', data: null },
+        status: 200,
+        statusText: 'OK',
+        headers: {},
+        config,
+      })
+    })
+    const pending = baseRequest.get('/user/info')
+    await vi.waitFor(() => expect(resolveOld).toBeTruthy())
+
+    // 旧会话失效后用户立刻用新会话登录
+    userStore.resetLoginState()
+    userStore.setLoggedIn()
+    const epoch = userStore.authEpoch
+
+    resolveOld()
+    await expect(pending).rejects.toMatchObject({ code: 1203 })
+    expect(userStore.loggedIn).toBe(true)
+    expect(userStore.authEpoch).toBe(epoch)
+    expect(window.$message.error).not.toHaveBeenCalled()
+  })
+
   // 后台同步类请求发现没登录时只清本地状态, 不应突然弹出登录框打断用户
   it('silent 的 needToken 请求没登录时不弹提示也不弹登录框', async () => {
     const appStore = useAppStore()
