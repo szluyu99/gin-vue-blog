@@ -7,6 +7,8 @@ describe('chunk 加载失败', () => {
 
   it('识别各类 chunk 加载失败的报错', () => {
     expect(isChunkLoadError(new Error('Failed to fetch dynamically imported module: /assets/a.js'))).toBe(true)
+    // Firefox 的文案: TypeError: error loading dynamically imported module: ...
+    expect(isChunkLoadError(new Error('error loading dynamically imported module: https://blog.example.com/assets/a.js'))).toBe(true)
     expect(isChunkLoadError(new Error('Importing a module script failed.'))).toBe(true)
     expect(isChunkLoadError(new Error('Loading chunk 12 failed'))).toBe(true)
     expect(isChunkLoadError(new Error('Network Error'))).toBe(false)

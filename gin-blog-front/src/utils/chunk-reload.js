@@ -13,7 +13,9 @@ const KEY = 'gvb_chunk_reload_at'
 
 export function isChunkLoadError(err) {
   const msg = String(err?.message ?? err ?? '')
-  return /Failed to fetch dynamically imported module|Importing a module script failed|ChunkLoadError|Loading chunk .* failed/i.test(msg)
+  // Chrome / Firefox / Safari 的动态 import 失败文案不同, 都要识别:
+  // Firefox 是 "error loading dynamically imported module", 漏了它就回到「点了没反应」
+  return /Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed|ChunkLoadError|Loading chunk .* failed/i.test(msg)
 }
 
 /**
