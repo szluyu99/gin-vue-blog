@@ -48,7 +48,8 @@ func HardenDefaultAccounts(db *gorm.DB, conf *g.Config) {
 	}
 
 	var users []model.UserAuth
-	if err := db.Find(&users).Error; err != nil {
+	// 带上角色: 只有能进后台的账号才需要按管理员处理
+	if err := db.Preload("Roles").Find(&users).Error; err != nil {
 		slog.Error("检查默认账号失败", "err", err)
 		return
 	}
@@ -72,7 +73,14 @@ func HardenDefaultAccounts(db *gorm.DB, conf *g.Config) {
 			continue
 		}
 
-		// 普通管理员: 重置成一个随机密码, 打印一次
+		// 前台读者/游客注册后都会带一个 user 角色, 他们进不了后台。
+		// 密码是弱口令不是部署风险, 重置只会把人锁在外面 —— 新密码还只
+		// 打印在部署日志里, 用户自己看不到
+		if !canAccessAdmin(user) {
+			continue
+		}
+
+		// 管理员: 重置成一个随机密码, 打印一次
 		// deploy/bootstrap.sh 会生成 INITIAL_ADMIN_PASSWORD 并注入, 让部署的人能拿到
 		password := os.Getenv("INITIAL_ADMIN_PASSWORD")
 		if password == "" {
@@ -83,13 +91,31 @@ func HardenDefaultAccounts(db *gorm.DB, conf *g.Config) {
 			slog.Error("重置默认密码失败", "username", user.Username, "err", err)
 			continue
 		}
-		if err := db.Model(user).Update("password", hash).Error; err != nil {
+		// token_version + 1: 已经泄露的旧会话不能靠改密码「续命」,
+		// 否则重置密码对已被盗用的账号没有任何作用
+		if err := db.Model(user).Updates(map[string]any{
+			"password":      hash,
+			"token_version": gorm.Expr("token_version + 1"),
+		}).Error; err != nil {
 			slog.Error("保存新密码失败", "username", user.Username, "err", err)
 			continue
 		}
 		fmt.Printf("\n[安全] 账号 %q 仍在使用默认密码, 已重置为: %s\n"+
 			"      请登录后立即修改, 这条密码不会再次出现。\n\n", user.Username, password)
 	}
+}
+
+// canAccessAdmin: 超管, 或带有前台用户角色以外的角色
+func canAccessAdmin(user *model.UserAuth) bool {
+	if user.IsSuper {
+		return true
+	}
+	for _, role := range user.Roles {
+		if role != nil && role.Name != model.FrontUserRoleName {
+			return true
+		}
+	}
+	return false
 }
 
 func hasDefaultPassword(hash string) bool {
