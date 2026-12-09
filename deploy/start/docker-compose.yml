@@ -31,7 +31,9 @@ services:
   gvb-server:
     # image + build 同时存在: 部署时可以直接 pull 这个镜像, 改源码时用 --build。
     # GVB_IMAGE_TAG 在 .env 里配置, 可以固定到 main-<sha> 或 v1.0.1。
-    image: ghcr.io/szluyu99/gvb-server:${GVB_IMAGE_TAG:-latest}
+    # GVB_IMAGE_OWNER 默认上游; fork 部署时 CI 会把镜像推到 fork owner 名下,
+    # bootstrap.sh 会按 origin 自动导出, 也可以在 .env 里显式覆盖
+    image: ghcr.io/${GVB_IMAGE_OWNER:-szluyu99}/gvb-server:${GVB_IMAGE_TAG:-latest}
     build: ../../gin-blog-server
     container_name: gvb-server
     restart: always
@@ -79,7 +81,7 @@ services:
         max-file: "3"
 
   gvb-web:
-    image: ghcr.io/szluyu99/gvb-web:${GVB_IMAGE_TAG:-latest}
+    image: ghcr.io/${GVB_IMAGE_OWNER:-szluyu99}/gvb-web:${GVB_IMAGE_TAG:-latest}
     # 根据不同环境变量找不同 Dockerfile, 执行操作不同 (源码构建时用)
     build: ${WEB_BUILD_CONTEXT}
     container_name: gvb-web
