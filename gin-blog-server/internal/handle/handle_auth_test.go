@@ -93,6 +93,29 @@ func TestAuthLoginFailed(t *testing.T) {
 	assert.Equal(t, g.ErrLoginFail.Code(), resp.Code)
 }
 
+// Redis 运行期故障时, 点赞集合读不到不能挡住登录: 它只影响返回里的点赞态展示
+func TestAuthLoginSucceedsWhenRedisLikeSetFails(t *testing.T) {
+	withJWTConf(t)
+
+	env := newTestEnv(t)
+	env.engine.POST("/login", (&UserAuth{}).Login)
+	createUser(t, env, "admin@qq.com", "管理员", "123456")
+
+	env.mr.SetError("LOADING Redis is loading the dataset in memory")
+	defer env.mr.SetError("")
+
+	resp := env.do(t, http.MethodPost, "/login", map[string]any{
+		"username": "admin@qq.com", "password": "123456",
+	})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+
+	var vo LoginVO
+	decodeData(t, resp.Data, &vo)
+	assert.NotEmpty(t, vo.Token)
+	assert.Empty(t, vo.ArticleLikeSet)
+	assert.Empty(t, vo.CommentLikeSet)
+}
+
 // 被禁用的账号不能登录: 后台的禁用开关以前只写库不读, 等于完全没生效
 func TestAuthLoginDisabledUser(t *testing.T) {
 	withJWTConf(t)

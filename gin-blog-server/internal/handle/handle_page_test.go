@@ -129,6 +129,28 @@ func TestConfigUpdateSucceedsWhenCacheInvalidationFails(t *testing.T) {
 	assert.Equal(t, "新的关于我", model.GetConfig(env.db, g.CONFIG_ABOUT))
 }
 
+// Redis 能读但拒绝写时, 页面已经落库 / 已删除, 清缓存失败不能让请求返回失败
+func TestPageMutationSucceedsWhenCacheInvalidationFails(t *testing.T) {
+	env := newTestEnv(t)
+	api := Page{}
+	env.engine.POST("/page", api.SaveOrUpdate)
+	env.engine.DELETE("/page", api.Delete)
+
+	env.mr.SetError("READONLY You can't write against a read only replica")
+	defer env.mr.SetError("")
+
+	resp := env.do(t, http.MethodPost, "/page", map[string]any{"name": "about", "label": "关于"})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	var page model.Page
+	assert.Nil(t, env.db.Where("name", "about").First(&page).Error)
+
+	resp = env.do(t, http.MethodDelete, "/page", []int{page.ID})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	var count int64
+	env.db.Model(&model.Page{}).Where("id = ?", page.ID).Count(&count)
+	assert.Zero(t, count)
+}
+
 // Redis 故障时页面列表 / 博客配置要回源数据库。数据库才是真源,
 // 缓存不可用不该让读接口跟着 500
 func TestPageAndConfigFallBackToDBWhenRedisFails(t *testing.T) {
