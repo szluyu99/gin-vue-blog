@@ -42,6 +42,9 @@ export async function setupMock() {
  * @param {import('axios').InternalAxiosRequestConfig} config
  */
 function requestSuccess(config) {
+  // 响应回来时用它判断请求属于哪个登录会话: 旧会话晚到的鉴权失败
+  // 不能把已经重新登录的新会话再踢下线
+  config.authEpoch = useUserStore().authEpoch
   if (config.needToken) {
     // 凭据由浏览器自动带上(HttpOnly cookie), 这里只做"看起来没登录就别发"的前置判断
     const { loggedIn } = useUserStore()
@@ -74,8 +77,13 @@ function responseSuccess(response) {
     // 强制下线、账号被禁用。1204 是后台带上、前台漏掉的「token 格式错误」：
     // 升级前留下的旧 cookie 会让本地一直显示已登录，实际每个接口都失败
     if ([1201, 1202, 1203, 1204, 1207, 1209, 1210].includes(code)) {
-      // 移除 token
       const userStore = useUserStore()
+      // 只处理当前会话的响应: 会话过期后可能有多个请求在途, 用户已经重新登录,
+      // 旧请求晚到的 1201 不能把新会话清掉, 也不该再弹「token 已失效」
+      if (response.config?.authEpoch !== userStore.authEpoch) {
+        return Promise.reject(responseData)
+      }
+      // 移除 token
       userStore.resetLoginState()
     }
     // silent: 后台同步类请求 (未读数、资料刷新) 失败不应伪装成用户刚做的操作失败,
@@ -98,8 +106,12 @@ function responseFail(error) {
   const silent = !!error.config?.silent
   // 401 只可能来自 requestSuccess 里自己构造的 AxiosError(没有 token)
   if (code === 401) {
-    // 移除 token
     const userStore = useUserStore()
+    // 和业务鉴权码一样: 旧会话的 401 不能清掉刚登录的新会话、也不弹登录框
+    if (error.config?.authEpoch !== userStore.authEpoch) {
+      return Promise.reject(error)
+    }
+    // 移除 token
     userStore.resetLoginState()
     // silent 是后台同步类请求: 没登录就不再额外弹框, 等用户下一次主动操作时再提示
     if (!silent) {
