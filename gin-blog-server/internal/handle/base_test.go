@@ -51,8 +51,9 @@ func TestReturnErrorWithError(t *testing.T) {
 	resp := parseBody(t, w)
 	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
 	assert.Equal(t, g.ErrRequest.Msg(), resp.Message)
-	// data 为 error 时, 取 Error() 作为详情
-	assert.Equal(t, "参数解析失败", resp.Data)
+	// 原始 error 原文可能带 Go 校验 / strconv 术语, 不透给客户端；
+	// 要给用户看的提示用 userErr, 见 TestReturnErrorWithUserError
+	assert.Equal(t, g.ErrRequest.Msg(), resp.Data)
 	// 出错时必须中断后续 handler
 	assert.True(t, c.IsAborted())
 }
@@ -110,7 +111,7 @@ func TestPageQueryBind(t *testing.T) {
 // 系统错误的原文不能返回给客户端: 里面可能有内网地址、SQL、表名
 func TestReturnErrorHidesInternalErrorDetail(t *testing.T) {
 	internal := errors.New("dial tcp 10.0.0.5:465: connect: connection refused")
-	for _, r := range []g.Result{g.ErrDbOp, g.ErrRedisOp, g.ErrSendEmail, g.FailResult, g.ErrUserNotExist, g.ErrUserExist, g.ErrFileUpload, g.ErrTokenCreate} {
+	for _, r := range []g.Result{g.ErrDbOp, g.ErrRedisOp, g.ErrSendEmail, g.FailResult, g.ErrUserNotExist, g.ErrUserExist, g.ErrFileUpload, g.ErrTokenCreate, g.ErrRequest} {
 		c, w := newTestContext()
 		ReturnError(c, r, internal)
 		resp := parseBody(t, w)
@@ -120,7 +121,7 @@ func TestReturnErrorHidesInternalErrorDetail(t *testing.T) {
 	}
 
 	// 写给用户看的错误照常返回
-	for _, r := range []g.Result{g.ErrRequest, g.ErrFileType, g.ErrWXRParse} {
+	for _, r := range []g.Result{g.ErrFileType, g.ErrWXRParse} {
 		c, w := newTestContext()
 		ReturnError(c, r, errors.New("文件格式不对"))
 		assert.Equal(t, "文件格式不对", parseBody(t, w).Data, r.Msg())
