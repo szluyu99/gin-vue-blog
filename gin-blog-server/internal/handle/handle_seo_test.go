@@ -288,3 +288,32 @@ func TestTermPrerender(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, seoRequest(t, env, "/prerender/tag/9999").Code)
 	assert.Equal(t, http.StatusNotFound, seoRequest(t, env, "/prerender/category/abc").Code)
 }
+
+// 说说快照: sitemap 收录了说说地址, 爬虫必须拿到正文而不是 SPA 空壳;
+// 私密说说和不存在一样 404, 正文里的 HTML 要转义。
+func TestTalkPrerender(t *testing.T) {
+	t.Setenv("SITE_URL", "https://blog.example.com")
+	env := newTestEnv(t)
+	env.engine.GET("/prerender/talk/:id", (&SEO{}).TalkPrerender)
+	env.db.Create(&model.Config{Key: "website_name", Value: "我的博客"})
+
+	talk := &model.Talk{Content: "今天写了点 <script>alert(1)</script>\n第二行", Status: model.STATUS_PUBLIC}
+	assert.Nil(t, env.db.Create(talk).Error)
+	secret := &model.Talk{Content: "私密内容", Status: model.STATUS_SECRET}
+	assert.Nil(t, env.db.Create(secret).Error)
+
+	w := seoRequest(t, env, fmt.Sprintf("/prerender/talk/%d", talk.ID))
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Contains(t, w.Header().Get("Content-Type"), "text/html")
+	assert.Contains(t, w.Header().Get("Cache-Control"), "max-age=600")
+
+	body := w.Body.String()
+	assert.Contains(t, body, "<title>今天写了点 &lt;script&gt;alert(… - 我的博客</title>")
+	assert.Contains(t, body, "<link rel=\"canonical\" href=\"https://blog.example.com/talk/"+strconv.Itoa(talk.ID)+"\">")
+	assert.Contains(t, body, "今天写了点 &lt;script&gt;alert(1)&lt;/script&gt;\n第二行")
+	assert.NotContains(t, body, "<script>alert(1)</script>")
+
+	assert.Equal(t, http.StatusNotFound, seoRequest(t, env, fmt.Sprintf("/prerender/talk/%d", secret.ID)).Code)
+	assert.Equal(t, http.StatusNotFound, seoRequest(t, env, "/prerender/talk/abc").Code)
+	assert.Equal(t, http.StatusNotFound, seoRequest(t, env, "/prerender/talk/9999").Code)
+}
