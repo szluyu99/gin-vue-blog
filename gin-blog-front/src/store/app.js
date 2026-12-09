@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import api from '@/api'
 import { convertImgUrl } from '@/utils'
+import { safeStorage } from '@/utils/safe-storage'
 import { DEFAULT_STYLE, isThemeStyle, syncThemeColor, withThemeTransition } from '@/utils/theme'
 
 const THEME_KEY = 'blog-theme'
@@ -14,12 +15,12 @@ function systemTheme() {
 
 // 明暗模式: 存过 light/dark 就以用户的选择为准, 没存过就是「跟随系统」
 function initialThemeMode() {
-  const saved = localStorage.getItem(THEME_KEY)
+  const saved = safeStorage.getItem(THEME_KEY)
   return saved === 'dark' || saved === 'light' ? saved : 'system'
 }
 
 function initialStyle() {
-  const saved = localStorage.getItem(STYLE_KEY)
+  const saved = safeStorage.getItem(STYLE_KEY)
   return isThemeStyle(saved) ? saved : DEFAULT_STYLE
 }
 
@@ -50,7 +51,7 @@ function watchSystemTheme(store) {
 }
 
 function initialFontSize() {
-  const saved = localStorage.getItem(FONT_SIZE_KEY)
+  const saved = safeStorage.getItem(FONT_SIZE_KEY)
   return FONT_SIZES.includes(saved) ? saved : 'm'
 }
 
@@ -121,7 +122,7 @@ export const useAppStore = defineStore('app', {
       const apply = () => {
         this.theme = theme === 'dark' ? 'dark' : 'light'
         this.themeMode = this.theme
-        localStorage.setItem(THEME_KEY, this.theme)
+        safeStorage.setItem(THEME_KEY, this.theme)
         watchSystemTheme(null)
         applyTheme(this.theme)
       }
@@ -135,7 +136,7 @@ export const useAppStore = defineStore('app', {
       }
       const apply = () => {
         this.themeMode = 'system'
-        localStorage.removeItem(THEME_KEY)
+        safeStorage.removeItem(THEME_KEY)
         this.theme = systemTheme()
         applyTheme(this.theme)
         watchSystemTheme(this)
@@ -148,7 +149,7 @@ export const useAppStore = defineStore('app', {
     setStyle(style, { animate = true } = {}) {
       const apply = () => {
         this.style = isThemeStyle(style) ? style : DEFAULT_STYLE
-        localStorage.setItem(STYLE_KEY, this.style)
+        safeStorage.setItem(STYLE_KEY, this.style)
         document.documentElement.dataset.style = this.style
         syncThemeColor()
       }
@@ -161,7 +162,7 @@ export const useAppStore = defineStore('app', {
     },
     setFontSize(size) {
       this.fontSize = FONT_SIZES.includes(size) ? size : 'm'
-      localStorage.setItem(FONT_SIZE_KEY, this.fontSize)
+      safeStorage.setItem(FONT_SIZE_KEY, this.fontSize)
       document.documentElement.dataset.fontSize = this.fontSize
     },
     cycleFontSize() {

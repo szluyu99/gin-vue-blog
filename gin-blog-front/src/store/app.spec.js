@@ -1,5 +1,5 @@
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAppStore } from '@/store/app'
 
 vi.mock('@/api', () => ({
@@ -18,6 +18,12 @@ describe('useAppStore', () => {
     localStorage.clear()
     document.documentElement.classList.remove('dark')
     delete document.documentElement.dataset.style
+  })
+
+  afterEach(() => {
+    // 「localStorage 不可用」用例会替换 Storage.prototype, 不能漏到后面的用例
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
   })
 
   it('弹框开关只改对应字段', () => {
@@ -115,6 +121,27 @@ describe('useAppStore', () => {
 
     expect(matchMedia).toHaveBeenCalledWith('(prefers-color-scheme: dark)')
     expect(store.theme).toBe('dark')
+    vi.unstubAllGlobals()
+  })
+
+  // 回归: 浏览器禁用站点数据时 localStorage 读写会抛 SecurityError,
+  // initTheme / initFontSize 在 app.mount 之前跑, 不吞掉会整站白屏
+  it('localStorage 不可用时启动仍不抛错, 用默认偏好', () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('SecurityError')
+    })
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError')
+    })
+    vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: false }))
+
+    const store = useAppStore()
+
+    expect(() => store.initTheme()).not.toThrow()
+    expect(() => store.initFontSize()).not.toThrow()
+    expect(() => store.setTheme('dark')).not.toThrow()
+    expect(store.fontSize).toBe('m')
+    expect(document.documentElement.dataset.fontSize).toBe('m')
     vi.unstubAllGlobals()
   })
 
