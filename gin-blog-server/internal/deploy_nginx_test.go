@@ -64,6 +64,9 @@ func TestDeployNginxPrerendersTalkPages(t *testing.T) {
 		`rewrite ^/categories$ /prerender/categories break;`,
 		`location = /tags {`,
 		`rewrite ^/tags$ /prerender/tags break;`,
+		// 专栏: 索引和 ?name= 详情都走同一个快照
+		`location = /series {`,
+		`rewrite ^/series$ /prerender/series break;`,
 		// 归档页
 		`location = /archives {`,
 		`rewrite ^/archives$ /prerender/archives break;`,

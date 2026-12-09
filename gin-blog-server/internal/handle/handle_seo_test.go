@@ -5,6 +5,7 @@ import (
 	"gin-blog/internal/model"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strconv"
 	"strings"
 	"testing"
@@ -59,6 +60,9 @@ func TestSEOSitemap(t *testing.T) {
 	assert.Nil(t, env.db.Create(draftTag).Error)
 	assert.Nil(t, env.db.Create(&model.ArticleTag{ArticleId: pub.ID, TagId: tag.ID}).Error)
 	assert.Nil(t, env.db.Create(&model.ArticleTag{ArticleId: draft.ID, TagId: draftTag.ID}).Error)
+	// 专栏: 只有公开文章的专栏进 sitemap, 草稿专栏不进
+	assert.Nil(t, env.db.Model(pub).Update("series", "Go 进阶").Error)
+	assert.Nil(t, env.db.Model(draft).Update("series", "草稿专栏").Error)
 
 	w := seoRequest(t, env, "/sitemap.xml")
 	assert.Equal(t, http.StatusOK, w.Code)
@@ -68,6 +72,9 @@ func TestSEOSitemap(t *testing.T) {
 	assert.Contains(t, body, "<loc>https://blog.example.com/article/")
 	assert.Contains(t, body, fmt.Sprintf("https://blog.example.com/talk/%d", talk.ID))
 	assert.Contains(t, body, "https://blog.example.com/archives")
+	assert.Contains(t, body, "<loc>https://blog.example.com/series</loc>")
+	assert.Contains(t, body, "<loc>https://blog.example.com/series?name="+url.QueryEscape("Go 进阶")+"</loc>")
+	assert.NotContains(t, body, url.QueryEscape("草稿专栏"))
 	assert.Contains(t, body, fmt.Sprintf("<loc>https://blog.example.com/categories/%d</loc>", category.ID))
 	assert.Contains(t, body, fmt.Sprintf("<loc>https://blog.example.com/tags/%d</loc>", tag.ID))
 	assert.NotContains(t, body, fmt.Sprintf("<loc>https://blog.example.com/categories/%d</loc>", emptyCategory.ID))
@@ -607,4 +614,60 @@ func TestMessagePrerender(t *testing.T) {
 	assert.NotContains(t, body, "<i>HTML</i>")
 	assert.NotContains(t, body, "<script>alert(1)</script>")
 	assert.NotContains(t, body, "还没审核")
+}
+
+// 专栏页的爬虫快照: 索引列出全部专栏, ?name= 输出专栏内文章;
+// 草稿 / 私密 / 回收站的文章都不能出现在快照里
+func TestSeriesPrerender(t *testing.T) {
+	t.Setenv("SITE_URL", "https://blog.example.com")
+	env := newTestEnv(t)
+	env.engine.GET("/prerender/series", (&SEO{}).SeriesPrerender)
+	env.db.Create(&model.Config{Key: "website_name", Value: "我的博客"})
+
+	series := "Go 进阶 <&>"
+	first := &model.Article{Title: "系列一 <b>", Status: model.STATUS_PUBLIC, Series: series, SeriesOrder: 1}
+	second := &model.Article{Title: "系列二", Status: model.STATUS_PUBLIC, Series: series, SeriesOrder: 2}
+	draft := &model.Article{Title: "草稿", Status: model.STATUS_DRAFT, Series: series, SeriesOrder: 3}
+	hidden := &model.Article{Title: "私密", Status: model.STATUS_SECRET, Series: series, SeriesOrder: 4}
+	deleted := &model.Article{Title: "回收站", Status: model.STATUS_PUBLIC, Series: series, IsDelete: true}
+	other := &model.Article{Title: "别的专栏", Status: model.STATUS_PUBLIC, Series: "Vue 实战", SeriesOrder: 1}
+	for _, a := range []*model.Article{first, second, draft, hidden, deleted, other} {
+		assert.Nil(t, env.db.Create(a).Error)
+	}
+
+	// 索引页: 两个专栏, 篇数只算公开文章
+	w := seoRequest(t, env, "/prerender/series")
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Contains(t, w.Header().Get("Content-Type"), "text/html")
+	assert.Equal(t, "public, max-age=600", w.Header().Get("Cache-Control"))
+	body := w.Body.String()
+	assert.Contains(t, body, "<h1>专栏</h1>")
+	assert.Contains(t, body, htmlEscape(series))
+	assert.Contains(t, body, htmlEscape("/series?name="+url.QueryEscape(series)))
+	assert.Contains(t, body, "2 篇")
+	assert.Contains(t, body, "Vue 实战")
+	assert.NotContains(t, body, "<h1>草稿</h1>")
+
+	// 详情页: 按专栏序号排序, 名字和标题都转义
+	w = seoRequest(t, env, "/prerender/series?name="+url.QueryEscape(series))
+	assert.Equal(t, http.StatusOK, w.Code)
+	body = w.Body.String()
+	assert.Contains(t, body, "<h1>专栏 · "+htmlEscape(series)+"</h1>")
+	firstLink := fmt.Sprintf(`<li><a href="https://blog.example.com/article/%d">系列一 &lt;b&gt;</a>`, first.ID)
+	secondLink := fmt.Sprintf(`<li><a href="https://blog.example.com/article/%d">系列二</a>`, second.ID)
+	assert.Contains(t, body, firstLink)
+	assert.Contains(t, body, secondLink)
+	assert.Less(t, strings.Index(body, firstLink), strings.Index(body, secondLink))
+	for _, a := range []*model.Article{draft, hidden, deleted} {
+		assert.NotContains(t, body, fmt.Sprintf("/article/%d", a.ID))
+	}
+
+	// 空专栏 / 不存在的专栏: 200 + 暂无内容, 爬虫不会停在错误页
+	w = seoRequest(t, env, "/prerender/series?name=不存在的专栏")
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Contains(t, w.Body.String(), "暂无内容")
+}
+
+func htmlEscape(s string) string {
+	return strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&#34;", "'", "&#39;").Replace(s)
 }

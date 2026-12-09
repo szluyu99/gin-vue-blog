@@ -68,6 +68,8 @@ func RegisterHandlers(r *gin.Engine) {
 	// 分类 / 标签索引页快照: /categories 和 /tags 的爬虫入口
 	r.GET("/prerender/categories", prerenderLimit, seoAPI.CategoriesPrerender)
 	r.GET("/prerender/tags", prerenderLimit, seoAPI.TagsPrerender)
+	// 专栏快照: 不带 name 是专栏索引, 带 name 是该专栏的文章列表
+	r.GET("/prerender/series", prerenderLimit, seoAPI.SeriesPrerender)
 	// 归档快照: 按月份列出公开文章入口
 	r.GET("/prerender/archives", prerenderLimit, seoAPI.ArchivesPrerender)
 	// 首页快照: 列出最新文章和站内各索引页入口

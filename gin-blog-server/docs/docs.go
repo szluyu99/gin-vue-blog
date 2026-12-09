@@ -3155,6 +3155,34 @@ const docTemplate = `{
                 }
             }
         },
+        "/prerender/series": {
+            "get": {
+                "description": "专栏索引与专栏详情对爬虫输出纯 HTML; /series 在 sitemap 里, 不能只给 SPA 空壳",
+                "produces": [
+                    "text/html"
+                ],
+                "tags": [
+                    "SEO"
+                ],
+                "summary": "专栏页 HTML 快照(爬虫)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "专栏名称, 为空时输出全部专栏",
+                        "name": "name",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "专栏 HTML 页面",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
         "/prerender/tag/{id}": {
             "get": {
                 "description": "标签页对爬虫输出纯 HTML, 列出该标签下的公开文章入口; 标签不存在返回 404",
