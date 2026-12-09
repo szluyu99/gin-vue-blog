@@ -4,8 +4,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Copyright from './Copyright.vue'
 
-function mountCopyright() {
+function mountCopyright(article = {}) {
   return mount(Copyright, {
+    props: { article },
     global: { stubs: { RouterLink: { template: '<a><slot /></a>' } } },
   })
 }
@@ -41,5 +42,24 @@ describe('文章版权信息', () => {
     await vi.waitFor(() => expect(window.$message.error).toHaveBeenCalled())
 
     expect(window.$message.error.mock.calls[0][0]).toContain('复制失败')
+  })
+
+  // 转载 / 翻译的文章填了原文地址, 版权说明里给出入口; 外链加上 nofollow
+  it('转载文章在版权说明里给出原文链接', () => {
+    const wrapper = mountCopyright({ original_url: 'https://example.com/post/1' })
+    const link = wrapper.find('a[target="_blank"]')
+
+    expect(link.exists()).toBe(true)
+    expect(link.attributes('href')).toBe('https://example.com/post/1')
+    expect(link.attributes('rel')).toContain('nofollow')
+    expect(link.attributes('rel')).toContain('noopener')
+  })
+
+  // 后台原文地址是自由输入, 不能让 javascript: 之类的伪协议进入 href
+  it('非 http(s) 原文地址不渲染', () => {
+    const wrapper = mountCopyright({ original_url: 'javascript:alert(1)' })
+
+    expect(wrapper.text()).not.toContain('原文')
+    expect(wrapper.find('a[href^="javascript"]').exists()).toBe(false)
   })
 })

@@ -402,7 +402,7 @@ const styleVal = computed(() =>
           v-html="data.content"
         />
         <!-- 版权声明 -->
-        <Copyright class="my-5 lg:mx-5" />
+        <Copyright :article="data" class="my-5 lg:mx-5" />
         <!-- 标签、转发 -->
         <Forward :tag-list="data.tags" class="mb-12 lg:mx-5" />
         <!-- 点赞、打赏、收藏 -->
