@@ -575,7 +575,9 @@ func writeXMLTag(b *strings.Builder, tag, value string) {
 
 // 正文里的站内绝对路径(上传的图片、站内链接)在阅读器里会指向阅读器自己的域名,
 // 需要补全成站点地址; 以 // 开头的协议相对地址和 http(s) 地址保持原样。
-var rssRootRelativeURL = regexp.MustCompile(`(src|href)="/([^/])`)
+// 双引号和单引号都处理: WordPress 导入的原文 HTML 常用单引号,
+// 只匹配双引号时阅读器里这些站内图片仍然指向阅读器自己的域名。
+var rssRootRelativeURL = regexp.MustCompile(`(src|href)=(["'])/([^/])`)
 
 /*
 RSS 正文的 Markdown 渲染器。
@@ -604,7 +606,8 @@ func rssContentCDATA(content, base string) string {
 		return ""
 	}
 	content = renderRSSMarkdown(content)
-	replacement := `${1}="` + strings.ReplaceAll(base, "$", "$$") + `/$2`
+	// $1 属性名, $2 引号(保持原文), $3 路径首字符; 站点地址里的 $ 要转义
+	replacement := `${1}=${2}` + strings.ReplaceAll(base, "$", "$$") + `/${3}`
 	content = rssRootRelativeURL.ReplaceAllString(content, replacement)
 	// CDATA 里不能出现 ]]> , 拆成两段 CDATA 输出
 	return strings.ReplaceAll(content, "]]>", "]]]]><![CDATA[>")

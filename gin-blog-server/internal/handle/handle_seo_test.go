@@ -114,7 +114,7 @@ func TestSEORSSContent(t *testing.T) {
 	env.engine.GET("/rss.xml", (&SEO{}).RSS)
 	assert.Nil(t, env.db.Create(&model.Article{
 		Title:   "全文文章",
-		Content: `<p>正文</p><img src="/image/a.png"><a href="/article/2">站内</a><a href="//cdn.example.com/x">CDN</a><p>结束]]> 后面</p>`,
+		Content: `<p>正文</p><img src="/image/a.png"><a href="/article/2">站内</a><a href="//cdn.example.com/x">CDN</a><img src='/image/s.png'><img src='//cdn.example.com/y'><p>结束]]> 后面</p>`,
 		Status:  model.STATUS_PUBLIC,
 	}).Error)
 
@@ -123,6 +123,9 @@ func TestSEORSSContent(t *testing.T) {
 	assert.Contains(t, body, `src="https://blog.example.com/image/a.png"`)
 	assert.Contains(t, body, `href="https://blog.example.com/article/2"`)
 	assert.Contains(t, body, `href="//cdn.example.com/x"`)
+	// 导入文章里的单引号 HTML 也要补全, 引号保持原样; 协议相对地址不动
+	assert.Contains(t, body, `src='https://blog.example.com/image/s.png'`)
+	assert.Contains(t, body, `src='//cdn.example.com/y'`)
 	// 原文里的 ]]> 不能直接出现在 CDATA 里, 要拆成两段
 	assert.Contains(t, body, "]]]]><![CDATA[>")
 	assert.NotContains(t, body, "<p>结束]]></content:encoded>")
