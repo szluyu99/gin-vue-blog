@@ -690,7 +690,7 @@ func (*SEO) AboutPrerender(c *gin.Context) {
 	if siteName == "" {
 		siteName = "Blog"
 	}
-	desc := talkPrerenderSnippet(about, 160)
+	desc := prerenderPlainText(about, 160)
 	if desc == "" {
 		desc = "关于 " + siteName
 	}
@@ -771,6 +771,22 @@ func (*SEO) MessagePrerender(c *gin.Context) {
 
 	c.Header("Cache-Control", "public, max-age=600")
 	c.Data(http.StatusOK, "text/html; charset=utf-8", []byte(b.String()))
+}
+
+/*
+描述用的纯文本: 去掉 Markdown 链接语法和标题 / 强调标记再截断。
+直接用原文会得到 "# 关于我 [站点](https://...)" 这样的 meta description;
+和前台关于页的摘要处理保持一致 (同样去掉这些标记, 额外把链接缩成链接文字)。
+*/
+var (
+	prerenderMarkdownLink    = regexp.MustCompile(`\[([^\]]*)\]\([^)]*\)`)
+	prerenderMarkdownMarkers = regexp.MustCompile("[#*>`_~-]+")
+)
+
+func prerenderPlainText(markdown string, max int) string {
+	plain := prerenderMarkdownLink.ReplaceAllString(markdown, "$1")
+	plain = prerenderMarkdownMarkers.ReplaceAllString(plain, " ")
+	return talkPrerenderSnippet(plain, max)
 }
 
 // 列表里每条只说开头: 空白压成单个空格, 超长按字符截断

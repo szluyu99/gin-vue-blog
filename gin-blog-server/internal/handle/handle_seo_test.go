@@ -544,6 +544,9 @@ func TestAboutPrerender(t *testing.T) {
 	assert.Contains(t, body, "<a href=\"https://example.com\">站点</a>")
 	// 原始 HTML 不放行 (安全渲染器会替换成注释)
 	assert.NotContains(t, body, "<script>alert(1)</script>")
+	// meta description 去掉 Markdown 标记: 链接缩成链接文字, 不留 # 和 [](...)
+	assert.Contains(t, body, "<meta name=\"description\" content=\"关于我 站点")
+	assert.NotContains(t, body, "](https://example.com)")
 
 	// 没填关于信息时也返回 200, 明确写「暂无内容」而不是空 body
 	assert.Nil(t, env.db.Model(&model.Config{}).Where("key = ?", "about").Update("value", "").Error)
