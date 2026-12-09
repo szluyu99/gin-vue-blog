@@ -2,6 +2,7 @@ import { mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import api from '@/api'
+import { SEARCH_HISTORY_KEY } from '@/utils/searchHistory'
 
 import SearchPage from './index.vue'
 
@@ -29,6 +30,7 @@ function mountPage() {
 describe('搜索页', () => {
   beforeEach(() => {
     document.head.innerHTML = ''
+    localStorage.removeItem(SEARCH_HISTORY_KEY)
     routeState.query = { keyword: '并发' }
     routerMock.push.mockClear()
     routerMock.replace.mockReset()
@@ -189,6 +191,38 @@ describe('搜索页', () => {
     expect(empty.text()).toContain('输入关键字开始搜索')
     expect(empty.find('[class*="magnify"]').exists()).toBe(true)
     expect(api.searchArticlesPage).not.toHaveBeenCalled()
+  })
+
+  // 搜索弹窗有「最近搜索」, 独立搜索页以前没有, 两边历史也不互通
+  it('没输入关键字时列出最近搜索, 点击直接搜', async () => {
+    localStorage.setItem(SEARCH_HISTORY_KEY, JSON.stringify(['vue', 'gin']))
+    routeState.query = {}
+    const wrapper = mountPage()
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.text()).toContain('最近搜索')
+    const chip = wrapper.findAll('button').find(b => b.text() === 'vue')
+    await chip.trigger('click')
+
+    expect(routerMock.push).toHaveBeenCalledWith({ path: '/search', query: { keyword: 'vue' } })
+  })
+
+  it('在搜索页搜过的词会写进和弹窗共用的历史', async () => {
+    routeState.query = { keyword: '并发' }
+    mountPage()
+    await vi.waitFor(() => expect(JSON.parse(localStorage.getItem(SEARCH_HISTORY_KEY))).toContain('并发'))
+  })
+
+  it('可以清空最近搜索', async () => {
+    localStorage.setItem(SEARCH_HISTORY_KEY, JSON.stringify(['vue']))
+    routeState.query = {}
+    const wrapper = mountPage()
+    await wrapper.vm.$nextTick()
+
+    await wrapper.findAll('button').find(b => b.text() === '清空').trigger('click')
+
+    expect(wrapper.text()).not.toContain('最近搜索')
+    expect(localStorage.getItem(SEARCH_HISTORY_KEY)).toBeNull()
   })
 
   it('没有结果时给出换词提示和回首页出口', async () => {

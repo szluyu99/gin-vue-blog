@@ -12,6 +12,7 @@ import { FIELD_LIMITS } from '@/utils/limits'
 import { setPageMeta } from '@/utils/meta'
 import { scrollBehavior } from '@/utils/motion'
 import { sanitizeHtml } from '@/utils/sanitize'
+import { addHistory, clearHistory, loadHistory } from '@/utils/searchHistory'
 
 const route = useRoute()
 const router = useRouter()
@@ -25,6 +26,8 @@ const total = ref(0)
 const page = usePageQuery()
 const loading = ref(false)
 const loadError = ref(false)
+// 最近搜索: 和搜索弹窗共用同一份 localStorage, 两边搜过的词都能看到
+const history = ref(loadHistory())
 const pageCount = computed(() => Math.ceil(total.value / PAGE_SIZE))
 
 // 快速翻页、前进后退换关键字时, 慢回来的旧请求不能盖掉新结果, 见 utils/latest.js
@@ -96,6 +99,10 @@ function handlePageChange(value) {
 watch(() => route.query.keyword, (value) => {
   keyword.value = String(value ?? '').trim()
   input.value = keyword.value
+  // 独立搜索页也记历史: 以前只有搜索弹窗会记, 在页面里搜完再打开弹窗看不到
+  if (keyword.value) {
+    history.value = addHistory(keyword.value)
+  }
   setPageMeta({
     title: keyword.value ? `搜索：${keyword.value}` : '搜索',
     description: keyword.value ? `搜索「${keyword.value}」找到的相关文章` : '搜索站内文章',
@@ -107,6 +114,15 @@ watch(() => route.query.keyword, (value) => {
 // 关键字和页码任意一个变了就重新搜一次; 新的关键字会把网址里的 page 去掉,
 // 页码由 usePageQuery 同步回 1, 两条路径最终都落到这里
 watch([keyword, page], () => search(), { immediate: true })
+
+function useHistory(word) {
+  router.push({ path: '/search', query: { keyword: word } })
+}
+
+function clearAllHistory() {
+  clearHistory()
+  history.value = []
+}
 </script>
 
 <template>
@@ -172,11 +188,33 @@ watch([keyword, page], () => search(), { immediate: true })
         </RouterLink> 看看最近的文章
       </p>
     </UEmpty>
-    <UEmpty
-      v-else data-empty="idle"
-      icon="i-mdi:magnify" title="输入关键字开始搜索"
-      description="搜文章标题或正文，按回车即搜"
-    />
+    <div v-else class="space-y-8">
+      <!-- 没输入关键字时给出最近搜过的词, 和搜索弹窗共用一份历史 -->
+      <div v-if="history.length" class="space-y-2">
+        <div class="flex items-center justify-between text-xs color-muted">
+          <span>最近搜索</span>
+          <button type="button" class="hover:text-primary" @click="clearAllHistory">
+            清空
+          </button>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button
+            v-for="word in history"
+            :key="word"
+            type="button"
+            class="max-w-full truncate border border-line rounded-full bg-surface-soft px-3 py-1 text-sm transition-colors hover:border-primary/40 hover:bg-primary/8 hover:text-primary"
+            @click="useHistory(word)"
+          >
+            {{ word }}
+          </button>
+        </div>
+      </div>
+      <UEmpty
+        data-empty="idle"
+        icon="i-mdi:magnify" title="输入关键字开始搜索"
+        description="搜文章标题或正文，按回车即搜"
+      />
+    </div>
 
     <div v-if="!loadError && pageCount > 1" class="mt-8 flex justify-center">
       <UPagination :page="page" :page-count="pageCount" @update:page="handlePageChange" />
