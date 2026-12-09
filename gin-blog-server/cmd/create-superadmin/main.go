@@ -30,7 +30,7 @@ func main() {
 
 	db := ginblog.InitDatabase(conf)
 
-	if *username == "" || *password == "" {
+	if utils.Format(*username) == "" || *password == "" {
 		log.Fatal("请指定超级管理员账户和密码")
 	}
 
@@ -39,7 +39,14 @@ func main() {
 
 // 创建超级管理员
 func createSuperAdmin(db *gorm.DB, username, password string) {
+	// 注册 / 登录都会把邮箱账号去空白并转小写后再入库 / 查询, 这里不统一的话,
+	// 用 Admin@Example.com 创建出来的超管登录时会被转成小写查库, 永远登不上
+	username = utils.Format(username)
 	err := db.Transaction(func(tx *gorm.DB) error {
+		if username == "" {
+			return errors.New("超级管理员账户不能为空")
+		}
+
 		var userAuth model.UserAuth
 		err := db.Where("username = ?", username).First(&userAuth).Error
 		if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
