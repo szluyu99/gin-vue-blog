@@ -7,6 +7,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 /*
@@ -167,4 +168,36 @@ func TestTrimErrorLogs(t *testing.T) {
 	assert.Nil(t, TrimErrorLogs(db))
 	assert.Nil(t, db.Model(&ErrorLog{}).Count(&count).Error)
 	assert.Equal(t, int64(errorLogKeepRows), count, "超出的最旧记录要被删掉")
+}
+
+// 超限行数较多时要按批删除: 一次 DELETE 的 IN 会展开成逐个占位符,
+// 积压超过数据库的绑定变量上限就永远删不掉, 表会一直涨
+func TestTrimErrorLogsDeletesInBatches(t *testing.T) {
+	db := newModelDB(t)
+
+	oldBatch := errorLogTrimBatch
+	errorLogTrimBatch = 100
+	t.Cleanup(func() { errorLogTrimBatch = oldBatch })
+
+	logs := make([]ErrorLog, 0, errorLogKeepRows+250)
+	for i := 0; i < errorLogKeepRows+250; i++ {
+		logs = append(logs, ErrorLog{
+			Message:     "msg" + strconv.Itoa(i),
+			Fingerprint: "fp" + strconv.Itoa(i),
+			Count:       1,
+		})
+	}
+	assert.Nil(t, db.CreateInBatches(logs, 200).Error)
+
+	var deletes int
+	assert.Nil(t, db.Callback().Delete().After("gorm:delete").Register("test:count-error-log-deletes", func(*gorm.DB) {
+		deletes++
+	}))
+
+	assert.Nil(t, TrimErrorLogs(db))
+	assert.Equal(t, 3, deletes, "250 条超限记录按 100 条一批应拆成 3 次 DELETE")
+
+	var count int64
+	assert.Nil(t, db.Model(&ErrorLog{}).Count(&count).Error)
+	assert.Equal(t, int64(errorLogKeepRows), count)
 }
