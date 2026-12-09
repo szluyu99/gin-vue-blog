@@ -143,6 +143,7 @@ async function submitComment() {
 const emojiOpen = ref(false)
 const textareaRef = ref(null)
 const emojiBoxRef = ref(null)
+const emojiToggleRef = ref(null)
 
 // 点表情框和按钮以外的地方关掉, 免得挡住下面的评论
 function onDocumentClick(e) {
@@ -153,6 +154,13 @@ function onDocumentClick(e) {
   if (box && !box.contains(e.target)) {
     emojiOpen.value = false
   }
+}
+
+// Esc 关掉并把焦点还给表情按钮: 键盘打开后焦点在按钮上, 直接隐藏弹层
+// 会让焦点掉到 body, 再按 Tab 得从头绕一遍页面
+function closeEmoji() {
+  emojiOpen.value = false
+  emojiToggleRef.value?.focus()
 }
 
 onMounted(() => document.addEventListener('click', onDocumentClick))
@@ -195,9 +203,11 @@ const placeholderText = computed(() =>
         @keydown.meta.enter.prevent="submitComment"
       />
       <div class="flex justify-between">
-        <!-- 表情框: 按钮和弹层放在同一个容器里, 点它们不会被"点外部关闭"误伤 -->
-        <div ref="emojiBoxRef" class="relative">
+        <!-- 表情框: 按钮和弹层放在同一个容器里, 点它们不会被"点外部关闭"误伤;
+             Esc 挂在这个容器上, 焦点在按钮或弹层里都能收到 -->
+        <div ref="emojiBoxRef" class="relative" @keydown.esc.stop.prevent="closeEmoji">
           <button
+            ref="emojiToggleRef"
             type="button"
             class="block"
             aria-label="插入表情"
