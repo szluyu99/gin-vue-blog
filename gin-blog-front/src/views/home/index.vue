@@ -2,7 +2,7 @@
 // 无限轮播图
 import InfiniteLoading from 'v3-infinite-loading'
 
-import { onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 
 import api from '@/api'
 import AppFooter from '@/components/layout/AppFooter.vue'
@@ -12,6 +12,7 @@ import { stripMarkdown } from '@/utils'
 import { setPageMeta } from '@/utils/meta'
 import { scrollBehavior } from '@/utils/motion'
 import ArticleCard from './components/ArticleCard.vue'
+import FeaturedCard from './components/FeaturedCard.vue'
 import HomeBanner from './components/HomeBanner.vue'
 import SiteInfoCard from './components/SiteInfoCard.vue'
 import TalkingCarousel from './components/TalkingCarousel.vue'
@@ -29,6 +30,11 @@ const articleList = ref([])
 const loading = ref(false)
 // 首屏失败: 不能只剩一片空白, 也不该让无限加载继续往下翻
 const loadError = ref(false)
+
+// 首页版式: 第 1 篇做封面故事, 第 2~3 篇做两栏小封面, 其余走紧凑列表。
+// 随无限加载增长, 新文章不断补进后两段, 版式只取决于位置, 不需要额外接口
+const featured = computed(() => articleList.value.slice(1, 3))
+const rest = computed(() => articleList.value.slice(3))
 
 // 一页 8 条: 5 条太少, 一屏放得下 2~3 张卡片, 往下滚几下就要再请求一次,
 // 每次都要等一小会儿, 滚动看着就是一顿一顿的
@@ -116,9 +122,13 @@ function backTop() {
         <!-- --i 是入场错峰的序号, 见 styles/animate.css 的 card-enter。
              顺序由页面决定, 所以写在这里而不是各个组件里 -->
         <TalkingCarousel :style="{ '--i': 0 }" />
-        <!-- 文章列表 -->
-        <div class="space-y-5">
-          <ArticleCard v-for="(item, idx) in articleList" :key="item.id" :article="item" :idx="idx" />
+        <!-- 文章列表: 封面故事 + 两栏小封面 + 紧凑列表 -->
+        <ArticleCard v-if="articleList.length" :article="articleList[0]" :idx="0" />
+        <div v-if="featured.length" class="grid gap-5 md:grid-cols-2">
+          <FeaturedCard v-for="(item, idx) in featured" :key="item.id" :article="item" :idx="idx + 1" />
+        </div>
+        <div v-if="rest.length" class="space-y-5">
+          <ArticleCard v-for="(item, idx) in rest" :key="item.id" :article="item" :idx="idx + 3" />
         </div>
         <!-- 无限加载 -->
         <!-- min-h: 占位高度固定, 否则 loading / 完成提示切换时这一行会跳一下 -->
