@@ -147,12 +147,13 @@ onMounted(() => {
     :loading="loading && !articleList.length"
     :title="pageTitle" label="article_list"
   >
-    <!-- 和首页一致的编辑式列表: 左侧日期、中间标题摘要、右侧小图, 分隔线代替卡片 -->
-    <div v-if="!loadError" class="divide-y divide-line">
+    <!-- 和首页一致的编辑式列表: 左侧日期、中间标题摘要、右侧小图。
+         行放在主题卡片底上, 直接铺在页面背景上、文字又用次级色时, 整块像半透明的未加载区域 -->
+    <div v-if="!loadError" class="space-y-5">
       <article
         v-for="(article, idx) of articleList"
         :key="article.id"
-        class="card-enter group flex gap-4 py-6 md:gap-8"
+        class="theme-card theme-card-hover card-enter group flex items-center gap-4 p-4 md:gap-6 md:p-5"
         :style="{ '--i': staggered ? idx : 0 }"
       >
         <div class="hidden w-20 shrink-0 text-right md:block">
@@ -182,7 +183,7 @@ onMounted(() => {
             {{ excerpt(article.content) }}
           </p>
         </div>
-        <RouterLink :to="`/article/${article.id}`" class="hidden w-40 shrink-0 overflow-hidden rounded md:block">
+        <RouterLink :to="`/article/${article.id}`" class="hidden w-44 shrink-0 overflow-hidden rounded-lg md:block">
           <img :src="imageUrl(article.img, 640)" :alt="article.title" loading="lazy" class="aspect-video w-full object-cover transition-700 group-hover:scale-105">
         </RouterLink>
       </article>
