@@ -113,6 +113,22 @@ describe('搜索页', () => {
     expect(api.searchArticlesPage).toHaveBeenCalledWith(expect.objectContaining({ tag_id: 7 }))
   })
 
+  // 筛选列表没拉回来时, 地址里带的筛选也要能清掉, 否则只能手改 URL
+  it('筛选列表加载失败时仍能清除地址里的筛选', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    api.getCategorys.mockRejectedValue(new Error('boom'))
+    api.getTags.mockRejectedValue(new Error('boom'))
+    routeState.query = { keyword: '并发', category_id: '2' }
+
+    const wrapper = mountPage()
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.find('#search-category').exists()).toBe(false)
+    const clear = wrapper.findAll('button').find(b => b.text() === '清除筛选')
+    expect(clear).toBeTruthy()
+    consoleError.mockRestore()
+  })
+
   it('有筛选时可以一键清除, 保留关键字', async () => {
     routeState.query = { keyword: '并发', category_id: '2', tag_id: '7' }
     const wrapper = mountPage()
