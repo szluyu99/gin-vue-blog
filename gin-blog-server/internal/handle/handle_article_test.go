@@ -166,6 +166,20 @@ func TestArticleDraftAllowsEmptyContent(t *testing.T) {
 	assert.NotContains(t, resp.Message, "Field validation")
 }
 
+// binding 失败时不能把 Go 原始报错透给用户: 之前 data 会带
+// "json: cannot unmarshal array into Go struct field ...", 前台直接弹出来
+func TestArticleBindErrorHidesRawDetail(t *testing.T) {
+	env := newArticleEnv(t)
+
+	resp := env.do(t, http.MethodPost, "/article", map[string]any{
+		"title": "t", "content": []string{"x"}, "type": model.TYPE_ORIGINAL, "status": model.STATUS_PUBLIC,
+	})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+	assert.Equal(t, g.ErrRequest.Msg(), resp.Message)
+	assert.Equal(t, g.ErrRequest.Msg(), resp.Data)
+	assert.NotContains(t, fmt.Sprint(resp.Data), "cannot unmarshal")
+}
+
 // 保存时留修订, 能预览并恢复到旧版本
 func TestArticleRevisions(t *testing.T) {
 	env := newArticleEnv(t)

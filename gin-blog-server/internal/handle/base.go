@@ -50,9 +50,11 @@ func ReturnSuccess(c *gin.Context, data any) {
 	ReturnResponse(c, g.OkResult, data)
 }
 
-// 这些错误码带的 error 是写给用户看的 (参数校验、文件类型、导入文件解析), 可以原样返回
+// 这些错误码带的 error 是写给用户看的 (文件类型、导入文件解析), 可以原样返回。
+// ErrRequest 不在此列: 里面大多是 binding / strconv 的原始报错
+// (Key: 'X.Content' Error:Field validation...、strconv.Atoi: parsing "abc"),
+// 用户看不懂；需要给用户看的参数提示都用 userErr 包过, 走上面的 message。
 var exposeErrDetail = map[int]bool{
-	g.ErrRequest.Code():  true,
 	g.ErrFileType.Code(): true,
 	g.ErrWXRParse.Code(): true,
 }
