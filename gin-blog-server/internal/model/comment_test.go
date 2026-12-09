@@ -327,33 +327,53 @@ func TestLocateComment(t *testing.T) {
 	}
 
 	// 顶级评论本身: parent_id 为 0, 前台按顶级评论页继续翻
-	loc, err := LocateComment(db, root.ID, 5)
+	loc, err := LocateComment(db, root.ID, 5, 10)
 	assert.Nil(t, err)
 	assert.Equal(t, 0, loc.ParentId)
+	assert.Equal(t, 1, loc.TopPageNum)
 
 	// 最新一条回复在第 1 页; 最早一条前面有 5 条更新的, 落到第 2 页
-	loc, err = LocateComment(db, replies[5].ID, 5)
+	loc, err = LocateComment(db, replies[5].ID, 5, 10)
 	assert.Nil(t, err)
 	assert.Equal(t, root.ID, loc.ParentId)
 	assert.Equal(t, 1, loc.PageNum)
 
-	loc, err = LocateComment(db, replies[0].ID, 5)
+	loc, err = LocateComment(db, replies[0].ID, 5, 10)
 	assert.Nil(t, err)
 	assert.Equal(t, root.ID, loc.ParentId)
 	assert.Equal(t, 2, loc.PageNum)
 
+	// 下面又盖了两层楼, 目标所在的顶级评论页跟着往后挪:
+	// 前台直接拉 top_page_num 那一页, 不用逐页翻过去
+	_, err = AddComment(db, user.ID, TYPE_ARTICLE, article.ID, "更新的楼 1", true)
+	assert.Nil(t, err)
+	_, err = AddComment(db, user.ID, TYPE_ARTICLE, article.ID, "更新的楼 2", true)
+	assert.Nil(t, err)
+	// 别的主题下的评论不能把页码算进来
+	other := Article{Title: "别处", Status: STATUS_PUBLIC}
+	assert.Nil(t, db.Create(&other).Error)
+	_, err = AddComment(db, user.ID, TYPE_ARTICLE, other.ID, "别的文章", true)
+	assert.Nil(t, err)
+
+	loc, err = LocateComment(db, root.ID, 5, 10)
+	assert.Nil(t, err)
+	assert.Equal(t, 1, loc.TopPageNum, "两层的增量不足一页")
+	loc, err = LocateComment(db, root.ID, 5, 2)
+	assert.Nil(t, err)
+	assert.Equal(t, 2, loc.TopPageNum, "每页 2 条时, 两层更新的楼把目标挤到第 2 页")
+
 	// 未审核的回复前台看不见, 当作不存在
 	hidden, err := ReplyComment(db, user.ID, user.ID, root.ID, "待审核", false)
 	assert.Nil(t, err)
-	_, err = LocateComment(db, hidden.ID, 5)
+	_, err = LocateComment(db, hidden.ID, 5, 10)
 	assert.ErrorIs(t, err, gorm.ErrRecordNotFound)
 
-	_, err = LocateComment(db, 0, 5)
+	_, err = LocateComment(db, 0, 5, 10)
 	assert.ErrorIs(t, err, gorm.ErrRecordNotFound)
 
 	// 文章转为私密后, 已有评论也不能再被定位
 	assert.Nil(t, db.Model(&article).Update("status", STATUS_SECRET).Error)
-	_, err = LocateComment(db, root.ID, 5)
+	_, err = LocateComment(db, root.ID, 5, 10)
 	assert.ErrorIs(t, err, gorm.ErrRecordNotFound)
 	assert.Nil(t, db.Model(&article).Update("status", STATUS_PUBLIC).Error)
 
@@ -362,7 +382,7 @@ func TestLocateComment(t *testing.T) {
 	assert.Nil(t, err)
 	visibleReply, err := ReplyComment(db, user.ID, user.ID, hiddenRoot.ID, "过审的回复", true)
 	assert.Nil(t, err)
-	_, err = LocateComment(db, visibleReply.ID, 5)
+	_, err = LocateComment(db, visibleReply.ID, 5, 10)
 	assert.ErrorIs(t, err, gorm.ErrRecordNotFound)
 	hiddenReplies, err := GetCommentReplyList(db, hiddenRoot.ID, 1, 10)
 	assert.Nil(t, err)

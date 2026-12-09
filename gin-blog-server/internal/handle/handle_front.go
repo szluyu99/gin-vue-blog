@@ -640,12 +640,13 @@ func (*Front) GetReplyListByCommentId(c *gin.Context) {
 	ReturnSuccess(c, data)
 }
 
-// @Summary 定位评论所在的回复页
-// @Description 站内通知需要知道一条回复挂在哪个顶级评论下、在第几页回复里; 只返回审核通过的评论
+// @Summary 定位评论所在的页
+// @Description 站内通知需要知道一条评论在顶级评论的第几页、回复挂在哪个顶级评论下; 只返回审核通过的评论
 // @Tags Front
 // @Produce json
 // @Param comment_id path int true "评论 ID"
 // @Param page_size query int false "回复每页数量"
+// @Param top_page_size query int false "顶级评论每页数量"
 // @Success 0 {object} Response[model.CommentLocateVO]
 // @Router /front/comment/locate/{comment_id} [get]
 func (*Front) LocateComment(c *gin.Context) {
@@ -655,14 +656,17 @@ func (*Front) LocateComment(c *gin.Context) {
 		return
 	}
 
-	var query PageQuery
+	var query struct {
+		PageQuery
+		TopSize int `form:"top_page_size" binding:"omitempty,min=1,max=100"`
+	}
 	if err := c.ShouldBindQuery(&query); err != nil {
 		ReturnError(c, g.ErrRequest, err)
 		return
 	}
 	query.Normalize()
 
-	vo, err := model.LocateComment(GetDB(c), id, query.Size)
+	vo, err := model.LocateComment(GetDB(c), id, query.Size, query.TopSize)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		// 评论被删 / 未审核: 返回空, 前台放弃定位, 不当作错误弹提示
 		ReturnSuccess(c, nil)
