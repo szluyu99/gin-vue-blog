@@ -89,6 +89,30 @@ func TestGetMenuListByUserIdDedup(t *testing.T) {
 	assert.Len(t, menus, 2)
 }
 
+// 被禁用角色的菜单不再返回: 否则侧边栏有入口, 点进去全部「权限不足」
+func TestGetMenuListByUserIdSkipsDisabledRoles(t *testing.T) {
+	db := newModelDB(t)
+	home := seedMenu(t, db, "首页", "/home", 0)
+	article := seedMenu(t, db, "文章", "/article", 0)
+
+	disabled := Role{Name: "disabled", Label: "禁用角色", IsDisable: true}
+	enabled := Role{Name: "enabled", Label: "启用角色"}
+	assert.Nil(t, db.Create(&disabled).Error)
+	assert.Nil(t, db.Create(&enabled).Error)
+	assert.Nil(t, db.Create(&RoleMenu{RoleId: disabled.ID, MenuId: home.ID}).Error)
+	assert.Nil(t, db.Create(&RoleMenu{RoleId: enabled.ID, MenuId: article.ID}).Error)
+
+	user := UserAuth{Username: "test", Password: "x", UserInfo: &UserInfo{Nickname: "测试"}}
+	assert.Nil(t, db.Create(&user).Error)
+	assert.Nil(t, db.Create(&UserAuthRole{UserAuthId: user.ID, RoleId: disabled.ID}).Error)
+	assert.Nil(t, db.Create(&UserAuthRole{UserAuthId: user.ID, RoleId: enabled.ID}).Error)
+
+	menus, err := GetMenuListByUserId(db, user.ID)
+	assert.Nil(t, err)
+	assert.Len(t, menus, 1)
+	assert.Equal(t, "文章", menus[0].Name)
+}
+
 func TestResourceCRUD(t *testing.T) {
 	db := newModelDB(t)
 
