@@ -116,10 +116,10 @@ func (*BlogInfo) UpdateConfig(c *gin.Context) {
 		return
 	}
 
-	// delete cache
+	// 配置已经写库, 缓存失效失败不能把请求判成失败: 管理员会以为没保存而重试,
+	// 读端还可能继续拿到旧缓存。记日志后按成功返回, 旧缓存最多 10 分钟 TTL 过期
 	if err := removeConfigCache(GetRDB(c)); err != nil {
-		ReturnError(c, g.ErrRedisOp, err)
-		return
+		slog.Warn("配置已保存, 但清理配置缓存失败", "err", err)
 	}
 
 	ReturnSuccess(c, nil)
@@ -321,10 +321,10 @@ func (*BlogInfo) UpdateAbout(c *gin.Context) {
 	}
 
 	// about 也是 config 表里的一行, 会被 GetConfigMap 一起缓存起来,
-	// 这里不清缓存的话 /config 会一直返回改之前的「关于我」
+	// 这里不清缓存的话 /config 会一直返回改之前的「关于我」。
+	// 配置已写库, 失效失败按成功返回, 原因同 UpdateConfig
 	if err := removeConfigCache(GetRDB(c)); err != nil {
-		ReturnError(c, g.ErrRedisOp, err)
-		return
+		slog.Warn("关于我已保存, 但清理配置缓存失败", "err", err)
 	}
 
 	ReturnSuccess(c, req.Content)
