@@ -115,6 +115,22 @@ for cert_file in start/server.crt start/server.key; do
   fi
 done
 
+# fork 部署: CI 把镜像推到 fork owner 的 GHCR 名下, compose 的镜像名要跟着走,
+# 否则 pull 永远拉上游公共镜像 (private 包的 docker login 也不起作用)。
+# 显式配置优先; 没有就从 origin 推断, 非 GitHub 远程 / tarball 部署退回上游
+image_owner=$(env_value GVB_IMAGE_OWNER)
+if [ -z "$image_owner" ]; then
+  origin_url=$(git remote get-url origin 2>/dev/null || true)
+  image_owner=$(printf '%s' "$origin_url" \
+    | sed -nE 's#.*github\.com[:/]+([^/]+)/.*#\1#p' | tr 'A-Z' 'a-z')
+fi
+if [ -n "$image_owner" ]; then
+  export GVB_IMAGE_OWNER="$image_owner"
+  if [ "$image_owner" != "szluyu99" ]; then
+    echo "按仓库地址使用镜像 owner: $image_owner (可在 .env 里用 GVB_IMAGE_OWNER 覆盖)"
+  fi
+fi
+
 cd start
 # 新版 Docker 的 compose 是插件形式(docker compose), 老版本是独立命令(docker-compose)
 if docker compose version > /dev/null 2>&1; then

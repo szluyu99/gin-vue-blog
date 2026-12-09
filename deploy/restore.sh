@@ -102,8 +102,10 @@ mkdir -p "$DATA_DIRECTORY"
 DATA_ABS=$(CDPATH= cd -- "$DATA_DIRECTORY" && pwd)
 IMAGE_TAG=$(get_env GVB_IMAGE_TAG)
 IMAGE_TAG=${IMAGE_TAG:-latest}
+IMAGE_OWNER=$(get_env GVB_IMAGE_OWNER)
+IMAGE_OWNER=${IMAGE_OWNER:-szluyu99}
 SERVER_IMAGE=$(docker inspect -f '{{.Config.Image}}' gvb-server 2>/dev/null || true)
-[ -n "$SERVER_IMAGE" ] || SERVER_IMAGE="ghcr.io/szluyu99/gvb-server:$IMAGE_TAG"
+[ -n "$SERVER_IMAGE" ] || SERVER_IMAGE="ghcr.io/$IMAGE_OWNER/gvb-server:$IMAGE_TAG"
 in_data() {
   docker run --rm --entrypoint sh -e TS="$TIMESTAMP" -e UPLOADED_KEEP_BACKUPS="$UPLOADED_KEEP_BACKUPS" \
     -v "$DATA_ABS:/data" -v "$WORK_DIR:/backup:ro" \
