@@ -74,10 +74,12 @@ async function updateProfile() {
     // 以前是裸 await: 更新失败会留下未捕获的 rejection
     infoLoading.value = true
     try {
+      // 请求在途时表单还能编辑, 基准取实际发出去的那一份
+      const snapshot = infoSnapshot()
       await api.updateCurrent(infoForm.value)
       $message.success('更新成功!')
-      // 更新成功就以当前表单为新基准, 后面刷新用户信息失败也不该一直提示「有未保存的修改」
-      markSaved()
+      // 更新成功就以发出去的表单为新基准, 后面刷新用户信息失败也不该一直提示「有未保存的修改」
+      markSaved(snapshot)
       await userStore.getUserInfo()
     }
     catch (err) {
@@ -126,8 +128,8 @@ const isDirty = computed(() => (savedInfo.value !== '' && infoSnapshot() !== sav
 const { confirmLeave } = useUnsavedGuard(isDirty)
 defineExpose({ confirmLeave })
 
-function markSaved() {
-  savedInfo.value = infoSnapshot()
+function markSaved(snapshot = infoSnapshot()) {
+  savedInfo.value = snapshot
 }
 
 function updatePassword() {

@@ -566,4 +566,29 @@ describe('写文章', () => {
     expect(wrapper.vm.tagError).toBe(false)
     expect(wrapper.vm.tagOptions).toEqual([{ value: 'Go', label: 'Go' }])
   })
+
+  // 回归: 保存请求在途时编辑器仍可输入, 以前成功后读实时表单,
+  // 会把没发出去的新正文记成已保存, 之后离开不再提醒, 内容直接丢
+  it('保存期间的输入仍算未保存', async () => {
+    let resolveSave
+    api.saveOrUpdateArticle.mockImplementationOnce(() => new Promise((r) => {
+      resolveSave = r
+    }))
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getCategoryOption).toHaveBeenCalled())
+    wrapper.vm.formModel.title = '标题'
+    wrapper.vm.formModel.content = '发布时的正文'
+    wrapper.vm.handlePublish()
+    wrapper.vm.formRef = { validate: cb => cb(null) }
+
+    const saving = wrapper.vm.handleSave()
+    await vi.waitFor(() => expect(api.saveOrUpdateArticle).toHaveBeenCalled())
+
+    wrapper.vm.formModel.content = '请求回来前又写的一段'
+    resolveSave({ code: 0, data: { id: 21 } })
+    await saving
+    await vi.waitFor(() => expect(wrapper.vm.btnLoading).toBe(false))
+
+    expect(wrapper.vm.isDirty).toBe(true)
+  })
 })
