@@ -30,6 +30,10 @@ describe('标签列表', () => {
 
     expect(wrapper.text()).toContain('共 2 个标签')
     expect(wrapper.text()).toContain('Go')
+    // 数量以前只写在 title 提示里, 触屏和键盘用户都看不到
+    const go = wrapper.findAll('a')[0]
+    expect(go.findAll('span')[1].text()).toBe('10')
+    expect(go.classes()).toEqual(expect.arrayContaining(['rounded-full', 'bg-surface-soft']))
   })
 
   // 回归: 以前 loading 只在 then 里复位, 请求失败页面永远停在加载态

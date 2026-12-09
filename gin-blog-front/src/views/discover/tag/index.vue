@@ -74,17 +74,19 @@ function color(tag) {
       <p class="text-center text-muted">
         共 {{ tagList.length }} 个标签
       </p>
-      <div class="mt-6 text-center">
+      <div class="mt-7 flex flex-wrap items-center justify-center gap-2">
         <!-- hover 从 scale-130 收到 110: 站内其他地方都是 110, 放大三成在标签云里
            会把相邻标签挤开; 悬停色用主色而不是强调色: 15px 的标签按小字算,
-           强调色在白底上不到 4.5:1, 主色则每种风格都守住了这条线 -->
+           强调色在白底上不到 4.5:1, 主色则每种风格都守住了这条线。
+           数量原来只在 title 提示里, 触屏和键盘都看不到, 现在直接摆在标签右侧 -->
         <RouterLink
           v-for="t of tagList" :key="t.id" :to="tagArticlesPath(t)"
           :style="{ 'font-size': `${fontSize(t)}px`, 'color': color(t) }"
           :title="`${t.name} - ${t.article_count ?? 0} 篇`"
-          class="inline-block px-2 leading-11 transition-300 hover:scale-110 !hover:text-primary"
+          class="inline-flex items-baseline gap-1.5 border border-line rounded-full bg-surface-soft px-3 py-1 leading-tight transition-300 hover:scale-105 hover:border-primary/40 hover:bg-primary/8"
         >
-          {{ t.name }}
+          <span>{{ t.name }}</span>
+          <span class="text-xs color-muted font-sans tabular-nums">{{ t.article_count ?? 0 }}</span>
         </RouterLink>
       </div>
 
@@ -94,10 +96,3 @@ function color(tag) {
     </template>
   </BannerPage>
 </template>
-
-<style scoped>
-/* 实现截断文字效果, 即不会在结束处将一个词语拆开 */
-a {
-  display: inline-block;
-}
-</style>
