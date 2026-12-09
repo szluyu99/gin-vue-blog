@@ -5,6 +5,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import api from '@/api'
 import BannerPage from '@/components/BannerPage.vue'
 import LoadFailed from '@/components/ui/LoadFailed.vue'
+import UEmpty from '@/components/ui/UEmpty.vue'
 import UPagination from '@/components/ui/UPagination.vue'
 import { clampPage, usePageQuery } from '@/composables/usePageQuery'
 import { avatarUrl } from '@/utils'
@@ -105,9 +106,10 @@ onMounted(getTalks)
           </p>
         </RouterLink>
       </div>
-      <div v-else-if="!loading" class="py-10 text-center color-muted">
-        还没有说说
-      </div>
+      <UEmpty
+        v-else-if="!loading"
+        icon="i-mdi:message-text-outline" title="还没有说说" compact
+      />
 
       <div v-if="!loadError && pageCount > 1" class="mt-8 flex justify-center">
         <UPagination v-model:page="current" :page-count="pageCount" />

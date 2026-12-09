@@ -6,6 +6,7 @@ import { useRouter } from 'vue-router'
 import api from '@/api'
 import BannerPage from '@/components/BannerPage.vue'
 import LoadFailed from '@/components/ui/LoadFailed.vue'
+import UEmpty from '@/components/ui/UEmpty.vue'
 import UPagination from '@/components/ui/UPagination.vue'
 import { clampPage, usePageQuery } from '@/composables/usePageQuery'
 import { useAppStore, useNotificationStore, useUserStore } from '@/store'
@@ -292,15 +293,11 @@ watch(() => userStore.userId, (id, prevId) => {
           </div>
         </div>
       </div>
-      <div v-else-if="!loading && !loadError" data-empty="notifications" class="flex flex-col items-center py-16 text-center">
-        <span class="i-mdi:bell-outline mb-3 text-4xl color-muted opacity-50" aria-hidden="true" />
-        <p class="text-base font-bold">
-          还没有通知
-        </p>
-        <p class="mt-2 text-sm color-muted">
-          有人评论或回复你时，会出现在这里
-        </p>
-      </div>
+      <UEmpty
+        v-else-if="!loading && !loadError" data-empty="notifications"
+        icon="i-mdi:bell-outline" title="还没有通知"
+        description="有人评论或回复你时，会出现在这里"
+      />
 
       <div v-if="!loadError && pageCount > 1" class="mt-8 flex justify-center">
         <UPagination v-model:page="current" :page-count="pageCount" />

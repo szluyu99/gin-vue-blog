@@ -5,6 +5,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import api from '@/api'
 import BannerPage from '@/components/BannerPage.vue'
 import LoadFailed from '@/components/ui/LoadFailed.vue'
+import UEmpty from '@/components/ui/UEmpty.vue'
 import UPagination from '@/components/ui/UPagination.vue'
 import { clampPage, usePageQuery } from '@/composables/usePageQuery'
 import { latestOnly } from '@/utils/latest'
@@ -136,9 +137,10 @@ onMounted(() => {
         </ul>
       </section>
 
-      <div v-if="!loading && !archiveList.length" class="py-10 text-center text-muted">
-        还没有文章
-      </div>
+      <UEmpty
+        v-if="!loading && !archiveList.length"
+        icon="i-mdi:archive-outline" title="还没有文章" compact
+      />
 
       <div v-if="pageCount > 1" class="mt-10 flex justify-center">
         <UPagination v-model:page="current" :page-count="pageCount" />

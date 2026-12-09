@@ -4,6 +4,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import api from '@/api'
+import UEmpty from '@/components/ui/UEmpty.vue'
 import UModal from '@/components/ui/UModal.vue'
 import { useAppStore } from '@/store'
 import { FIELD_LIMITS } from '@/utils/limits'
@@ -266,15 +267,12 @@ function handleKeydown(e) {
               重试
             </button>
           </div>
-          <div v-else-if="trimmedKeyword" data-empty="modal-no-result" role="status" class="h-full flex flex-col items-center justify-center text-center">
-            <span class="i-mdi:file-search-outline mb-3 text-4xl color-muted opacity-50" aria-hidden="true" />
-            <p class="text-sm font-bold">
-              找不到您查询的内容：{{ trimmedKeyword }}
-            </p>
-            <p class="mt-2 text-xs color-muted">
-              换个关键字试试，或到独立搜索页翻一翻
-            </p>
-          </div>
+          <UEmpty
+            v-else-if="trimmedKeyword" data-empty="modal-no-result" role="status"
+            icon="i-mdi:file-search-outline" :title="`找不到您查询的内容：${trimmedKeyword}`"
+            description="换个关键字试试，或到独立搜索页翻一翻"
+            fill
+          />
           <!-- 没输入内容且搜过东西: 显示最近搜过的词 -->
           <div v-else-if="history.length" class="space-y-2">
             <div class="flex items-center justify-between text-xs color-muted">
@@ -296,15 +294,12 @@ function handleKeydown(e) {
             </div>
           </div>
           <!-- 第一次打开、没有历史词: 结果区是一块 420px 的空白, 给个提示和键盘用法 -->
-          <div v-else data-empty="search-hint" class="h-full flex flex-col items-center justify-center text-center">
-            <span class="i-mdi:magnify mb-3 text-4xl color-muted opacity-50" aria-hidden="true" />
-            <p class="text-sm font-bold">
-              输入关键字搜索站内文章
-            </p>
-            <p class="mt-2 text-xs color-muted">
-              ↑ ↓ 选择结果 · Enter 打开 · Esc 关闭
-            </p>
-          </div>
+          <UEmpty
+            v-else data-empty="search-hint"
+            icon="i-mdi:magnify" title="输入关键字搜索站内文章"
+            description="↑ ↓ 选择结果 · Enter 打开 · Esc 关闭"
+            fill
+          />
         </div>
         <!-- 弹窗最多显示 20 条, 长尾结果去独立搜索页翻页 -->
         <RouterLink
