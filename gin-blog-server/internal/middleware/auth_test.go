@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	g "gin-blog/internal/global"
 	"gin-blog/internal/model"
 	"net/http"
 	"testing"
@@ -145,8 +146,9 @@ func TestJWTAuthRejectsDisabledUser(t *testing.T) {
 	assert.Contains(t, w.Body.String(), "该账号已被禁用")
 }
 
-// 前台接口带的 token 属于被禁用的账号: 同样拒绝, 不能降级成匿名继续
-func TestJWTAuthOptionalLoginRejectsDisabledUser(t *testing.T) {
+// 前台接口带了被禁用的账号签发的 token: 降级成匿名, 由 handler 自己拦住
+// 需要登录的动作。不能因此让公共页面也一起失败
+func TestJWTAuthOptionalLoginDegradesDisabledUser(t *testing.T) {
 	withJWTConf(t)
 	e := newMwEnv(t)
 	user := e.seedUser("tester", false)
@@ -157,8 +159,9 @@ func TestJWTAuthOptionalLoginRejectsDisabledUser(t *testing.T) {
 
 	w := e.request(http.MethodPost, "/api/front/upload", "{}", headers)
 
-	assert.False(t, e.handlerRan)
-	assert.Contains(t, w.Body.String(), "该账号已被禁用")
+	assert.True(t, e.handlerRan, "公共接口不应该被坏 token 挡住")
+	assert.Nil(t, e.handlerUser, "被禁用的账号不能再识别成登录用户")
+	assert.Contains(t, w.Body.String(), `"code":0`)
 }
 
 // 前台接口带了有效 token: 即使接口没登记在资源表里, 也要识别出当前用户
@@ -192,9 +195,9 @@ func TestJWTAuthOptionalLoginAnonymous(t *testing.T) {
 	assert.Nil(t, e.handlerUser)
 }
 
-// 前台接口带了坏掉的 token: 直接报错, 不降级成匿名
-// 否则前端无法区分"没登录"和"登录过期"
-func TestJWTAuthOptionalLoginRejectsBadToken(t *testing.T) {
+// 前台接口带了坏掉的 token: 降级成匿名, 公共读接口照常打开;
+// 需要身份的动作由 handler 自己返回 1201
+func TestJWTAuthOptionalLoginDegradesBadToken(t *testing.T) {
 	withJWTConf(t)
 	e := newMwEnv(t)
 	user := e.seedUser("tester", false)
@@ -202,12 +205,13 @@ func TestJWTAuthOptionalLoginRejectsBadToken(t *testing.T) {
 
 	w := e.request(http.MethodPost, "/api/front/upload", "{}", bearerWithSecret(t, "another-secret", user.ID, 24))
 
-	assert.False(t, e.handlerRan)
-	assert.Contains(t, w.Body.String(), "TOKEN 不正确")
+	assert.True(t, e.handlerRan)
+	assert.Nil(t, e.handlerUser)
+	assert.Contains(t, w.Body.String(), `"code":0`)
 }
 
-// 前台接口带了过期的 token: 同样直接报错
-func TestJWTAuthOptionalLoginRejectsExpiredToken(t *testing.T) {
+// 前台接口带了过期的 token: 同样降级成匿名
+func TestJWTAuthOptionalLoginDegradesExpiredToken(t *testing.T) {
 	withJWTConf(t)
 	e := newMwEnv(t)
 	user := e.seedUser("tester", false)
@@ -215,8 +219,62 @@ func TestJWTAuthOptionalLoginRejectsExpiredToken(t *testing.T) {
 
 	w := e.request(http.MethodPost, "/api/front/upload", "{}", bearer(t, user.ID, -1))
 
+	assert.True(t, e.handlerRan)
+	assert.Nil(t, e.handlerUser)
+	assert.Contains(t, w.Body.String(), `"code":0`)
+}
+
+// 浏览器带来的坏 cookie 必须被清掉: HttpOnly 前端删不了, 不清的话每个请求
+// 都会继续带上它, 公共页面一直显示「登录过期」, 直到 cookie 自然过期
+func TestJWTAuthOptionalLoginClearsInvalidCookie(t *testing.T) {
+	withJWTConf(t)
+	e := newMwEnv(t)
+	user := e.seedUser("tester", false)
+	e.handle(http.MethodGet, "/front/article/list", JWTAuth(false))
+
+	w := e.request(http.MethodGet, "/api/front/article/list", "", map[string]string{
+		"Cookie": g.COOKIE_TOKEN + "=" + rawToken(t, user.ID, -1),
+	})
+
+	assert.True(t, e.handlerRan, "公共接口不应该被坏 cookie 挡住")
+	assert.Nil(t, e.handlerUser)
+	assert.Contains(t, w.Header().Get("Set-Cookie"), g.COOKIE_TOKEN+"=")
+	assert.Contains(t, w.Header().Get("Set-Cookie"), "Max-Age=0")
+}
+
+// 改密 / 强制下线后 cookie 里的旧 token 同样降级并清理
+func TestJWTAuthOptionalLoginDegradesRevokedCookie(t *testing.T) {
+	withJWTConf(t)
+	e := newMwEnv(t)
+	user := e.seedUser("tester", false)
+	e.handle(http.MethodGet, "/front/article/list", JWTAuth(false))
+	token := rawToken(t, user.ID, 24)
+	assert.Nil(t, model.RevokeTokens(e.db, user.ID))
+
+	w := e.request(http.MethodGet, "/api/front/article/list", "", map[string]string{
+		"Cookie": g.COOKIE_TOKEN + "=" + token,
+	})
+
+	assert.True(t, e.handlerRan)
+	assert.Nil(t, e.handlerUser)
+	assert.Contains(t, w.Header().Get("Set-Cookie"), "Max-Age=0")
+}
+
+// 需要登录的接口: 即使坏 token 来自 cookie, 也照旧拒绝, 同时清掉 cookie
+func TestJWTAuthRequireLoginClearsInvalidCookie(t *testing.T) {
+	withJWTConf(t)
+	e := newMwEnv(t)
+	user := e.seedUser("admin", true)
+	e.seedResource("配置修改", "/config", http.MethodPatch, false)
+	e.handle(http.MethodPatch, "/config", JWTAuth(true))
+
+	w := e.request(http.MethodPatch, "/api/config", "{}", map[string]string{
+		"Cookie": g.COOKIE_TOKEN + "=" + rawToken(t, user.ID, -1),
+	})
+
 	assert.False(t, e.handlerRan)
 	assert.Contains(t, w.Body.String(), "TOKEN 不正确")
+	assert.Contains(t, w.Header().Get("Set-Cookie"), "Max-Age=0")
 }
 
 // 资源表中登记为匿名的接口: 不带 token 放行, 带 token 则识别用户

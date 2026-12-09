@@ -85,6 +85,11 @@ function responseSuccess(response) {
       }
       // 移除 token
       userStore.resetLoginState()
+      // 和服务端已清掉的 HttpOnly cookie 对齐: 主动操作失败时直接引导重新登录,
+      // 否则只剩一条「登录已过期」的提示, 用户还要自己找登录入口
+      if (!response.config?.silent) {
+        useAppStore().setLoginFlag(true)
+      }
     }
     // silent: 后台同步类请求 (未读数、资料刷新) 失败不应伪装成用户刚做的操作失败,
     // 页面自己有错误状态或下次刷新会重试

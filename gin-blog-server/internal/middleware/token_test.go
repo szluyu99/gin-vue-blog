@@ -14,7 +14,9 @@ func TestJWTAuthRejectsRevokedToken(t *testing.T) {
 	withJWTConf(t)
 
 	user := e.seedUser("tester", false)
-	e.handle(http.MethodGet, "/profile", JWTAuth(false), PermissionCheck())
+	// 登记成非匿名资源: 需要登录的接口在 token 被吊销后必须拒绝 (权限校验另有用例)
+	e.seedResource("个人资料", "/profile", http.MethodGet, false)
+	e.handle(http.MethodGet, "/profile", JWTAuth(false))
 	headers := bearer(t, user.ID, 24)
 
 	w := e.request(http.MethodGet, "/api/profile", "", headers)

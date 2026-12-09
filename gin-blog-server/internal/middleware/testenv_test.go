@@ -162,9 +162,22 @@ func bearer(t *testing.T, userId, expireHour int) map[string]string {
 	return bearerWithSecret(t, g.Conf.JWT.Secret, userId, expireHour)
 }
 
+// rawToken 直接给 token 字符串, 用来模拟浏览器 cookie 里的凭据
+func rawToken(t *testing.T, userId, expireHour int) string {
+	t.Helper()
+	token, err := jwt.GenToken(g.Conf.JWT.Secret, g.Conf.JWT.Issuer, expireHour, userId, nil, 0)
+	assert.Nil(t, err)
+	return token
+}
+
 func bearerWithSecret(t *testing.T, secret string, userId, expireHour int) map[string]string {
+	t.Helper()
+	return map[string]string{"Authorization": "Bearer " + rawTokenWithSecret(t, secret, userId, expireHour)}
+}
+
+func rawTokenWithSecret(t *testing.T, secret string, userId, expireHour int) string {
 	t.Helper()
 	token, err := jwt.GenToken(secret, g.Conf.JWT.Issuer, expireHour, userId, nil, 0)
 	assert.Nil(t, err)
-	return map[string]string{"Authorization": "Bearer " + token}
+	return token
 }
