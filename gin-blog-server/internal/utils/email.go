@@ -11,10 +11,15 @@ import (
 	"github.com/vanng822/go-premailer/premailer"
 	"gopkg.in/gomail.v2"
 	"html/template"
+	"io"
 	"log/slog"
+	"net"
+	"net/smtp"
 	"net/url"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"time"
 )
 
 // 注册的核心思想即发送邮件的同时创建code存储在本地redis中，当用户点击验证链接时即向sever发出code数据，如果这个数据在redis中存在，则验证成功，否则失败
@@ -151,8 +156,162 @@ func SendEmail(email string, data *EmailData) error {
 
 	//配置SMTP连接
 	d := newSMTPDialer(Host, Port, User, Pass, config.InsecureSkipVerify)
-	if err := d.DialAndSend(m); err != nil {
+	return sendMessage(d, m)
+}
+
+/*
+SMTP 发送必须整段有超时
+
+gomail 只给 TCP 建连设了 10s, 之后的 TLS 握手和 SMTP 协议读写没有任何
+deadline。SMTP 服务器过载、中间盒只放行 SYN、或 TLS 握手被卡住时,
+开启邮箱验证的 POST /register 会一直等 sendMail, 请求永不返回, 每次还泄漏
+一个连接 (找回密码虽在 goroutine 里, 同样永久泄漏)。
+
+这里自己建连接并给整次发送设 deadline, 消息仍然交给 gomail 序列化,
+被超时打断时由 net.Conn deadline 返回错误, 不会留下挂住的 goroutine。
+*/
+var smtpSendTimeout = 15 * time.Second
+
+type smtpClientSender struct {
+	client *smtp.Client
+}
+
+// Send 实现 gomail.Sender: 信封地址由 gomail 从消息头解析后传进来
+func (s smtpClientSender) Send(from string, to []string, msg io.WriterTo) error {
+	if err := s.client.Mail(from); err != nil {
 		return err
 	}
+	for _, addr := range to {
+		if err := s.client.Rcpt(addr); err != nil {
+			return err
+		}
+	}
+	w, err := s.client.Data()
+	if err != nil {
+		return err
+	}
+	if _, err := msg.WriteTo(w); err != nil {
+		w.Close()
+		return err
+	}
+	return w.Close()
+}
+
+// loginAuth 是 SMTP LOGIN 认证 (net/smtp 只带 PLAIN / CRAM-MD5)
+type loginAuth struct {
+	username, password, host string
+}
+
+func (a *loginAuth) Start(server *smtp.ServerInfo) (string, []byte, error) {
+	// 和 gomail 一致: 明文连接上只在服务器明确支持 LOGIN 时才用
+	if !server.TLS {
+		advertised := false
+		for _, mechanism := range server.Auth {
+			if mechanism == "LOGIN" {
+				advertised = true
+				break
+			}
+		}
+		if !advertised {
+			return "", nil, errors.New("smtp: unencrypted connection")
+		}
+	}
+	if server.Name != a.host {
+		return "", nil, errors.New("smtp: wrong host name")
+	}
+	return "LOGIN", nil, nil
+}
+
+func (a *loginAuth) Next(fromServer []byte, more bool) ([]byte, error) {
+	if !more {
+		return nil, nil
+	}
+	switch string(fromServer) {
+	case "Username:":
+		return []byte(a.username), nil
+	case "Password:":
+		return []byte(a.password), nil
+	default:
+		return nil, fmt.Errorf("smtp: unexpected server challenge: %s", fromServer)
+	}
+}
+
+func dialSMTP(d *gomail.Dialer) (*smtp.Client, error) {
+	conn, err := net.DialTimeout("tcp", net.JoinHostPort(d.Host, strconv.Itoa(d.Port)), smtpSendTimeout)
+	if err != nil {
+		return nil, err
+	}
+	if err := conn.SetDeadline(time.Now().Add(smtpSendTimeout)); err != nil {
+		conn.Close()
+		return nil, err
+	}
+
+	tlsConfig := d.TLSConfig
+	if tlsConfig == nil {
+		tlsConfig = &tls.Config{ServerName: d.Host}
+	}
+	if d.SSL {
+		tlsConn := tls.Client(conn, tlsConfig)
+		if err := tlsConn.Handshake(); err != nil {
+			conn.Close()
+			return nil, err
+		}
+		conn = tlsConn
+	}
+
+	client, err := smtp.NewClient(conn, d.Host)
+	if err != nil {
+		conn.Close()
+		return nil, err
+	}
+	if d.LocalName != "" {
+		if err := client.Hello(d.LocalName); err != nil {
+			client.Close()
+			return nil, err
+		}
+	}
+	if !d.SSL {
+		if ok, _ := client.Extension("STARTTLS"); ok {
+			if err := client.StartTLS(tlsConfig); err != nil {
+				client.Close()
+				return nil, err
+			}
+		}
+	}
+
+	auth := d.Auth
+	if auth == nil && d.Username != "" {
+		if ok, mechanisms := client.Extension("AUTH"); ok {
+			switch {
+			case strings.Contains(mechanisms, "CRAM-MD5"):
+				auth = smtp.CRAMMD5Auth(d.Username, d.Password)
+			case strings.Contains(mechanisms, "LOGIN") && !strings.Contains(mechanisms, "PLAIN"):
+				auth = &loginAuth{username: d.Username, password: d.Password, host: d.Host}
+			default:
+				auth = smtp.PlainAuth("", d.Username, d.Password, d.Host)
+			}
+		}
+	}
+	if auth != nil {
+		if err := client.Auth(auth); err != nil {
+			client.Close()
+			return nil, err
+		}
+	}
+	return client, nil
+}
+
+// sendMessage 建立带 deadline 的连接, 用 gomail 序列化消息后发送
+func sendMessage(d *gomail.Dialer, m *gomail.Message) error {
+	client, err := dialSMTP(d)
+	if err != nil {
+		return err
+	}
+	defer client.Close()
+
+	if err := gomail.Send(smtpClientSender{client: client}, m); err != nil {
+		return err
+	}
+	_ = client.Quit()
 	return nil
 }

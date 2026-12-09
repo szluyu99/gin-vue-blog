@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"gopkg.in/gomail.v2"
@@ -92,7 +93,7 @@ func TestSMTPDialerVerifiesCertByDefault(t *testing.T) {
 
 	d := newSMTPDialer(host, port, "user", "secret", false)
 	d.SSL = true
-	err := d.DialAndSend(testMessage())
+	err := sendMessage(d, testMessage())
 	assert.NotNil(t, err)
 	assert.Contains(t, err.Error(), "certificate")
 }
@@ -103,5 +104,46 @@ func TestSMTPDialerInsecureSkipVerifyOptIn(t *testing.T) {
 
 	d := newSMTPDialer(host, port, "user", "secret", true)
 	d.SSL = true
-	assert.Nil(t, d.DialAndSend(testMessage()))
+	assert.Nil(t, sendMessage(d, testMessage()))
+}
+
+// SMTP 服务器接受 TCP 连接后一句话都不回: 以前 gomail 只有建连超时,
+// 协议读写会永远阻塞, 注册接口跟着挂住。整次发送必须有 deadline。
+func TestSendMessageTimesOutOnSilentServer(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	assert.Nil(t, err)
+	t.Cleanup(func() { ln.Close() })
+
+	// 持续 accept 并持有连接, 但一个字节都不写
+	go func() {
+		for {
+			conn, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			go func(c net.Conn) {
+				buf := make([]byte, 1)
+				_, _ = c.Read(buf) // 读到客户端关闭 / deadline 为止, 保持连接打开
+				c.Close()
+			}(conn)
+		}
+	}()
+
+	oldTimeout := smtpSendTimeout
+	smtpSendTimeout = 300 * time.Millisecond
+	t.Cleanup(func() { smtpSendTimeout = oldTimeout })
+
+	addr := ln.Addr().(*net.TCPAddr)
+	d := newSMTPDialer("127.0.0.1", addr.Port, "", "", false)
+	d.SSL = false
+
+	done := make(chan error, 1)
+	go func() { done <- sendMessage(d, testMessage()) }()
+
+	select {
+	case err := <-done:
+		assert.NotNil(t, err, "服务器不说话时应该超时报错")
+	case <-time.After(3 * time.Second):
+		t.Fatal("发送邮件没有超时, 一直阻塞")
+	}
 }
