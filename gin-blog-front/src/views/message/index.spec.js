@@ -59,6 +59,8 @@ describe('留言板', () => {
     expect(input.attributes('aria-label')).toBe('留言内容')
     expect(input.attributes('autocomplete')).toBe('off')
     expect(input.attributes('enterkeyhint')).toBe('send')
+    // 输入框去掉了浏览器默认 outline, 得自己给焦点环, 否则键盘用户看不到焦点
+    expect(input.classes()).toEqual(expect.arrayContaining(['focus:ring-2', 'focus:ring-white/70']))
   })
 
   it('接口返回空数据时只保留默认弹幕', async () => {
