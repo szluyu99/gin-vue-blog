@@ -64,6 +64,17 @@ describe('角色管理', () => {
     expect(wrapper.vm.resourceOption).toEqual(resources)
   })
 
+  // 选项加载失败: 提示由请求拦截器统一弹 (两个接口同时挂会各弹一条),
+  // 视图不再叠加; 弹窗也不能打开, 否则空权限树保存会清空角色授权
+  it('权限选项加载失败时不开弹窗也不重复提示', async () => {
+    api.getMenuOption.mockRejectedValueOnce(new Error('boom'))
+    const wrapper = mountPage()
+    await wrapper.vm.openPermission({ id: 1, name: 'A', label: 'a' }, true)
+
+    expect(wrapper.vm.modalVisible).toBe(false)
+    expect(window.$message.error).not.toHaveBeenCalled()
+  })
+
   it('新建表单里 menu_ids / resource_ids 是数组', async () => {
     const wrapper = mountPage()
     await wrapper.vm.handleAddRole()

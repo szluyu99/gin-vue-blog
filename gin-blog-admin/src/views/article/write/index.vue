@@ -317,9 +317,9 @@ async function selectRevision(item) {
       return
     }
     console.error(err)
-    // 失败要清掉上一次的选择: 否则「回滚到此版本」还指着旧版本
+    // 失败要清掉上一次的选择: 否则「回滚到此版本」还指着旧版本。
+    // 失败提示由请求拦截器统一弹出, 这里不再叠加一条
     selectedRevision.value = null
-    $message?.error('版本内容加载失败，请重试')
   }
 }
 

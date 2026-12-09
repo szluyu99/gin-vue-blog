@@ -414,8 +414,9 @@ describe('写文章', () => {
     expect(wrapper.vm.selectedRevision.content).toBe('正文 8')
   })
 
-  // 版本内容加载失败: 清掉旧选择并提示, 不能还留着「回滚到此版本」
-  it('版本内容加载失败时清空选择并提示', async () => {
+  // 版本内容加载失败: 清掉旧选择, 不能还留着「回滚到此版本」;
+  // 失败提示由请求拦截器统一弹, 视图不再叠加第二条
+  it('版本内容加载失败时清空选择且不重复提示', async () => {
     routeState.params = { id: '4' }
     api.getArticleById.mockResolvedValue({
       code: 0,
@@ -432,7 +433,7 @@ describe('写文章', () => {
     await wrapper.vm.openRevisions()
 
     expect(wrapper.vm.selectedRevision).toBeNull()
-    expect(window.$message.error).toHaveBeenCalledWith('版本内容加载失败，请重试')
+    expect(window.$message.error).not.toHaveBeenCalled()
   })
 
   // 列表加载失败原来显示成「还没有历史版本」, 也没有重试入口
