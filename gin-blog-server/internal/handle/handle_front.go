@@ -162,6 +162,20 @@ type ArchiveVO struct {
 	Created_at time.Time `json:"created_at"`
 }
 
+// ArchivePageVO 归档分页结果
+//
+// 除了通用分页字段, 还告诉前端第一个 / 最后一个月份分组是否跨页:
+// 直接打开第 N 页时前端拿不到相邻页, 只有后端能判断这两个分组是不是
+// 上一页 / 下一页同一个月剩下的, 决定标不标「续」。
+type ArchivePageVO struct {
+	Total               int64       `json:"total"`                 // 总条数
+	List                []ArchiveVO `json:"page_data"`             // 分页数据
+	Page                int         `json:"page_num"`              // 当前页码
+	Size                int         `json:"page_size"`             // 每页条数
+	FirstMonthContinued bool        `json:"first_month_continued"` // 第一个月份分组是否跨页
+	LastMonthContinued  bool        `json:"last_month_continued"`  // 最后一个月份分组是否跨页
+}
+
 type ArticleSearchVO struct {
 	ID      int    `json:"id"`
 	Title   string `json:"title"`
@@ -865,7 +879,7 @@ func (*Front) GetArticleInfo(c *gin.Context) {
 // @Produce json
 // @Param page_num query int false "页码"
 // @Param page_size query int false "每页数量"
-// @Success 0 {object} Response[PageResult[ArchiveVO]]
+// @Success 0 {object} Response[ArchivePageVO]
 // @Router /front/article/archive [get]
 func (*Front) GetArchiveList(c *gin.Context) {
 	var query FArticleQuery
@@ -890,11 +904,23 @@ func (*Front) GetArchiveList(c *gin.Context) {
 		})
 	}
 
-	ReturnSuccess(c, PageResult[ArchiveVO]{
-		Total: total,
-		List:  archives,
-		Page:  query.Page,
-		Size:  query.Size,
+	// 空页时没有月份分组, 两个标记都按 false 返回
+	var firstContinued, lastContinued bool
+	if len(list) > 0 {
+		firstContinued, lastContinued, err = model.GetArchiveMonthContinuation(GetDB(c), list[0], list[len(list)-1])
+		if err != nil {
+			ReturnError(c, g.ErrDbOp, err)
+			return
+		}
+	}
+
+	ReturnSuccess(c, ArchivePageVO{
+		Total:               total,
+		List:                archives,
+		Page:                query.Page,
+		Size:                query.Size,
+		FirstMonthContinued: firstContinued,
+		LastMonthContinued:  lastContinued,
 	})
 }
 

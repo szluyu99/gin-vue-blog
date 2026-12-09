@@ -160,6 +160,52 @@ func GetBlogArticleArchiveList(db *gorm.DB, page, size int) (data []Article, tot
 	return data, total, result.Error
 }
 
+/*
+归档页第一组 / 最后一组是否和相邻页属于同一个月
+
+前端只能看到当前这一页: 直接打开第 N 页(书签、分享、从详情页后退)时,
+第一个月份分组可能其实是上一页同一个月剩下的, 但前端无从判断。放在库侧
+查一条存在性最准, 也不用前端先顺序翻过前一页。
+
+列表按 created_at DESC, id DESC 排: 第一个月「续」说明同月还有更新的文章
+在这一页之前; 最后一个月「续」说明同月还有更旧的文章在这一页之后。
+*/
+func GetArchiveMonthContinuation(db *gorm.DB, first, last Article) (firstContinued, lastContinued bool, err error) {
+	if first.ID == 0 {
+		return false, false, nil
+	}
+
+	if firstContinued, err = archiveHasNeighborInMonth(db, first, true); err != nil {
+		return false, false, err
+	}
+	lastContinued, err = archiveHasNeighborInMonth(db, last, false)
+	return firstContinued, lastContinued, err
+}
+
+// archiveHasNeighborInMonth 同一月份里是否还有排在 at 前(newer=true)或
+// 后(newer=false)的文章; 时间相同按 id 兜底, 和列表的排序一致
+func archiveHasNeighborInMonth(db *gorm.DB, at Article, newer bool) (bool, error) {
+	start := time.Date(at.CreatedAt.Year(), at.CreatedAt.Month(), 1, 0, 0, 0, 0, at.CreatedAt.Location())
+	end := start.AddDate(0, 1, 0)
+
+	cond := "created_at < ? OR (created_at = ? AND id < ?)"
+	if newer {
+		cond = "created_at > ? OR (created_at = ? AND id > ?)"
+	}
+
+	var ids []int
+	err := db.Model(&Article{}).
+		Where("is_delete = 0 AND status = ?", STATUS_PUBLIC).
+		Where("created_at >= ? AND created_at < ?", start, end).
+		Where("("+cond+")", at.CreatedAt, at.CreatedAt, at.ID).
+		Limit(1).
+		Pluck("id", &ids).Error
+	if err != nil {
+		return false, err
+	}
+	return len(ids) > 0, nil
+}
+
 func GetArticleList(db *gorm.DB, page, size int, title string, isDelete *bool, status, typ, categoryId, tagId int) (list []Article, total int64, err error) {
 	// 零行时 gorm 会把 list 留成 nil, 调用方容易把"查不到"误判成出错, 这里统一给空切片
 	list = make([]Article, 0)

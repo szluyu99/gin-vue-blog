@@ -136,7 +136,7 @@ describe('归档', () => {
     api.getArchives.mockImplementation(({ page_num }) => Promise.resolve({
       code: 0,
       data: page_num === 1
-        ? { page_data: sept, total: 60 }
+        ? { page_data: sept, total: 60, first_month_continued: false, last_month_continued: true }
         : {
             page_data: [
               { id: 51, title: '九月五十一', created_at: '2026-09-09T00:00:00Z' },
@@ -144,6 +144,8 @@ describe('归档', () => {
               { id: 53, title: '八月一', created_at: '2026-08-01T00:00:00Z' },
             ],
             total: 60,
+            first_month_continued: true,
+            last_month_continued: false,
           },
     }))
     const wrapper = mountPage()
@@ -160,6 +162,26 @@ describe('归档', () => {
     // 八月在最后一页里是完整的一组, 计数就是整月总数
     expect(wrapper.vm.monthGroups[1].partial).toBe(false)
     expect(wrapper.text()).toContain('1 篇')
+  })
+
+  // 直接打开第 2 页(书签 / 分享 / 从详情页后退)时前端没有上一页可参考,
+  // 跨页标记只能由后端返回; 以前按「顺序翻页才记上一页」在这条路径上标不出「续」
+  it('直接打开第 2 页也能标出续篇', async () => {
+    routeState.query = { page: '2' }
+    api.getArchives.mockResolvedValue({ code: 0, data: {
+      page_data: [
+        { id: 51, title: '九月五十一', created_at: '2026-09-09T00:00:00Z' },
+        { id: 52, title: '八月一', created_at: '2026-08-01T00:00:00Z' },
+      ],
+      total: 60,
+      first_month_continued: true,
+      last_month_continued: false,
+    } })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.monthGroups[0]?.continued).toBe(true))
+
+    expect(wrapper.text()).toContain('2026 年 9 月（续）')
+    expect(wrapper.text()).toContain('本页 1 篇')
   })
 
   // 标题以前是 <a @click="router.push()">, 没有 href, 中键新开/复制链接都用不了
