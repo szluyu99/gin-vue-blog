@@ -505,6 +505,37 @@ describe('站内通知页', () => {
     await vi.waitFor(() => expect(wrapper.vm.list.map(e => e.id)).toEqual([9]))
   })
 
+  // 退出后在同一页面重新登录: userId 从 '' 直接变成新 id, 不会走「换账号」分支。
+  // 新账号的请求回来前, 旧账号的通知、摘要和总数都不能继续显示
+  it('退出后重新登录不显示上一个账号的通知', async () => {
+    login()
+    let resolveB
+    api.getNotifications
+      .mockResolvedValueOnce({ code: 0, data: { page_data: items.map(e => ({ ...e })), total: 2 } })
+      .mockImplementationOnce(() => new Promise((r) => {
+        resolveB = r
+      }))
+    window.scrollTo = vi.fn()
+
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(2))
+
+    const userStore = useUserStore()
+    userStore.resetLoginState()
+    await vi.waitFor(() => expect(wrapper.vm.list).toEqual([]))
+    expect(wrapper.vm.total).toBe(0)
+
+    userStore.setLoggedIn()
+    userStore.userInfo = { ...userStore.userInfo, id: 2 }
+    await vi.waitFor(() => expect(api.getNotifications).toHaveBeenCalledTimes(2))
+    // B 的请求还没回来: 不能露出 A 的通知
+    expect(wrapper.vm.list).toEqual([])
+    expect(wrapper.vm.total).toBe(0)
+
+    resolveB({ code: 0, data: { page_data: [{ ...items[0], id: 9, from_nickname: 'B 的通知' }], total: 1 } })
+    await vi.waitFor(() => expect(wrapper.vm.list.map(e => e.id)).toEqual([9]))
+  })
+
   // 删除请求在途时换了账号: 旧账号的删除响应不能减新账号的总数、过滤新账号的列表
   it('换账号后旧账号的删除响应不改新账号的列表和总数', async () => {
     login()
