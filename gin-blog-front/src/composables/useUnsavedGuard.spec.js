@@ -82,4 +82,22 @@ describe('useUnsavedGuard', () => {
     window.confirm.mockReturnValueOnce(false)
     expect(guard.confirmLeave()).toBe(false)
   })
+
+  // 回归: 连点退出登录时第二次被 loggingOut 挡下, 其 finally 先复位布尔标记,
+  // 第一次退出的跳转又会弹出「未保存的修改」, 取消就停在已登出但页面还在
+  it('嵌套的跳过标记只复位本次, 不会提前放行确认框', () => {
+    const { guard } = mountGuard(ref(true))
+    window.confirm.mockReturnValue(false)
+
+    skipUnsavedGuard() // 第一次退出
+    skipUnsavedGuard() // 连点的第二次
+    resetSkipUnsavedGuard() // 第二次被挡下, finally 先跑
+
+    expect(guard.confirmLeave()).toBe(true)
+    expect(window.confirm).not.toHaveBeenCalled()
+
+    resetSkipUnsavedGuard() // 第一次结束, 恢复正常确认
+    expect(guard.confirmLeave()).toBe(false)
+    expect(window.confirm).toHaveBeenCalledTimes(1)
+  })
 })
