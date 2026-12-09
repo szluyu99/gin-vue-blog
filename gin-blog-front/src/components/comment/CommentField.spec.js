@@ -143,6 +143,13 @@ describe('评论表情框', () => {
     wrapper.unmount()
   })
 
+  // 输入框去掉了浏览器默认 outline, 必须有主题色焦点环, 否则键盘用户看不到焦点在哪
+  it('输入框用主题色焦点环代替被去掉的 outline', () => {
+    const wrapper = mountField()
+    expect(wrapper.find('textarea').classes()).toEqual(expect.arrayContaining(['focus:ring-2', 'focus:ring-primary/60']))
+    wrapper.unmount()
+  })
+
   // 后端按 comment.content varchar(500) 拒绝超长内容, 输入框先拦住
   it('评论长度上限与后端列宽一致', () => {
     const wrapper = mountField()

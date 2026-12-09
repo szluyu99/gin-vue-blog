@@ -190,7 +190,7 @@ const placeholderText = computed(() =>
         aria-label="评论内容"
         rows="5"
         :maxlength="FIELD_LIMITS.commentContent"
-        class="w-full rounded bg-surface-soft p-2 text-main outline-none placeholder:text-muted"
+        class="w-full rounded bg-surface-soft p-2 text-main outline-none placeholder:text-muted focus:ring-2 focus:ring-primary/60"
         @keydown.ctrl.enter.prevent="submitComment"
         @keydown.meta.enter.prevent="submitComment"
       />

@@ -127,7 +127,7 @@ const coverStyle = computed(() => {
         <input
           v-model="content"
           :maxlength="FIELD_LIMITS.messageContent"
-          class="w-3/4 border-1 rounded-2xl bg-transparent px-4 text-sm text-#eee outline-none"
+          class="w-3/4 border-1 rounded-2xl bg-transparent px-4 text-sm text-#eee outline-none focus:ring-2 focus:ring-white/70"
           placeholder="说点什么吧？"
           aria-label="留言内容"
           autocomplete="off"
