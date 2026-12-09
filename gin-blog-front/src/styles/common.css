@@ -23,7 +23,9 @@
 /* 通用按钮: 颜色跟主题走, 悬停换强调色 */
 .the-button {
   @apply px-4 py-1.5 rounded-full inline-block bg-primary text-on-primary cursor-pointer duration-200 shadow-sm;
-  @apply hover:bg-accent hover:text-on-accent hover:shadow-md active:scale-97 disabled:cursor-default disabled:bg-gray-500 disabled:opacity-50;
+  /* 禁用时保留主色、只降透明度并压掉悬停/按压反馈:
+     原来换成 gray-500, 深色主题下一块突兀的亮灰, 和「提交中…」的语义也对不上 */
+  @apply hover:bg-accent hover:text-on-accent hover:shadow-md active:scale-97 disabled:cursor-default disabled:opacity-50 disabled:hover:bg-primary disabled:hover:text-on-primary disabled:hover:shadow-sm disabled:active:scale-100;
 }
 
 /* 卡片面板: 圆角 / 描边 / 阴影 / 毛玻璃都由主题变量决定, 见 themes.css */

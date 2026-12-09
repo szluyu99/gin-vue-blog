@@ -41,6 +41,10 @@ export default defineConfig({
     ['f-c-c', 'flex justify-center items-center'],
     // 主色按钮: 文字色跟着风格走(纸墨风格的主色是近黑, 文字要反成白)
     ['btn-primary', 'inline-flex items-center justify-center gap-1 rounded-full bg-primary px-4 py-1.5 text-on-primary font-medium shadow-sm transition-all duration-200 hover:bg-primary/90 hover:shadow-md active:scale-97 disabled:cursor-default disabled:opacity-50'],
+    // 次要按钮: 取消回复这类不改变数据的动作。底色和描边都走主题 token, 不和主按钮抢视线。
+    // 评论回复框的「取消」原来写的是 bg-bluegray —— 主题里没有这个颜色, 生成的按钮和主色
+    // 一模一样, 和「提交」并排时分不出主次
+    ['btn-secondary', 'inline-flex items-center justify-center gap-1 border border-line rounded-full bg-surface-soft px-4 py-1.5 text-main font-medium shadow-sm transition-all duration-200 hover:bg-line hover:shadow-md active:scale-97 disabled:cursor-default disabled:opacity-50'],
   ],
   // 语义色都指向 CSS 变量, 变量在 styles/themes.css 里按「风格 × 明暗」切换,
   // 这样切主题只改根元素的 data-style 和 class, 不用给每个类名都写一遍变体。
