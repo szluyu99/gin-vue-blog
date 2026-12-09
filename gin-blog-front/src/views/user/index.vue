@@ -1,6 +1,6 @@
 <script setup>
 import dayjs from 'dayjs'
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import api from '@/api'
@@ -121,19 +121,33 @@ const profileReady = ref(false)
 // 当前表单 / 收藏属于哪个账号: 换账号后必须清掉, 否则 A 的数据会被提交到 B
 let loadedUserId = ''
 
+// 只认最新一次资料请求, 并且离开页面后一律作废:
+// 否则慢回来的响应会把已经离开 / 已登出的页面再 push 一次首页,
+// 抢掉用户这时的导航
+const latestProfile = latestOnly()
+
 async function initPage() {
+  const isLatest = latestProfile()
   profileLoading.value = true
   try {
     await userStore.getUserInfo()
   }
   catch (err) {
+    if (!isLatest()) {
+      return
+    }
     console.error(err)
     // 没拿到资料就留在本页重试; 空表单提交只会把昵称 / 头像 / 简介清成默认值
     profileError.value = true
     return
   }
   finally {
-    profileLoading.value = false
+    if (isLatest()) {
+      profileLoading.value = false
+    }
+  }
+  if (!isLatest()) {
+    return
   }
   if (!userStore.userId) {
     router.push('/')
@@ -166,6 +180,7 @@ watch(() => userStore.userId, (id) => {
     // 退出登录 / 会话失效: 这个页面只属于登录用户。
     // 登录态已经清掉, 离开时不能再弹「未保存的修改」—— 取消的话会停在
     // 已登出但表单还在、保存必然 401 的半截状态; 和 AppHeader 的退出流程一致
+    latestProfile()
     loadedUserId = ''
     profileReady.value = false
     skipUnsavedGuard()
@@ -183,6 +198,8 @@ watch(() => userStore.userId, (id) => {
 })
 
 onMounted(initPage)
+// 离开页面后晚到的资料响应不能再改状态或跳首页
+onBeforeUnmount(() => latestProfile())
 
 // 保存中: 连点「修改」/「修改密码」以前会重复提交, 密码那一次还会因为
 // 旧密码已被换掉而报错, 看起来像修改失败

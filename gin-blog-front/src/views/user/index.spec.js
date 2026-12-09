@@ -143,6 +143,28 @@ describe('个人中心', () => {
     expect(wrapper.vm.profileReady).toBe(false)
   })
 
+  // 资料请求在离开页面后才回来: 不能因为「没有 userId」把用户再 push 一次首页,
+  // 抢掉他这时的导航
+  it('离开页面后晚到的资料响应不再跳转首页', async () => {
+    let resolveGet
+    api.getUser.mockImplementationOnce(() => new Promise((resolve) => {
+      resolveGet = resolve
+    }))
+    const store = useUserStore()
+    store.setLoggedIn()
+
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getUser).toHaveBeenCalled())
+    wrapper.unmount()
+    // 离开后会话失效: getUserInfo 会丢弃这份响应, userId 变空
+    store.resetLoginState()
+
+    resolveGet({ code: 0, data: userData })
+    await flushPromises()
+
+    expect(push).not.toHaveBeenCalled()
+  })
+
   // 会话失效 / 被踢下线时登录态已经清掉, 不能再让「未保存的修改」拦住离开:
   // 取消的话会停在已登出但表单还在、保存必然 401 的半截状态
   it('会话失效时不再拦截未保存确认', async () => {
