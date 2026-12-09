@@ -130,23 +130,24 @@ watch(() => formModel.value.tag_names, (newVal) => {
 // 以前关掉浏览器标签、点别的菜单或关掉顶部页签, 写了一半的文章直接没了
 // (页面被 KeepAlive 缓存, 但重新激活时会按路由重新加载表单)
 const savedSnapshot = ref('')
-function formSnapshot() {
-  const f = formModel.value
+function formSnapshot(form = formModel.value) {
   return JSON.stringify({
-    title: f.title ?? '',
-    content: f.content ?? '',
-    desc: f.desc ?? '',
-    img: f.img ?? '',
-    type: f.type,
-    status: f.status,
-    is_top: !!f.is_top,
-    original_url: f.original_url ?? '',
-    category_name: f.category_name ?? '',
-    tag_names: f.tag_names ?? [],
+    title: form.title ?? '',
+    content: form.content ?? '',
+    desc: form.desc ?? '',
+    img: form.img ?? '',
+    type: form.type,
+    status: form.status,
+    is_top: !!form.is_top,
+    original_url: form.original_url ?? '',
+    category_name: form.category_name ?? '',
+    tag_names: form.tag_names ?? [],
   })
 }
-function markSaved() {
-  savedSnapshot.value = formSnapshot()
+// 保存成功后以「实际发出去的那份表单」为基准: 请求在途时用户还能继续输入,
+// 读实时表单会把没保存的新内容也记成已保存, 之后再离开就不再提醒
+function markSaved(form = formModel.value) {
+  savedSnapshot.value = formSnapshot(form)
 }
 const isDirty = computed(() => savedSnapshot.value !== '' && formSnapshot() !== savedSnapshot.value)
 
@@ -219,6 +220,10 @@ async function handleDraft() {
   // 占位标题只放进本次请求, 不提前改表单: 请求失败时标题会莫名变成
   // 「无标题草稿」, 用户再点「发布文章」就按这个占位标题发布出去
   const payload = { ...formModel.value, status: 3, title: title || '无标题草稿' }
+  // 请求在途时还能继续编辑, 基准要在发请求前取: 成功后读实时表单会把
+  // 没发出去的新内容也记成已保存。status=3 只进请求体不回写表单,
+  // 基准按保存后界面上的样子算, 否则一存草稿就一直提示有改动
+  const snapshot = formSnapshot({ ...formModel.value, title: payload.title })
 
   btnLoading.value = true
   try {
@@ -235,7 +240,7 @@ async function handleDraft() {
     if (savedId) {
       formModel.value.id = savedId
     }
-    markSaved()
+    savedSnapshot.value = snapshot
     // 新建的草稿要换成编辑地址, 否则下一次保存又会新建一篇
     if (!route.params.id && savedId) {
       const oldPath = route.path
@@ -365,6 +370,11 @@ function handlePublish() {
     $message.info('请输入标题')
     return
   }
+  // 发布必须有正文 (草稿可以留空): 先在前端拦下, 不用等后端返回校验错误
+  if (!formModel.value.content || !formModel.value.content.trim()) {
+    $message.info('请输入正文')
+    return
+  }
   // 草稿(3)打开发布弹窗时默认公开, 用户仍可改成私密
   publishStatus.value = [1, 2].includes(formModel.value.status) ? formModel.value.status : 1
   modalVisible.value = true
@@ -392,16 +402,19 @@ async function handleSave() {
     }
     // 发布形式只在确认发布时写回: 草稿的 status=3 不进表单, 改成用户选的公开 / 私密
     formModel.value.status = publishStatus.value
+    // 请求在途时编辑框仍可输入, 基准取发出去的那一份
+    const payload = { ...formModel.value }
+    const snapshot = formSnapshot(payload)
     // $message.loading('正在保存...')
     try {
-      const resp = await api.saveOrUpdateArticle(formModel.value)
+      const resp = await api.saveOrUpdateArticle(payload)
       // 新文章也要记下 id: 否则关闭标签页失败留在编辑器里时, 再点发布会新建第二篇
       const savedId = resp.data?.id || formModel.value.id
       if (savedId) {
         formModel.value.id = savedId
       }
       modalVisible.value = false
-      markSaved()
+      savedSnapshot.value = snapshot
       $message.success('操作成功!')
       // 关闭当前标签, 并跳转回文章列表
       tagStore.removeTag(route.path)

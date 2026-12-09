@@ -228,4 +228,26 @@ describe('个人中心', () => {
     options.confirm()
     await expect(leaving).resolves.toBe(true)
   })
+
+  // 回归: 保存请求在途时表单还能编辑, 以前成功后读实时表单,
+  // 会把没发出去的新内容也记成已保存, 之后离开不再提醒
+  it('保存期间的输入仍算未保存', async () => {
+    let resolveSave
+    api.updateCurrent.mockReset().mockReturnValue(new Promise((r) => {
+      resolveSave = r
+    }))
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.infoForm.nickname).toBe('管理员'))
+
+    wrapper.vm.infoForm.nickname = '要保存的昵称'
+    wrapper.vm.infoFormRef = { validate: cb => cb(null) }
+    wrapper.vm.updateProfile()
+    await vi.waitFor(() => expect(api.updateCurrent).toHaveBeenCalled())
+
+    wrapper.vm.infoForm.intro = '保存期间写的简介'
+    resolveSave({ code: 0 })
+    await vi.waitFor(() => expect(wrapper.vm.infoLoading).toBe(false))
+
+    expect(wrapper.vm.isDirty).toBe(true)
+  })
 })

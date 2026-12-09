@@ -267,6 +267,7 @@ describe('写文章', () => {
     await vi.waitFor(() => expect(api.getCategoryOption).toHaveBeenCalled())
 
     wrapper.vm.formModel.title = '草稿标题'
+    wrapper.vm.formModel.content = '正文'
     wrapper.vm.formModel.status = 3
     wrapper.vm.handlePublish()
 
@@ -280,6 +281,20 @@ describe('写文章', () => {
     expect(wrapper.vm.publishStatus).toBe(2)
   })
 
+  // 回归: 正文为空时以前直接打开发布弹窗, 保存后返回一长串
+  // "Field validation for 'Content' failed"; 保存草稿则整个失败
+  it('正文为空时不打开发布弹窗', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getCategoryOption).toHaveBeenCalled())
+
+    wrapper.vm.formModel.title = '只有标题'
+    wrapper.vm.formModel.content = '   '
+    wrapper.vm.handlePublish()
+
+    expect(wrapper.vm.modalVisible).toBe(false)
+    expect(window.$message.info).toHaveBeenCalledWith('请输入正文')
+  })
+
   // 新文章发布后要把 id 写回表单: 否则关闭标签失败留在编辑器里, 再点发布会新建第二篇
   it('发布成功后写回新文章 id, 按选中的发布形式保存', async () => {
     api.saveOrUpdateArticle.mockResolvedValue({ code: 0, data: { id: 21 } })
@@ -287,6 +302,7 @@ describe('写文章', () => {
     await vi.waitFor(() => expect(api.getCategoryOption).toHaveBeenCalled())
 
     wrapper.vm.formModel.title = '草稿标题'
+    wrapper.vm.formModel.content = '正文'
     wrapper.vm.formModel.status = 3
     wrapper.vm.handlePublish()
     wrapper.vm.formRef = { validate: cb => cb(null) }
@@ -565,5 +581,30 @@ describe('写文章', () => {
 
     expect(wrapper.vm.tagError).toBe(false)
     expect(wrapper.vm.tagOptions).toEqual([{ value: 'Go', label: 'Go' }])
+  })
+
+  // 回归: 保存请求在途时编辑器仍可输入, 以前成功后读实时表单,
+  // 会把没发出去的新正文记成已保存, 之后离开不再提醒, 内容直接丢
+  it('保存期间的输入仍算未保存', async () => {
+    let resolveSave
+    api.saveOrUpdateArticle.mockImplementationOnce(() => new Promise((r) => {
+      resolveSave = r
+    }))
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getCategoryOption).toHaveBeenCalled())
+    wrapper.vm.formModel.title = '标题'
+    wrapper.vm.formModel.content = '发布时的正文'
+    wrapper.vm.handlePublish()
+    wrapper.vm.formRef = { validate: cb => cb(null) }
+
+    const saving = wrapper.vm.handleSave()
+    await vi.waitFor(() => expect(api.saveOrUpdateArticle).toHaveBeenCalled())
+
+    wrapper.vm.formModel.content = '请求回来前又写的一段'
+    resolveSave({ code: 0, data: { id: 21 } })
+    await saving
+    await vi.waitFor(() => expect(wrapper.vm.btnLoading).toBe(false))
+
+    expect(wrapper.vm.isDirty).toBe(true)
   })
 })

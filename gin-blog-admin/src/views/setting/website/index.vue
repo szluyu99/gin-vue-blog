@@ -89,8 +89,10 @@ const isDirty = computed(() => savedSnapshot.value !== '' && JSON.stringify(form
 const { confirmLeave } = useUnsavedGuard(isDirty)
 defineExpose({ confirmLeave })
 
-function markSaved() {
-  savedSnapshot.value = JSON.stringify(form.value)
+// 成功后以「实际发出去的那份表单」为基准: 请求在途时输入框仍可编辑,
+// 读实时表单会把没保存的新内容也记成已保存, 切走时就不再提醒
+function markSaved(snapshot = JSON.stringify(form.value)) {
+  savedSnapshot.value = snapshot
 }
 
 async function fetchData() {
@@ -124,11 +126,12 @@ function handleSave(formInst) {
     }
     saving.value = true
     try {
+      const snapshot = JSON.stringify(form.value)
       $loadingBar?.start()
       await api.updateConfig(form.value)
       $loadingBar?.finish()
       $message.success('博客信息更新成功')
-      markSaved()
+      markSaved(snapshot)
     }
     catch {
       $loadingBar?.error()

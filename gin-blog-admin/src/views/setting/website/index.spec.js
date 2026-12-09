@@ -251,4 +251,26 @@ describe('桌宠配置项', () => {
     wrapper.vm.form.desk_pet_lines = '   \n\n'
     expect(wrapper.vm.lineCount).toBe(0)
   })
+
+  // 回归: 保存请求在途时输入框还能编辑, 以前成功回调读实时表单,
+  // 会把没发出去的新内容也记成已保存, 切走时不再提醒
+  it('保存期间的输入仍算未保存', async () => {
+    let resolveSave
+    api.updateConfig.mockReset().mockReturnValue(new Promise((r) => {
+      resolveSave = r
+    }))
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.form.website_name).toBe('线上的站名'))
+
+    wrapper.vm.form.website_name = '要保存的站名'
+    wrapper.vm.handleSave({ validate: cb => cb(null) })
+    await vi.waitFor(() => expect(api.updateConfig).toHaveBeenCalled())
+
+    // 请求还没回来, 用户又改了另一个字段
+    wrapper.vm.form.website_author = '保存期间改的作者'
+    resolveSave({ code: 0 })
+    await vi.waitFor(() => expect(wrapper.vm.saving).toBe(false))
+
+    expect(wrapper.vm.isDirty).toBe(true)
+  })
 })

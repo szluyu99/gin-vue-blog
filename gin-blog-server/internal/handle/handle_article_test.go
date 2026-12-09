@@ -144,6 +144,28 @@ func TestArticleSaveOrUpdate(t *testing.T) {
 	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
 }
 
+// 草稿可以先不写正文: 以前 binding:"required" 先拦下, 新建空草稿直接失败,
+// 还把 "Field validation for 'Content' failed" 原样弹给用户
+func TestArticleDraftAllowsEmptyContent(t *testing.T) {
+	env := newArticleEnv(t)
+
+	resp := env.do(t, http.MethodPost, "/article", map[string]any{
+		"title": "空草稿", "content": "", "type": model.TYPE_ORIGINAL, "status": model.STATUS_DRAFT,
+	})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	var created model.Article
+	decodeData(t, resp.Data, &created)
+	assert.Equal(t, "", created.Content)
+
+	// 发布仍然要有正文, 但提示是给用户看的, 不再是原始校验文本
+	resp = env.do(t, http.MethodPost, "/article", map[string]any{
+		"title": "没有正文", "content": "   ", "type": model.TYPE_ORIGINAL, "status": model.STATUS_PUBLIC,
+	})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+	assert.Equal(t, "正文不能为空", resp.Message)
+	assert.NotContains(t, resp.Message, "Field validation")
+}
+
 // 保存时留修订, 能预览并恢复到旧版本
 func TestArticleRevisions(t *testing.T) {
 	env := newArticleEnv(t)
