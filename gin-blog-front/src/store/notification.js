@@ -59,7 +59,7 @@ export const useNotificationStore = defineStore('notification', {
     async fetchUnreadCount() {
       // 没登录就不发: 拦截器会把这种请求当成"未登录"并弹出登录框
       if (!loggedIn()) {
-        return
+        return false
       }
       const isLatest = latestUnread()
       const epoch = authEpoch
@@ -67,13 +67,16 @@ export const useNotificationStore = defineStore('notification', {
         // 后台同步未读数: 失败时页面还有上一次的数字, 不该再弹一条错误提示
         const resp = await api.getUnreadNotificationCount({ silent: true })
         if (!isLatest() || epoch !== authEpoch || !loggedIn()) {
-          return
+          return false
         }
         // 后端直接返回数字, 失败时不要把 unreadCount 变成 undefined
         this.unreadCount = Number(resp.data) || 0
+        // 调用方据此判断首屏是否真的拉到过: 失败 / 被作废的需要在登录后补拉
+        return true
       }
       catch (err) {
         console.error(err)
+        return false
       }
     },
     async fetchList(pageSize = 10) {

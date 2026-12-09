@@ -37,8 +37,12 @@ watch(current, () => {
 // 快速翻页、或请求在途时退出登录, 都只认最后一次, 见 utils/latest.js
 const latest = latestOnly()
 // 首屏是否已经带着登录态拉过列表: 强刷时资料加载完成 (userId '' → 真实 id)
-// 不是换账号, 不能清空列表、把页码打回第 1 页
+// 不是换账号, 不能清空列表、把页码打回第 1 页。请求所属的登录代际也要记下:
+// 旧 cookie 失效被重置、重新登录后代际对不上, 那次结果不算数, 需要补拉
 let loadedWithSession = false
+let loadedEpoch = null
+// 首屏那次请求是否真的成功了: 失败后资料才回来时要按当前页重试
+let loadedOk = false
 
 async function getNotifications() {
   const isLatest = latest()
@@ -49,6 +53,8 @@ async function getNotifications() {
   }
   loading.value = true
   loadedWithSession = true
+  loadedEpoch = userStore.authEpoch
+  loadedOk = false
   // loadError 只在成功时清: 失败后点「重新加载」时继续显示失败提示和
   // 按钮加载态, 不让旧一页内容顶着新页码出现
   try {
@@ -57,6 +63,7 @@ async function getNotifications() {
       return
     }
     loadError.value = false
+    loadedOk = true
     list.value = resp.data?.page_data ?? []
     total.value = resp.data?.total ?? 0
     // 通知被删到不够这一页时回到最后一页, 地址栏里的页码也跟着收回
@@ -165,20 +172,25 @@ onMounted(getNotifications)
 
 // 未登录时进这个页面: 直接弹登录框, 登录成功后再拉数据
 watch(() => userStore.userId, (id, prevId) => {
-  // 强刷时资料才加载出来 ('' → 真实 id): onMounted 已经按 cookie 拉过列表,
-  // 保持当前页, 不要把地址栏里的 ?page=N 冲掉
-  if (!prevId && id && loadedWithSession) {
-    return
-  }
-  // 换账号后列表、总数、页码都属于上一个账号: 先清空并从第 1 页重拉,
-  // 否则新账号的请求回来前会短暂显示上一个账号的通知, 页码也可能停在
-  // 新账号没有的那一页
-  list.value = []
-  total.value = 0
-  loadError.value = false
-  const wasFirstPage = current.value === 1
-  current.value = 1
   if (id) {
+    // 强刷时资料才加载出来 ('' → 真实 id), 不是换账号: 首屏请求在途或已经
+    // 带着同一代际的登录态拉成功, 就保持当前页, 不要把 ?page=N 冲掉。
+    // 旧 cookie 被作废 / 重新登录后代际对不上, 或首屏请求失败, 按当前页补拉
+    if (!prevId) {
+      if (loadedWithSession && loadedEpoch === userStore.authEpoch && (loading.value || loadedOk)) {
+        return
+      }
+      getNotifications()
+      return
+    }
+    // 换账号后列表、总数、页码都属于上一个账号: 先清空并从第 1 页重拉,
+    // 否则新账号的请求回来前会短暂显示上一个账号的通知, 页码也可能停在
+    // 新账号没有的那一页
+    list.value = []
+    total.value = 0
+    loadError.value = false
+    const wasFirstPage = current.value === 1
+    current.value = 1
     // 页码变了就交给 watch(current) 拉第 1 页; 本来就在第 1 页时它不会触发
     if (wasFirstPage) {
       getNotifications()

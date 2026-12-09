@@ -174,8 +174,11 @@ const tocOpen = ref(false)
 watch(() => appStore.blogConfig, applyArticleMeta, { deep: true })
 
 // 首屏是否已经带着登录态拉过详情。强刷时资料加载完成 (userId '' → 真实 id)
-// 不是换账号, 不能把 onMounted 的请求再发一遍并把结果丢掉
+// 不是换账号, 不能把 onMounted 的请求再发一遍并把结果丢掉。
+// 但旧 cookie 失效 / 重新登录会推进登录代际: 那次请求拿到的是匿名状态,
+// 代际对不上时必须补拉, 否则收藏按钮一直是错的
 let loadedWithSession = false
+let loadedEpoch = null
 
 // 登录 / 退出会重新拉文章, 和切文章、点重试也可能同时在途: 只认最后一次
 const latest = latestOnly()
@@ -183,6 +186,11 @@ const latest = latestOnly()
 async function loadArticle() {
   const isLatest = latest()
   loading.value = true
+  // 这次请求属于哪个登录代际 / 是否带着登录态: 请求在途时资料晚回来
+  // (userId '' → 真实 id) 不该再发一次; 途中登录态被重置或本来就是匿名
+  // 请求, 则要补拉
+  loadedEpoch = userStore.authEpoch
+  loadedWithSession = userStore.loggedIn
   // loadError 只在成功时清: 失败后点「重新加载」时先清掉, 请求回来前
   // 会把旧内容当成新结果重新显示, 而且没有任何加载提示
   try {
@@ -195,7 +203,6 @@ async function loadArticle() {
       return
     }
     loadError.value = false
-    loadedWithSession = userStore.loggedIn
     // 后端这些字段可能是 null(未分类、没有上一篇、没有推荐), 子组件里直接取 .length / .name,
     // 所以在这里统一退化成默认值, 而不是把 resp.data 整个盖上去
     data.value = {
@@ -236,6 +243,8 @@ async function loadArticle() {
       return
     }
     console.error(err)
+    // 这次没拿到用户态的文章: 资料随后才回来时按新会话补拉一次
+    loadedWithSession = false
     // 文章不存在 / 私密 / 在回收站: 跳 404, 别停在一个空白的详情页上
     if (err?.code === RESOURCE_NOT_EXIST) {
       router.replace('/404')
@@ -256,7 +265,9 @@ onMounted(loadArticle)
 // is_favorite / favorite_count 是按当前登录用户返回的: 登录、退出或换账号后
 // 要重新拉一次, 否则收藏按钮沿用上一个账号的状态, 点一下还会把收藏数算错
 watch(() => userStore.userId, (id, prevId) => {
-  if (!prevId && id && loadedWithSession) {
+  // 强刷时资料才加载出来 ('' → 真实 id): 首屏请求在途或已经带着同一代际
+  // 登录态拉成功, 不是换账号; 旧 cookie 被作废 / 重新登录后代际对不上, 必须补拉
+  if (!prevId && id && loadedWithSession && loadedEpoch === userStore.authEpoch) {
     return
   }
   if (route.params.id) {

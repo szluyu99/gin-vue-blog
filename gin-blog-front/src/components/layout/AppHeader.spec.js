@@ -69,6 +69,20 @@ describe('顶部导航', () => {
     expect(api.getUnreadNotificationCount).toHaveBeenCalledTimes(1)
   })
 
+  // 首屏未读数请求失败时不能把「拉过」记成成功: 资料加载完成后要补拉一次,
+  // 否则铃铛红点会一直是 0
+  it('首屏未读数请求失败后资料加载完成会补拉', async () => {
+    const userStore = useUserStore()
+    userStore.setLoggedIn()
+    api.getUnreadNotificationCount.mockRejectedValueOnce(new Error('boom'))
+    mountHeader()
+    await vi.waitFor(() => expect(api.getUnreadNotificationCount).toHaveBeenCalledTimes(1))
+    await flushPromises()
+
+    userStore.userInfo = { ...userStore.userInfo, id: 7 }
+    await vi.waitFor(() => expect(api.getUnreadNotificationCount).toHaveBeenCalledTimes(2))
+  })
+
   // 头像原来是一张 img, 下拉菜单靠 :focus-within 展开, 它自己却不可聚焦:
   // 键盘用户打不开「个人中心 / 退出登录」
   it('登录后的头像是一个可聚焦的菜单按钮', () => {
