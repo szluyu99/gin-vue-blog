@@ -341,6 +341,13 @@ func TestUserListAndUpdate(t *testing.T) {
 	assert.Nil(t, db.Create(&u1).Error)
 	assert.Nil(t, db.Create(&u2).Error)
 
+	// 分页列表按 id 倒序: join 后没有 ORDER BY, LIMIT/OFFSET 的顺序不保证,
+	// 翻页会重复或漏用户
+	list, _, err := GetUserList(db, 1, 10, 0, "", "")
+	assert.Nil(t, err)
+	assert.Len(t, list, 2)
+	assert.Greater(t, list[0].ID, list[1].ID, "应按 id 倒序")
+
 	// 按用户名 / 昵称 / 登录方式过滤
 	_, total, err := GetUserList(db, 1, 10, 0, "", "zhang")
 	assert.Nil(t, err)
