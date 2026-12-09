@@ -370,6 +370,11 @@ function handlePublish() {
     $message.info('请输入标题')
     return
   }
+  // 发布必须有正文 (草稿可以留空): 先在前端拦下, 不用等后端返回校验错误
+  if (!formModel.value.content || !formModel.value.content.trim()) {
+    $message.info('请输入正文')
+    return
+  }
   // 草稿(3)打开发布弹窗时默认公开, 用户仍可改成私密
   publishStatus.value = [1, 2].includes(formModel.value.status) ? formModel.value.status : 1
   modalVisible.value = true

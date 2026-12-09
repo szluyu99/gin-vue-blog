@@ -55,10 +55,10 @@ type AddOrEditArticleReq struct {
 	ID          int    `json:"id"`
 	Title       string `json:"title" binding:"required"`
 	Desc        string `json:"desc"`
-	Content     string `json:"content" binding:"required"`
+	Content     string `json:"content"` // 草稿允许为空, 发布时在 handler 里校验
 	Img         string `json:"img"`
 	Type        int    `json:"type" binding:"required,min=1,max=3"`   // 类型: 1-原创 2-转载 3-翻译
-	Status      int    `json:"status" binding:"required,min=1,max=3"` // 状态: 1-公开 2-私密 3-评论可见
+	Status      int    `json:"status" binding:"required,min=1,max=3"` // 状态: 1-公开 2-私密 3-草稿
 	IsTop       bool   `json:"is_top"`
 	OriginalUrl string `json:"original_url"`
 
@@ -110,9 +110,13 @@ func (*Article) SaveOrUpdate(c *gin.Context) {
 		ReturnError(c, g.ErrRequest, err)
 		return
 	}
-	if err := requireNotBlank("正文", req.Content); err != nil {
-		ReturnError(c, g.ErrRequest, err)
-		return
+	// 草稿可以先不写正文: 新建一篇空草稿是正常用法。
+	// 发布(公开/私密)则必须有正文, 否则前台会出现一张空文章
+	if req.Status != model.STATUS_DRAFT {
+		if err := requireNotBlank("正文", req.Content); err != nil {
+			ReturnError(c, g.ErrRequest, err)
+			return
+		}
 	}
 	// 分类 / 标签按名称关联, 带首尾空白会造出「前端」和「前端 」两个分类
 	req.CategoryName = strings.TrimSpace(req.CategoryName)

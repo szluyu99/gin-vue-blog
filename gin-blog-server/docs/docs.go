@@ -4326,7 +4326,6 @@ const docTemplate = `{
         "handle.AddOrEditArticleReq": {
             "type": "object",
             "required": [
-                "content",
                 "status",
                 "title",
                 "type"
@@ -4336,6 +4335,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "content": {
+                    "description": "草稿允许为空, 发布时在 handler 里校验",
                     "type": "string"
                 },
                 "desc": {
@@ -4354,7 +4354,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "status": {
-                    "description": "状态: 1-公开 2-私密 3-评论可见",
+                    "description": "状态: 1-公开 2-私密 3-草稿",
                     "type": "integer",
                     "maximum": 3,
                     "minimum": 1

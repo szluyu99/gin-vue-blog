@@ -267,6 +267,7 @@ describe('写文章', () => {
     await vi.waitFor(() => expect(api.getCategoryOption).toHaveBeenCalled())
 
     wrapper.vm.formModel.title = '草稿标题'
+    wrapper.vm.formModel.content = '正文'
     wrapper.vm.formModel.status = 3
     wrapper.vm.handlePublish()
 
@@ -280,6 +281,20 @@ describe('写文章', () => {
     expect(wrapper.vm.publishStatus).toBe(2)
   })
 
+  // 回归: 正文为空时以前直接打开发布弹窗, 保存后返回一长串
+  // "Field validation for 'Content' failed"; 保存草稿则整个失败
+  it('正文为空时不打开发布弹窗', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getCategoryOption).toHaveBeenCalled())
+
+    wrapper.vm.formModel.title = '只有标题'
+    wrapper.vm.formModel.content = '   '
+    wrapper.vm.handlePublish()
+
+    expect(wrapper.vm.modalVisible).toBe(false)
+    expect(window.$message.info).toHaveBeenCalledWith('请输入正文')
+  })
+
   // 新文章发布后要把 id 写回表单: 否则关闭标签失败留在编辑器里, 再点发布会新建第二篇
   it('发布成功后写回新文章 id, 按选中的发布形式保存', async () => {
     api.saveOrUpdateArticle.mockResolvedValue({ code: 0, data: { id: 21 } })
@@ -287,6 +302,7 @@ describe('写文章', () => {
     await vi.waitFor(() => expect(api.getCategoryOption).toHaveBeenCalled())
 
     wrapper.vm.formModel.title = '草稿标题'
+    wrapper.vm.formModel.content = '正文'
     wrapper.vm.formModel.status = 3
     wrapper.vm.handlePublish()
     wrapper.vm.formRef = { validate: cb => cb(null) }
