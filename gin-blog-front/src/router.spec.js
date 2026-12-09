@@ -35,6 +35,15 @@ describe('详情路由只接受数字 id', () => {
     }
   })
 
+  // 0 查不到文章 / 说说; 01 会被后端 Atoi 成 1, 同一篇内容出现两个地址
+  it('文章 / 说说 id 只接受正整数', () => {
+    for (const path of ['/article/0', '/article/01', '/talk/0', '/talk/01']) {
+      const resolved = router.resolve(path)
+      expect(resolved.name, path).toBe('NotFound')
+      expect(resolved.matched.at(-1).redirect, path).toBe('/404')
+    }
+  })
+
   // 分类 / 标签只接受正整数: 非数字后端绑定失败会永久停在重试页;
   // 0 / 01 会被后端当成「不过滤 / 1」, 和页面上的「不存在」自相矛盾
   it('分类 / 标签 id 只接受正整数', () => {
