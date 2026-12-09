@@ -59,7 +59,9 @@ describe('首页文章卡片', () => {
 
     expect(img.classes()).toContain('object-cover')
     expect(img.attributes('alt')).toBe('第一篇')
-    expect(img.attributes('loading')).toBe('lazy')
+    // 首图是 LCP 候选, 用 eager; 列表行的小图仍然懒加载
+    expect(img.attributes('loading')).toBe('eager')
+    expect(mountCard({ idx: 1 }).find('img').attributes('loading')).toBe('lazy')
   })
 
   // 首篇是 hero, 其余是列表行; 两种都放在主题卡片底上,
@@ -72,5 +74,15 @@ describe('首页文章卡片', () => {
     expect(rest.find('[data-hero="true"]').exists()).toBe(false)
     expect(rest.find('article').classes()).toEqual(expect.arrayContaining(['theme-card', 'theme-card-hover']))
     expect(rest.find('article').classes()).not.toContain('border-b')
+  })
+
+  // 封面故事在宽屏改成左图右文; 首图是 LCP 候选, 不能再懒加载
+  it('封面故事宽屏左图右文, 首图高优先级加载', () => {
+    const hero = mountCard({ idx: 0 })
+    const img = hero.find('img')
+
+    expect(hero.find('article').classes()).toContain('grid')
+    expect(img.attributes('loading')).toBe('eager')
+    expect(img.attributes('fetchpriority')).toBe('high')
   })
 })

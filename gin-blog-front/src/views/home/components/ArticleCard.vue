@@ -20,20 +20,21 @@ const enterIndex = computed(() => props.idx % PAGE_SIZE)
 </script>
 
 <template>
-  <!-- 首篇: 大图 + 大字标题, 像刊物封面故事 -->
+  <!-- 首篇: 大图 + 大字标题, 像刊物封面故事; 宽屏改成左图右文, 不再一直往下堆 -->
   <article
     v-if="hero"
-    class="theme-card theme-card-hover card-enter group overflow-hidden"
+    class="theme-card theme-card-hover card-enter group grid overflow-hidden lg:grid-cols-[1.15fr_1fr]"
     :style="{ '--i': enterIndex }"
     data-hero="true"
   >
-    <RouterLink :to="`/article/${article.id}`" class="block overflow-hidden bg-surface-soft">
+    <RouterLink :to="`/article/${article.id}`" class="block overflow-hidden bg-surface-soft lg:h-full">
       <img
-        class="aspect-21/9 w-full object-cover transition-700 group-hover:scale-105"
-        :src="imageUrl(article.img, 1280)" :alt="article.title" loading="lazy"
+        class="aspect-21/9 w-full object-cover transition-700 lg:aspect-auto lg:h-full group-hover:scale-105"
+        :src="imageUrl(article.img, 1280)" :alt="article.title"
+        loading="eager" fetchpriority="high"
       >
     </RouterLink>
-    <div class="space-y-3 p-5 md:p-8">
+    <div class="p-5 lg:flex lg:flex-col lg:justify-center space-y-3 md:p-8">
       <div class="flex flex-wrap text-sm color-muted">
         <span v-if="article.is_top" class="flex items-center rounded-full bg-accent/12 px-2 text-main">
           <span class="i-carbon:align-vertical-top mr-1 text-accent" aria-hidden="true" /> 置顶
@@ -56,11 +57,11 @@ const enterIndex = computed(() => props.idx % PAGE_SIZE)
         </template>
       </div>
       <RouterLink :to="`/article/${article.id}`">
-        <h2 class="font-heading text-2xl font-bold leading-snug transition-300 group-hover:text-primary lg:text-4xl">
+        <h2 class="font-heading text-2xl font-bold leading-snug transition-300 lg:text-4xl group-hover:text-primary">
           {{ article.title }}
         </h2>
       </RouterLink>
-      <p class="ell-2 text-base color-muted leading-7">
+      <p class="ell-2 ell-hero text-base color-muted leading-7">
         {{ article.content }}
       </p>
     </div>
@@ -95,7 +96,7 @@ const enterIndex = computed(() => props.idx % PAGE_SIZE)
         </RouterLink>
       </div>
       <RouterLink :to="`/article/${article.id}`">
-        <h2 class="font-heading text-xl font-bold leading-snug transition-300 group-hover:text-primary md:text-2xl">
+        <h2 class="font-heading text-xl font-bold leading-snug transition-300 md:text-2xl group-hover:text-primary">
           {{ article.title }}
         </h2>
       </RouterLink>
@@ -120,5 +121,12 @@ const enterIndex = computed(() => props.idx % PAGE_SIZE)
   text-overflow: ellipsis;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
+}
+
+/* 宽屏的封面故事右侧更宽, 摘要多露一行 */
+@media (min-width: 1024px) {
+  .ell-hero {
+    -webkit-line-clamp: 3;
+  }
 }
 </style>
