@@ -231,6 +231,17 @@ func (*User) Update(c *gin.Context) {
 		ReturnError(c, g.ErrPermission, nil)
 		return
 	}
+	// 改资料也要守住角色边界: 只拦截超管不够, 普通管理员还能改「权限比自己大
+	// 但不是超管」的账号昵称 (用于冒充/钓鱼)。禁用 / 重置密码 / 强制下线都已校验
+	operable, err := canOperateUser(db, current, target)
+	if err != nil {
+		ReturnError(c, g.ErrDbOp, err)
+		return
+	}
+	if !operable {
+		ReturnError(c, g.ErrPermission, nil)
+		return
+	}
 	if req.UserAuthId == current.ID && !current.IsSuper && !sameIdSet(roleIdsOf(target.Roles), req.RoleIds) {
 		ReturnError(c, g.ErrUpdateSelfRoles, nil)
 		return
@@ -663,17 +674,23 @@ func roleIdsOf(roles []*model.Role) []int {
 	return ids
 }
 
-// 只比较集合, 不比较顺序 (前端树形选择的顺序不固定)
+// 只比较集合, 不比较顺序 (前端树形选择的顺序不固定)。
+// 两端都先去重: 否则 [1,2] 与 [1,1] 长度相同、每个元素又都在对方的集合里,
+// 会被当成没变, 绕过「不能改自己角色」的保护把自己锁在后台外面
 func sameIdSet(a, b []int) bool {
-	if len(a) != len(b) {
+	setA := make(map[int]struct{}, len(a))
+	for _, id := range a {
+		setA[id] = struct{}{}
+	}
+	setB := make(map[int]struct{}, len(b))
+	for _, id := range b {
+		setB[id] = struct{}{}
+	}
+	if len(setA) != len(setB) {
 		return false
 	}
-	set := make(map[int]struct{}, len(a))
-	for _, id := range a {
-		set[id] = struct{}{}
-	}
-	for _, id := range b {
-		if _, ok := set[id]; !ok {
+	for id := range setB {
+		if _, ok := setA[id]; !ok {
 			return false
 		}
 	}
