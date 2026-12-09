@@ -68,6 +68,8 @@ func RegisterHandlers(r *gin.Engine) {
 	// 分类 / 标签索引页快照: /categories 和 /tags 的爬虫入口
 	r.GET("/prerender/categories", prerenderLimit, seoAPI.CategoriesPrerender)
 	r.GET("/prerender/tags", prerenderLimit, seoAPI.TagsPrerender)
+	// 归档快照: 按月份列出公开文章入口
+	r.GET("/prerender/archives", prerenderLimit, seoAPI.ArchivesPrerender)
 
 	registerBaseHandler(r)
 	registerAdminHandler(r)

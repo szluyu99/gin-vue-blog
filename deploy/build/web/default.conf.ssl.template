@@ -129,6 +129,14 @@ server {
         try_files $uri /index.html;
         expires -1;
     }
+    # 归档页: 爬虫拿到按月列出文章入口的 HTML
+    location = /archives {
+        if ($gvb_search_crawler) {
+            return 418;
+        }
+        try_files $uri /index.html;
+        expires -1;
+    }
     # 分类 / 标签索引页: 爬虫拿到列出全部词条的 HTML
     location = /categories {
         if ($gvb_search_crawler) {
@@ -150,6 +158,7 @@ server {
         rewrite ^/article/(\d+)$ /prerender/article/$1 break;
         rewrite ^/talk/(\d+)$ /prerender/talk/$1 break;
         rewrite ^/talks$ /prerender/talks break;
+        rewrite ^/archives$ /prerender/archives break;
         rewrite ^/categories$ /prerender/categories break;
         rewrite ^/tags$ /prerender/tags break;
         rewrite ^/categories/(\d+)$ /prerender/category/$1 break;
