@@ -35,7 +35,7 @@ onMounted(getLinks)
 </script>
 
 <template>
-  <BannerPage label="link" title="友情链接" card :loading="loading">
+  <BannerPage label="link" title="友情链接" card :loading="loading && !linkList.length && !loadError">
     <div class="space-y-5">
       <!-- 友链列表 -->
       <LinkList v-if="!loadError" :link-list="linkList" />

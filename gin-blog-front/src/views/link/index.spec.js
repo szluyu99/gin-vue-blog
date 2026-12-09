@@ -19,7 +19,7 @@ function mountPage() {
   return mount(LinkPage, {
     global: {
       stubs: {
-        BannerPage: { template: '<div><slot /></div>' },
+        BannerPage: { props: ['loading'], template: '<div :data-loading="String(loading)"><slot /></div>' },
         AddLink: true,
         Comment: true,
       },
@@ -66,6 +66,8 @@ describe('友情链接', () => {
     await vi.waitFor(() => expect(wrapper.vm.loading).toBe(true))
     expect(wrapper.text()).toContain('友链没加载出来')
     expect(wrapper.text()).not.toContain('暂无友情链接')
+    // 失败重试时 BannerPage 不能给骨架屏, 否则失败提示被整体替换
+    expect(wrapper.find('[data-loading]').attributes('data-loading')).toBe('false')
 
     resolveRetry({ code: 0, data: links })
     await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(false))

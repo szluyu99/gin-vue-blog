@@ -24,7 +24,7 @@ function mountPage() {
   return mount(TalkDetail, {
     global: {
       stubs: {
-        BannerPage: { template: '<div><slot /></div>' },
+        BannerPage: { props: ['loading'], template: '<div :data-loading="String(loading)"><slot /></div>' },
         RouterLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
         Comment: { template: '<div class="comment-stub" />' },
       },
@@ -91,6 +91,8 @@ describe('说说详情页', () => {
     expect(wrapper.vm.loadError).toBe(true)
     expect(wrapper.text()).toContain('说说的内容没加载出来')
     expect(wrapper.text()).not.toContain('重新加载')
+    // 重试在途时照样不能换成骨架屏
+    expect(wrapper.find('[data-loading]').attributes('data-loading')).toBe('false')
 
     resolveRetry({
       code: 0,

@@ -194,7 +194,7 @@ watch(() => userStore.userId, (id, prevId) => {
 </script>
 
 <template>
-  <BannerPage title="站内通知" label="message" :loading="loading" card>
+  <BannerPage title="站内通知" label="message" :loading="loading && !list.length && !loadError" card>
     <template v-if="!userStore.loggedIn">
       <div class="py-10 text-center space-y-3">
         <p class="color-muted">

@@ -64,7 +64,7 @@ onMounted(getTalks)
 </script>
 
 <template>
-  <BannerPage label="talk" title="说说" card :loading="loading && !list.length">
+  <BannerPage label="talk" title="说说" card :loading="loading && !list.length && !loadError">
     <LoadFailed v-if="loadError" :loading="loading" @retry="getTalks" />
     <template v-else>
       <p class="pb-4 text-lg">
