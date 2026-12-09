@@ -188,14 +188,43 @@ func TestArticleRevisions(t *testing.T) {
 	decodeData(t, env.do(t, http.MethodGet, "/article/"+itoa(created.ID), nil).Data, &detail)
 	assert.Equal(t, "第一版", detail.Content)
 
-	// 恢复本身也留一个版本, 历史从 2 条变成 3 条
+	// 恢复本身不再重复记一条「恢复后的内容」: 历史里已经有第一版,
+	// 被覆盖的第二版也已经是最新版本, 历史仍是 2 条
 	decodeData(t, env.do(t, http.MethodGet, "/article/revision/list?article_id="+itoa(created.ID), nil).Data, &revisions)
-	assert.Len(t, revisions, 3)
+	assert.Len(t, revisions, 2)
+	var latestRevision model.ArticleRevision
+	assert.Nil(t, env.db.Where("article_id = ?", created.ID).Order("id DESC").First(&latestRevision).Error)
+	assert.Equal(t, "第二版", latestRevision.Content)
 
 	// 不存在的版本 / 缺少 article_id
 	assert.Equal(t, g.ErrRequest.Code(), env.do(t, http.MethodGet, "/article/revision/99999", nil).Code)
 	assert.Equal(t, g.ErrRequest.Code(), env.do(t, http.MethodGet, "/article/revision/list", nil).Code)
 	assert.Equal(t, g.ErrRequest.Code(), env.do(t, http.MethodPost, "/article/revision/restore", map[string]any{"id": 99999}).Code)
+}
+
+// 当前内容不在任何版本里(导入的文章 / 直接改库)时, 恢复旧版本前要先
+// 把它记下来, 否则恢复错了就再也找不回被覆盖的正文
+func TestRestoreRevisionKeepsUnversionedCurrentContent(t *testing.T) {
+	env := newArticleEnv(t)
+
+	article := model.Article{
+		Title: "导入的文章", Content: "直接入库的正文", Status: model.STATUS_PUBLIC,
+		Type: model.TYPE_ORIGINAL, UserId: 1,
+	}
+	assert.Nil(t, env.db.Create(&article).Error)
+	old := model.ArticleRevision{ArticleId: article.ID, UserId: 1, Title: "导入的文章", Content: "旧版本"}
+	assert.Nil(t, env.db.Create(&old).Error)
+
+	resp := env.do(t, http.MethodPost, "/article/revision/restore", map[string]any{"id": old.ID})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+
+	var detail model.Article
+	decodeData(t, env.do(t, http.MethodGet, "/article/"+itoa(article.ID), nil).Data, &detail)
+	assert.Equal(t, "旧版本", detail.Content)
+
+	var latest model.ArticleRevision
+	assert.Nil(t, env.db.Where("article_id = ?", article.ID).Order("id DESC").First(&latest).Error)
+	assert.Equal(t, "直接入库的正文", latest.Content, "被覆盖的内容要留在历史里")
 }
 
 // 不传标签时也要能保存, 且没有默认封面时用配置表里的封面

@@ -92,18 +92,25 @@ func GetArticleRevisionById(db *gorm.DB, id int) (*ArticleRevision, error) {
 	return &revision, nil
 }
 
-// RestoreArticleRevision 把文章标题与正文恢复成指定版本, 并记一条新版本
-func RestoreArticleRevision(db *gorm.DB, revision *ArticleRevision, userId int) error {
-	if err := db.Model(&Article{}).
-		Where("id = ?", revision.ArticleId).
-		Updates(map[string]any{"title": revision.Title, "content": revision.Content}).Error; err != nil {
-		return err
-	}
+/*
+RestoreArticleRevision 把文章标题与正文恢复成指定版本
 
-	article := &Article{
-		Model:   Model{ID: revision.ArticleId},
-		Title:   revision.Title,
-		Content: revision.Content,
-	}
-	return AddArticleRevision(db, article, userId)
+被覆盖的当前内容要先记一条版本, 恢复错了还能再退回来。原实现是在更新
+之后记「恢复后的内容」: 历史里会多出一条和目标版本一样的重复记录, 而被
+覆盖的内容如果没经过保存接口(导入 / 直接改库)就不在任何版本里。
+*/
+func RestoreArticleRevision(db *gorm.DB, revision *ArticleRevision, userId int) error {
+	return db.Transaction(func(tx *gorm.DB) error {
+		var current Article
+		if err := tx.Select("id", "title", "content").First(&current, revision.ArticleId).Error; err != nil {
+			return err
+		}
+		// 当前内容和最新版本一致时 AddArticleRevision 会自动跳过
+		if err := AddArticleRevision(tx, &current, userId); err != nil {
+			return err
+		}
+		return tx.Model(&Article{}).
+			Where("id = ?", revision.ArticleId).
+			Updates(map[string]any{"title": revision.Title, "content": revision.Content}).Error
+	})
 }

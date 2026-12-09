@@ -540,6 +540,10 @@ func (*Article) RestoreRevision(c *gin.Context) {
 	}
 
 	if err := model.RestoreArticleRevision(db, revision, auth.ID); err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			ReturnError(c, g.ErrRequest, userErr("文章不存在或已被删除"))
+			return
+		}
 		ReturnError(c, g.ErrDbOp, err)
 		return
 	}
