@@ -116,12 +116,29 @@ server {
         try_files $uri /index.html;
         expires -1;
     }
+    # 分类 / 标签索引页: 爬虫拿到列出全部词条的 HTML
+    location = /categories {
+        if ($gvb_search_crawler) {
+            return 418;
+        }
+        try_files $uri /index.html;
+        expires -1;
+    }
+    location = /tags {
+        if ($gvb_search_crawler) {
+            return 418;
+        }
+        try_files $uri /index.html;
+        expires -1;
+    }
     error_page 418 = @prerender_page;
     location @prerender_page {
         # 前台地址和快照接口路径不同, 先内改写再交给后端
         rewrite ^/article/(\d+)$ /prerender/article/$1 break;
         rewrite ^/talk/(\d+)$ /prerender/talk/$1 break;
         rewrite ^/talks$ /prerender/talks break;
+        rewrite ^/categories$ /prerender/categories break;
+        rewrite ^/tags$ /prerender/tags break;
         rewrite ^/categories/(\d+)$ /prerender/category/$1 break;
         rewrite ^/tags/(\d+)$ /prerender/tag/$1 break;
         proxy_pass http://${BACKEND_HOST}:${SERVER_PORT};

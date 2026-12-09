@@ -388,3 +388,49 @@ func TestTalksPrerender(t *testing.T) {
 	assert.NotContains(t, body, "<b>加粗</b>")
 	assert.NotContains(t, body, "私密说说")
 }
+
+// 分类 / 标签索引页快照: 只列有公开文章的词条, 链接到详情快照, 名称转义
+func TestTermIndexPrerender(t *testing.T) {
+	t.Setenv("SITE_URL", "https://blog.example.com")
+	env := newTestEnv(t)
+	env.engine.GET("/prerender/categories", (&SEO{}).CategoriesPrerender)
+	env.engine.GET("/prerender/tags", (&SEO{}).TagsPrerender)
+	env.db.Create(&model.Config{Key: "website_name", Value: "我的博客"})
+
+	article := &model.Article{Title: "公开文章", Content: "正文", Status: model.STATUS_PUBLIC}
+	assert.Nil(t, env.db.Create(article).Error)
+
+	category := &model.Category{Name: "后端 <script>alert(1)</script>"}
+	emptyCategory := &model.Category{Name: "空分类"}
+	assert.Nil(t, env.db.Create(category).Error)
+	assert.Nil(t, env.db.Create(emptyCategory).Error)
+	assert.Nil(t, env.db.Model(article).Updates(map[string]any{
+		"category_id": category.ID,
+	}).Error)
+
+	tag := &model.Tag{Name: "Go"}
+	emptyTag := &model.Tag{Name: "空标签"}
+	assert.Nil(t, env.db.Create(tag).Error)
+	assert.Nil(t, env.db.Create(emptyTag).Error)
+	assert.Nil(t, env.db.Create(&model.ArticleTag{ArticleId: article.ID, TagId: tag.ID}).Error)
+
+	w := seoRequest(t, env, "/prerender/categories")
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Contains(t, w.Header().Get("Content-Type"), "text/html")
+	body := w.Body.String()
+	assert.Contains(t, body, "<title>分类 - 我的博客</title>")
+	assert.Contains(t, body, "<link rel=\"canonical\" href=\"https://blog.example.com/categories\">")
+	assert.Contains(t, body, fmt.Sprintf("href=\"https://blog.example.com/categories/%d\"", category.ID))
+	assert.Contains(t, body, "后端 &lt;script&gt;alert(1)&lt;/script&gt;")
+	assert.NotContains(t, body, "<script>alert(1)</script>")
+	assert.NotContains(t, body, "空分类")
+
+	w = seoRequest(t, env, "/prerender/tags")
+	assert.Equal(t, http.StatusOK, w.Code)
+	body = w.Body.String()
+	assert.Contains(t, body, "<title>标签 - 我的博客</title>")
+	assert.Contains(t, body, "<link rel=\"canonical\" href=\"https://blog.example.com/tags\">")
+	assert.Contains(t, body, fmt.Sprintf("href=\"https://blog.example.com/tags/%d\"", tag.ID))
+	assert.Contains(t, body, "Go")
+	assert.NotContains(t, body, "空标签")
+}

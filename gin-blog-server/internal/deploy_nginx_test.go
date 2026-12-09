@@ -59,6 +59,11 @@ func TestDeployNginxPrerendersTalkPages(t *testing.T) {
 		// /talks 列表页同样要按 UA 分流到快照
 		`location = /talks {`,
 		`rewrite ^/talks$ /prerender/talks break;`,
+		// 分类 / 标签索引页
+		`location = /categories {`,
+		`rewrite ^/categories$ /prerender/categories break;`,
+		`location = /tags {`,
+		`rewrite ^/tags$ /prerender/tags break;`,
 	}
 
 	for _, path := range templates {
