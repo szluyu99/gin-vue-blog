@@ -2,6 +2,8 @@ package handle
 
 import (
 	"bytes"
+	"crypto/md5"
+	"encoding/hex"
 	"errors"
 	g "gin-blog/internal/global"
 	"gin-blog/internal/model"
@@ -168,8 +170,7 @@ func (*SEO) Sitemap(c *gin.Context) {
 	}
 	b.WriteString("</urlset>\n")
 
-	c.Header("Cache-Control", "public, max-age=600")
-	c.Data(http.StatusOK, "application/xml; charset=utf-8", []byte(b.String()))
+	writeFeedWithETag(c, "application/xml; charset=utf-8", b.String())
 }
 
 // @Summary RSS 订阅
@@ -219,7 +220,18 @@ func (*SEO) RSS(c *gin.Context) {
 	writeXMLTag(&b, "link", base)
 	writeXMLTag(&b, "description", siteIntro)
 	writeXMLTag(&b, "language", "zh-CN")
-	writeXMLTag(&b, "lastBuildDate", time.Now().Format(time.RFC1123Z))
+	// lastBuildDate 表示「内容最后一次变化的时间」, 不是本次响应的时间:
+	// 用 time.Now() 会让每次请求的正文都不一样, ETag 永远匹配不上, 轮询只能
+	// 每次重传全文。取最新一篇的更新时间, 内容不变时 ETag 稳定。
+	var lastBuild time.Time
+	for _, article := range articles {
+		if article.UpdatedAt.After(lastBuild) {
+			lastBuild = article.UpdatedAt
+		}
+	}
+	if !lastBuild.IsZero() {
+		writeXMLTag(&b, "lastBuildDate", lastBuild.Format(time.RFC1123Z))
+	}
 	for _, article := range articles {
 		link := base + "/article/" + strconv.Itoa(article.ID)
 		desc := article.Desc
@@ -247,8 +259,7 @@ func (*SEO) RSS(c *gin.Context) {
 	}
 	b.WriteString("</channel>\n</rss>\n")
 
-	c.Header("Cache-Control", "public, max-age=600")
-	c.Data(http.StatusOK, "application/rss+xml; charset=utf-8", []byte(b.String()))
+	writeFeedWithETag(c, "application/rss+xml; charset=utf-8", b.String())
 }
 
 // @Summary robots.txt
@@ -622,6 +633,27 @@ func articlePrerenderDesc(article *model.SitemapArticle) string {
 		return string(runes[:160]) + "…"
 	}
 	return desc
+}
+
+/*
+sitemap / RSS 的阅读器与搜索引擎会定时轮询。内容没变时回 304, 不用每次重传
+整份 XML(RSS 还带 20 篇全文)。ETag 由内容算出, 文章增删改后自动变化;
+Cache-Control 仍然保留, 让中间层在两次轮询之间直接用缓存。
+*/
+func writeFeedWithETag(c *gin.Context, contentType, body string) {
+	sum := md5.Sum([]byte(body))
+	etag := `"` + hex.EncodeToString(sum[:]) + `"`
+	c.Header("ETag", etag)
+	c.Header("Cache-Control", "public, max-age=600")
+
+	// If-None-Match 可能是逗号分隔的多个值, 或 W/ 弱校验; 自己生成的 ETag
+	// 是强校验, 只做精确匹配和 * 已够用, 匹配不上就正常回 200
+	inm := strings.TrimSpace(c.GetHeader("If-None-Match"))
+	if inm == etag || inm == "*" {
+		c.Status(http.StatusNotModified)
+		return
+	}
+	c.Data(http.StatusOK, contentType, []byte(body))
 }
 
 func writeXMLTag(b *strings.Builder, tag, value string) {

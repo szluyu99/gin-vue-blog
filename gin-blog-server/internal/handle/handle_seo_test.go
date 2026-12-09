@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -105,6 +106,46 @@ func TestSEORSS(t *testing.T) {
 	assert.Contains(t, body, "<category>运维</category>")
 	assert.NotContains(t, body, "草稿")
 	assert.NotContains(t, body, "<script>")
+}
+
+// RSS / sitemap 支持条件请求: 内容没变时回 304, 阅读器轮询不用每次重传全文。
+// lastBuildDate 必须取内容的更新时间; 用 time.Now() 会让每次响应都不同,
+// ETag 永远匹配不上。
+func TestSEOFeedsConditionalGet(t *testing.T) {
+	t.Setenv("SITE_URL", "https://blog.example.com")
+	env := newTestEnv(t)
+	env.engine.GET("/sitemap.xml", (&SEO{}).Sitemap)
+	env.engine.GET("/rss.xml", (&SEO{}).RSS)
+	pub := &model.Article{Title: "稳定内容", Content: "正文", Status: model.STATUS_PUBLIC}
+	assert.Nil(t, env.db.Create(pub).Error)
+
+	for _, path := range []string{"/sitemap.xml", "/rss.xml"} {
+		w := seoRequest(t, env, path)
+		assert.Equal(t, http.StatusOK, w.Code)
+		etag := w.Header().Get("ETag")
+		assert.NotEmptyf(t, etag, "%s 应带 ETag", path)
+		assert.Contains(t, w.Header().Get("Cache-Control"), "max-age=600")
+
+		// 两次普通请求的 ETag 必须一致, 否则条件请求形同虚设
+		again := seoRequest(t, env, path)
+		assert.Equalf(t, etag, again.Header().Get("ETag"), "%s 两次请求的 ETag 应一致", path)
+
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		req.Header.Set("If-None-Match", etag)
+		none := httptest.NewRecorder()
+		env.engine.ServeHTTP(none, req)
+		assert.Equal(t, http.StatusNotModified, none.Code)
+		assert.Empty(t, none.Body.String())
+	}
+
+	// lastBuildDate 是文章的最后更新时间, 不是本次响应的时间。
+	// 把更新时间改到过去, 等于把两者区分开, 否则同一秒内测试分辨不出差异
+	past := time.Date(2020, 1, 2, 3, 4, 5, 0, time.UTC)
+	assert.Nil(t, env.db.Model(&model.Article{}).Where("id = ?", pub.ID).Update("updated_at", past).Error)
+	var stored model.Article
+	assert.Nil(t, env.db.First(&stored, pub.ID).Error)
+	assert.Contains(t, seoRequest(t, env, "/rss.xml").Body.String(),
+		"lastBuildDate>"+stored.UpdatedAt.Format(time.RFC1123Z))
 }
 
 // RSS 输出正文: 站内相对地址要补全成站点地址, ]]> 要拆开 CDATA
