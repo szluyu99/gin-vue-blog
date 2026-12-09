@@ -103,10 +103,29 @@ func TestOperationLogRecordWrite(t *testing.T) {
 	assert.Equal(t, http.MethodPost, log.RequestMethod)
 	assert.Equal(t, `{"title":"hello"}`, log.RequestParam)
 	assert.Contains(t, log.ResponseData, `"code":0`)
-	assert.Equal(t, user.UserInfoId, log.UserId)
+	assert.Equal(t, user.ID, log.UserId)
 	assert.Equal(t, "test-nickname", log.Nickname)
 	// handler 依然拿得到完整请求体 (中间件读完要还原)
 	assert.Contains(t, w.Body.String(), `"code":0`)
+}
+
+// 操作日志的 user_id 必须是 user_auth.id: 导入 / 恢复数据后 user_info 和
+// user_auth 的 id 会错位, 记成 user_info_id 会指向另一个账号, 审计追不到人
+func TestOperationLogRecordsUserAuthId(t *testing.T) {
+	e := newMwEnv(t)
+	// 先建一条 user_info, 让新账号的 UserInfoId 与 UserAuth.ID 不相等
+	extra := model.UserInfo{Nickname: "其他用户", Email: "other@test.com"}
+	assert.Nil(t, e.db.Create(&extra).Error)
+	user := e.seedUser("test", false)
+	assert.NotEqual(t, user.ID, user.UserInfoId, "用例需要两个 id 错位才能区分")
+
+	e.loginId = user.ID
+	e.handle(http.MethodPost, "/article", OperationLog())
+	e.request(http.MethodPost, "/api/article", `{"title":"hello"}`, nil)
+
+	var log model.OperationLog
+	assert.Nil(t, e.db.First(&log).Error)
+	assert.Equal(t, user.ID, log.UserId)
 }
 
 // 未登录时也要能记录, 不能因为拿不到用户就 nil 解引用
