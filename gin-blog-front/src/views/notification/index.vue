@@ -197,10 +197,16 @@ watch(() => userStore.userId, (id, prevId) => {
     }
   }
   else {
-    // 退出登录: 让在途请求的结果失效, 旧账号的通知晚回来也不能再填进列表
+    // 退出登录: 让在途请求的结果失效, 旧账号的通知晚回来也不能再填进列表。
+    // 同时清空页面数据: 重新登录时 userId 是从 '' 直接变成新 id, 不会走上面
+    // 的「换账号」分支, 不清的话新账号请求回来前会继续显示旧账号的通知
     latest()
     loading.value = false
     loadedWithSession = false
+    loadedOk = false
+    list.value = []
+    total.value = 0
+    loadError.value = false
   }
 }, { immediate: false })
 </script>
