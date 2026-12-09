@@ -32,7 +32,7 @@ function mountPage() {
   return mount(TalkPage, {
     global: {
       stubs: {
-        BannerPage: { template: '<div><slot /></div>' },
+        BannerPage: { props: ['loading'], template: '<div :data-loading="String(loading)"><slot /></div>' },
         RouterLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
       },
     },
@@ -119,6 +119,25 @@ describe('说说列表页', () => {
     await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(false))
     expect(wrapper.text()).toContain('第二页说说')
     expect(wrapper.text()).not.toContain('普通说说')
+  })
+
+  // 首屏就失败、列表为空时, 重试不能因为 loading=true 被骨架屏整体盖掉
+  it('首屏失败后重试保持失败提示, 不换成骨架屏', async () => {
+    api.getTalks.mockRejectedValueOnce(new Error('boom'))
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(true))
+
+    let resolveRetry
+    api.getTalks.mockImplementationOnce(() => new Promise((r) => {
+      resolveRetry = r
+    }))
+    await wrapper.get('[role="alert"] button').trigger('click')
+    await vi.waitFor(() => expect(wrapper.vm.loading).toBe(true))
+    expect(wrapper.text()).toContain('加载失败')
+    expect(wrapper.find('[data-loading]').attributes('data-loading')).toBe('false')
+
+    resolveRetry({ code: 0, data: { page_data: [], total: 0 } })
+    await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
   })
 
   it('接口失败时 loading 复位并显示加载失败', async () => {

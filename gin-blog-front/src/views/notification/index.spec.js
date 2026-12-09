@@ -34,7 +34,7 @@ function mountPage() {
   return mount(NotificationPage, {
     global: {
       stubs: {
-        BannerPage: { template: '<div><slot /></div>' },
+        BannerPage: { props: ['loading'], template: '<div :data-loading="String(loading)"><slot /></div>' },
         RouterLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
       },
     },
@@ -317,6 +317,26 @@ describe('站内通知页', () => {
     await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(false))
     expect(wrapper.text()).toContain('第二页通知')
     expect(wrapper.text()).not.toContain('回复内容')
+  })
+
+  // 首屏就失败、列表为空时, 重试不能因为 loading=true 被骨架屏整体盖掉
+  it('首屏失败后重试保持失败提示, 不换成骨架屏', async () => {
+    login()
+    api.getNotifications.mockRejectedValueOnce(new Error('boom'))
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(true))
+
+    let resolveRetry
+    api.getNotifications.mockImplementationOnce(() => new Promise((r) => {
+      resolveRetry = r
+    }))
+    await wrapper.get('[role="alert"] button').trigger('click')
+    await vi.waitFor(() => expect(wrapper.vm.loading).toBe(true))
+    expect(wrapper.text()).toContain('加载失败')
+    expect(wrapper.find('[data-loading]').attributes('data-loading')).toBe('false')
+
+    resolveRetry({ code: 0, data: { page_data: [], total: 0 } })
+    await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
   })
 
   it('翻页带上新页码重新请求', async () => {

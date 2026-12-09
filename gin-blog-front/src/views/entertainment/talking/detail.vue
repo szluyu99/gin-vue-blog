@@ -81,7 +81,7 @@ onBeforeUnmount(() => latest())
 </script>
 
 <template>
-  <BannerPage label="talk" title="说说" card :loading="loading">
+  <BannerPage label="talk" title="说说" card :loading="loading && !talk && !loadError">
     <LoadFailed v-if="loadError" :loading="loading" title="说说的内容没加载出来" @retry="loadTalk" />
     <template v-else-if="talk">
       <div class="flex items-center gap-2">

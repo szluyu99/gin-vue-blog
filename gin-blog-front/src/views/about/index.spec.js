@@ -19,7 +19,7 @@ function mountPage() {
   return mount(AboutPage, {
     global: {
       stubs: {
-        BannerPage: { template: '<div><slot /></div>' },
+        BannerPage: { props: ['loading'], template: '<div :data-loading="String(loading)"><slot /></div>' },
         RouterLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
       },
     },
@@ -201,6 +201,9 @@ describe('关于我', () => {
     expect(wrapper.vm.loading).toBe(true)
     expect(wrapper.vm.loadError).toBe(true)
     expect(wrapper.text()).toContain('关于我的内容没加载出来')
+    // BannerPage 不能因为 loading=true 把整个 slot 换成骨架屏, 否则失败提示和
+    // 重试按钮在真实浏览器里被整体卸载
+    expect(wrapper.find('[data-loading]').attributes('data-loading')).toBe('false')
 
     resolveRetry({ code: 0, data: '# 关于我\n\n回来了' })
     await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(false))

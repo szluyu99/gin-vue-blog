@@ -95,7 +95,7 @@ onBeforeUnmount(() => latest())
 </script>
 
 <template>
-  <BannerPage label="about" title="关于我" card :loading="loading">
+  <BannerPage label="about" title="关于我" card :loading="loading && !html && !loadError">
     <!-- 名片区: 原来这页只有一张头像加一段正文, 空得慌。
          这里用的都是已有数据(站点配置 + 首页那个统计接口), 没有新增请求 -->
     <div class="flex flex-col items-center">
