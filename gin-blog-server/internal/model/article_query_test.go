@@ -573,7 +573,7 @@ func TestSearchArticleTitleMatchFirst(t *testing.T) {
 	}
 	assert.Equal(t, want, got)
 
-	page, total, err := SearchArticlePage(db, "golang", 0, 1, 10)
+	page, total, err := SearchArticlePage(db, "golang", 0, 0, 1, 10)
 	assert.Nil(t, err)
 	assert.Equal(t, int64(4), total)
 	got = got[:0]

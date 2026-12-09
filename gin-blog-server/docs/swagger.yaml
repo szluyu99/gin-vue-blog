@@ -3288,6 +3288,10 @@ paths:
         in: query
         name: category_id
         type: integer
+      - description: 只搜该标签, 不传为全部
+        in: query
+        name: tag_id
+        type: integer
       - description: 页码
         in: query
         name: page_num

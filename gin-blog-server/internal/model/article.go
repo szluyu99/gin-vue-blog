@@ -364,14 +364,19 @@ func searchOrder(like string) clause.OrderBy {
 }
 
 // SearchArticlePage 分页版搜索, 给独立搜索页用; 弹窗仍用上面的前 20 条。
-// categoryID > 0 时只搜该分类下的文章。
-func SearchArticlePage(db *gorm.DB, keyword string, categoryID, page, size int) (list []Article, total int64, err error) {
+// categoryID / tagID > 0 时只搜该分类 / 标签下的文章。
+func SearchArticlePage(db *gorm.DB, keyword string, categoryID, tagID, page, size int) (list []Article, total int64, err error) {
 	like := containsLike(keyword)
 	query := db.Model(&Article{}).
 		Where("is_delete = ? AND status = ? AND (title LIKE ? ESCAPE '!' OR content LIKE ? ESCAPE '!')",
 			false, STATUS_PUBLIC, like, like)
 	if categoryID > 0 {
 		query = query.Where("category_id = ?", categoryID)
+	}
+	if tagID > 0 {
+		// 一篇多标签时也只按当前标签命中一次, 不会重复
+		query = query.Joins("JOIN article_tag ON article_tag.article_id = article.id").
+			Where("article_tag.tag_id = ?", tagID)
 	}
 
 	if err := query.Count(&total).Error; err != nil {
