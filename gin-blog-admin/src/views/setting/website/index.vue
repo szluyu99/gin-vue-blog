@@ -124,6 +124,12 @@ function handleSave(formInst) {
     if (err || saving.value || loading.value) {
       return
     }
+    // validation-status 只是红框, 不参与 validate 的结果: 非法地址照样写库,
+    // 前台按同源路径加载失败后悄悄退回看板娘, 站长会以为配置已生效
+    if (form.value.desk_pet_skin === 'live2d' && live2dInvalid.value) {
+      $message.error('Live2D 模型要填站内路径（以 / 开头）')
+      return
+    }
     saving.value = true
     try {
       const snapshot = JSON.stringify(form.value)
