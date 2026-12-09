@@ -50,7 +50,13 @@ describe('友链管理', () => {
     const wrapper = mountPage()
     const column = wrapper.vm.columns.find(e => e.key === 'address')
 
-    column.render(link).props.onClick()
+    const cell = column.render(link)
+    // 用 button 而不是没有 href 的 <a>: 后者不可聚焦, 键盘用户点不到复制入口
+    expect(cell.type).toBe('button')
+    expect(cell.props.type).toBe('button')
+    expect(cell.props['aria-label']).toBe('复制链接 Gin')
+
+    cell.props.onClick()
 
     expect(copy).toHaveBeenCalledWith('https://gin-gonic.com')
     expect(window.$message.info).toHaveBeenCalled()
