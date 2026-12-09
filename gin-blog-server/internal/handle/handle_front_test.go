@@ -449,11 +449,50 @@ func TestFrontGetArchiveList(t *testing.T) {
 	resp := env.do(t, http.MethodGet, "/front/article/archive?page_num=1&page_size=10", nil)
 	assert.Equal(t, g.SUCCESS, resp.Code)
 
-	var page PageResult[ArchiveVO]
+	var page ArchivePageVO
 	decodeData(t, resp.Data, &page)
 	assert.Equal(t, int64(1), page.Total)
 	assert.Equal(t, "公开", page.List[0].Title)
 	assert.NotZero(t, page.List[0].ID)
+	assert.False(t, page.FirstMonthContinued)
+	assert.False(t, page.LastMonthContinued)
+}
+
+// 归档分组的跨页标记由后端判断: 直接打开第 2 页(没经过第 1 页)时,
+// 也要知道第一个月是上一页剩下的、最后一组是不是同月还有更旧的文章
+func TestFrontArchiveMonthContinuation(t *testing.T) {
+	env := newTestEnv(t)
+	env.engine.GET("/front/article/archive", (&Front{}).GetArchiveList)
+
+	create := func(title string, at time.Time) {
+		assert.Nil(t, env.db.Create(&model.Article{
+			Model:  model.Model{CreatedAt: at},
+			Title:  title,
+			Status: model.STATUS_PUBLIC,
+		}).Error)
+	}
+	create("二月一", time.Date(2026, time.February, 1, 12, 0, 0, 0, time.Local))
+	create("一月三", time.Date(2026, time.January, 3, 12, 0, 0, 0, time.Local))
+	create("一月二", time.Date(2026, time.January, 2, 12, 0, 0, 0, time.Local))
+	create("一月一", time.Date(2026, time.January, 1, 12, 0, 0, 0, time.Local))
+
+	// 第一页: [二月一, 一月三]。二月只有一条, 最后一个分组(一月)还有更旧的
+	var page1 ArchivePageVO
+	decodeData(t, env.do(t, http.MethodGet, "/front/article/archive?page_num=1&page_size=2", nil).Data, &page1)
+	assert.Len(t, page1.List, 2)
+	assert.Equal(t, "二月一", page1.List[0].Title)
+	assert.Equal(t, "一月三", page1.List[1].Title)
+	assert.False(t, page1.FirstMonthContinued)
+	assert.True(t, page1.LastMonthContinued)
+
+	// 第二页: [一月二, 一月一]。第一个分组同月还有更新的(一月三)
+	var page2 ArchivePageVO
+	decodeData(t, env.do(t, http.MethodGet, "/front/article/archive?page_num=2&page_size=2", nil).Data, &page2)
+	assert.Len(t, page2.List, 2)
+	assert.Equal(t, "一月二", page2.List[0].Title)
+	assert.Equal(t, "一月一", page2.List[1].Title)
+	assert.True(t, page2.FirstMonthContinued)
+	assert.False(t, page2.LastMonthContinued)
 }
 
 // 搜索文章: 命中标题或内容, 结果里关键字被高亮包裹

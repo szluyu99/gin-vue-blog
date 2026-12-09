@@ -29,10 +29,10 @@ watch(current, () => {
 // 快速翻页时只认最后一次请求, 见 utils/latest.js
 const latest = latestOnly()
 
-// 上一页末尾的月份: 只有按顺序翻页时才拿得到(直接打开第 N 页无从得知),
-// 下一页开头还是同一个月的话, 标成「（续）」, 不然同一个月会在两页各出现一次
-const prevPageLastMonth = ref('')
-let loadedPage = 0
+// 第一个 / 最后一个月份分组是否跨页: 后端按相邻文章判断, 直接打开第 N 页
+// (书签、分享、从详情页后退)也准确; 前端自己只能按顺序翻页时猜
+const firstMonthContinued = ref(false)
+const lastMonthContinued = ref(false)
 
 async function getArchives() {
   const isLatest = latest()
@@ -49,16 +49,11 @@ async function getArchives() {
     if (!isLatest()) {
       return
     }
-    // 替换列表之前先记下上一页最后一条: 新列表用来看这个月是否跨页
-    const prevLast = archiveList.value[archiveList.value.length - 1]
-    const prevPage = loadedPage
     loadError.value = false
     archiveList.value = resp.data?.page_data ?? []
     total.value = resp.data?.total ?? 0
-    loadedPage = current.value
-    prevPageLastMonth.value = prevLast && prevPage > 0 && current.value === prevPage + 1
-      ? dayjs(prevLast.created_at).format('YYYY-MM')
-      : ''
+    firstMonthContinued.value = !!resp.data?.first_month_continued
+    lastMonthContinued.value = !!resp.data?.last_month_continued
     const last = clampPage(current.value, total.value, PAGE_SIZE)
     if (last !== current.value) {
       current.value = last
@@ -94,12 +89,11 @@ const monthGroups = computed(() => {
       items: [item],
     })
   }
-  // 跨页的分组: 第一组和上一页同月就是「续」; 最后一组在还有下一页时
-  // 不一定结束, 这两种情况下的条数只是本页的, 不能当整月总数
-  const morePages = current.value < pageCount.value
+  // 跨页的分组: 第一组和上一页同月就是「续」; 最后一组和下一页同月时
+  // 条数只是本页的, 不能当整月总数
   groups.forEach((group, index) => {
-    group.continued = index === 0 && group.key === prevPageLastMonth.value
-    group.partial = group.continued || (index === groups.length - 1 && morePages)
+    group.continued = index === 0 && firstMonthContinued.value
+    group.partial = group.continued || (index === groups.length - 1 && lastMonthContinued.value)
   })
   return groups
 })

@@ -996,7 +996,7 @@ const docTemplate = `{
                     "0": {
                         "description": "",
                         "schema": {
-                            "$ref": "#/definitions/handle.Response-handle_PageResult-handle_ArchiveVO"
+                            "$ref": "#/definitions/handle.Response-handle_ArchivePageVO"
                         }
                     }
                 }
@@ -4508,6 +4508,38 @@ const docTemplate = `{
                 }
             }
         },
+        "handle.ArchivePageVO": {
+            "type": "object",
+            "properties": {
+                "first_month_continued": {
+                    "description": "第一个月份分组是否跨页",
+                    "type": "boolean"
+                },
+                "last_month_continued": {
+                    "description": "最后一个月份分组是否跨页",
+                    "type": "boolean"
+                },
+                "page_data": {
+                    "description": "分页数据",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/handle.ArchiveVO"
+                    }
+                },
+                "page_num": {
+                    "description": "当前页码",
+                    "type": "integer"
+                },
+                "page_size": {
+                    "description": "每页条数",
+                    "type": "integer"
+                },
+                "total": {
+                    "description": "总条数",
+                    "type": "integer"
+                }
+            }
+        },
         "handle.ArchiveVO": {
             "type": "object",
             "properties": {
@@ -4843,30 +4875,6 @@ const docTemplate = `{
                 },
                 "updated_at": {
                     "type": "string"
-                }
-            }
-        },
-        "handle.PageResult-handle_ArchiveVO": {
-            "type": "object",
-            "properties": {
-                "page_data": {
-                    "description": "分页数据",
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/handle.ArchiveVO"
-                    }
-                },
-                "page_num": {
-                    "description": "每页条数",
-                    "type": "integer"
-                },
-                "page_size": {
-                    "description": "上次页数",
-                    "type": "integer"
-                },
-                "total": {
-                    "description": "总条数",
-                    "type": "integer"
                 }
             }
         },
@@ -5733,6 +5741,27 @@ const docTemplate = `{
                 }
             }
         },
+        "handle.Response-handle_ArchivePageVO": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "description": "业务状态码",
+                    "type": "integer"
+                },
+                "data": {
+                    "description": "响应数据",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/handle.ArchivePageVO"
+                        }
+                    ]
+                },
+                "message": {
+                    "description": "响应消息",
+                    "type": "string"
+                }
+            }
+        },
         "handle.Response-handle_BlogHomeVO": {
             "type": "object",
             "properties": {
@@ -5766,27 +5795,6 @@ const docTemplate = `{
                     "allOf": [
                         {
                             "$ref": "#/definitions/handle.LoginVO"
-                        }
-                    ]
-                },
-                "message": {
-                    "description": "响应消息",
-                    "type": "string"
-                }
-            }
-        },
-        "handle.Response-handle_PageResult-handle_ArchiveVO": {
-            "type": "object",
-            "properties": {
-                "code": {
-                    "description": "业务状态码",
-                    "type": "integer"
-                },
-                "data": {
-                    "description": "响应数据",
-                    "allOf": [
-                        {
-                            "$ref": "#/definitions/handle.PageResult-handle_ArchiveVO"
                         }
                     ]
                 },
