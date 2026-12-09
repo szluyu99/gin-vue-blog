@@ -4,6 +4,7 @@ import api from '@/api'
 import { resetSkipUnsavedGuard, skipUnsavedGuard } from '@/composables/useUnsavedGuard'
 import { resetRouter, router } from '@/router'
 import { usePermissionStore, useTagStore, useUserStore } from '@/store'
+import { safeLocalStorage } from '@/utils/safe-storage'
 import { bumpSessionEpoch } from '@/utils/session'
 
 export const useAuthStore = defineStore('auth', {
@@ -11,6 +12,8 @@ export const useAuthStore = defineStore('auth', {
     key: 'gvb_admin_auth',
     // 凭据在 HttpOnly cookie 里; localStorage 只留一个登录标记给路由守卫用
     pick: ['loggedIn'],
+    // 站点数据被禁用时默认的 window.localStorage 一取就抛, 整站白屏
+    storage: safeLocalStorage,
   },
   state: () => ({
     loggedIn: false,

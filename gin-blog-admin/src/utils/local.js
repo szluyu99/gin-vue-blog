@@ -1,3 +1,5 @@
+import { safeLocalStorage } from './safe-storage'
+
 const CryptoSecret = '__SecretKey__'
 
 /**
@@ -12,7 +14,7 @@ export function setLocal(key, value, expire = 60 * 60 * 24 * 7) {
     time: Date.now(),
     expire: expire ? Date.now() + expire * 1000 : null,
   })
-  window.localStorage.setItem(key, encrypto(data)) // 加密存储
+  safeLocalStorage.setItem(key, encrypto(data)) // 加密存储
 }
 
 /**
@@ -20,7 +22,7 @@ export function setLocal(key, value, expire = 60 * 60 * 24 * 7) {
  * @param {string} key
  */
 export function getLocal(key) {
-  const encryptedVal = window.localStorage.getItem(key)
+  const encryptedVal = safeLocalStorage.getItem(key)
   const val = encryptedVal ? decrypto(encryptedVal) : null
   // 解密或反序列化失败(数据被改坏、换了加密方式)时当作没有数据
   if (val) {
@@ -36,7 +38,7 @@ export function getLocal(key) {
 }
 
 export function removeLocal(key) {
-  window.localStorage.removeItem(key)
+  safeLocalStorage.removeItem(key)
 }
 
 /**

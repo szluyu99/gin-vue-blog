@@ -43,4 +43,27 @@ describe('清理旧的登录态存储', () => {
     dropLegacyRememberedPassword()
     expect(getLocal('loginInfo')).toEqual({ username: 'admin' })
   })
+
+  // main.js 在 mount 之前调用这两个清理; 读 localStorage 抛错会让 app 起不来
+  it('站点数据被禁用时启动清理不抛错', () => {
+    const original = Object.getOwnPropertyDescriptor(window, 'localStorage')
+    Object.defineProperty(window, 'localStorage', {
+      configurable: true,
+      get() {
+        throw new DOMException('The operation is insecure.', 'SecurityError')
+      },
+    })
+    try {
+      expect(() => sanitizePersistedLogin(KEY, ['loggedIn'])).not.toThrow()
+      expect(() => dropLegacyRememberedPassword()).not.toThrow()
+    }
+    finally {
+      if (original) {
+        Object.defineProperty(window, 'localStorage', original)
+      }
+      else {
+        delete window.localStorage
+      }
+    }
+  })
 })
