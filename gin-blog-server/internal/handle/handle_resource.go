@@ -61,6 +61,10 @@ type EditAnonymousReq struct {
 // @Router /resource/list [get]
 func (*Resource) GetTreeList(c *gin.Context) {
 	keyword := c.Query("keyword")
+	// 和其他后台列表一样限制筛选内容长度, 避免超长 LIKE 触发数据库异常
+	if !checkFilterKeyword(c, keyword) {
+		return
+	}
 
 	resourceList, err := model.GetResourceList(GetDB(c), keyword)
 	if err != nil {

@@ -67,6 +67,11 @@ func (*Menu) GetUserMenu(c *gin.Context) {
 // @Router /menu/list [get]
 func (*Menu) GetTreeList(c *gin.Context) {
 	keyword := c.Query("keyword")
+	// 和其他后台列表一样限制筛选内容长度: 超长 LIKE 在 SQLite 上直接报
+	// 「LIKE or GLOB pattern too complex」, 用户看到的是数据库异常
+	if !checkFilterKeyword(c, keyword) {
+		return
+	}
 
 	menuList, _, err := model.GetMenuList(GetDB(c), keyword)
 	if err != nil {
