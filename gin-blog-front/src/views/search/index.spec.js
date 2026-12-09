@@ -177,4 +177,29 @@ describe('搜索页', () => {
     expect(wrapper.text()).toContain('加载失败')
     expect(wrapper.text()).not.toContain('没有找到相关文章')
   })
+
+  // 以前空状态只有一行灰字, 整页大片留白像没加载完
+  it('没有关键字时展示带图标的空状态, 不发请求', async () => {
+    routeState.query = {}
+    const wrapper = mountPage()
+    await wrapper.vm.$nextTick()
+
+    const empty = wrapper.find('[data-empty="idle"]')
+    expect(empty.exists()).toBe(true)
+    expect(empty.text()).toContain('输入关键字开始搜索')
+    expect(empty.find('[class*="magnify"]').exists()).toBe(true)
+    expect(api.searchArticlesPage).not.toHaveBeenCalled()
+  })
+
+  it('没有结果时给出换词提示和回首页出口', async () => {
+    api.searchArticlesPage.mockResolvedValue({ code: 0, data: { page_data: [], total: 0 } })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
+    await wrapper.vm.$nextTick()
+
+    const empty = wrapper.find('[data-empty="no-result"]')
+    expect(empty.exists()).toBe(true)
+    expect(empty.text()).toContain('换个关键字试试')
+    expect(empty.find('a').exists()).toBe(true)
+  })
 })
