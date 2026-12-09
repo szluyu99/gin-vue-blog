@@ -58,6 +58,10 @@ const sitemapMaxTalks = 2000
 // 分类 / 标签快照最多列出多少篇文章: 先给爬虫足够多的入口, 不做分页
 const prerenderListLimit = 50
 
+// 归档快照最多列出多少篇文章: 归档页按时间轴展示全部文章, 快照取最近的一批
+// 就够爬虫顺着入口抓, 完整列表在 sitemap 里
+const prerenderArchiveLimit = 500
+
 func siteBaseURL(c *gin.Context) string {
 	if site := strings.TrimSpace(os.Getenv("SITE_URL")); site != "" {
 		return strings.TrimRight(site, "/")
@@ -453,6 +457,68 @@ func (*SEO) TalksPrerender(c *gin.Context) {
 			b.WriteString("\">")
 			b.WriteString(talk.CreatedAt.Format("2006-01-02"))
 			b.WriteString("</time></li>\n")
+		}
+		b.WriteString("</ul>\n")
+	}
+	b.WriteString("<p><a href=\"")
+	b.WriteString(html.EscapeString(url))
+	b.WriteString("\">在浏览器中阅读</a></p>\n</main>\n</body>\n</html>\n")
+
+	c.Header("Cache-Control", "public, max-age=600")
+	c.Data(http.StatusOK, "text/html; charset=utf-8", []byte(b.String()))
+}
+
+// @Summary 归档 HTML 快照(爬虫)
+// @Description 归档页对爬虫输出纯 HTML, 按月份列出公开文章入口; /archives 在 sitemap 里, 不能只给 SPA 空壳
+// @Tags SEO
+// @Produce html
+// @Success 200 {string} string "归档 HTML 页面"
+// @Router /prerender/archives [get]
+func (*SEO) ArchivesPrerender(c *gin.Context) {
+	db := GetDB(c)
+	// 归档页本身分页, 快照只给最近的入口; 完整文章列表 sitemap 里都有
+	articles, err := model.GetPublicArticlesForFeed(db, prerenderArchiveLimit)
+	if err != nil {
+		ReturnError(c, g.ErrDbOp, err)
+		return
+	}
+
+	base := siteBaseURL(c)
+	url := base + "/archives"
+	siteName := model.GetConfig(db, "website_name")
+	if siteName == "" {
+		siteName = "Blog"
+	}
+
+	var b strings.Builder
+	writePrerenderHead(&b, "归档 - "+siteName, "按时间归档的文章", url, siteName, "website")
+	writePrerenderHeader(&b, base, siteName)
+	b.WriteString("<main>\n<h1>归档</h1>\n")
+	if len(articles) == 0 {
+		b.WriteString("<p>暂无文章</p>\n")
+	} else {
+		// 已按发布时间倒序, 顺序遍历按月分组即可
+		currentMonth := ""
+		for _, article := range articles {
+			month := article.CreatedAt.Format("2006年1月")
+			if month != currentMonth {
+				if currentMonth != "" {
+					b.WriteString("</ul>\n")
+				}
+				b.WriteString("<h2>")
+				b.WriteString(html.EscapeString(month))
+				b.WriteString("</h2>\n<ul>\n")
+				currentMonth = month
+			}
+			b.WriteString("<li><time datetime=\"")
+			b.WriteString(article.CreatedAt.Format("2006-01-02"))
+			b.WriteString("\">")
+			b.WriteString(article.CreatedAt.Format("01-02"))
+			b.WriteString("</time> <a href=\"")
+			b.WriteString(html.EscapeString(base + "/article/" + strconv.Itoa(article.ID)))
+			b.WriteString("\">")
+			b.WriteString(html.EscapeString(article.Title))
+			b.WriteString("</a></li>\n")
 		}
 		b.WriteString("</ul>\n")
 	}

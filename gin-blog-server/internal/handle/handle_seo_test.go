@@ -434,3 +434,34 @@ func TestTermIndexPrerender(t *testing.T) {
 	assert.Contains(t, body, "Go")
 	assert.NotContains(t, body, "空标签")
 }
+
+// 归档在 sitemap 里的优先级仅次于首页, 快照要按月份分组列出公开文章入口
+func TestArchivesPrerender(t *testing.T) {
+	t.Setenv("SITE_URL", "https://blog.example.com")
+	env := newTestEnv(t)
+	env.engine.GET("/prerender/archives", (&SEO{}).ArchivesPrerender)
+	env.db.Create(&model.Config{Key: "website_name", Value: "我的博客"})
+
+	newer := &model.Article{Title: "新文章", Content: "正文", Status: model.STATUS_PUBLIC}
+	older := &model.Article{Title: "旧文章 <b>", Content: "正文", Status: model.STATUS_PUBLIC}
+	draft := &model.Article{Title: "草稿", Status: model.STATUS_DRAFT}
+	assert.Nil(t, env.db.Create(newer).Error)
+	assert.Nil(t, env.db.Create(older).Error)
+	assert.Nil(t, env.db.Create(draft).Error)
+	// 控制发布时间, 让两篇文章落在不同的月份
+	assert.Nil(t, env.db.Model(newer).Update("created_at", time.Date(2024, 3, 5, 10, 0, 0, 0, time.UTC)).Error)
+	assert.Nil(t, env.db.Model(older).Update("created_at", time.Date(2024, 1, 20, 10, 0, 0, 0, time.UTC)).Error)
+
+	w := seoRequest(t, env, "/prerender/archives")
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Contains(t, w.Header().Get("Content-Type"), "text/html")
+	body := w.Body.String()
+	assert.Contains(t, body, "<title>归档 - 我的博客</title>")
+	assert.Contains(t, body, "<link rel=\"canonical\" href=\"https://blog.example.com/archives\">")
+	assert.Contains(t, body, "<h2>2024年3月</h2>")
+	assert.Contains(t, body, "<h2>2024年1月</h2>")
+	assert.Contains(t, body, fmt.Sprintf("href=\"https://blog.example.com/article/%d\">新文章</a>", newer.ID))
+	assert.Contains(t, body, "旧文章 &lt;b&gt;")
+	assert.NotContains(t, body, "旧文章 <b>")
+	assert.NotContains(t, body, "草稿")
+}

@@ -2891,6 +2891,26 @@
                 }
             }
         },
+        "/prerender/archives": {
+            "get": {
+                "description": "归档页对爬虫输出纯 HTML, 按月份列出公开文章入口; /archives 在 sitemap 里, 不能只给 SPA 空壳",
+                "produces": [
+                    "text/html"
+                ],
+                "tags": [
+                    "SEO"
+                ],
+                "summary": "归档 HTML 快照(爬虫)",
+                "responses": {
+                    "200": {
+                        "description": "归档 HTML 页面",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
         "/prerender/article/{id}": {
             "get": {
                 "description": "SPA 首页对爬虫只有空壳, Nginx 按 UA 把搜索引擎爬虫转发到这里; 只输出公开文章, 正文经过 HTML 转义",
