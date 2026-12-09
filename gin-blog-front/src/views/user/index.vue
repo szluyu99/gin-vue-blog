@@ -6,6 +6,7 @@ import { useRouter } from 'vue-router'
 import api from '@/api'
 import BannerPage from '@/components/BannerPage.vue'
 import LoadFailed from '@/components/ui/LoadFailed.vue'
+import UEmpty from '@/components/ui/UEmpty.vue'
 import { resetSkipUnsavedGuard, skipUnsavedGuard, useUnsavedGuard } from '@/composables/useUnsavedGuard'
 
 import { useAppStore, useUserStore } from '@/store'
@@ -405,9 +406,12 @@ async function updatePassword() {
           v-else-if="favError && !favorites.length" class="text-left"
           title="收藏没加载出来" @retry="loadFavorites()"
         />
-        <p v-else-if="!favorites.length" class="text-sm color-muted">
-          还没有收藏的文章。在文章页点「收藏」，之后就能在这里找到。
-        </p>
+        <UEmpty
+          v-else-if="!favorites.length"
+          icon="i-mdi:heart-outline" title="还没有收藏的文章"
+          description="在文章页点「收藏」，之后就能在这里找到。"
+          compact
+        />
         <ul v-if="favorites.length" class="divide-y divide-line">
           <li v-for="item in favorites" :key="item.id" class="py-3">
             <RouterLink :to="`/article/${item.id}`" class="group flex items-baseline gap-3">

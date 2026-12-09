@@ -6,6 +6,7 @@ import { useRoute } from 'vue-router'
 import api from '@/api'
 import BannerPage from '@/components/BannerPage.vue'
 import LoadFailed from '@/components/ui/LoadFailed.vue'
+import UEmpty from '@/components/ui/UEmpty.vue'
 import UPagination from '@/components/ui/UPagination.vue'
 import { clampPage, usePageQuery } from '@/composables/usePageQuery'
 import { categoryArticlesPath, imageUrl, stripMarkdown, tagArticlesPath } from '@/utils'
@@ -207,8 +208,9 @@ onMounted(() => {
       </RouterLink>
     </div>
     <!-- 空列表提示: 以前没有数据时页面是一片空白 -->
-    <div v-else-if="!loading && !articleList.length" class="py-20 text-center color-muted">
-      这里还没有文章
-    </div>
+    <UEmpty
+      v-else-if="!loading && !articleList.length"
+      icon="i-mdi:file-document-outline" title="这里还没有文章"
+    />
   </BannerPage>
 </template>

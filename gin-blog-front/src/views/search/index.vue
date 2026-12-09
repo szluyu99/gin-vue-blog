@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 import api from '@/api'
 import LoadFailed from '@/components/ui/LoadFailed.vue'
+import UEmpty from '@/components/ui/UEmpty.vue'
 import UPagination from '@/components/ui/UPagination.vue'
 import { clampPage, usePageQuery } from '@/composables/usePageQuery'
 import { latestOnly } from '@/utils/latest'
@@ -161,26 +162,21 @@ watch([keyword, page], () => search(), { immediate: true })
       </li>
     </ul>
     <!-- 空状态给一个图标和下一步提示: 以前只有一行灰字, 大片留白看起来像页面没加载完 -->
-    <div v-else-if="keyword" data-empty="no-result" class="flex flex-col items-center py-16 text-center">
-      <span class="i-mdi:file-search-outline mb-3 text-5xl color-muted opacity-60" aria-hidden="true" />
-      <p class="text-lg font-bold">
-        没有找到相关文章
-      </p>
+    <UEmpty
+      v-else-if="keyword" data-empty="no-result"
+      icon="i-mdi:file-search-outline" title="没有找到相关文章"
+    >
       <p class="mt-2 text-sm color-muted">
         换个关键字试试，或者 <RouterLink to="/" class="text-primary hover:opacity-80">
           回首页
         </RouterLink> 看看最近的文章
       </p>
-    </div>
-    <div v-else data-empty="idle" class="flex flex-col items-center py-16 text-center">
-      <span class="i-mdi:magnify mb-3 text-5xl color-muted opacity-60" aria-hidden="true" />
-      <p class="text-lg font-bold">
-        输入关键字开始搜索
-      </p>
-      <p class="mt-2 text-sm color-muted">
-        搜文章标题或正文，按回车即搜
-      </p>
-    </div>
+    </UEmpty>
+    <UEmpty
+      v-else data-empty="idle"
+      icon="i-mdi:magnify" title="输入关键字开始搜索"
+      description="搜文章标题或正文，按回车即搜"
+    />
 
     <div v-if="!loadError && pageCount > 1" class="mt-8 flex justify-center">
       <UPagination :page="page" :page-count="pageCount" @update:page="handlePageChange" />

@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import api from '@/api'
 import BannerPage from '@/components/BannerPage.vue'
 import LoadFailed from '@/components/ui/LoadFailed.vue'
+import UEmpty from '@/components/ui/UEmpty.vue'
 import { tagArticlesPath } from '@/utils'
 
 const loading = ref(true)
@@ -90,9 +91,10 @@ function color(tag) {
         </RouterLink>
       </div>
 
-      <div v-if="!loading && !tagList.length" class="py-10 text-center text-muted">
-        还没有标签
-      </div>
+      <UEmpty
+        v-if="!loading && !tagList.length"
+        icon="i-mdi:tag-outline" title="还没有标签" compact
+      />
     </template>
   </BannerPage>
 </template>

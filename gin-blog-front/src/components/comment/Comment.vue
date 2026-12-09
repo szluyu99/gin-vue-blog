@@ -6,6 +6,7 @@ import { useRoute } from 'vue-router'
 import api from '@/api'
 
 import LoadFailed from '@/components/ui/LoadFailed.vue'
+import UEmpty from '@/components/ui/UEmpty.vue'
 // 分页
 import ULoading from '@/components/ui/ULoading.vue'
 
@@ -655,8 +656,9 @@ const isLike = computed(() => id => userStore.commentLikeSet.includes(id))
       评论加载中…
     </div>
     <!-- 没有评论的提示 -->
-    <div v-else class="mb-10 mt-30 text-center color-muted">
-      暂无评论，来发评论吧~
-    </div>
+    <UEmpty
+      v-else icon="i-mdi:comment-outline" title="暂无评论，来发评论吧~"
+      compact class="mb-10 mt-10"
+    />
   </div>
 </template>

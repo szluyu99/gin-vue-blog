@@ -4,6 +4,7 @@ import { onMounted, ref } from 'vue'
 import api from '@/api'
 import BannerPage from '@/components/BannerPage.vue'
 import LoadFailed from '@/components/ui/LoadFailed.vue'
+import UEmpty from '@/components/ui/UEmpty.vue'
 import { categoryArticlesPath } from '@/utils'
 
 const loading = ref(true)
@@ -60,9 +61,10 @@ onMounted(getCategorys)
         </li>
       </ul>
 
-      <div v-if="!loading && !categoryList.length" class="py-10 text-center text-muted">
-        还没有分类
-      </div>
+      <UEmpty
+        v-if="!loading && !categoryList.length"
+        icon="i-mdi:folder-open-outline" title="还没有分类" compact
+      />
     </template>
   </BannerPage>
 </template>
