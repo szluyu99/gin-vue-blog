@@ -78,6 +78,12 @@ func (*Comment) UpdateReview(c *gin.Context) {
 	// 过审这一刻才补发通知: 评论待审核期间是不可见的, 当时没发
 	// 通知写失败不影响审核结果, 只记日志; 邮件同样是可选补充
 	for i := range approved {
+		// 只过审回复时父评论可能还在待审, 或文章在待审期间被改成私密: 这时评论
+		// 前台依然不可见, 不能把「有人回复了你」推出去 —— 点进去定位不到,
+		// 邮件也撤不回。和前台读评论用同一套可见性判断
+		if _, err := model.GetVisibleComment(db, approved[i].ID); err != nil {
+			continue
+		}
 		notification, err := model.NotifyOnComment(db, &approved[i])
 		if err != nil {
 			slog.Warn("审核通过后写站内通知失败", "err", err, "comment_id", approved[i].ID)
