@@ -25,7 +25,7 @@
 
 同类学习项目常见的功能这里都有（见下面的「功能」），下面几条是不太常见的：
 
-- **有测试**：后端 10 个包，前台 860 条、后台 451 条组件与工具测试。回归测试都验证过「把修复回退后会变红」，而不是只验证当前实现
+- **有测试**：后端 10 个包，前台 865 条、后台 451 条组件与工具测试。回归测试都验证过「把修复回退后会变红」，而不是只验证当前实现
 - **CI 不止跑测试**：还会起完整的 Docker Compose 栈，校验权限种子数据的不变式（admin 能改配置、新注册用户不能读写后台、未登录被拦、重复灌种子不新增资源），并把镜像发布到 GHCR
 - **不启动后端也能跑**：两个前端内置 mock 模式，GitHub Pages 上有在线演示
 - **决策有记录**：[code_audit.md](./code_audit.md) 逐条记录审查出的问题、成因与修法，[roadmap.md](./roadmap.md) 记录做了什么、以及为什么不做某些事
@@ -126,7 +126,7 @@ cd gin-vue-blog/deploy
 
 前台 [localhost](http://localhost/)，后台 [localhost/admin](http://localhost/admin)。管理员初始密码由 `bootstrap.sh` 生成，在 `deploy/start/.env.secrets` 的 `INITIAL_ADMIN_PASSWORD` 里（首次启动时自动写入数据库，登录后请立即修改）。
 
-不想多跑一个 MySQL 可以用三容器模式（SQLite）：`./bootstrap.sh lite`。服务器上不想编译前后端，直接拉 CI 构建好的镜像：`./bootstrap.sh pull`（MySQL）或 `./bootstrap.sh lite pull`（SQLite）；镜像 `ghcr.io/szluyu99/gvb-web`、`ghcr.io/szluyu99/gvb-server` 是 public 的，不用登录即可拉取，同时提供 `linux/amd64` 与 `linux/arm64`，每次 main 冒烟通过后更新，也可以用 `v1.0.124` 这类版本 tag 固定。不想手动放证书可以叠加 Caddy 自动 HTTPS：`./bootstrap.sh caddy`（可和 `lite` / `pull` 组合）。
+不想多跑一个 MySQL 可以用三容器模式（SQLite）：`./bootstrap.sh lite`。服务器上不想编译前后端，直接拉 CI 构建好的镜像：`./bootstrap.sh pull`（MySQL）或 `./bootstrap.sh lite pull`（SQLite）；镜像 `ghcr.io/szluyu99/gvb-web`、`ghcr.io/szluyu99/gvb-server` 是 public 的，不用登录即可拉取，同时提供 `linux/amd64` 与 `linux/arm64`，每次 main 冒烟通过后更新，也可以用 `v1.0.125` 这类版本 tag 固定。不想手动放证书可以叠加 Caddy 自动 HTTPS：`./bootstrap.sh caddy`（可和 `lite` / `pull` 组合）。
 
 详细部署文档见 [deploy/README.md](./deploy/README.md)。
 
@@ -138,7 +138,7 @@ cd gin-vue-blog/deploy
 
 ```bash
 cd gin-blog-server && go test ./...   # 后端: model / handle / middleware / global / utils / 路由注册, 10 个包
-cd gin-blog-front  && pnpm test       # 前台: vitest, 82 个文件 860 条
+cd gin-blog-front  && pnpm test       # 前台: vitest, 83 个文件 865 条
 cd gin-blog-admin  && pnpm test       # 后台: vitest, 50 个文件 451 条
 ```
 
