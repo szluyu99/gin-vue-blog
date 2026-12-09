@@ -24,6 +24,15 @@ describe('uploadOne', () => {
     const wrapper = mount(UploadOne, { props: { preview: 'https://cdn.test/a.png' } })
     expect(wrapper.find('img').attributes('src')).toBe('https://cdn.test/a.png')
   })
+
+  // 预览上的上传图标是 label 的装饰, 不是可操作元素: 读屏不该读出一个无名按钮
+  it('预览上的上传图标只是装饰', () => {
+    const wrapper = mount(UploadOne, { props: { preview: 'public/uploaded/a.jpg' } })
+    const overlay = wrapper.find('.group.relative')
+
+    expect(overlay.find('button').exists()).toBe(false)
+    expect(overlay.find('[aria-hidden="true"]').exists()).toBe(true)
+  })
 })
 
 describe('拖拽上传头像', () => {

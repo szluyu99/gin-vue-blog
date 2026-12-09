@@ -104,7 +104,9 @@ function handleDrop(e) {
         <div class="group relative">
           <img class="h-[160px] w-[160px] object-cover" :src="imgUrl" alt="用户头像">
           <div class="absolute bottom-0 left-0 right-0 top-0 f-c-c cursor-pointer">
-            <button class="i-mdi:upload pointer-events-none inline-block text-[50px] text-white opacity-35 duration-200 group-hover:opacity-80" />
+            <!-- 只是盖在预览图上的提示图标, 点击由外层 label 处理:
+                 写成 button 会被读屏当成一个没有名字的按钮 -->
+            <span class="i-mdi:upload pointer-events-none inline-block text-[50px] text-white opacity-35 duration-200 group-hover:opacity-80" aria-hidden="true" />
           </div>
         </div>
       </template>
