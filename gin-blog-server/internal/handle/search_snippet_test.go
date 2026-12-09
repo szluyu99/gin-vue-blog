@@ -42,6 +42,15 @@ func TestHighlightKeywordCaseInsensitive(t *testing.T) {
 	assert.Equal(t, "原文", highlightKeyword("原文", ""))
 }
 
+// 关键字命中转义实体名 ("amp" / "lt") 时不能把 &amp; / &lt; 实体拆开,
+// 否则渲染出来是 "&amp;" 原文而不是 "&"
+func TestHighlightKeywordDoesNotSplitEntities(t *testing.T) {
+	assert.Equal(t, "a &amp; b", highlightKeyword("a & b", "amp"))
+	assert.Equal(t, "&lt;b&gt;", highlightKeyword("<b>", "lt"))
+	// 真正包含关键字的文本仍要高亮
+	assert.Equal(t, "a <mark>&amp;</mark> b", highlightKeyword("a & b", "&"))
+}
+
 // 接口层: 只命中标题的长文章, 返回的正文是截断后的摘要
 func TestFrontSearchArticleTitleOnlyMatchIsTruncated(t *testing.T) {
 	env := newTestEnv(t)
