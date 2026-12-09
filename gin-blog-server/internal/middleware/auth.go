@@ -8,6 +8,7 @@ import (
 	"gin-blog/internal/model"
 	"gin-blog/internal/utils/jwt"
 	"log/slog"
+	"net/http"
 	"strings"
 	"time"
 
@@ -53,6 +54,7 @@ func JWTAuth(requireLogin bool) gin.HandlerFunc {
 		// 凭据来源: Authorization 头优先(脚本 / Swagger), 浏览器用登录时
 		// 下发的 HttpOnly cookie —— token 不进 localStorage, XSS 读不到
 		var tokenString string
+		fromCookie := false
 		authorization := c.Request.Header.Get("Authorization")
 		if authorization != "" {
 			// 带了头就必须是有效格式: `Bearer [tokenString]`
@@ -64,6 +66,7 @@ func JWTAuth(requireLogin bool) gin.HandlerFunc {
 			tokenString = parts[1]
 		} else if ck, err := c.Cookie(g.COOKIE_TOKEN); err == nil {
 			tokenString = ck
+			fromCookie = true
 		}
 		if tokenString == "" {
 			if mustLogin {
@@ -75,35 +78,38 @@ func JWTAuth(requireLogin bool) gin.HandlerFunc {
 			return
 		}
 
-		// 凭证必须有效, 坏掉的 token 直接报错而不是降级成匿名,
-		// 否则前端无法区分"没登录"和"登录过期"
+		// 凭证必须有效。无效时: 浏览器带来的 cookie 立即清掉 (HttpOnly, 前端
+		// 删不了; 不清的话每个请求都会继续带上它, 连公共读接口都一直报
+		// 「登录过期」, 直到 24 小时后自然过期); 需要登录的接口照旧返回具体
+		// 错误; 公共接口降级成匿名继续, 前台 handler 需要身份时自己返回 1201,
+		// 前端据此清登录态并引导重新登录
 		claims, err := jwt.ParseToken(g.Conf.JWT.Secret, g.Conf.JWT.Issuer, tokenString)
 		if err != nil {
-			handle.ReturnError(c, g.ErrTokenWrong, err)
+			rejectInvalidToken(c, mustLogin, fromCookie, g.ErrTokenWrong, err)
 			return
 		}
 
 		// 判断 token 已过期
 		if time.Now().Unix() > claims.ExpiresAt.Unix() {
-			handle.ReturnError(c, g.ErrTokenRuntime, nil)
+			rejectInvalidToken(c, mustLogin, fromCookie, g.ErrTokenRuntime, nil)
 			return
 		}
 
 		user, err := model.GetUserAuthInfoById(db, claims.UserId)
 		if err != nil {
-			handle.ReturnError(c, g.ErrUserNotExist, err)
+			rejectInvalidToken(c, mustLogin, fromCookie, g.ErrUserNotExist, err)
 			return
 		}
 
 		// 禁用是即时生效的: 只在登录时校验, 已经签发的 token 还能一直用到过期
 		if user.IsDisable {
-			handle.ReturnError(c, g.ErrUserDisabled, nil)
+			rejectInvalidToken(c, mustLogin, fromCookie, g.ErrUserDisabled, nil)
 			return
 		}
 
 		// token 版本对不上: 用户改过密码 / 退出过登录 / 被强制下线
 		if claims.TokenVersion != user.TokenVersion {
-			handle.ReturnError(c, g.ErrTokenRevoked, nil)
+			rejectInvalidToken(c, mustLogin, fromCookie, g.ErrTokenRevoked, nil)
 			return
 		}
 
@@ -115,6 +121,41 @@ func JWTAuth(requireLogin bool) gin.HandlerFunc {
 		// gin context
 		c.Set(g.CTX_USER_AUTH, user)
 	}
+}
+
+// rejectInvalidToken 处理无效凭据。
+//
+// 浏览器带来的坏 cookie 先清掉: HttpOnly 前端删不了, 不清的话它会跟着每个
+// 请求一直发, 公共读接口也会一直按「登录过期」失败, 直到自然过期。
+// 公共接口 (mustLogin=false) 降级成匿名继续, handler 需要身份时自己拦截;
+// 需要登录的接口返回具体错误并中止请求。
+func rejectInvalidToken(c *gin.Context, mustLogin, fromCookie bool, result g.Result, err error) {
+	if fromCookie {
+		clearTokenCookie(c)
+	}
+	if !mustLogin {
+		slog.Debug("[middleware-JWTAuth] invalid token, continue as anonymous")
+		return
+	}
+	handle.ReturnError(c, result, err)
+}
+
+// clearTokenCookie 让浏览器删掉登录 cookie; 属性与 handle.setTokenCookie 保持一致
+func clearTokenCookie(c *gin.Context) {
+	c.SetSameSite(http.SameSiteLaxMode)
+	c.SetCookie(g.COOKIE_TOKEN, "", -1, "/", "", cookieSecure(c), true)
+}
+
+// cookieSecure 与 handle 层写 cookie 时的 Secure 判定保持一致:
+// 直接 TLS, 或反代声明 X-Forwarded-Proto=https, 或配置里开了 session.secure
+func cookieSecure(c *gin.Context) bool {
+	if c.Request.TLS != nil {
+		return true
+	}
+	if c.GetHeader("X-Forwarded-Proto") == "https" {
+		return true
+	}
+	return g.Conf.SessionSecure()
 }
 
 // 资源访问权限验证

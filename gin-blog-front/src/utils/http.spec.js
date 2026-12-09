@@ -76,6 +76,19 @@ describe('http 拦截器', () => {
 
     await expect(baseRequest.get('/user/info')).rejects.toMatchObject({ code })
     expect(userStore.loggedIn).toBe(false)
+    // 服务端已经清掉坏 cookie, 这里同步引导重新登录
+    expect(useAppStore().loginFlag).toBe(true)
+  })
+
+  // 后台同步类请求: 只清状态, 不突然弹出登录框打断用户
+  it('silent 请求遇到鉴权业务码时不弹登录框', async () => {
+    const userStore = useUserStore()
+    userStore.setLoggedIn()
+    responseBody = { code: 1203, message: '登录状态已失效', data: null }
+
+    await expect(baseRequest.get('/user/info', { silent: true })).rejects.toMatchObject({ code: 1203 })
+    expect(userStore.loggedIn).toBe(false)
+    expect(useAppStore().loginFlag).toBe(false)
   })
 
   // 回归: 会话过期时可能有多个请求在途, 用户已经重新登录成功,
