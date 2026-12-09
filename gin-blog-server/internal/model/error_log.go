@@ -141,29 +141,46 @@ func DeleteErrorLogs(db *gorm.DB, ids []int) (rows int64, err error) {
 // 保留的最大行数: 聚合之后不同错误种类不会太多, 这个上限只防异常情况
 const errorLogKeepRows = 1000
 
+// 每次 DELETE 的行数; 单独放变量是为了测试能调小确认确实分批
+var errorLogTrimBatch = logPruneBatch
+
 /*
 超出上限时删掉最旧的几行
 
 上报接口是匿名的, 聚合和限频都只能压住"同一个错误"和"同一个 IP",
 不断变化的错误信息(比如把随机数拼进 message)仍然能让行数无限涨,
 这是最后一道兜底。按 updated_at 排, 留下最近还在发生的。
+
+按 id 分批删: GORM 会把 IN 展开成逐个占位符, 积压超过数据库的绑定变量
+上限时整条 DELETE 必然失败, 错误只被 handler 记一条日志, 表就一直涨。
+分批后每批行数固定, 内存也不会因为一次 Pluck 出几十万个 id 而暴涨。
 */
 func TrimErrorLogs(db *gorm.DB) error {
 	var total int64
 	if err := db.Model(&ErrorLog{}).Count(&total).Error; err != nil {
 		return err
 	}
-	if total <= errorLogKeepRows {
-		return nil
-	}
+	excess := total - errorLogKeepRows
 
-	var ids []int
-	if err := db.Model(&ErrorLog{}).
-		Order("updated_at ASC, id ASC").
-		Limit(int(total-errorLogKeepRows)).
-		Pluck("id", &ids).Error; err != nil {
-		return err
+	for excess > 0 {
+		batch := int64(errorLogTrimBatch)
+		if excess < batch {
+			batch = excess
+		}
+		var ids []int
+		if err := db.Model(&ErrorLog{}).
+			Order("updated_at ASC, id ASC").
+			Limit(int(batch)).
+			Pluck("id", &ids).Error; err != nil {
+			return err
+		}
+		if len(ids) == 0 {
+			return nil
+		}
+		if err := db.Where("id IN ?", ids).Delete(&ErrorLog{}).Error; err != nil {
+			return err
+		}
+		excess -= int64(len(ids))
 	}
-
-	return db.Where("id IN ?", ids).Delete(&ErrorLog{}).Error
+	return nil
 }
