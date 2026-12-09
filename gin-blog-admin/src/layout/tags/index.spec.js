@@ -85,7 +85,7 @@ describe('标签栏', () => {
     tagStore.setTags(tags)
     const wrapper = await mountTags()
 
-    tagStore.removeTag('/c')
+    await tagStore.removeTag('/c')
     await wrapper.vm.$nextTick()
     handleScroll.mockClear()
 
@@ -119,7 +119,7 @@ describe('标签栏', () => {
     tagStore.setTags(tags)
     await tagStore.setActiveTag('/b')
 
-    tagStore.removeTag('/b')
+    await tagStore.removeTag('/b')
 
     expect(push).toHaveBeenCalledWith('/a')
     expect(tagStore.tags.map(t => t.path)).toEqual(['/a', '/c'])
@@ -130,8 +130,23 @@ describe('标签栏', () => {
     tagStore.setTags(tags)
     await tagStore.setActiveTag('/a')
 
-    tagStore.removeTag('/a')
+    await tagStore.removeTag('/a')
 
     expect(push).toHaveBeenCalledWith('/b')
+  })
+
+  it('切换标签被取消时保持原来的激活标签', async () => {
+    const tagStore = useTagStore()
+    tagStore.setTags(tags)
+    const wrapper = await mountTags()
+    await tagStore.setActiveTag('/b')
+    // 编辑页未保存修改时确认框点取消, 导航返回 NavigationFailure
+    push.mockResolvedValueOnce({ type: 4 })
+
+    await wrapper.findAll('.n-tag')[0].trigger('click')
+    await wrapper.vm.$nextTick()
+
+    expect(push).toHaveBeenCalledWith('/a')
+    expect(tagStore.activeTag).toBe('/b')
   })
 })
