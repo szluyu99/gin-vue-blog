@@ -18,7 +18,8 @@ import (
 type Qiniu struct{}
 
 func (*Qiniu) UploadFile(file *multipart.FileHeader) (filePath, fileName string, err error) {
-	putPolicy := storage.PutPolicy{Scope: g.GetConfig().Qiniu.Bucket}
+	// insertOnly: 对象名重复时返回错误, 不再静默覆盖已有文件
+	putPolicy := storage.PutPolicy{Scope: g.GetConfig().Qiniu.Bucket, InsertOnly: 1}
 	mac := qbox.NewMac(g.GetConfig().Qiniu.AccessKey, g.GetConfig().Qiniu.SecretKey)
 	upToken := putPolicy.UploadToken(mac)
 	formUploader := storage.NewFormUploader(qiniuConfig())
@@ -31,13 +32,20 @@ func (*Qiniu) UploadFile(file *multipart.FileHeader) (filePath, fileName string,
 	}
 	defer f.Close()
 
-	// 文件名格式 建议保证唯一性
-	fileKey := fmt.Sprintf("%d%s%s", time.Now().Unix(), utils.MD5(file.Filename), path.Ext(file.Filename))
+	// 文件名格式 建议保证唯一性. 原来只精确到秒: 同一秒上传两个同名文件
+	// 会生成同一个 key, 后一次直接覆盖前一次的对象, 前一个链接裂图 / 指向
+	// 别人的图; 和本地存储一样补一个纳秒后缀
+	fileKey := qiniuFileKey(file.Filename, time.Now())
 	putErr := formUploader.Put(context.Background(), &ret, upToken, fileKey, f, file.Size, &putExtra)
 	if putErr != nil {
 		return "", "", errors.New("function formUploader.Put() Filed, err:" + putErr.Error())
 	}
 	return g.GetConfig().Qiniu.ImgPath + "/" + ret.Key, ret.Key, nil
+}
+
+// qiniuFileKey 生成七牛对象名: 文件名哈希 + 纳秒时间戳 + 后缀
+func qiniuFileKey(filename string, now time.Time) string {
+	return fmt.Sprintf("%s_%d%s", utils.MD5(filename), now.UnixNano(), path.Ext(filename))
 }
 
 func (*Qiniu) DeleteFile(key string) error {
