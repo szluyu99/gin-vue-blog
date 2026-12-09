@@ -141,6 +141,21 @@ describe('留言板', () => {
     expect(wrapper.vm.content).toBe('你好')
   })
 
+  // 回归: 浏览器实际的选词顺序是 keydown(229/isComposing) → compositionend →
+  // keyup(13/isComposing=false)。绑 keyup 时判断已失效, 会把半截留言发出去
+  it('组词选词的 Enter 序列不会触发发送', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.danmus).toHaveLength(2))
+    const input = wrapper.find('input[placeholder="说点什么吧？"]')
+    await input.setValue('你好')
+
+    await input.trigger('keydown', { key: 'Enter', isComposing: true, keyCode: 229 })
+    await input.trigger('keyup', { key: 'Enter' })
+
+    expect(api.saveMessage).not.toHaveBeenCalled()
+    expect(wrapper.vm.content).toBe('你好')
+  })
+
   it('发送成功后推入弹幕并清空输入框', async () => {
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.vm.danmus).toHaveLength(2))
@@ -198,9 +213,9 @@ describe('留言板', () => {
     const input = wrapper.find('input[placeholder="说点什么吧？"]')
     await input.setValue('你好呀')
 
-    await input.trigger('keyup', { key: 'Enter' })
-    await input.trigger('keyup', { key: 'Enter' })
-    await input.trigger('keyup', { key: 'Enter' })
+    await input.trigger('keydown', { key: 'Enter' })
+    await input.trigger('keydown', { key: 'Enter' })
+    await input.trigger('keydown', { key: 'Enter' })
     expect(api.saveMessage).toHaveBeenCalledTimes(1)
 
     resolve({ code: 0 })
@@ -213,7 +228,7 @@ describe('留言板', () => {
     const wrapper = mountPage()
     await wrapper.find('input[placeholder="说点什么吧？"]').setValue('等审核的留言')
 
-    await wrapper.find('input[placeholder="说点什么吧？"]').trigger('keyup', { key: 'Enter' })
+    await wrapper.find('input[placeholder="说点什么吧？"]').trigger('keydown', { key: 'Enter' })
 
     await vi.waitFor(() => expect(api.saveMessage).toHaveBeenCalledTimes(1))
     expect(window.$message.info).toHaveBeenCalledWith('留言已提交，审核通过后可见')
