@@ -79,13 +79,17 @@ const columns = [
     align: 'center',
     ellipsis: { tooltip: true },
     render(row) {
+      // 用真正的 button: 没有 href 的 <a> 不可聚焦, 键盘用户没法选中这个
+      // 复制入口 (评论管理页也踩过同样的坑)。aria-label 带上链接名,
+      // 读屏时能听出复制的哪一个
       return h(
-        'a',
+        'button',
         {
-          class: 'hover:underline hover:underline-blue-500 hover:underline-2 hover:underline-solid hover:underline-offset-4 cursor-pointer',
-          // href: row.address,
-          // target: '_blank',
-          onClick: () => {
+          'type': 'button',
+          'class': 'hover:underline hover:underline-blue-500 hover:underline-2 hover:underline-solid hover:underline-offset-4 cursor-pointer',
+          'aria-label': `复制链接 ${row.name}`,
+          'title': '复制链接',
+          'onClick': () => {
             copy(row.address)
             $message.info('链接已经复制到剪切板!')
           },
