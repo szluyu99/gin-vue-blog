@@ -128,8 +128,14 @@ const CONTENT_IMAGE_WIDTHS = [640, 960, 1280]
 // 只处理上传目录里的图片: 外链、七牛云有自己的 CDN / 图片处理
 const localUploadedImageRe = /\/uploaded\/[^/?#]+$/
 
+// 外链 (含协议相对地址) 不能套站内缩略图: 路径恰好以 /uploaded/ 结尾时
+// 以前的裸正则会误判, 把别人的图换成本站(多半不存在)的同名文件
+function isLocalUploadedImage(src) {
+  return !/^(?:[a-z][a-z\d+.-]*:)?\/\//i.test(src) && localUploadedImageRe.test(src)
+}
+
 function applyContentThumbnail(img, src) {
-  if (!localUploadedImageRe.test(src) || /\.gif(?:[?#]|$)/i.test(src) || img.dataset.original) {
+  if (!isLocalUploadedImage(src) || /\.gif(?:[?#]|$)/i.test(src) || img.dataset.original) {
     return
   }
   img.dataset.original = src

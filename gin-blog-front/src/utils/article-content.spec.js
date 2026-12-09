@@ -159,6 +159,21 @@ describe('正文插图缩略图', () => {
     expect(gif.hasAttribute('srcset')).toBe(false)
   })
 
+  // 回归: 以前只看路径结尾的 /uploaded/, 外链目录恰好同名就被换成本站缩略图
+  it('路径以 /uploaded/ 结尾的外链也不改写', () => {
+    const root = makeRoot(enhanceContentImagesInHtml(
+      '<img src="https://cdn.example.com/uploaded/a.png"><img src="//cdn.example.com/uploaded/b.png">',
+    ))
+    const [https, relative] = root.querySelectorAll('img')
+
+    expect(https.getAttribute('src')).toBe('https://cdn.example.com/uploaded/a.png')
+    expect(https.dataset.original).toBeUndefined()
+    expect(https.hasAttribute('srcset')).toBe(false)
+    expect(relative.getAttribute('src')).toBe('//cdn.example.com/uploaded/b.png')
+    expect(relative.dataset.original).toBeUndefined()
+    expect(relative.hasAttribute('srcset')).toBe(false)
+  })
+
   it('链接里的本地上传图片也换缩略图, 只是不做放大', () => {
     const root = makeRoot(enhanceContentImagesInHtml('<a href="/x"><img src="/public/uploaded/a.png"></a>'))
     const img = root.querySelector('img')

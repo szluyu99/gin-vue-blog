@@ -49,8 +49,8 @@ export function convertImgUrl(imgUrl) {
   if (!imgUrl) {
     return IMG_PLACEHOLDER
   }
-  // 网络资源
-  if (imgUrl.startsWith('http')) {
+  // 网络资源: 绝对地址和协议相对地址 (//cdn.example.com/...) 都原样返回
+  if (/^(?:https?:)?\/\//i.test(imgUrl)) {
     return imgUrl
   }
   // 后端服务器资源: /public/uploaded/xxx.jpg
@@ -67,6 +67,12 @@ export function convertImgUrl(imgUrl) {
  */
 export function imageUrl(imgUrl, width = 640) {
   const url = convertImgUrl(imgUrl)
+  // 外链 (含协议相对地址) 保持原样: 它们有自己的 CDN / 图片处理。
+  // 不先判断的话, 路径恰好以 /uploaded/ 结尾的外链也会被换成本站缩略图,
+  // 站内没有同名文件时裂成占位图, 宽窄屏还会一个原图一个缩略图
+  if (/^(?:https?:)?\/\//i.test(url)) {
+    return url
+  }
   const match = /\/uploaded\/([^/?#]+)$/.exec(url)
   if (!match) {
     return url
