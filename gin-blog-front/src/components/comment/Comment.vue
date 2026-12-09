@@ -152,6 +152,9 @@ async function locateComment(id) {
   }
   el.scrollIntoView({ behavior: scrollBehavior(), block: 'center' })
   highlightId.value = id
+  // 先清掉上一条评论的计时器: 否则 4 秒内连续定位时, 旧计时器到点会把
+  // 新目标的高亮提前取消; 旧计时器还会漏在卸载清理之外
+  clearTimeout(highlightTimer)
   // 4s: 平滑滚动本身要花掉一点时间, 太短的话滚到位高亮就快没了
   highlightTimer = setTimeout(() => (highlightId.value = 0), 4000)
 }

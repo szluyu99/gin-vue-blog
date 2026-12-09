@@ -1,5 +1,6 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import api from '@/api'
 import { useAppStore, useUserStore } from '@/store'
 import { baseRequest } from '@/utils/http'
 
@@ -167,5 +168,17 @@ describe('http 拦截器', () => {
     responseBody = { code: 9004, message: '数据库操作异常', data: null }
 
     await expect(baseRequest.get('/config')).rejects.toMatchObject({ code: 9004 })
+  })
+
+  // 回归: 访客上报是匿名的统计请求, 后端重启 / 限流 / 断网时不能给访客弹错误
+  it('访客上报失败不弹提示', async () => {
+    baseRequest.defaults.adapter = (config) => {
+      lastConfig = config
+      return Promise.reject(Object.assign(new Error('offline'), { code: 'ERR_NETWORK', config }))
+    }
+
+    await expect(api.report()).rejects.toThrow('offline')
+    expect(lastConfig?.silent).toBe(true)
+    expect(window.$message.error).not.toHaveBeenCalled()
   })
 })

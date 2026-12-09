@@ -11,8 +11,8 @@ export default {
   logout: () => baseRequest.post('/logout', undefined, { needToken: true }),
   /** 发送验证码 */
   sendCode: params => baseRequest.get('/code', { params }),
-  /** 上报访客信息: 统计访问量与访客地域, 匿名接口 */
-  report: () => baseRequest.post('/report'),
+  /** 上报访客信息: 统计访问量与访客地域, 匿名接口。失败不该打扰访客, 静默 */
+  report: () => baseRequest.post('/report', undefined, { silent: true }),
 
   /** 关于我 */
   about: () => request.get('/about'),

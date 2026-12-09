@@ -537,6 +537,32 @@ describe('前台评论列表', () => {
     expect(wrapper.find('#comment-22').classes()).not.toContain('ring-primary/40')
   })
 
+  // 回归: 4 秒内连续定位两条评论, 第一条的计时器到点会把第二条的高亮提前清掉
+  it('连续定位时旧高亮计时器不会清掉新目标', async () => {
+    Element.prototype.scrollIntoView = vi.fn()
+    api.getComments.mockResolvedValue({
+      code: 0,
+      data: { page_data: [makeComment(1), makeComment(2)], total: 2 },
+    })
+    const wrapper = mount(Comment, { props: { type: 1 }, attachTo: document.body })
+    await vi.advanceTimersByTimeAsync(900)
+    await wrapper.vm.$nextTick()
+
+    await wrapper.vm.locateComment(1)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(wrapper.find('#comment-1').classes()).toContain('ring-primary/40')
+
+    await wrapper.vm.locateComment(2)
+    // 距第一条已 4.1s: 旧计时器没清的话会在这里把新目标的高亮抹掉
+    await vi.advanceTimersByTimeAsync(3100)
+    expect(wrapper.find('#comment-2').classes()).toContain('ring-primary/40')
+
+    // 新目标自己的 4s 结束后照常褪去
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(wrapper.find('#comment-2').classes()).not.toContain('ring-primary/40')
+    wrapper.unmount()
+  })
+
   // 顶级评论只预带最新 3 条回复, 通知指向更早的回复时翻顶级评论页永远找不到;
   // 定位接口告诉我们是哪个评论、第几页, 展开那一页后再滚过去
   it('目标回复不在预览里时按定位接口展开对应页', async () => {
