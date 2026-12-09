@@ -36,6 +36,9 @@ const resultList = ref(null)
 
 // 最近搜过的词: 输入框为空时显示, 点一下就填回去
 const history = ref(loadHistory())
+
+// 请求序号: 慢的旧请求回来时不能覆盖新结果
+let searchSeq = 0
 /*
 每打开一次弹窗: 刷新历史(别的标签页里搜过的也能看到), 并把上一次的关键词清掉。
 以前只关不重置, keyword 会一直留着, 下次打开看到的是上次的结果,
@@ -48,6 +51,11 @@ watch(searchFlag, (open) => {
   keyword.value = ''
   articleList.value = []
   activeIndex.value = -1
+  // 上一次关闭前发起的请求、失败提示都属于上一次打开, 不能带进来;
+  // 序号 +1 让在途请求回来时对不上号, 直接丢弃
+  searchSeq++
+  searching.value = false
+  searchError.value = false
 })
 function useHistory(word) {
   keyword.value = word
@@ -61,9 +69,6 @@ function clearAllHistory() {
 watch(articleList, () => {
   activeIndex.value = -1
 })
-
-// 请求序号: 慢的旧请求回来时不能覆盖新结果
-let searchSeq = 0
 
 // 防抖 watch, 节流: throttledWatch
 debouncedWatch(

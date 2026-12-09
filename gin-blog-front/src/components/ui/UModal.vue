@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
+import { lockBodyScroll, unlockBodyScroll } from '@/utils/body-scroll-lock'
 import { focusFirstWithin, trapTabKey } from '@/utils/focus-trap'
 
 const props = defineProps({
@@ -39,22 +40,24 @@ const isOpen = computed({
 
 const dialogRef = ref(null)
 
-// 打开前的滚动位置相关状态与焦点, 关闭时还原
-let bodyOverflowBeforeOpen = null
+// 打开前的焦点, 关闭时还原; 滚动锁走全局引用计数(见 utils/body-scroll-lock)
 let focusBeforeOpen = null
+let scrollLocked = false
 
 function lockScroll() {
-  if (bodyOverflowBeforeOpen === null) {
-    bodyOverflowBeforeOpen = document.body.style.overflow
+  if (scrollLocked) {
+    return
   }
-  document.body.style.overflow = 'hidden'
+  lockBodyScroll()
+  scrollLocked = true
 }
 
 function unlockScroll() {
-  if (bodyOverflowBeforeOpen !== null) {
-    document.body.style.overflow = bodyOverflowBeforeOpen
-    bodyOverflowBeforeOpen = null
+  if (!scrollLocked) {
+    return
   }
+  unlockBodyScroll()
+  scrollLocked = false
 }
 
 watch(
