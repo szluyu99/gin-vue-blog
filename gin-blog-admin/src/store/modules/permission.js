@@ -3,11 +3,14 @@ import { shallowRef } from 'vue'
 import api from '@/api'
 import Layout from '@/layout/index.vue'
 import { asyncRoutes, basicRoutes, vueModules } from '@/router/routes'
+import { safeLocalStorage } from '@/utils/safe-storage'
 import { sessionEpoch } from '@/utils/session'
 
 export const usePermissionStore = defineStore('permission', {
   persist: {
     key: 'gvb_admin_permission',
+    // 站点数据被禁用时默认的 window.localStorage 一取就抛, 整站白屏
+    storage: safeLocalStorage,
   },
   state: () => ({
     accessRoutes: [], // 可访问的路由

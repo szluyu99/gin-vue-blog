@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { nextTick } from 'vue'
 import { router } from '@/router'
+import { safeSessionStorage } from '@/utils/safe-storage'
 
 // 标签去重看页面路径: /message/comment?tab=not_review 和 /message/comment
 // 是同一个页面, 只是筛选不同, 不能各占一个标签
@@ -13,7 +14,7 @@ export const useTagStore = defineStore('tag', {
   persist: {
     key: 'gvb_admin_tag',
     pick: ['tags'],
-    storage: window.sessionStorage,
+    storage: safeSessionStorage,
   },
   state: () => ({
     tags: [], // 标签栏的所有标签

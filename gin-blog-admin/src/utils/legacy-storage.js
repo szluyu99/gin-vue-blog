@@ -2,6 +2,7 @@
 // localStorage 里。新版本不再写这些字段, 但旧数据还在, 启动时按白名单清一遍。
 
 import { getLocal, removeLocal, setLocal } from './local'
+import { safeLocalStorage } from './safe-storage'
 
 /**
  * 清洗一个 persistedstate 键, 只留下白名单字段。
@@ -9,14 +10,14 @@ import { getLocal, removeLocal, setLocal } from './local'
  * @param {string[]} allowedKeys 允许保留的字段
  */
 export function sanitizePersistedLogin(key, allowedKeys) {
-  const raw = window.localStorage.getItem(key)
+  const raw = safeLocalStorage.getItem(key)
   if (!raw) {
     return
   }
   try {
     const data = JSON.parse(raw)
     if (!data || typeof data !== 'object' || Array.isArray(data)) {
-      window.localStorage.removeItem(key)
+      safeLocalStorage.removeItem(key)
       return
     }
     const clean = {}
@@ -25,11 +26,11 @@ export function sanitizePersistedLogin(key, allowedKeys) {
         clean[field] = data[field]
       }
     }
-    window.localStorage.setItem(key, JSON.stringify(clean))
+    safeLocalStorage.setItem(key, JSON.stringify(clean))
   }
   catch {
     // 数据已经坏了, 留着也没用
-    window.localStorage.removeItem(key)
+    safeLocalStorage.removeItem(key)
   }
 }
 

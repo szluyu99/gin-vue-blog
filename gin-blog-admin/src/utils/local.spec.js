@@ -56,4 +56,29 @@ describe('local storage 工具', () => {
 
     expect(getLocal('foo')).toBeNull()
   })
+
+  // 浏览器禁用站点数据时, 登录页 initLoginInfo / main.js 的启动清理都会先读
+  // localStorage; 直接抛 SecurityError 会让登录页和整站启动链挂掉
+  it('站点数据被禁用时读写不抛错', () => {
+    const original = Object.getOwnPropertyDescriptor(window, 'localStorage')
+    Object.defineProperty(window, 'localStorage', {
+      configurable: true,
+      get() {
+        throw new DOMException('The operation is insecure.', 'SecurityError')
+      },
+    })
+    try {
+      expect(getLocal('loginInfo')).toBeNull()
+      expect(() => setLocal('loginInfo', { username: 'admin' })).not.toThrow()
+      expect(() => removeLocal('loginInfo')).not.toThrow()
+    }
+    finally {
+      if (original) {
+        Object.defineProperty(window, 'localStorage', original)
+      }
+      else {
+        delete window.localStorage
+      }
+    }
+  })
 })

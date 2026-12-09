@@ -31,4 +31,34 @@ describe('chunk 加载失败', () => {
     expect(reloadOnChunkError(new Error('boom'), 1000, reload)).toBe(false)
     expect(reload).not.toHaveBeenCalled()
   })
+
+  // 站点数据被禁用时 sessionStorage 写不进去。只靠存储里的时间戳会变成
+  // 「每次 chunk 失败都刷新」的死循环, 必须有内存兜底继续限流
+  it('站点数据被禁用时仍限流, 不会每次错误都刷新', async () => {
+    const original = Object.getOwnPropertyDescriptor(window, 'sessionStorage')
+    Object.defineProperty(window, 'sessionStorage', {
+      configurable: true,
+      get() {
+        throw new DOMException('The operation is insecure.', 'SecurityError')
+      },
+    })
+    try {
+      vi.resetModules()
+      const { reloadOnChunkError: reloadWithBrokenStorage } = await import('./chunk-reload')
+      const reload = vi.fn()
+      const err = new Error('Failed to fetch dynamically imported module: /assets/a.js')
+
+      expect(reloadWithBrokenStorage(err, 1000, reload)).toBe(true)
+      expect(reloadWithBrokenStorage(err, 5000, reload)).toBe(false)
+      expect(reload).toHaveBeenCalledTimes(1)
+    }
+    finally {
+      if (original) {
+        Object.defineProperty(window, 'sessionStorage', original)
+      }
+      else {
+        delete window.sessionStorage
+      }
+    }
+  })
 })
