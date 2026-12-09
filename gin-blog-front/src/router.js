@@ -26,6 +26,8 @@ const basicRoutes = [
       title: '搜索',
       description: '搜索站内的文章与内容',
       robots: 'noindex,follow',
+      // 没有横幅, 导航栏直接压在浅色内容上, 用不透明的固定样式
+      plainNav: true,
     },
   },
   {
@@ -154,6 +156,7 @@ const basicRoutes = [
     meta: {
       title: '重置密码',
       robots: 'noindex',
+      plainNav: true,
     },
   },
   {

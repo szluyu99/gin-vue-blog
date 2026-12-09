@@ -32,6 +32,7 @@ const router = createRouter({
   routes: [
     { path: '/', name: 'Home', component: { template: '<div />' } },
     { path: '/user', name: 'User', component: DirtyProfile },
+    { path: '/search', name: 'Search', component: { template: '<div />' }, meta: { plainNav: true } },
     { path: '/:pathMatch(.*)*', component: { template: '<div />' } },
   ],
 })
@@ -288,5 +289,16 @@ describe('顶部导航', () => {
     expect(confirmSpy).not.toHaveBeenCalled()
     expect(router.currentRoute.value.path).toBe('/')
     confirmSpy.mockRestore()
+  })
+
+  // 回归: 搜索/重置密码没有横幅, 顶端就是浅色内容, 白字 + 透明底看不清;
+  // 也不该等滚过 60px 才变深
+  it('无横幅页面导航直接使用不透明样式', async () => {
+    await router.push('/search')
+    const wrapper = mountHeader()
+
+    expect(wrapper.findAll('.nav-fixed').length).toBeGreaterThan(0)
+    expect(wrapper.find('.nav').exists()).toBe(false)
+    await router.push('/')
   })
 })

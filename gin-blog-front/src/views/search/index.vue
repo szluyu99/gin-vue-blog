@@ -109,7 +109,8 @@ watch([keyword, page], () => search(), { immediate: true })
 </script>
 
 <template>
-  <div class="mx-auto max-w-4xl px-4 py-8">
+  <!-- 顶部导航固定 60px 高且页面没有横幅: 少留一点顶部间距, 输入框会被压在导航下面点不到 -->
+  <div class="mx-auto max-w-4xl px-4 pb-8 pt-20">
     <!-- 搜索页只有输入框, 没有标题; 读屏的标题大纲从前面的 h2 开始 -->
     <h1 class="sr-only">
       搜索文章
@@ -132,7 +133,8 @@ watch([keyword, page], () => search(), { immediate: true })
       </button>
     </form>
 
-    <div v-if="keyword && !loadError" class="mb-4 text-sm color-muted">
+    <!-- 加载中不显示条数: total 还是上一次关键词的结果, 配上新关键词会像在报错 -->
+    <div v-if="keyword && !loadError && !loading" class="mb-4 text-sm color-muted">
       共找到 {{ total }} 篇与「{{ keyword }}」相关的文章
     </div>
 
