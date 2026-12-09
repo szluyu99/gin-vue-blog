@@ -41,7 +41,11 @@ onMounted(async () => {
   }
   catch (err) {
     console.warn('[desk-pet] Live2D 加载失败, 退回自绘形象', err)
-    emit('error', err)
+    // 加载期间已经切换到别的形象(组件被卸载): 这次失败不属于当前皮肤,
+    // 再 emit 会让 DeskPet 把刚换上的正常皮肤记成加载失败
+    if (!unmounted) {
+      emit('error', err)
+    }
   }
 })
 

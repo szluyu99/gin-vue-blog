@@ -82,8 +82,10 @@ const petSize = computed(() => {
 const skinProps = computed(() => skin.value.props?.(settings.value, petSize.value) ?? {})
 // 模型地址改了, 之前失败的 Live2D 值得再试一次
 watch(() => settings.value.live2dModel, () => failedSkins.clear())
+// 只有 Live2D 会抛 error。记录失败的形象本身, 而不是事件到达时的 wantedSkin:
+// 加载期间访客可能已经换到别的皮肤, 按 wantedSkin 记会把正常皮肤也拉黑
 function onSkinError() {
-  failedSkins.add(wantedSkin.value)
+  failedSkins.add('live2d')
 }
 
 // 手机上默认收起: 屏幕本来就窄, 再站一个小人会挡住正文
