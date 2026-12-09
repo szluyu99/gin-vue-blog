@@ -18,9 +18,10 @@ services:
       gvb-web:
         condition: service_healthy
     ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
+      # 宿主机端口可覆盖: CI 和本机 443 被占用时用高段端口, 默认仍是 80/443
+      - "${CADDY_HTTP_PORT:-80}:80"
+      - "${CADDY_HTTPS_PORT:-443}:443"
+      - "${CADDY_HTTPS_PORT:-443}:443/udp"
     volumes:
       - ./${CADDYFILE:-Caddyfile}:/etc/caddy/Caddyfile:ro
       - ${DATA_DIRECTORY}/data/caddy:/data
