@@ -33,31 +33,35 @@ const searchResultLimit = 20
 把命中的关键字包上高亮标签
 
 前台是用 v-html 渲染搜索结果的, 而 keyword 直接来自 query string,
-所以必须先整体转义再插标签, 否则搜一段 <img onerror=...> 就会在浏览器里执行。
+所以输出必须经过 HTML 转义再插标签, 否则搜一段 <img onerror=...> 就会在浏览器里执行。
+
+先在原文上匹配、再按片段转义。早先是先整体转义再匹配, 搜 "amp" / "lt" / "gt"
+这类词时会命中转义出来的 &amp; / &lt; / &gt; 实体内部, 把实体拆开,
+结果里显示成 "&amp;" 原文而不是 "&"。
 */
 func highlightKeyword(text, keyword string) string {
-	escaped := template.HTMLEscapeString(text)
-	escapedKeyword := template.HTMLEscapeString(keyword)
-	if escapedKeyword == "" {
-		return escaped
+	src, kw := []rune(text), foldRunes([]rune(keyword))
+	if len(kw) == 0 {
+		return template.HTMLEscapeString(text)
 	}
 	// 用语义标签 <mark>, 颜色交给前台主题 (原来写死 #f47466, 白底上只有 2.8:1, 深色模式也不跟着变)
 	// 不区分大小写: 数据库 LIKE 搜 "go" 会命中 "Go", 高亮也要跟上, 并保留原文大小写
-	src, kw := []rune(escaped), foldRunes([]rune(escapedKeyword))
 	folded := foldRunes(src)
 	var b strings.Builder
 	last := 0
 	for i := 0; i+len(kw) <= len(src); {
 		if runesEqual(folded[i:i+len(kw)], kw) {
-			b.WriteString(string(src[last:i]))
-			b.WriteString("<mark>" + string(src[i:i+len(kw)]) + "</mark>")
+			b.WriteString(template.HTMLEscapeString(string(src[last:i])))
+			b.WriteString("<mark>")
+			b.WriteString(template.HTMLEscapeString(string(src[i : i+len(kw)])))
+			b.WriteString("</mark>")
 			i += len(kw)
 			last = i
 			continue
 		}
 		i++
 	}
-	b.WriteString(string(src[last:]))
+	b.WriteString(template.HTMLEscapeString(string(src[last:])))
 	return b.String()
 }
 
