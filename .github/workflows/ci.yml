@@ -240,8 +240,10 @@ jobs:
           # 镜像名必须全小写, 仓库 owner 带大写字母时 docker push 会直接拒绝
           owner=$(echo "${{ github.repository_owner }}" | tr 'A-Z' 'a-z')
           if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
-            # v1.0.1 -> v1.0.1, 1.0.1, latest
-            tags="${GITHUB_REF_NAME} ${GITHUB_REF_NAME#v} latest"
+            # v1.0.1 -> v1.0.1, 1.0.1
+            # 不推 latest: latest 由 main 上冒烟通过的构建维护。给旧提交补 tag /
+            # 回滚版本时不能把 latest 指回旧代码, 否则 pull 部署会被动降级
+            tags="${GITHUB_REF_NAME} ${GITHUB_REF_NAME#v}"
           else
             # 两个 tag: latest 给部署用, main-<sha> 用于回滚到具体某次提交
             tags="latest main-$(echo "$GITHUB_SHA" | cut -c1-7)"
@@ -618,32 +620,45 @@ jobs:
       - name: Pull images
         run: |
           owner=$(echo "${{ github.repository_owner }}" | tr 'A-Z' 'a-z')
+          # tag 构建只推版本 tag: 拉本次发布的镜像, 不依赖 latest
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            image_tag="${GITHUB_REF_NAME}"
+          else
+            image_tag=latest
+          fi
           for name in web server; do
-            docker pull "ghcr.io/$owner/gvb-$name:latest"
-            # tag 构建额外确认版本 tag 也推上去了
-            if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
-              docker pull "ghcr.io/$owner/gvb-$name:${GITHUB_REF_NAME#v}"
-            fi
+            docker pull "ghcr.io/$owner/gvb-$name:$image_tag"
           done
 
       - name: Manifest includes arm64
         run: |
           owner=$(echo "${{ github.repository_owner }}" | tr 'A-Z' 'a-z')
+          # tag 构建只推版本 tag(不再移动 latest), 校验本次发布的版本镜像
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            image_tag="${GITHUB_REF_NAME}"
+          else
+            image_tag=latest
+          fi
           for name in web server; do
-            docker buildx imagetools inspect "ghcr.io/$owner/gvb-$name:latest" \
+            docker buildx imagetools inspect "ghcr.io/$owner/gvb-$name:$image_tag" \
               | grep -q 'linux/arm64'
           done
 
       - name: Run pulled server image
         run: |
           owner=$(echo "${{ github.repository_owner }}" | tr 'A-Z' 'a-z')
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            image_tag="${GITHUB_REF_NAME}"
+          else
+            image_tag=latest
+          fi
           docker network create gvb-pull-ci
           docker run -d --name gvb-pull-redis --network gvb-pull-ci redis:7.0-alpine
           docker run -d --name gvb-pull-server --network gvb-pull-ci -p 8765:8765 \
             -e SERVER_DBTYPE=sqlite -e SQLITE_DSN=/tmp/gvb-pull-ci.db \
             -e JWT_SECRET=ci-only-jwt-secret -e SESSION_SALT=ci-only-session-salt \
             -e REDIS_ADDR=gvb-pull-redis:6379 \
-            "ghcr.io/$owner/gvb-server:latest"
+            "ghcr.io/$owner/gvb-server:$image_tag"
           for i in $(seq 30); do
             curl -sf http://127.0.0.1:8765/api/config > /dev/null && break
             sleep 2
@@ -654,10 +669,15 @@ jobs:
       - name: Run pulled web image
         run: |
           owner=$(echo "${{ github.repository_owner }}" | tr 'A-Z' 'a-z')
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            image_tag="${GITHUB_REF_NAME}"
+          else
+            image_tag=latest
+          fi
           docker run -d --name gvb-pull-web -p 8080:80 \
             -e USE_HTTPS=false -e SERVER_NAME=localhost \
             -e BACKEND_HOST=127.0.0.1 -e SERVER_PORT=8765 \
-            "ghcr.io/$owner/gvb-web:latest"
+            "ghcr.io/$owner/gvb-web:$image_tag"
           for i in $(seq 15); do
             curl -sf http://127.0.0.1:8080/ > /dev/null && break
             sleep 1
