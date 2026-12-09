@@ -100,6 +100,14 @@ server {
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $gvb_forwarded_proto;
     }
+    # 首页: 爬虫拿到列出最新文章和站内入口的 HTML
+    location = / {
+        if ($gvb_search_crawler) {
+            return 418;
+        }
+        try_files $uri $uri/ /index.html;
+        expires -1;
+    }
     # 文章 / 说说 / 分类 / 标签: 搜索引擎爬虫拿后端生成的 HTML 快照, 普通浏览器仍然拿 SPA
     location ~ ^/(article|talk|categories|tags)/\d+$ {
         if ($gvb_search_crawler) {
@@ -142,6 +150,7 @@ server {
     error_page 418 = @prerender_page;
     location @prerender_page {
         # 前台地址和快照接口路径不同, 先内改写再交给后端
+        rewrite ^/$ /prerender/home break;
         rewrite ^/article/(\d+)$ /prerender/article/$1 break;
         rewrite ^/talk/(\d+)$ /prerender/talk/$1 break;
         rewrite ^/talks$ /prerender/talks break;

@@ -465,3 +465,40 @@ func TestArchivesPrerender(t *testing.T) {
 	assert.NotContains(t, body, "旧文章 <b>")
 	assert.NotContains(t, body, "草稿")
 }
+
+// 首页是 sitemap 里优先级最高的页面, 快照要列出置顶 / 最新文章和站内入口
+func TestHomePrerender(t *testing.T) {
+	t.Setenv("SITE_URL", "https://blog.example.com")
+	env := newTestEnv(t)
+	env.engine.GET("/prerender/home", (&SEO{}).HomePrerender)
+	env.db.Create(&model.Config{Key: "website_name", Value: "我的博客"})
+	env.db.Create(&model.Config{Key: "website_intro", Value: "记录 <思考>"})
+
+	pinned := &model.Article{Title: "置顶文章", Desc: "置顶摘要", IsTop: true, Status: model.STATUS_PUBLIC}
+	newer := &model.Article{Title: "新文章 <b>", Desc: "新文章摘要", Status: model.STATUS_PUBLIC}
+	draft := &model.Article{Title: "草稿", Status: model.STATUS_DRAFT}
+	assert.Nil(t, env.db.Create(pinned).Error)
+	assert.Nil(t, env.db.Create(newer).Error)
+	assert.Nil(t, env.db.Create(draft).Error)
+
+	w := seoRequest(t, env, "/prerender/home")
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Contains(t, w.Header().Get("Content-Type"), "text/html")
+	body := w.Body.String()
+	assert.Contains(t, body, "<title>我的博客</title>")
+	assert.Contains(t, body, "<link rel=\"canonical\" href=\"https://blog.example.com/\">")
+	assert.Contains(t, body, "记录 &lt;思考&gt;")
+	assert.NotContains(t, body, "记录 <思考>")
+	assert.Contains(t, body, fmt.Sprintf("href=\"https://blog.example.com/article/%d\">置顶文章</a>", pinned.ID))
+	assert.Contains(t, body, "新文章 &lt;b&gt;")
+	assert.Contains(t, body, "置顶摘要")
+	assert.NotContains(t, body, "草稿")
+	// 置顶优先, 即使新文章发布时间更晚 ("新文章" 是 "最新文章" 标题的子串, 用完整锚文本定位)
+	assert.Less(t,
+		strings.Index(body, ">置顶文章</a>"),
+		strings.Index(body, ">新文章 &lt;b&gt;</a>"),
+		"置顶文章应排在最新文章前面")
+	for _, path := range []string{"/archives", "/categories", "/tags", "/talks", "/links", "/about", "/message"} {
+		assert.Contains(t, body, "href=\"https://blog.example.com"+path+"\"")
+	}
+}
