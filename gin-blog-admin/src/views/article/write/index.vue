@@ -411,6 +411,9 @@ async function handleSave() {
     // 请求在途时编辑框仍可输入, 基准取发出去的那一份
     const payload = { ...formModel.value }
     const snapshot = formSnapshot(payload)
+    // 请求在途时用户可能已经离开编辑器 (后退 / 快捷键): 关标签要用发起时的
+    // 地址, 读响应回来时的 route.path 会把用户当前页面的标签关掉并把人弹走
+    const pathAtSave = route.path
     // $message.loading('正在保存...')
     try {
       const resp = await api.saveOrUpdateArticle(payload)
@@ -422,8 +425,10 @@ async function handleSave() {
       modalVisible.value = false
       savedSnapshot.value = snapshot
       $message.success('操作成功!')
-      // 关闭当前标签, 并跳转回文章列表
-      tagStore.removeTag(route.path)
+      // 关闭当前标签, 并跳转回文章列表。已经离开编辑器时不再动标签栏
+      if (route.path === pathAtSave) {
+        tagStore.removeTag(pathAtSave)
+      }
     }
     catch (err) {
       console.error(err)

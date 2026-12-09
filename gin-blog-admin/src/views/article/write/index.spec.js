@@ -388,6 +388,37 @@ describe('写文章', () => {
     expect(wrapper.vm.btnLoading).toBe(false)
   })
 
+  // 回归: 发布保存期间用户切到文章列表, 晚到的响应不能把列表页的标签关掉,
+  // 更不能触发 removeTag 的相邻标签跳转把人弹走
+  it('发布期间离开编辑页后晚到的响应不动当前页面标签', async () => {
+    let resolveSave
+    api.saveOrUpdateArticle.mockImplementationOnce(() => new Promise((r) => {
+      resolveSave = r
+    }))
+    const tagStore = useTagStore()
+    const removeTag = vi.spyOn(tagStore, 'removeTag').mockImplementation(() => {})
+
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getCategoryOption).toHaveBeenCalled())
+
+    wrapper.vm.formModel.title = '标题'
+    wrapper.vm.formModel.content = '正文'
+    wrapper.vm.handlePublish()
+    wrapper.vm.formRef = { validate: cb => cb(null) }
+    const pending = wrapper.vm.handleSave()
+    await vi.waitFor(() => expect(resolveSave).toBeTruthy())
+
+    // 用户在保存返回前退回了文章列表
+    routeState.name = '文章列表'
+    routeState.path = '/article/list'
+    routeState.fullPath = '/article/list'
+
+    resolveSave({ code: 0, data: { id: 4 } })
+    await pending
+
+    expect(removeTag).not.toHaveBeenCalled()
+  })
+
   it('编辑已有草稿时保存不跳转', async () => {
     routeState.params = { id: '4' }
     api.getArticleById.mockResolvedValue({
