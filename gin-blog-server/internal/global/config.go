@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"log"
+	"strings"
 
 	"github.com/spf13/viper"
 )
@@ -157,9 +158,28 @@ func ReadConfig(path string) *Config {
 	}
 
 	CheckSecrets(Conf)
+	normalizeUpload(Conf)
 
 	log.Println("配置文件内容加载成功: ", path)
 	return Conf
+}
+
+/*
+上传后端只支持 local / qiniu。
+
+以前 NewOSS 对未知值静默退回本地, 但 cmd/main.go 只在 OssType == "local"
+时注册静态文件路由: 配置写成 "Local" / "local " 之类时服务照常启动、上传
+接口返回成功, 图片地址却全部 404, 排查成本很高。这里统一去空白、转小写,
+留空按 local 处理, 其它值直接启动失败。
+*/
+func normalizeUpload(conf *Config) {
+	conf.Upload.OssType = strings.ToLower(strings.TrimSpace(conf.Upload.OssType))
+	if conf.Upload.OssType == "" {
+		conf.Upload.OssType = "local"
+	}
+	if conf.Upload.OssType != "local" && conf.Upload.OssType != "qiniu" {
+		panic(fmt.Sprintf("upload.osstype 不支持 %q, 只能填 local 或 qiniu", conf.Upload.OssType))
+	}
 }
 
 // 校验签名密钥: 以前完全不校验, 空值直接跑起来(任何人都能自签 token),

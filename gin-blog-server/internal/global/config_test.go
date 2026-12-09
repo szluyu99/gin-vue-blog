@@ -1,6 +1,8 @@
 package g
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -92,4 +94,38 @@ func TestEmailInsecureSkipVerifyConfig(t *testing.T) {
 	assert.True(t, ReadConfig("../../config.yml").Email.InsecureSkipVerify)
 	t.Setenv("EMAIL_INSECURE_SKIP_VERIFY", "false")
 	assert.False(t, ReadConfig("../../config.yml").Email.InsecureSkipVerify)
+}
+
+// 上传后端写错大小写 / 带空格时以前会静默退回本地, 但静态文件路由只在
+// OssType == "local" 时注册, 结果上传成功、图片全部 404。这里统一规范化,
+// 未知值启动即失败; 留空按 local 处理。
+func TestNormalizeUpload(t *testing.T) {
+	cases := map[string]string{
+		"":        "local",
+		" local ": "local",
+		"LOCAL":   "local",
+		" Qiniu ": "qiniu",
+		"qiniu":   "qiniu",
+	}
+	for in, want := range cases {
+		conf := &Config{}
+		conf.Upload.OssType = in
+		normalizeUpload(conf)
+		assert.Equal(t, want, conf.Upload.OssType, in)
+	}
+
+	conf := &Config{}
+	conf.Upload.OssType = "s3"
+	assert.Panics(t, func() { normalizeUpload(conf) })
+}
+
+// 确保 ReadConfig 真的走了规范化, 而不是只测到函数本身
+func TestReadConfigNormalizesUploadOssType(t *testing.T) {
+	t.Setenv("JWT_SECRET", "test-jwt-secret-value")
+	t.Setenv("SESSION_SALT", "test-session-salt-value")
+
+	path := filepath.Join(t.TempDir(), "config.yml")
+	assert.Nil(t, os.WriteFile(path, []byte("server:\n  mode: debug\nupload:\n  osstype: \" LOCAL \"\n"), 0600))
+
+	assert.Equal(t, "local", ReadConfig(path).Upload.OssType)
 }
