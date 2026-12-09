@@ -58,9 +58,13 @@ watch(
   { immediate: true },
 )
 
-function handleTagClick(path) {
-  tagStore.setActiveTag(path) // 激活当前点击的标签
-  router.push(path)
+async function handleTagClick(path) {
+  // 切换标签会触发路由跳转, 编辑页有未保存修改时可能被确认框取消;
+  // 先等跳转结果再更新激活态, 取消时标签栏保持原样
+  const failure = await router.push(path)
+  if (!failure) {
+    tagStore.setActiveTag(path) // 激活当前点击的标签
+  }
 }
 
 // 显示或隐藏右键菜单

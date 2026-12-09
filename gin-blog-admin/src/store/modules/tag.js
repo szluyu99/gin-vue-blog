@@ -63,7 +63,7 @@ export const useTagStore = defineStore('tag', {
      * 移除标签 , 如果只有一个标签, 无法移除
      * @param {string} path 标签对应的路由路径
      */
-    removeTag(path) {
+    async removeTag(path) {
       const index = this.tags.findIndex(tag => tag.path === path)
       if (index === -1) {
         return
@@ -73,7 +73,12 @@ export const useTagStore = defineStore('tag', {
       // 这里抛 TypeError, 页面既不跳走也不再响应后续操作
       if (path === this.activeTag) {
         const next = index === 0 ? this.tags[1] : this.tags[index - 1]
-        router.push(next?.path ?? '/')
+        // 先等跳转结果: 编辑页有未保存修改时确认框点「取消」会中止导航
+        // (push 返回 NavigationFailure), 这时标签栏必须保持原样
+        const failure = await router.push(next?.path ?? '/')
+        if (failure) {
+          return
+        }
       }
       this.setTags(this.tags.filter(tag => tag.path !== path))
     },
@@ -81,40 +86,57 @@ export const useTagStore = defineStore('tag', {
      * 关闭其他标签
      * @param {string} path
      */
-    removeOther(path = this.activeTag) {
-      this.setTags(this.tags.filter(tag => tag.path === path))
-      // 如果点击的不是当前标签, 会将当前标签关闭, 那么跳转到第一个标签
-      if (path !== this.activeTag && this.tags[0]) {
-        router.push(this.tags[0].path) // 关闭其他后只剩一个标签
+    async removeOther(path = this.activeTag) {
+      const target = this.tags.find(tag => tag.path === path)
+      // 点击的不是当前标签时, 会把当前标签关掉, 需要先跳过去;
+      // 跳转被「未保存修改」取消时就什么都不做
+      if (target && path !== this.activeTag) {
+        const failure = await router.push(path)
+        if (failure) {
+          return
+        }
       }
+      this.setTags(this.tags.filter(tag => tag.path === path))
     },
     /**
      * 关闭左侧标签
      * @param {string} path
      */
-    removeLeft(path) {
+    async removeLeft(path) {
       const curIndex = this.tags.findIndex(item => item.path === path)
+      if (curIndex === -1) {
+        return
+      }
       // 过滤出右边的标签
       const filterTags = this.tags.filter((item, index) => index >= curIndex)
-      this.setTags(filterTags)
-      // 如果当前浏览的标签被关闭, 打开一个新标签
+      // 如果当前浏览的标签被关闭, 先确认能跳过去再改标签栏
       if (!filterTags.some(item => item.path === this.activeTag)) {
-        router.push(filterTags[filterTags.length - 1].path)
+        const failure = await router.push(filterTags[filterTags.length - 1].path)
+        if (failure) {
+          return
+        }
       }
+      this.setTags(filterTags)
     },
     /**
-     * 关闭左侧标签
+     * 关闭右侧标签
      * @param {string} path
      */
-    removeRight(path) {
+    async removeRight(path) {
       const curIndex = this.tags.findIndex(item => item.path === path)
+      if (curIndex === -1) {
+        return
+      }
       // 过滤出左边的标签
       const filterTags = this.tags.filter((item, index) => index <= curIndex)
-      this.setTags(filterTags)
-      // 如果当前浏览的标签被关闭, 打开一个新标签
+      // 如果当前浏览的标签被关闭, 先确认能跳过去再改标签栏
       if (!filterTags.some(item => item.path === this.activeTag)) {
-        router.push(filterTags[filterTags.length - 1].path)
+        const failure = await router.push(filterTags[filterTags.length - 1].path)
+        if (failure) {
+          return
+        }
       }
+      this.setTags(filterTags)
     },
     /**
      * 重置标签

@@ -46,7 +46,7 @@ describe('tag store', () => {
     store.setTags([tag('/home'), tag('/article')])
     store.activeTag = '/article'
 
-    store.removeTag('/home')
+    await store.removeTag('/home')
 
     expect(store.tags.map(e => e.path)).toEqual(['/article'])
     expect(router.push).not.toHaveBeenCalled()
@@ -57,7 +57,7 @@ describe('tag store', () => {
     store.setTags([tag('/home'), tag('/article'), tag('/user')])
     store.activeTag = '/article'
 
-    store.removeTag('/article')
+    await store.removeTag('/article')
 
     expect(router.push).toHaveBeenCalledWith('/home')
     expect(store.tags.map(e => e.path)).toEqual(['/home', '/user'])
@@ -68,7 +68,7 @@ describe('tag store', () => {
     store.setTags([tag('/home'), tag('/article')])
     store.activeTag = '/home'
 
-    store.removeTag('/home')
+    await store.removeTag('/home')
 
     expect(router.push).toHaveBeenCalledWith('/article')
   })
@@ -79,7 +79,7 @@ describe('tag store', () => {
     store.setTags([tag('/article/write')])
     store.activeTag = '/article/write'
 
-    expect(() => store.removeTag('/article/write')).not.toThrow()
+    await store.removeTag('/article/write')
     expect(router.push).toHaveBeenCalledWith('/')
     expect(store.tags).toEqual([])
   })
@@ -89,7 +89,7 @@ describe('tag store', () => {
     store.setTags([tag('/home')])
     store.activeTag = '/home'
 
-    store.removeTag('/nope')
+    await store.removeTag('/nope')
 
     expect(router.push).not.toHaveBeenCalled()
     expect(store.tags).toHaveLength(1)
@@ -100,7 +100,7 @@ describe('tag store', () => {
     store.setTags([tag('/home'), tag('/article'), tag('/user')])
     store.activeTag = '/user'
 
-    store.removeOther('/home')
+    await store.removeOther('/home')
 
     expect(store.tags.map(e => e.path)).toEqual(['/home'])
     expect(router.push).toHaveBeenCalledWith('/home')
@@ -111,7 +111,7 @@ describe('tag store', () => {
     store.setTags([tag('/home'), tag('/article')])
     store.activeTag = '/article'
 
-    store.removeOther()
+    await store.removeOther()
 
     expect(store.tags.map(e => e.path)).toEqual(['/article'])
     expect(router.push).not.toHaveBeenCalled()
@@ -122,7 +122,7 @@ describe('tag store', () => {
     store.setTags([tag('/home'), tag('/article'), tag('/user')])
     store.activeTag = '/home'
 
-    store.removeLeft('/article')
+    await store.removeLeft('/article')
 
     expect(store.tags.map(e => e.path)).toEqual(['/article', '/user'])
     expect(router.push).toHaveBeenCalledWith('/user')
@@ -133,10 +133,46 @@ describe('tag store', () => {
     store.setTags([tag('/home'), tag('/article'), tag('/user')])
     store.activeTag = '/home'
 
-    store.removeRight('/article')
+    await store.removeRight('/article')
 
     expect(store.tags.map(e => e.path)).toEqual(['/home', '/article'])
     expect(router.push).not.toHaveBeenCalled()
+  })
+
+  // 编辑页有未保存修改时, 确认框点「取消」会让 push 返回 NavigationFailure:
+  // 标签栏必须保持原样, 否则页面还在编辑器、标签却没了, 之后保存也找不到标签
+  it('跳转被取消时 removeTag 保持标签不变', async () => {
+    const { router } = await import('@/router')
+    store.setTags([tag('/home'), tag('/article')])
+    store.activeTag = '/article'
+    router.push.mockResolvedValueOnce({ type: 4 })
+
+    await store.removeTag('/article')
+
+    expect(store.tags.map(e => e.path)).toEqual(['/home', '/article'])
+    expect(store.activeTag).toBe('/article')
+  })
+
+  it('跳转被取消时 removeOther 保持标签不变', async () => {
+    const { router } = await import('@/router')
+    store.setTags([tag('/home'), tag('/article'), tag('/user')])
+    store.activeTag = '/user'
+    router.push.mockResolvedValueOnce({ type: 4 })
+
+    await store.removeOther('/home')
+
+    expect(store.tags.map(e => e.path)).toEqual(['/home', '/article', '/user'])
+  })
+
+  it('跳转被取消时 removeLeft 保持标签不变', async () => {
+    const { router } = await import('@/router')
+    store.setTags([tag('/home'), tag('/article'), tag('/user')])
+    store.activeTag = '/home'
+    router.push.mockResolvedValueOnce({ type: 4 })
+
+    await store.removeLeft('/article')
+
+    expect(store.tags.map(e => e.path)).toEqual(['/home', '/article', '/user'])
   })
 
   it('resetTags 清空标签', () => {
