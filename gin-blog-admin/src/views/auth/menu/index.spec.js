@@ -21,6 +21,7 @@ function mountPage() {
 
 const catalogue = { id: 1, name: '文章管理', parent_id: 0, is_catalogue: true, component: 'Layout', redirect: '/article/list', keep_alive: false, is_hidden: false }
 const topMenu = { id: 2, name: '首页', parent_id: 0, is_catalogue: false, component: '/home', redirect: '/home', keep_alive: true, is_hidden: false }
+const childMenu = { id: 3, name: '文章列表', parent_id: 2, is_catalogue: false, component: '/article/list', keep_alive: false, is_hidden: false }
 
 describe('菜单管理', () => {
   beforeEach(() => {
@@ -74,16 +75,29 @@ describe('菜单管理', () => {
 
   it('保活开关提交整行并在失败时回滚', async () => {
     const wrapper = mountPage()
-    const row = { ...topMenu, keep_alive: false }
+    const row = { ...childMenu, keep_alive: false }
 
     await wrapper.vm.handleUpdateKeepAlive(row)
-    expect(api.saveOrUpdateMenu).toHaveBeenCalledWith(expect.objectContaining({ id: 2, keep_alive: true }))
+    expect(api.saveOrUpdateMenu).toHaveBeenCalledWith(expect.objectContaining({ id: 3, keep_alive: true }))
     expect(row.keep_alive).toBe(true)
     expect(row.publishing).toBe(false)
 
     api.saveOrUpdateMenu.mockRejectedValue(new Error('boom'))
     await wrapper.vm.handleUpdateKeepAlive(row)
     expect(row.keep_alive).toBe(true) // 回滚
+  })
+
+  // 一级菜单是 Layout 包装路由, 没有页面组件: 它的保活开关不参与任何缓存,
+  // 以前却照样写库并提示「已保活」
+  it('一级菜单的保活开关禁用, 也不会发请求', async () => {
+    const wrapper = mountPage()
+    const column = wrapper.vm.columns.find(e => e.key === 'keep_alive')
+    expect(column.render(topMenu).props.disabled).toBe(true)
+    expect(column.render(catalogue).props.disabled).toBe(false)
+    expect(column.render(childMenu).props.disabled).toBe(false)
+
+    await wrapper.vm.handleUpdateKeepAlive(topMenu)
+    expect(api.saveOrUpdateMenu).not.toHaveBeenCalled()
   })
 
   it('隐藏开关失败时回滚', async () => {

@@ -241,6 +241,24 @@ describe('桌宠配置项', () => {
     expect(wrapper.vm.live2dInvalid).toBe(false)
   })
 
+  // 红框只是展示, 以前不影响保存: 外链会写进库, 前台加载失败后悄悄退回看板娘
+  it('live2d 模型填外链时拒绝保存', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.form.website_name).toBe('线上的站名'))
+
+    wrapper.vm.form.desk_pet_skin = 'live2d'
+    wrapper.vm.form.live2d_model = 'https://cdn.example.com/a.model3.json'
+    wrapper.vm.handleSave({ validate: cb => cb(null) })
+
+    expect(api.updateConfig).not.toHaveBeenCalled()
+    expect(window.$message.error).toHaveBeenCalledWith('Live2D 模型要填站内路径（以 / 开头）')
+
+    // 改成站内路径后可以正常保存
+    wrapper.vm.form.live2d_model = '/live2d/a/a.model3.json'
+    wrapper.vm.handleSave({ validate: cb => cb(null) })
+    await vi.waitFor(() => expect(api.updateConfig).toHaveBeenCalled())
+  })
+
   it('自定义台词按非空行计数, 和前台口径一致', async () => {
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.vm.form.website_name).toBe('线上的站名'))

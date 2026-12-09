@@ -58,6 +58,13 @@ onMounted(() => {
   $table.value?.handleSearch()
 })
 
+// 只有「目录」和「子菜单」的 keep_alive 会写进真正参与缓存的路由 meta:
+// 一级菜单(有子菜单的父项)在 buildRoutes 里是 Layout 包装路由, 没有页面组件,
+// 它的开关不会缓存任何页面, 开着只会让人以为已经生效
+function keepAliveUsable(menu) {
+  return !!menu.is_catalogue || menu.parent_id !== 0
+}
+
 const columns = [
   {
     title: '菜单名称',
@@ -142,6 +149,7 @@ const columns = [
         'rubberBand': false,
         'value': row.keep_alive,
         'loading': !!row.publishing,
+        'disabled': !keepAliveUsable(row),
         // 表格里一排开关, 读屏要知道这一行是哪个菜单
         'aria-label': `保活菜单 ${row.name}`,
         'onUpdateValue': () => handleUpdateKeepAlive(row),
@@ -232,7 +240,7 @@ const columns = [
 ]
 
 async function handleUpdateKeepAlive(row) {
-  if (!row.id) {
+  if (!row.id || !keepAliveUsable(row)) {
     return
   }
   row.publishing = true
@@ -365,7 +373,10 @@ function handleClickAdd() {
           <NSwitch v-model:value="modalForm.is_external" />
         </NFormItem>
         <NFormItem label="KeepAlive" path="keep_alive">
-          <NSwitch v-model:value="modalForm.keep_alive" />
+          <NSwitch v-model:value="modalForm.keep_alive" :disabled="!keepAliveUsable(modalForm)" />
+          <template #feedback>
+            一级菜单的保活开关不参与缓存，缓存由子菜单各自的开关决定
+          </template>
         </NFormItem>
       </NForm>
     </CrudModal>
