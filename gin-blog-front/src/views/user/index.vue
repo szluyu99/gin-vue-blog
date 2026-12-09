@@ -60,6 +60,23 @@ const favError = ref(false)
 const favMoreError = ref(false)
 const hasMoreFavorites = computed(() => favorites.value.length < favTotal.value)
 
+// 收藏按月份分组: 列表是按收藏时间倒序的, 只加小标题不打乱顺序。
+// 收藏多了以后一条条日期扫下来很难找, 月份标题能把长列表切成几段
+const favoriteGroups = computed(() => {
+  const groups = []
+  for (const item of favorites.value) {
+    const date = dayjs(item.favorited_at ?? item.created_at)
+    const key = date.format('YYYY-MM')
+    let group = groups[groups.length - 1]
+    if (!group || group.key !== key) {
+      group = { key, label: date.format('YYYY 年 M 月'), items: [] }
+      groups.push(group)
+    }
+    group.items.push(item)
+  }
+  return groups
+})
+
 // 只认最新一次收藏请求: 换账号后旧账号晚回来的响应
 // 不能写进新账号的列表, 否则 B 看到的是 A 的收藏, 而且不会再自动纠正
 const latestFavorites = latestOnly()
@@ -396,9 +413,9 @@ async function updatePassword() {
 
       <!-- 我的收藏 -->
       <div class="mt-12 max-w-[760px]">
-        <p class="mb-6 text-xl font-bold">
+        <h2 class="mb-6 text-xl font-bold">
           我的收藏
-        </p>
+        </h2>
         <p v-if="favLoading" class="text-sm color-muted">
           加载中…
         </p>
@@ -412,19 +429,26 @@ async function updatePassword() {
           description="在文章页点「收藏」，之后就能在这里找到。"
           compact
         />
-        <ul v-if="favorites.length" class="divide-y divide-line">
-          <li v-for="item in favorites" :key="item.id" class="py-3">
-            <RouterLink :to="`/article/${item.id}`" class="group flex items-baseline gap-3">
-              <span class="shrink-0 text-xs color-muted tabular-nums">
-                {{ dayjs(item.favorited_at ?? item.created_at).format('YYYY-MM-DD') }}
-              </span>
-              <span class="font-heading min-w-0 flex-1 truncate font-medium transition-colors group-hover:text-primary">
-                {{ item.title }}
-              </span>
-              <span class="i-mdi:chevron-right shrink-0 color-muted" />
-            </RouterLink>
-          </li>
-        </ul>
+        <div v-if="favorites.length" class="space-y-6">
+          <section v-for="group in favoriteGroups" :key="group.key">
+            <h3 class="mb-1 text-xs color-muted font-bold tracking-wide">
+              {{ group.label }}
+            </h3>
+            <ul class="divide-y divide-line">
+              <li v-for="item in group.items" :key="item.id" class="py-3">
+                <RouterLink :to="`/article/${item.id}`" class="group flex items-baseline gap-3">
+                  <span class="shrink-0 text-xs color-muted tabular-nums">
+                    {{ dayjs(item.favorited_at ?? item.created_at).format('YYYY-MM-DD') }}
+                  </span>
+                  <span class="font-heading min-w-0 flex-1 truncate font-medium transition-colors group-hover:text-primary">
+                    {{ item.title }}
+                  </span>
+                  <span class="i-mdi:chevron-right shrink-0 color-muted" />
+                </RouterLink>
+              </li>
+            </ul>
+          </section>
+        </div>
         <div v-if="hasMoreFavorites" class="mt-4 text-center">
           <p v-if="favMoreError && !favLoading" class="mb-1 text-xs color-muted">
             还有 {{ favTotal - favorites.length }} 篇没加载出来

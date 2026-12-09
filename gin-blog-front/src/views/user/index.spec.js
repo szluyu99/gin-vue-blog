@@ -421,6 +421,30 @@ describe('个人中心', () => {
     expect(wrapper.text()).not.toContain('2024-01-01')
   })
 
+  // 收藏多了以后只靠每行日期很难扫, 按月份分段, 但列表本身仍保持收藏时间倒序
+  it('收藏按月份分组, 同月只出现一次标题', async () => {
+    api.getUser.mockResolvedValue({ code: 0, data: userData })
+    useUserStore().setLoggedIn()
+    api.getFavorites.mockResolvedValue({
+      code: 0,
+      data: {
+        page_data: [
+          { id: 1, title: '二月甲', favorited_at: '2026-02-10T00:00:00Z' },
+          { id: 2, title: '二月乙', favorited_at: '2026-02-01T00:00:00Z' },
+          { id: 3, title: '一月', favorited_at: '2026-01-05T00:00:00Z' },
+        ],
+        total: 3,
+      },
+    })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getFavorites).toHaveBeenCalled())
+
+    const headings = wrapper.findAll('h3').map(h => h.text())
+    expect(headings).toEqual(['2026 年 2 月', '2026 年 1 月'])
+    // 分组只是插入标题, 不打乱原来的收藏时间顺序
+    expect(wrapper.vm.favoriteGroups.flatMap(g => g.items.map(item => item.id))).toEqual([1, 2, 3])
+  })
+
   it('没有收藏时给出提示, 不是一片空白', async () => {
     api.getUser.mockResolvedValue({ code: 0, data: userData })
     useUserStore().setLoggedIn()
