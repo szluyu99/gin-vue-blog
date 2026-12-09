@@ -104,6 +104,8 @@ describe('前台首页', () => {
     await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
 
     expect(wrapper.vm.articleList).toEqual([])
+    // 空站也不能只留下无限加载的「没有更多文章啦」
+    expect(wrapper.text()).toContain('还没有发布文章')
   })
 
   it('无限加载: 有数据时追加并翻页', async () => {

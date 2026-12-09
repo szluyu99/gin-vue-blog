@@ -7,6 +7,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import api from '@/api'
 import AppFooter from '@/components/layout/AppFooter.vue'
 import LoadFailed from '@/components/ui/LoadFailed.vue'
+import UEmpty from '@/components/ui/UEmpty.vue'
 import { useAppStore } from '@/store'
 import { stripMarkdown } from '@/utils'
 import { setPageMeta } from '@/utils/meta'
@@ -122,6 +123,13 @@ function backTop() {
         <!-- --i 是入场错峰的序号, 见 styles/animate.css 的 card-enter。
              顺序由页面决定, 所以写在这里而不是各个组件里 -->
         <TalkingCarousel :style="{ '--i': 0 }" />
+        <!-- 新站还没有文章: 不能只剩一个「没有更多文章啦」 -->
+        <UEmpty
+          v-if="!loading && !loadError && !articleList.length"
+          icon="i-mdi:post-outline" title="还没有发布文章"
+          description="博主还没写第一篇，先去说说或归档看看。"
+          data-empty="no-article"
+        />
         <!-- 文章列表: 封面故事 + 两栏小封面 + 紧凑列表 -->
         <ArticleCard v-if="articleList.length" :article="articleList[0]" :idx="0" />
         <div v-if="featured.length" class="grid gap-5 md:grid-cols-2">
