@@ -231,6 +231,8 @@ describe('评论管理', () => {
     await vi.waitFor(() => expect(handleSearch).toHaveBeenCalledTimes(2))
 
     expect(wrapper.findComponent(CommentPage).vm.extraParams.is_review).toBe(false)
+    const active = wrapper.findAll('.n-tabs-tab').find(e => e.classes().includes('n-tabs-tab--active'))
+    expect(active?.text()).toContain('审核中')
     wrapper.unmount()
   })
 })
