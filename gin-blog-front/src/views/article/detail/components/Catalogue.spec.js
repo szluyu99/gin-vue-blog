@@ -166,6 +166,31 @@ describe('文章目录', () => {
     }
   })
 
+  // 带 #标题 打开后 600ms 内点了别的目录项: 那次对齐不能把页面拽回原小节
+  it('点了别的目录项后不再执行打开时的延迟对齐', () => {
+    const preview = makePreview('<h2>安装</h2><h2>使用</h2>')
+    window.history.replaceState(null, '', '#%E5%AE%89%E8%A3%85-0')
+    const scrollTo = vi.fn()
+    window.scrollTo = scrollTo
+
+    vi.useFakeTimers()
+    try {
+      const wrapper = mountCatalogue(preview)
+      expect(scrollTo).toHaveBeenCalledTimes(1)
+
+      wrapper.vm.handleClickAnchor(wrapper.vm.anchors[1].id)
+      expect(scrollTo).toHaveBeenCalledTimes(2)
+      scrollTo.mockClear()
+
+      vi.advanceTimersByTime(600)
+      // 没有任何滚动再发生, 页面停在刚点的那一节
+      expect(scrollTo).not.toHaveBeenCalled()
+    }
+    finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('地址里的 hash 对不上任何标题时不滚动', () => {
     const preview = makePreview('<h2>安装</h2>')
     window.history.replaceState(null, '', '#%E4%B8%8D%E5%AD%98%E5%9C%A8-9')

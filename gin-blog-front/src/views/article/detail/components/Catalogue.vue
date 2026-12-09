@@ -67,12 +67,20 @@ function scrollToAnchor(element, behavior) {
   window.scrollTo({ behavior, top: element.offsetTop - 40 })
 }
 
+// 正文顶部的封面 / 字体加载完之前, 标题还会被往下推一段; 稍后再对齐一次。
+// 用户已经自己滚动了就不再抢滚动, 组件卸载时也撤掉。
+let stopHashFollow = null
+
 function handleClickAnchor(id) {
   const anchorElement = document.getElementById(id)
   // 正文被重新渲染过时可能找不到对应元素
   if (!anchorElement) {
     return
   }
+  // 页面是带 #标题 打开的: 600ms 后还有一次布局对齐, 不取消的话
+  // 会把刚点到别处的页面又拽回原来那一节
+  stopHashFollow?.()
+  stopHashFollow = null
   // 系统开了「减少动态效果」就不要长距离平滑滚动, 直接跳过去
   scrollToAnchor(anchorElement, scrollBehavior())
   // 地址跟着走: 复制地址就能分享到这一节, 刷新也停在这里
@@ -83,7 +91,6 @@ function handleClickAnchor(id) {
 
 // 正文顶部的封面 / 字体加载完之前, 标题还会被往下推一段; 稍后再对齐一次。
 // 用户已经自己滚动了就不再抢滚动, 组件卸载时也撤掉。
-let stopHashFollow = null
 function followHashLayout(id) {
   let cancelled = false
   const cancel = () => {
