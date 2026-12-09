@@ -80,7 +80,7 @@ func main() {
 
 	// 使用本地文件上传, 需要静态文件服务, 使用七牛云不需要
 	if conf.Upload.OssType == "local" {
-		r.Static(conf.Upload.Path, conf.Upload.StorePath)
+		r.StaticFS(conf.Upload.Path, noDirListingFS{http.Dir(conf.Upload.StorePath)})
 	}
 
 	serverAddr, err := normalizeListenAddr(conf.Server.Port)
@@ -207,6 +207,35 @@ func pruneLogsPeriodically(ctx context.Context, db *gorm.DB, days int) {
 			prune()
 		}
 	}
+}
+
+/*
+上传目录的静态服务: 只放行文件, 目录请求按不存在处理
+
+gin 的 Static() 用 OnlyFilesFS 去掉 Readdir 来「关闭目录列表」, 但它会先写 404
+再交给 http.FileServer; FileServer 对目录仍会输出一份列表 HTML, 浏览器照样
+显示文件名。这里在 Open 阶段直接拒绝目录, /public/uploaded/ 和 .thumbs/ 都不会
+被列出来, 单个文件仍然正常访问。
+*/
+type noDirListingFS struct {
+	fs http.FileSystem
+}
+
+func (n noDirListingFS) Open(name string) (http.File, error) {
+	f, err := n.fs.Open(name)
+	if err != nil {
+		return nil, err
+	}
+	info, err := f.Stat()
+	if err != nil {
+		_ = f.Close()
+		return nil, err
+	}
+	if info.IsDir() {
+		_ = f.Close()
+		return nil, os.ErrNotExist
+	}
+	return f, nil
 }
 
 /*
