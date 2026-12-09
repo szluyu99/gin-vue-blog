@@ -20,7 +20,9 @@ defineProps({
 </script>
 
 <template>
-  <!-- TODO:优化旋转的动画 -->
+  <!-- 轨道颜色跟主题线色走: 原来写死 gray-300, 深色主题下是一圈比背景亮很多的浅灰,
+       和页面里其他描边完全不是一回事。厚度直接用 inline style, 动态拼出来的
+       `border-4` 这类类名 UnoCSS 扫不到, 一直是空转 -->
   <div
     :style="{
       height: `${size}px`,
@@ -29,8 +31,7 @@ defineProps({
   >
     <slot name="icon">
       <div
-        class="inline-block h-full w-full animate-spin border-gray-300 rounded-full bg-transparent"
-        :class="[`border-${thickness}`]"
+        class="inline-block h-full w-full animate-spin border-line rounded-full bg-transparent"
         :style="{
           'border-right-color': color,
           'border-width': `${thickness}px`,
