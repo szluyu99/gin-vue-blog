@@ -218,7 +218,7 @@ const handlers = [
     return ok(paginate(list, params))
   }],
 
-  ['GET', /^\/front\/article\/like\/(\d+)$/, (params, body, [id]) => {
+  ['POST', /^\/front\/article\/like\/(\d+)$/, (params, body, [id]) => {
     const article = state.articles.find(e => e.id === Number(id))
     if (!article) {
       return fail('文章不存在')
@@ -354,7 +354,7 @@ const handlers = [
     return ok(null)
   }],
 
-  ['GET', /^\/front\/comment\/like\/(\d+)$/, (params, body, [id]) => {
+  ['POST', /^\/front\/comment\/like\/(\d+)$/, (params, body, [id]) => {
     const comment = state.comments.find(e => e.id === Number(id))
     if (!comment) {
       return fail('评论不存在')
@@ -400,6 +400,10 @@ const handlers = [
   }],
   // 演示站不校验旧密码, 直接成功; 前端会按约定退出并让用户重新登录
   ['PUT', /^\/front\/user\/password$/, () => ok(null)],
+  // 登录框的「忘记密码」与重置页走 baseRequest, 路径没有 /front 前缀;
+  // 演示站不发邮件也不校验验证码, 提交即成功
+  ['POST', /^\/password\/forgot$/, () => ok(null)],
+  ['POST', /^\/password\/reset$/, () => ok(null)],
 ]
 
 /**
