@@ -197,6 +197,15 @@ func TestMenuRejectsInvalidParent(t *testing.T) {
 	assert.Contains(t, resp.Message, "一级节点")
 	assert.Zero(t, countRows(t, env, &model.Menu{})-3, "三级菜单不能写进库")
 
+	// 被移动的菜单自己有子菜单: 挂到另一个根下会让子菜单变成三级, 界面上消失
+	resp = env.do(t, http.MethodPost, "/menu", map[string]any{
+		"id": root.ID, "name": root.Name, "path": root.Path, "component": root.Component,
+		"parent_id": other.ID,
+	})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+	assert.Contains(t, resp.Message, "子项")
+	assert.Zero(t, countRows(t, env, &model.Menu{})-3, "失败时不能改动菜单")
+
 	// 树还是原来的两层, 没有节点消失
 	var tree []MenuTreeVO
 	decodeData(t, env.do(t, http.MethodGet, "/menu/list", nil).Data, &tree)

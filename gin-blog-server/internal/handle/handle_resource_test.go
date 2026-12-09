@@ -189,6 +189,14 @@ func TestResourceRejectsInvalidParent(t *testing.T) {
 	decodeData(t, env.do(t, http.MethodGet, "/resource/list", nil).Data, &tree)
 	assert.Len(t, tree, 2)
 
+	// 根资源下有子资源: 挂到另一个根下会让子资源变成三级, 权限树里消失
+	resp = env.do(t, http.MethodPost, "/resource", map[string]any{
+		"id": root.ID, "name": root.Name, "url": root.Url, "request_method": root.Method,
+		"parent_id": other.ID,
+	})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+	assert.Contains(t, resp.Message, "子项")
+
 	// 换成另一个合法上级可以
 	resp = env.do(t, http.MethodPost, "/resource", map[string]any{
 		"id": child.ID, "name": child.Name, "url": child.Url, "request_method": child.Method,
