@@ -138,7 +138,8 @@ watch([keyword, page], () => search(), { immediate: true })
       共找到 {{ total }} 篇与「{{ keyword }}」相关的文章
     </div>
 
-    <div v-if="loading" class="py-12 text-center color-muted">
+    <div v-if="loading" class="flex items-center justify-center gap-2 py-12 color-muted">
+      <span class="i-mdi:loading animate-spin text-xl" aria-hidden="true" />
       搜索中…
     </div>
     <LoadFailed v-else-if="loadError" @retry="search" />
@@ -158,11 +159,26 @@ watch([keyword, page], () => search(), { immediate: true })
         <p class="mt-2 text-sm color-muted" v-html="sanitizeHtml(item.content)" />
       </li>
     </ul>
-    <div v-else-if="keyword" class="py-12 text-center color-muted">
-      没有找到相关文章
+    <!-- 空状态给一个图标和下一步提示: 以前只有一行灰字, 大片留白看起来像页面没加载完 -->
+    <div v-else-if="keyword" data-empty="no-result" class="flex flex-col items-center py-16 text-center">
+      <span class="i-mdi:file-search-outline mb-3 text-5xl color-muted opacity-60" aria-hidden="true" />
+      <p class="text-lg font-bold">
+        没有找到相关文章
+      </p>
+      <p class="mt-2 text-sm color-muted">
+        换个关键字试试，或者 <RouterLink to="/" class="text-primary hover:opacity-80">
+          回首页
+        </RouterLink> 看看最近的文章
+      </p>
     </div>
-    <div v-else class="py-12 text-center color-muted">
-      输入关键字开始搜索
+    <div v-else data-empty="idle" class="flex flex-col items-center py-16 text-center">
+      <span class="i-mdi:magnify mb-3 text-5xl color-muted opacity-60" aria-hidden="true" />
+      <p class="text-lg font-bold">
+        输入关键字开始搜索
+      </p>
+      <p class="mt-2 text-sm color-muted">
+        搜文章标题或正文，按回车即搜
+      </p>
     </div>
 
     <div v-if="!loadError && pageCount > 1" class="mt-8 flex justify-center">
