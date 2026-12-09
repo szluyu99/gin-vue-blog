@@ -289,6 +289,9 @@ jobs:
 
       - name: Bring up the stack
         working-directory: deploy
+        env:
+          # 443 在托管 runner 上偶发被外部进程占用, 冒烟只走 80, 把 TLS 换到高段端口
+          WEB_TLS_BIND: 127.0.0.1:8443
         run: sh bootstrap.sh
 
       - name: Wait for backend
@@ -529,6 +532,9 @@ jobs:
 
       - name: Bring up the lite stack
         working-directory: deploy
+        env:
+          # 443 在托管 runner 上偶发被外部进程占用, 冒烟只走 80, 把 TLS 换到高段端口
+          WEB_TLS_BIND: 127.0.0.1:8443
         run: sh bootstrap.sh lite
 
       - name: Wait for backend
@@ -727,6 +733,9 @@ jobs:
           CADDYFILE: Caddyfile.internal
           # 后台独立域名: bootstrap 应该给 Caddy 补一个站点并为它签内部证书
           ADMIN_SERVER_NAME: admin.localhost
+          # 托管 runner 上 443 偶发被别的进程占着, 冒烟换到高段端口再测
+          CADDY_HTTP_PORT: 8081
+          CADDY_HTTPS_PORT: 8444
         run: sh bootstrap.sh lite caddy
 
       - name: Wait for backend
@@ -740,20 +749,20 @@ jobs:
       - name: HTTPS via Caddy
         run: |
           for i in $(seq 30); do
-            curl -kfsS --resolve localhost:443:127.0.0.1 https://localhost/ > /dev/null && break
+            curl -kfsS --resolve localhost:8444:127.0.0.1 https://localhost:8444/ > /dev/null && break
             sleep 1
           done
-          curl -kfsS --resolve localhost:443:127.0.0.1 https://localhost/ > /dev/null
-          curl -kfsS --resolve localhost:443:127.0.0.1 https://localhost/admin/ > /dev/null
-          curl -kfsS --resolve localhost:443:127.0.0.1 https://localhost/api/config | grep -q '"code":0'
+          curl -kfsS --resolve localhost:8444:127.0.0.1 https://localhost:8444/ > /dev/null
+          curl -kfsS --resolve localhost:8444:127.0.0.1 https://localhost:8444/admin/ > /dev/null
+          curl -kfsS --resolve localhost:8444:127.0.0.1 https://localhost:8444/api/config | grep -q '"code":0'
           # 后台独立域名: Caddy 也要监听并签发证书, 且该域名只提供后台和 /api
-          curl -kfsS --resolve admin.localhost:443:127.0.0.1 https://admin.localhost/admin/ > /dev/null
-          curl -kfsS --resolve admin.localhost:443:127.0.0.1 https://admin.localhost/api/config | grep -q '"code":0'
-          code=$(curl -ks -o /dev/null -w '%{http_code}' --resolve admin.localhost:443:127.0.0.1 https://admin.localhost/about)
+          curl -kfsS --resolve admin.localhost:8444:127.0.0.1 https://admin.localhost:8444/admin/ > /dev/null
+          curl -kfsS --resolve admin.localhost:8444:127.0.0.1 https://admin.localhost:8444/api/config | grep -q '"code":0'
+          code=$(curl -ks -o /dev/null -w '%{http_code}' --resolve admin.localhost:8444:127.0.0.1 https://admin.localhost:8444/about)
           echo "admin /about -> $code"
           [ "$code" = "404" ]
           # 80 端口由 Caddy 接管, 应该跳转到 https
-          code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1/)
+          code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8081/)
           echo "http -> $code"
           [ "$code" = "301" ] || [ "$code" = "308" ]
 
@@ -764,10 +773,10 @@ jobs:
       - name: Real client IP survives the proxy chain
         working-directory: deploy
         run: |
-          curl -kfsS -X POST --resolve localhost:443:127.0.0.1 \
+          curl -kfsS -X POST --resolve localhost:8444:127.0.0.1 \
             -H 'Content-Type: application/json' \
             -d '{"username":"ci-real-ip-check","password":"wrong-password"}' \
-            https://localhost/api/login > /dev/null || true
+            https://localhost:8444/api/login > /dev/null || true
           caddy_ip=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' gvb-caddy)
           test -n "$caddy_ip"
           echo "Caddy 容器 IP: $caddy_ip"
