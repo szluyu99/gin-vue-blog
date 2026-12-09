@@ -101,8 +101,22 @@ func isFirstInit(db *gorm.DB) bool {
 }
 
 // 生成默认的页面
+//
+// 只在页面表为空时灌一次: docker-entrypoint.sh 每次启动都会执行, 以前逐条
+// Create 会把管理员删掉的页面重建回来、改名后再插回一条旧的。页面是内容数据,
+// 和资源/菜单这些「以代码为准」的配置不同, 不应该被启动流程覆盖。
 func generateDefaultPages(db *gorm.DB) {
 	slog.Info("-----初始化博客页面 start-----")
+
+	var count int64
+	if err := db.Model(&model.Page{}).Count(&count).Error; err != nil {
+		slog.Error("查询页面数量失败: " + err.Error())
+		return
+	}
+	if count > 0 {
+		slog.Debug("页面数据已经存在, 跳过默认页面初始化")
+		return
+	}
 
 	pages := []model.Page{
 		{Name: "首页", Label: "home", Cover: imgBase + "/page/home.jpg"},
