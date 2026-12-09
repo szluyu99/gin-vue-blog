@@ -62,7 +62,9 @@ onMounted(loadMessages)
 const sending = ref(false)
 
 async function send(event) {
-  // 中文输入法组词时按回车是在选词, 这时 v-model 还没更新, 发出去的是半截内容或空串
+  // 中文输入法组词时按回车是在选词, 这时 v-model 还没更新, 发出去的是半截内容或空串。
+  // 必须绑 keydown: 浏览器顺序是 keydown(229/isComposing) → compositionend →
+  // keyup(13/isComposing=false), 绑 keyup 时这里的判断已经失效
   if (event?.isComposing || event?.keyCode === 229) {
     return
   }
@@ -131,7 +133,7 @@ const coverStyle = computed(() => {
           autocomplete="off"
           enterkeyhint="send"
           @click.stop="showBtn = true"
-          @keyup.enter="send"
+          @keydown.enter="send"
         >
         <button
           v-if="showBtn"
