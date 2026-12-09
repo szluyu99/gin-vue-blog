@@ -342,6 +342,17 @@ test('爬虫拿到文章 HTML 快照, 手机浏览器仍拿 SPA', async ({ reque
     expect(talkHtml).not.toContain('<div id="app">')
   }
 
+  // 其余 sitemap 固定页: 首页 / 归档 / 分类 / 标签索引 / 友链 / 关于,
+  // 爬虫都应拿到带 <h1> 和 canonical 的 HTML 快照, 而不是 SPA 空壳
+  for (const path of ['/', '/archives', '/categories', '/tags', '/links', '/about']) {
+    const page = await request.get(path, { headers: crawlerHeaders })
+    expect(page.status(), path).toBe(200)
+    const html = await page.text()
+    expect(html, path).toContain('<h1>')
+    expect(html, path).toContain('rel="canonical"')
+    expect(html, path).not.toContain('<div id="app">')
+  }
+
   const phone = await request.get('/article/1', {
     headers: { 'User-Agent': 'Mozilla/5.0 (Linux; Android 10; CUBOT X30) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36' },
   })
