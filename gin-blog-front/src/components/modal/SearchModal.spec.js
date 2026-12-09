@@ -248,6 +248,20 @@ describe('搜索弹窗', () => {
     expect(wrapper.text()).toContain('找不到您查询的内容')
   })
 
+  // 找不到时只有一行字, 和独立搜索页的空状态不一致
+  it('没有结果时给出图标和换词提示', async () => {
+    const { wrapper } = await mountModal()
+    api.searchArticles.mockResolvedValue({ code: 0, data: [] })
+    wrapper.vm.keyword = 'nothing'
+    await wrapper.vm.handleSearch()
+    await flushPromises()
+
+    const empty = wrapper.find('[data-empty="modal-no-result"]')
+    expect(empty.exists()).toBe(true)
+    expect(empty.text()).toContain('换个关键字试试')
+    expect(empty.find('[class*="file-search"]').exists()).toBe(true)
+  })
+
   it('输入框限制 100 字, 首尾空白不算内容', async () => {
     const { wrapper } = await mountModal()
     expect(wrapper.find('input').attributes('maxlength')).toBe('100')
