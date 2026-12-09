@@ -50,7 +50,9 @@ const basicRoutes = [
   },
   {
     name: 'CategoryArticles',
-    path: '/categories/:categoryId',
+    // 只接受正整数: /categories/abc 后端绑定失败会一直停在「重新加载」,
+    // 0 和 01 又会被后端当成「不过滤 / 1」, 与页面上的「分类不存在」自相矛盾
+    path: '/categories/:categoryId([1-9]\\d*)',
     component: () => import('@/views/article/list/index.vue'),
     meta: {
       title: '分类',
@@ -68,7 +70,8 @@ const basicRoutes = [
   },
   {
     name: 'TagArticles',
-    path: '/tags/:tagId',
+    // 同分类: 只接受正整数, 非法编号直接走 404
+    path: '/tags/:tagId([1-9]\\d*)',
     component: () => import('@/views/article/list/index.vue'),
     meta: {
       title: '标签',

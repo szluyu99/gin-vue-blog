@@ -97,7 +97,7 @@ async function resolveName() {
   const id = route.params.categoryId ?? route.params.tagId
   try {
     const resp = isCategory ? await api.getCategorys() : await api.getTags()
-    const found = (resp.data ?? []).find(e => String(e.id) === String(id))
+    const found = (resp.data ?? []).find(e => Number(e.id) === Number(id))
     if (found?.name) {
       name.value = found.name
     }
