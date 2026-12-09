@@ -56,6 +56,9 @@ func TestDeployNginxPrerendersTalkPages(t *testing.T) {
 	required := []string{
 		`location ~ ^/(article|talk|categories|tags)/\d+$ {`,
 		`rewrite ^/talk/(\d+)$ /prerender/talk/$1 break;`,
+		// /talks 列表页同样要按 UA 分流到快照
+		`location = /talks {`,
+		`rewrite ^/talks$ /prerender/talks break;`,
 	}
 
 	for _, path := range templates {

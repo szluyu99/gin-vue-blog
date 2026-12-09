@@ -4422,6 +4422,19 @@ paths:
       summary: 说说 HTML 快照(爬虫)
       tags:
       - SEO
+  /prerender/talks:
+    get:
+      description: 说说列表对爬虫输出纯 HTML, 列出最近的公开说说入口; /talks 在 sitemap 里, 不能只给 SPA 空壳
+      produces:
+      - text/html
+      responses:
+        "200":
+          description: 说说列表 HTML 页面
+          schema:
+            type: string
+      summary: 说说列表 HTML 快照(爬虫)
+      tags:
+      - SEO
   /register:
     post:
       consumes:

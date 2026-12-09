@@ -3038,6 +3038,26 @@ const docTemplate = `{
                 }
             }
         },
+        "/prerender/talks": {
+            "get": {
+                "description": "说说列表对爬虫输出纯 HTML, 列出最近的公开说说入口; /talks 在 sitemap 里, 不能只给 SPA 空壳",
+                "produces": [
+                    "text/html"
+                ],
+                "tags": [
+                    "SEO"
+                ],
+                "summary": "说说列表 HTML 快照(爬虫)",
+                "responses": {
+                    "200": {
+                        "description": "说说列表 HTML 页面",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
         "/register": {
             "post": {
                 "description": "校验邮箱是否已注册; Captcha.SendEmail 为 false 时直接创建用户, 为 true 时发送验证邮件, 待验证后才创建",
