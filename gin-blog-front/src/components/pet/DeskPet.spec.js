@@ -120,6 +120,18 @@ describe('桌宠', () => {
     warn.mockRestore()
   })
 
+  // 回归: 加载期间访客换了装, Live2D 的失败事件晚到。以前按事件到达时的
+  // wantedSkin 记录, 会把已经换上的正常皮肤也拉黑, 桌宠突然回落成小猫
+  it('加载失败只拉黑 live2d 本身', () => {
+    wrapper = mountPet({ desk_pet_skin: 'live2d', live2d_model: '/live2d/x.model3.json' })
+    wrapper.vm.visitorSkin = 'girl'
+
+    wrapper.vm.onSkinError()
+
+    expect(wrapper.vm.failedSkins.has('live2d')).toBe(true)
+    expect(wrapper.vm.failedSkins.has('girl')).toBe(false)
+  })
+
   it('小猫三种表情都画得出来', async () => {
     wrapper = mountPet({ desk_pet_skin: 'cat' })
     for (const mood of ['idle', 'happy', 'sleepy']) {
