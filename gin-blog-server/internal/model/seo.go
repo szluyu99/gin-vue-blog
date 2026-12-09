@@ -12,6 +12,7 @@ type SitemapArticle struct {
 	Title      string
 	Desc       string
 	Content    string
+	Img        string
 	CategoryId int
 	UpdatedAt  time.Time
 	CreatedAt  time.Time
@@ -44,7 +45,7 @@ func GetPublicArticlesForHome(db *gorm.DB, limit int) ([]SitemapArticle, error) 
 func GetPublicArticleByID(db *gorm.DB, id int) (*SitemapArticle, error) {
 	article := &SitemapArticle{}
 	err := db.Model(&Article{}).
-		Select("id, title, `desc`, content, category_id, updated_at, created_at").
+		Select("id, title, `desc`, content, img, category_id, updated_at, created_at").
 		Where("id = ? AND is_delete = 0 AND status = ?", id, STATUS_PUBLIC).
 		Take(article).Error
 	if err != nil {
