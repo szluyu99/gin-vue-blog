@@ -124,6 +124,25 @@ describe('评论表情框', () => {
     wrapper.unmount()
   })
 
+  // 回归: 描边原来写死 #90939950, 深色/彩色主题下和背景几乎融在一起;
+  // 「取消」用的 bg-bluegray 在主题里根本没有这个颜色, 渲染出来还是主色按钮
+  it('回复框描边和取消按钮都走主题 token', () => {
+    const wrapper = mount(CommentField, {
+      props: { show: true, type: 1, topicId: 1, nickname: '小明' },
+      attachTo: document.body,
+    })
+
+    const field = wrapper.find('textarea').element.closest('.mt-4')
+    expect(field.classList.contains('border-line')).toBe(true)
+    expect(field.classList.contains('border-color-#90939950')).toBe(false)
+
+    const cancel = wrapper.findAll('button').find(b => b.text() === '取消')
+    expect(cancel).toBeTruthy()
+    expect(cancel.classes()).toContain('btn-secondary')
+    expect(cancel.classes()).not.toContain('bg-bluegray')
+    wrapper.unmount()
+  })
+
   // 后端按 comment.content varchar(500) 拒绝超长内容, 输入框先拦住
   it('评论长度上限与后端列宽一致', () => {
     const wrapper = mountField()

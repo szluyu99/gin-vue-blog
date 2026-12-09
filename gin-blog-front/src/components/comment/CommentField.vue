@@ -179,7 +179,8 @@ const placeholderText = computed(() =>
 </script>
 
 <template>
-  <div v-if="show" class="mt-4 flex border-1 border-color-#90939950 border-rounded-1rem border-solid p-2">
+  <!-- 描边用主题线色: 原来写死 #90939950, 切到深色/彩色主题后这条灰边和背景几乎融在一起 -->
+  <div v-if="show" class="mt-4 flex border-1 border-line border-rounded-1rem border-solid p-2">
     <img class="h-9 w-9 shrink-0 rounded-full bg-surface-soft object-cover" :src="avatarUrl(userStore.avatar)" alt="我的头像">
     <div class="my-1 ml-3 min-w-0 flex-1">
       <textarea
@@ -222,7 +223,7 @@ const placeholderText = computed(() =>
           <button
             v-if="data.nickname"
             type="button"
-            class="the-button mr-4 border-none bg-bluegray hover:bg-bluegray"
+            class="mr-4 btn-secondary"
             @click="emit('cancel')"
           >
             取消
