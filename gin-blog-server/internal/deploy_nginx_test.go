@@ -1,0 +1,70 @@
+package ginblog
+
+import (
+	"os"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// sitemap / rss / robots 由后端用请求里的绝对地址拼链接。Nginx 代理时不显式传
+// Host 会默认用 $proxy_host (gvb-server:8765), 没配 SITE_URL 的默认部署就会
+// 生成 http://gvb-server:8765/... 这种访客打不开的内网地址。
+//
+// 这里直接读部署用的 Nginx 模板做断言: 这类问题只在真实部署里出现, Go 单测
+// 调 handler 时 Host 总是本地的, 覆盖不到。
+func TestDeployNginxForwardsHostToSEOEndpoints(t *testing.T) {
+	templates := []string{
+		"../../deploy/build/web/default.conf.template",
+		"../../deploy/build/web/default.conf.ssl.template",
+	}
+
+	required := []string{
+		"proxy_set_header Host $http_host;",
+		"proxy_set_header X-Real-IP $remote_addr;",
+		"proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;",
+		"proxy_set_header X-Forwarded-Proto $gvb_forwarded_proto;",
+	}
+
+	for _, path := range templates {
+		path := path
+		t.Run(strings.ReplaceAll(path, "/", "_"), func(t *testing.T) {
+			raw, err := os.ReadFile(path)
+			require.NoError(t, err)
+
+			for _, endpoint := range []string{"/sitemap.xml", "/rss.xml", "/robots.txt"} {
+				block, ok := nginxLocationBlock(string(raw), endpoint)
+				require.Truef(t, ok, "%s: 找不到 location = %s 块", path, endpoint)
+				for _, header := range required {
+					assert.Containsf(t, block, header, "%s %s 缺少 %q", path, endpoint, header)
+				}
+			}
+		})
+	}
+}
+
+// nginxLocationBlock 取出 `location = <endpoint> { ... }` 的整段文本。
+// 模板里这些块都是最内层的一级块, 按缩进找同级的右花括号即可。
+func nginxLocationBlock(content, endpoint string) (string, bool) {
+	lines := strings.Split(content, "\n")
+	for i, line := range lines {
+		if !strings.HasPrefix(strings.TrimSpace(line), "location = "+endpoint+" {") {
+			continue
+		}
+		indent := line[:len(line)-len(strings.TrimLeft(line, " \t"))]
+		var b strings.Builder
+		b.WriteString(line)
+		b.WriteString("\n")
+		for _, inner := range lines[i+1:] {
+			b.WriteString(inner)
+			b.WriteString("\n")
+			if strings.TrimSpace(inner) == "}" && strings.HasPrefix(inner, indent) {
+				return b.String(), true
+			}
+		}
+		return b.String(), true
+	}
+	return "", false
+}

@@ -75,15 +75,30 @@ server {
         # 超出的请求在 Nginx 就挡掉, 不用把整个 body 转给后端
         client_max_body_size 12M;
     }
-    # 站点地图 / RSS / robots.txt 由后端按数据库里的公开文章生成
+    # 站点地图 / RSS / robots.txt 由后端按数据库里的公开文章生成。
+    # 三者都要用请求里的绝对地址拼链接: 不显式传 Host 时 nginx 默认用
+    # $proxy_host (gvb-server:8765), 没配 SITE_URL 的默认部署会生成
+    # http://gvb-server:8765/... 这种打不开的内网地址
     location = /sitemap.xml {
         proxy_pass http://${BACKEND_HOST}:${SERVER_PORT};
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $gvb_forwarded_proto;
     }
     location = /rss.xml {
         proxy_pass http://${BACKEND_HOST}:${SERVER_PORT};
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $gvb_forwarded_proto;
     }
     location = /robots.txt {
         proxy_pass http://${BACKEND_HOST}:${SERVER_PORT};
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $gvb_forwarded_proto;
     }
     # 文章 / 分类 / 标签: 搜索引擎爬虫拿后端生成的 HTML 快照, 普通浏览器仍然拿 SPA
     location ~ ^/(article|categories|tags)/\d+$ {
