@@ -123,6 +123,16 @@ else
 fi
 
 COMPOSE_FILES="-f docker-compose.yml"
+
+# 从 caddy 模式切回普通模式: gvb-caddy 以 restart: always 常驻并占着 80/443,
+# 新 compose 文件集合里没有这个服务时它不会被停掉, 重建的 gvb-web 绑定端口
+# 会直接失败 (Bind for 0.0.0.0:80 failed)
+if [ "$USE_CADDY" != "1" ] && docker inspect gvb-caddy > /dev/null 2>&1; then
+  echo "检测到上次以 caddy 模式部署的 gvb-caddy, 先停止并删除 (否则 80/443 会被占用)" >&2
+  docker stop gvb-caddy > /dev/null 2>&1 || true
+  docker rm gvb-caddy > /dev/null 2>&1 || true
+fi
+
 if [ "$DEPLOY_MODE" = "mysql" ]; then
   COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.mysql.yml"
 fi
@@ -168,7 +178,12 @@ fi
 # 手动先停一遍等于多一次没必要的停机。
 if [ "$BUILD_MODE" = "pull" ]; then
   echo "拉取 GHCR 预构建镜像并启动 ($DEPLOY_MODE 模式)"
-  $COMPOSE $COMPOSE_FILES pull
+  # 拉取失败不能继续: 本地通常已有同名旧镜像, compose up 会静默用它启动,
+  # 脚本退出码还是 0, 用户会以为升级成功, 实际还是旧版本
+  if ! $COMPOSE $COMPOSE_FILES pull; then
+    echo "拉取镜像失败, 已停止, 避免继续用本地旧镜像启动。请检查网络 / GHCR 登录状态后重试" >&2
+    exit 1
+  fi
   $COMPOSE $COMPOSE_FILES up -d --no-build
 else
   echo "从源码构建并启动 ($DEPLOY_MODE 模式)"

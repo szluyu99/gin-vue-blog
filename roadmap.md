@@ -207,7 +207,7 @@ ReturnSuccess(c, list)
 - 镜像名过一遍 `tr 'A-Z' 'a-z'`：owner 带大写字母时 `docker push` 直接拒绝
 - 凭证用默认的 `GITHUB_TOKEN` + job 级 `permissions: packages: write`，不额外配 secret
 
-**compose 支持拉镜像（2026-12-05）**：`deploy/start/docker-compose.yml` 里 server 和 web 同时写了 `image:` 和 `build:`，`./bootstrap.sh pull` 直接拉 GHCR 镜像，源码模式仍然 `--build` 本地构建并打成同名镜像。另外打 `v*` tag 会发布 `v1.0.114` / `1.0.99` / `latest`。两个 package 已是 public，2026-12-06 用空 docker 配置匿名 `manifest inspect` 验证过，pull 前不再需要 `docker login ghcr.io`。
+**compose 支持拉镜像（2026-12-05）**：`deploy/start/docker-compose.yml` 里 server 和 web 同时写了 `image:` 和 `build:`，`./bootstrap.sh pull` 直接拉 GHCR 镜像，源码模式仍然 `--build` 本地构建并打成同名镜像。打 `v*` tag 会发布 `v1.0.114` / `1.0.114`；`latest` 只由 main 上冒烟通过的构建更新，给旧提交补 tag 或回滚版本时不会把 `latest` 指回旧代码。两个 package 已是 public，2026-12-06 用空 docker 配置匿名 `manifest inspect` 验证过，pull 前不再需要 `docker login ghcr.io`。
 
 ### 可以考虑
 
