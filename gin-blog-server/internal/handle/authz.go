@@ -24,9 +24,9 @@ import (
 等于绕过了整套资源鉴权。
 */
 
-// 调用者所有角色加起来能授出的资源 / 菜单
+// 调用者所有未禁用角色加起来能授出的资源 / 菜单
 func callerGrantSets(db *gorm.DB, current *model.UserAuth) (resources, menus map[int]struct{}, err error) {
-	roleIds, err := model.GetRoleIdsByUserId(db, current.ID)
+	roleIds, err := model.GetEnabledRoleIdsByUserId(db, current.ID)
 	if err != nil {
 		return nil, nil, err
 	}

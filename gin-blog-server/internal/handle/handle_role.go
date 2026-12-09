@@ -143,6 +143,19 @@ func (*Role) SaveOrUpdate(c *gin.Context) {
 			ReturnError(c, g.ErrPermission, nil)
 			return
 		}
+		// 启用一个已禁用的角色等于把它的权限重新发出去: 非超管必须自己拥有
+		// 这些权限。否则「禁用」只是把入口关掉, 照着原样提交一次就能打开
+		if existing.IsDisable && !req.IsDisable && !current.IsSuper {
+			within, err := rolesWithinCaller(db, current, []int{req.ID})
+			if err != nil {
+				ReturnError(c, g.ErrDbOp, err)
+				return
+			}
+			if !within {
+				ReturnError(c, g.ErrPermission, nil)
+				return
+			}
+		}
 	}
 
 	// 不能禁用自己正在用的角色: 停用后该角色不参与鉴权, 自己的后台权限会一起消失,
@@ -256,6 +269,18 @@ func (*Role) Delete(c *gin.Context) {
 					return
 				}
 			}
+		}
+		// 删除角色会把它的用户一起摘掉权限: 和编辑一样, 只能删权限不超过
+		// 自己的角色。否则拿到「删除角色」一项权限就能删掉权限更高的角色,
+		// 让持有它的管理员瞬间失去后台入口
+		within, err := rolesWithinCaller(db, current, ids)
+		if err != nil {
+			ReturnError(c, g.ErrDbOp, err)
+			return
+		}
+		if !within {
+			ReturnError(c, g.ErrPermission, nil)
+			return
 		}
 	}
 
