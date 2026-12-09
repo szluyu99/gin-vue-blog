@@ -7,16 +7,25 @@ import { useTagStore } from '@/store'
 import AppTags from './index.vue'
 
 // vi.mock 的工厂会被提升到文件顶部, 普通 const 在那时还没初始化
-const { push, handleScroll } = vi.hoisted(() => ({ push: vi.fn(), handleScroll: vi.fn() }))
+const { push, handleScroll, routeRef } = vi.hoisted(() => ({
+  push: vi.fn(),
+  handleScroll: vi.fn(),
+  routeRef: { current: null },
+}))
 vi.mock('@/router', async importOriginal => ({
   ...await importOriginal(),
   router: { push },
 }))
-vi.mock('vue-router', async importOriginal => ({
-  ...await importOriginal(),
-  useRoute: () => ({ path: '/b', fullPath: '/b', name: 'B', meta: { title: 'B' } }),
-  useRouter: () => ({ push }),
-}))
+vi.mock('vue-router', async (importOriginal) => {
+  // 用真正的响应式 route: 标签栏监听 fullPath, 测试要能模拟页内 query 变化
+  const { reactive } = await import('vue')
+  routeRef.current = reactive({ path: '/b', fullPath: '/b', name: 'B', meta: { title: 'B' } })
+  return {
+    ...await importOriginal(),
+    useRoute: () => routeRef.current,
+    useRouter: () => ({ push }),
+  }
+})
 
 // 替换 ScrollX, 只关心它被要求滚动到什么位置
 const ScrollXStub = {
@@ -56,7 +65,26 @@ describe('标签栏', () => {
     setActivePinia(createPinia())
     push.mockClear()
     handleScroll.mockClear()
+    routeRef.current.path = '/b'
+    routeRef.current.fullPath = '/b'
     window.$loadingBar = { start: vi.fn(), finish: vi.fn(), error: vi.fn() }
+  })
+
+  // 页内切换筛选只改 query 不改 path: 标签也要跟着更新地址, 否则从标签栏
+  // 点回来会按旧地址复原成旧筛选
+  it('页内 query 变化后标签地址跟着更新', async () => {
+    const tagStore = useTagStore()
+    tagStore.setTags([{ name: 'B', path: '/b', title: 'B' }])
+    const wrapper = await mountTags()
+    expect(tagStore.tags).toHaveLength(1)
+
+    routeRef.current.fullPath = '/b?tab=not_review'
+    await wrapper.vm.$nextTick()
+    await wrapper.vm.$nextTick()
+
+    expect(tagStore.tags).toHaveLength(1)
+    expect(tagStore.tags[0].path).toBe('/b?tab=not_review')
+    expect(tagStore.activeTag).toBe('/b?tab=not_review')
   })
 
   it('滚动定位取的是激活标签自己的元素', async () => {

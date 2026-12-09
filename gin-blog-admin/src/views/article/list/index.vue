@@ -467,6 +467,20 @@ function handleChangeTab(value) {
   $table.value?.handleSearch()
 }
 
+// 用户主动切换筛选时把 tab 写回地址: keep-alive 页面重新激活 / 从标签栏
+// 回来时才能停在最后选择的筛选, 否则会按进来时的 ?tab= 复原
+function handleTabChange(value) {
+  handleChangeTab(value)
+  const query = { ...route.query }
+  if (value === 'all') {
+    delete query.tab
+  }
+  else {
+    query.tab = value
+  }
+  router.replace({ path: route.path, query })
+}
+
 // 和后端 maxImportSize / maxWordPressSize 一致
 const MAX_MARKDOWN_MB = 5
 const MAX_WXR_MB = 20
@@ -590,7 +604,7 @@ function afterUploadError({ event }) {
       </div>
     </template>
 
-    <NTabs type="line" animated :value="currentTab" @update:value="handleChangeTab">
+    <NTabs type="line" animated :value="currentTab" @update:value="handleTabChange">
       <template #prefix>
         状态
       </template>

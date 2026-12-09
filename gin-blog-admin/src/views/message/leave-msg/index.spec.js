@@ -15,10 +15,12 @@ vi.mock('@/api', () => ({
   },
 }))
 
+const routerMock = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }))
 const routeQuery = vi.hoisted(() => ({}))
 vi.mock('vue-router', async importOriginal => ({
   ...await importOriginal(),
-  useRoute: () => ({ query: routeQuery }),
+  useRoute: () => ({ path: '/message/leave-msg', query: routeQuery }),
+  useRouter: () => routerMock,
 }))
 
 function mountPage() {
@@ -138,6 +140,20 @@ describe('留言管理', () => {
 
     wrapper.vm.handleChangeTab('all')
     expect(wrapper.vm.extraParams.is_review).toBe(null)
+  })
+
+  // 用户手动换筛选要写回地址: keep-alive 重新激活 / 点回标签时按最后选择的
+  // 筛选恢复, 而不是进来时的 ?tab=
+  it('手动切换筛选把 tab 写回地址', () => {
+    const wrapper = mountPage()
+    routerMock.replace.mockClear()
+
+    wrapper.vm.handleTabChange('not_review')
+    expect(routerMock.replace).toHaveBeenCalledWith({ path: '/message/leave-msg', query: { tab: 'not_review' } })
+
+    routerMock.replace.mockClear()
+    wrapper.vm.handleTabChange('all')
+    expect(routerMock.replace).toHaveBeenCalledWith({ path: '/message/leave-msg', query: {} })
   })
 
   // keep-alive 页面: 切走再切回来要重新查一次; 首次挂载不能因此请求两遍

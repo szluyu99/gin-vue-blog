@@ -32,9 +32,11 @@ const contextMenuOption = reactive({
   currentPath: '',
 })
 
-// 监听当前路由路径, 发生变化则添加到标签栏
+// 监听当前路由地址 (含 query), 发生变化则添加到标签栏。
+// 只看 path 的话, 页内切换筛选后标签还记着旧地址, 下次点标签回来会复原成
+// 旧筛选; 同一页面的不同 query 由 store 按 path 去重, 不会多出重复标签
 watch(
-  () => route.path,
+  () => route.fullPath,
   () => {
     const { name, fullPath: path } = route
     const title = route.meta?.title

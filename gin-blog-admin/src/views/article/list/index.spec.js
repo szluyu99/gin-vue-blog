@@ -23,11 +23,12 @@ vi.mock('@/api', () => ({
 }))
 
 // 只替换两个组合式函数: 整个模块换掉会让 src/router 里的 createRouter 变成 undefined
+const routerMock = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }))
 const routeQuery = vi.hoisted(() => ({}))
 vi.mock('vue-router', async importOriginal => ({
   ...await importOriginal(),
-  useRoute: () => ({ query: routeQuery, params: {} }),
-  useRouter: () => ({ push: vi.fn() }),
+  useRoute: () => ({ path: '/article/list', query: routeQuery, params: {} }),
+  useRouter: () => routerMock,
 }))
 
 function mountPage() {
@@ -74,6 +75,20 @@ describe('文章列表', () => {
     const labels = wrapper.findAll('.n-tabs-tab__label').map(e => e.text())
 
     expect(labels).toEqual(['全部', '公开', '私密', '草稿箱', '回收站'])
+  })
+
+  // 用户手动换筛选要写回地址: keep-alive 重新激活 / 点回标签时按最后选择的
+  // 筛选恢复, 而不是进来时的 ?tab=
+  it('手动切换筛选把 tab 写回地址', () => {
+    const wrapper = mountPage()
+    routerMock.replace.mockClear()
+
+    wrapper.vm.handleTabChange('delete')
+    expect(routerMock.replace).toHaveBeenCalledWith({ path: '/article/list', query: { tab: 'delete' } })
+
+    routerMock.replace.mockClear()
+    wrapper.vm.handleTabChange('all')
+    expect(routerMock.replace).toHaveBeenCalledWith({ path: '/article/list', query: {} })
   })
 
   it('分类为 null 的文章不会让表格渲染崩掉', async () => {

@@ -41,6 +41,17 @@ describe('tag store', () => {
     expect(store.tags[0].title).toBe('新标题')
   })
 
+  // 仪表盘的待审核入口是 /message/comment?tab=not_review, 侧边栏标签是
+  // /message/comment: 同一页面不能各占一个标签, 但要点回对应的筛选地址
+  it('addTag 同一页面带不同 query 时复用标签并更新地址', async () => {
+    store.addTag(tag('/message/comment'))
+    store.addTag({ ...tag('/message/comment?tab=not_review'), title: '评论管理' })
+    await vi.waitFor(() => expect(store.activeTag).toBe('/message/comment?tab=not_review'))
+
+    expect(store.tags).toHaveLength(1)
+    expect(store.tags[0].path).toBe('/message/comment?tab=not_review')
+  })
+
   it('removeTag 关闭非当前标签时不跳转', async () => {
     const { router } = await import('@/router')
     store.setTags([tag('/home'), tag('/article')])
