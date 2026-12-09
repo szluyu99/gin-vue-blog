@@ -175,3 +175,31 @@ func TestFrontTalk(t *testing.T) {
 	resp = env.do(t, http.MethodGet, "/front/talk/abc", nil)
 	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
 }
+
+// 删除说说会连带删除它的评论: 评论的点赞计数和备份表里的行都要一起清,
+// 否则 Redis 清空后 RestoreCounters 会把已删评论的点赞补回来, id 复用后
+// 新评论直接继承旧数据
+func TestTalkDeleteCleansCommentCounters(t *testing.T) {
+	env := newTestEnv(t)
+	api := &Talk{}
+	env.engine.DELETE("/talk", api.Delete)
+
+	user := createUser(t, env, "member", "成员", "123456")
+	talk, err := model.SaveOrUpdateTalk(env.db, 0, user.ID, "带评论的说说", model.STATUS_PUBLIC, false)
+	assert.Nil(t, err)
+	comment, err := model.AddComment(env.db, user.ID, model.TYPE_TALK, talk.ID, "评论", true)
+	assert.Nil(t, err)
+
+	env.rdb.HSet(rctx, g.COMMENT_LIKE_COUNT, itoa(comment.ID), 2)
+	assert.Nil(t, model.SaveCounterSnapshots(env.db, []model.CounterSnapshot{
+		{Key: g.COMMENT_LIKE_COUNT, Member: itoa(comment.ID)},
+	}))
+
+	resp := env.do(t, http.MethodDelete, "/talk", []int{talk.ID})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+
+	assert.False(t, env.rdb.HExists(rctx, g.COMMENT_LIKE_COUNT, itoa(comment.ID)).Val())
+	snaps, err := model.GetCounterSnapshots(env.db, g.COMMENT_LIKE_COUNT)
+	assert.Nil(t, err)
+	assert.Empty(t, snaps, "备份表里的已删评论点赞也要清掉")
+}

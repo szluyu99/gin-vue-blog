@@ -155,8 +155,11 @@ func (*Talk) Delete(c *gin.Context) {
 		return
 	}
 
-	// 和删评论/删文章保持一致: 说说的评论一起删了, 它们的点赞计数也要清掉
+	// 和删评论/删文章保持一致: 说说的评论一起删了, 它们的点赞计数也要清掉;
+	// 备份表里的行同样要删, 否则 Redis 清空后已删评论的点赞会被恢复,
+	// id 被新评论复用时直接继承旧数据
 	cleanCommentCounters(GetRDB(c), commentIds)
+	deleteCounterSnapshots(GetDB(c), g.COMMENT_LIKE_COUNT, commentIds)
 
 	ReturnSuccess(c, rows)
 }
