@@ -113,6 +113,28 @@ describe('搜索页', () => {
     expect(routerMock.push).not.toHaveBeenCalled()
   })
 
+  // 回归: 换关键词时 total 还是上一个词的结果, 配上新关键词会显示「共找到 12 篇与「b」相关」
+  it('加载中不显示上一个关键词的结果数', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.total).toBe(12))
+    expect(wrapper.text()).toContain('共找到 12 篇与「并发」相关的文章')
+
+    let resolve
+    api.searchArticlesPage.mockImplementationOnce(() => new Promise((r) => {
+      resolve = r
+    }))
+    wrapper.vm.input = '并发'
+    wrapper.vm.handleSubmit()
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.vm.loading).toBe(true)
+    expect(wrapper.text()).toContain('搜索中…')
+    expect(wrapper.text()).not.toContain('共找到')
+
+    resolve({ code: 0, data: { page_data: [], total: 0, page_num: 1, page_size: 10 } })
+    await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
+  })
+
   it('翻页时慢回来的旧页不会盖掉新页', async () => {
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(1))

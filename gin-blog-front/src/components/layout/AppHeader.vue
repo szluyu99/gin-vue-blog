@@ -1,6 +1,6 @@
 <script setup>
 import { useWindowScroll, watchThrottled } from '@vueuse/core'
-import { onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { resetSkipUnsavedGuard, skipUnsavedGuard } from '@/composables/useUnsavedGuard'
@@ -98,17 +98,21 @@ const menuOptions = [
   { text: '留言', icon: 'i-mdi:forum', path: '/message' },
 ]
 
-const navClass = ref('nav')
 const barShow = ref(true)
 
 // * 监听 y 效果比添加 scroll 监听器效果更好
 // * 节流操作, 效果很好
 const { y } = useWindowScroll()
 const preY = ref(0) // 记录上一次的 y 滚动距离
+
+// 没有横幅的页面 (搜索、重置密码) 顶端就是浅色内容: 白色透明导航看不清,
+// 也不该等滚过 60px 才变深, 直接固定在主题底色上
+const plainNav = computed(() => route.meta?.plainNav === true)
+const navClass = computed(() => (plainNav.value || y.value > 60) ? 'nav-fixed' : 'nav')
+
 watchThrottled(y, () => {
   if (Math.abs(preY.value - y.value) >= 50) { // 小幅度滚动不进行操作
     barShow.value = (y.value < preY.value)
-    navClass.value = (y.value > 60) ? 'nav-fixed' : 'nav'
     preY.value = y.value
   }
 }, { throttle: 100 })
