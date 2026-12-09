@@ -125,7 +125,10 @@ func OperationLog() gin.HandlerFunc {
 			var userId int
 			var nickname string
 			if auth != nil {
-				userId = auth.UserInfoId
+				// 记 user_auth.id, 和登录日志 / 通知 / 收藏 / 在线状态同一个 id:
+				// user_info_id 是另一张表的主键, 导入或恢复数据后两张表的 id 会错位,
+				// 记错的话操作日志会指向别的账号, 审计时没法按用户追查
+				userId = auth.ID
 				if auth.UserInfo != nil {
 					nickname = auth.UserInfo.Nickname
 				}
