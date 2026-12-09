@@ -323,6 +323,25 @@ test('爬虫拿到文章 HTML 快照, 手机浏览器仍拿 SPA', async ({ reque
     expect(html, path).not.toContain('<div id="app">')
   }
 
+  // 说说列表 / 详情: sitemap 收录了 /talks 与 /talk/<id>, 爬虫同样要拿快照
+  const crawlerHeaders = { 'User-Agent': 'Mozilla/5.0 (compatible; Baiduspider/2.0; +http://www.baidu.com/search/spider.html)' }
+  const talks = await request.get('/talks', { headers: crawlerHeaders })
+  expect(talks.status(), '/talks').toBe(200)
+  const talksHtml = await talks.text()
+  expect(talksHtml).toContain('<h1>')
+  expect(talksHtml).not.toContain('<div id="app">')
+
+  // 列表里有公开说说时顺带验证详情快照; 种子数据没有公开说说时只验证列表
+  const talkPath = talksHtml.match(/href="[^"]*(\/talk\/\d+)"/)?.[1]
+  if (talkPath) {
+    const talk = await request.get(talkPath, { headers: crawlerHeaders })
+    expect(talk.status(), talkPath).toBe(200)
+    const talkHtml = await talk.text()
+    expect(talkHtml).toContain('<h1>')
+    expect(talkHtml).toContain('rel="canonical"')
+    expect(talkHtml).not.toContain('<div id="app">')
+  }
+
   const phone = await request.get('/article/1', {
     headers: { 'User-Agent': 'Mozilla/5.0 (Linux; Android 10; CUBOT X30) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36' },
   })
