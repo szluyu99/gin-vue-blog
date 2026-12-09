@@ -22,9 +22,10 @@ import (
 这里沿着 parent_id 往上走一遍: 上级必须存在、必须是一级节点, 且不能走回自己。
 */
 var (
-	errParentNotExist = errors.New("上级不存在")
-	errParentCycle    = errors.New("上级不能是自己或自己的下级")
-	errParentTooDeep  = errors.New("上级只能是一级节点, 菜单和资源都只支持两级")
+	errParentNotExist  = errors.New("上级不存在")
+	errParentCycle     = errors.New("上级不能是自己或自己的下级")
+	errParentTooDeep   = errors.New("上级只能是一级节点, 菜单和资源都只支持两级")
+	errNodeHasChildren = errors.New("当前节点下还有子项, 不能移动到其他节点下面")
 )
 
 // checkParentChain 校验 id 的新上级 parentID; 新建时 id 传 0。
@@ -70,6 +71,20 @@ func checkParentChain(db *gorm.DB, model any, id, parentID int) error {
 		}
 		current = row.ParentId
 	}
+
+	// 被移动的节点自己有子项时不能再挂到别的节点下: 两级结构里原来的子项
+	// 会变成三级, 列表、侧边栏和角色分配器都只渲染两层, 它们会从界面上消失。
+	// 只能放在环检查之后: 移动到自己的下级要报「不能是自己的下级」;
+	// 新建的节点 (id=0) 还没有子项, 不用查
+	if id > 0 {
+		var childCount int64
+		if err := db.Model(model).Where("parent_id = ?", id).Count(&childCount).Error; err != nil {
+			return err
+		}
+		if childCount > 0 {
+			return errNodeHasChildren
+		}
+	}
 	return nil
 }
 
@@ -78,7 +93,7 @@ func returnParentCheckError(c *gin.Context, err error) bool {
 	if err == nil {
 		return false
 	}
-	if errors.Is(err, errParentNotExist) || errors.Is(err, errParentCycle) || errors.Is(err, errParentTooDeep) {
+	if errors.Is(err, errParentNotExist) || errors.Is(err, errParentCycle) || errors.Is(err, errParentTooDeep) || errors.Is(err, errNodeHasChildren) {
 		ReturnError(c, g.ErrRequest, userErr(err.Error()))
 		return true
 	}
