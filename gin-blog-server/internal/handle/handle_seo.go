@@ -65,6 +65,9 @@ const prerenderArchiveLimit = 500
 // 首页快照列出多少篇文章: 前台首屏一页 8 条, 多给一些入口, 其余由归档页接住
 const prerenderHomeArticles = 20
 
+// 留言页快照列出最近多少条审核通过的留言
+const prerenderMessageLimit = 50
+
 func siteBaseURL(c *gin.Context) string {
 	if site := strings.TrimSpace(os.Getenv("SITE_URL")); site != "" {
 		return strings.TrimRight(site, "/")
@@ -702,6 +705,59 @@ func (*SEO) AboutPrerender(c *gin.Context) {
 		b.WriteString("<pre style=\"white-space:pre-wrap;word-break:break-word\">")
 		b.WriteString(html.EscapeString(about))
 		b.WriteString("</pre>\n")
+	}
+	b.WriteString("<p><a href=\"")
+	b.WriteString(html.EscapeString(url))
+	b.WriteString("\">在浏览器中阅读</a></p>\n</main>\n</body>\n</html>\n")
+
+	c.Header("Cache-Control", "public, max-age=600")
+	c.Data(http.StatusOK, "text/html; charset=utf-8", []byte(b.String()))
+}
+
+// @Summary 留言页 HTML 快照(爬虫)
+// @Description 留言页对爬虫输出纯 HTML, 列出最近审核通过的留言; /message 在 sitemap 里, 不能只给 SPA 空壳
+// @Tags SEO
+// @Produce html
+// @Success 200 {string} string "留言 HTML 页面"
+// @Router /prerender/message [get]
+func (*SEO) MessagePrerender(c *gin.Context) {
+	db := GetDB(c)
+	// 和前台弹幕墙同口径: 只取审核通过的留言, 不带 IP / 属地
+	messages, err := model.GetPublicMessages(db, prerenderMessageLimit)
+	if err != nil {
+		ReturnError(c, g.ErrDbOp, err)
+		return
+	}
+
+	base := siteBaseURL(c)
+	url := base + "/message"
+	siteName := model.GetConfig(db, "website_name")
+	if siteName == "" {
+		siteName = "Blog"
+	}
+
+	var b strings.Builder
+	writePrerenderHead(&b, "留言 - "+siteName, "留言板", url, siteName, "website")
+	writePrerenderHeader(&b, base, siteName)
+	b.WriteString("<main>\n<h1>留言</h1>\n")
+	if len(messages) == 0 {
+		b.WriteString("<p>暂无留言</p>\n")
+	} else {
+		b.WriteString("<ul>\n")
+		for _, message := range messages {
+			b.WriteString("<li><time datetime=\"")
+			b.WriteString(message.CreatedAt.Format(time.RFC3339))
+			b.WriteString("\">")
+			b.WriteString(message.CreatedAt.Format("2006-01-02"))
+			b.WriteString("</time> <strong>")
+			b.WriteString(html.EscapeString(message.Nickname))
+			b.WriteString("</strong> <span>")
+			// 留言入库前已经做过一次 HTML 转义(前台展示时再解码), 直接再转义会双重转义;
+			// 先解码再转义, 把历史数据里可能存在的原始 HTML 也统一归一到一层转义
+			b.WriteString(html.EscapeString(html.UnescapeString(message.Content)))
+			b.WriteString("</span></li>\n")
+		}
+		b.WriteString("</ul>\n")
 	}
 	b.WriteString("<p><a href=\"")
 	b.WriteString(html.EscapeString(url))
