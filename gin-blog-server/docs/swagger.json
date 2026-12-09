@@ -1409,14 +1409,14 @@
         },
         "/front/comment/locate/{comment_id}": {
             "get": {
-                "description": "站内通知需要知道一条回复挂在哪个顶级评论下、在第几页回复里; 只返回审核通过的评论",
+                "description": "站内通知需要知道一条评论在顶级评论的第几页、回复挂在哪个顶级评论下; 只返回审核通过的评论",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "Front"
                 ],
-                "summary": "定位评论所在的回复页",
+                "summary": "定位评论所在的页",
                 "parameters": [
                     {
                         "type": "integer",
@@ -1429,6 +1429,12 @@
                         "type": "integer",
                         "description": "回复每页数量",
                         "name": "page_size",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "顶级评论每页数量",
+                        "name": "top_page_size",
                         "in": "query"
                     }
                 ],
@@ -7351,6 +7357,10 @@
                 },
                 "parent_id": {
                     "description": "0 表示本身就是顶级评论",
+                    "type": "integer"
+                },
+                "top_page_num": {
+                    "description": "顶级评论按 id 倒序分页后所在的页码, 从 1 开始; 前台据此直接拉那一页,\n不用从第二页一页页翻到通知里的评论",
                     "type": "integer"
                 }
             }

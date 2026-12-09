@@ -117,30 +117,99 @@ function isLoaded(id) {
 }
 
 /*
-定位到通知里那条评论: 它可能在第二页往后, 所以一页页加载直到找到
+定位到通知里那条评论: 后端能算出它在顶级评论的第几页, 直接拉那一页
 
-翻页上限防的是 id 对不上的情况(评论被删、或者手改 url), 否则会一直翻到底。
+逐页翻的话, 评论在第一百页就要等九十九个来回; 定位接口不可用 / 页码
+因为并发新增漂移时, 才退回逐页翻。翻页上限防的是 id 对不上的情况
+(评论被删、或者手改 url), 否则会一直翻到底。
 找不到就静默放弃, 停在文章页顶部, 不比原来更差。
 */
 let locateToken = 0
+
+// 一次最多补多少页: 和逐页兜底的上限一致, 目标在极深页时不能
+// 一次并发几十个请求把后端打满, 超过上限就按原来的行为放弃
+const MAX_LOCATE_PAGES = 10
+
+// 把 [当前下一页, targetPage] 一次性并发拉齐: 逐页翻要等 N 个来回
+async function loadCommentPagesUntil(targetPage, token) {
+  const start = params.page_num
+  if (targetPage < start) {
+    return true
+  }
+  const isLatest = latest()
+  const pages = []
+  const end = Math.min(targetPage, start + MAX_LOCATE_PAGES - 1)
+  for (let p = start; p <= end; p++) {
+    pages.push(p)
+  }
+  try {
+    const results = await Promise.all(pages.map(p => api.getComments({ ...params, page_num: p })))
+    // 途中有人发评论触发刷新 / 又点了别的通知: 这批响应已经过时
+    if (!isLatest() || token !== locateToken) {
+      return false
+    }
+    results.forEach((resp) => {
+      commentList.value.push(...(resp.data?.page_data ?? []))
+      commentCount.value = resp.data?.total ?? commentCount.value
+    })
+    params.page_num = end + 1
+    emit('countChange', commentCount.value)
+    return true
+  }
+  catch (err) {
+    console.error(err)
+    return false
+  }
+}
+
 async function locateComment(id) {
   const token = ++locateToken
-  for (let i = 0; i < 10; i++) {
-    if (isLoaded(id) || commentList.value.length >= commentCount.value) {
-      break
+  let locate = null
+  if (!isLoaded(id)) {
+    try {
+      const resp = await api.locateComment(id, {
+        page_size: REPLY_PAGE_SIZE,
+        // 和后端算页码时用的顶级评论每页条数保持一致
+        top_page_size: params.page_size,
+      })
+      locate = resp?.data ?? null
     }
-    // 加载失败就别再翻下一页了: 页码没变, 继续循环只会对同一页
-    // 连发 10 次请求, 每次失败都弹一条错误提示; 交给评论区的重试入口
-    const ok = await getComments()
-    if (!ok) {
-      break
+    catch (err) {
+      console.error(err)
+    }
+    if (token !== locateToken) {
+      return
+    }
+    // 直接拉到目标所在的顶级评论页
+    if (!isLoaded(id) && locate?.top_page_num > 0) {
+      if (!await loadCommentPagesUntil(locate.top_page_num, token)) {
+        // 并发拉页失败: 退回逐页翻, 别让目标因为一次网络抖动就定位不了
+        locate = null
+      }
+    }
+    if (token !== locateToken) {
+      return
+    }
+  }
+  // 定位接口没给出页码 (老后端 / 请求失败): 保留原来的逐页翻兜底
+  if (!isLoaded(id) && !locate) {
+    for (let i = 0; i < 10; i++) {
+      if (isLoaded(id) || commentList.value.length >= commentCount.value) {
+        break
+      }
+      // 加载失败就别再翻下一页了: 页码没变, 继续循环只会对同一页
+      // 连发 10 次请求, 每次失败都弹一条错误提示; 交给评论区的重试入口
+      const ok = await getComments()
+      if (!ok) {
+        break
+      }
     }
   }
   if (token !== locateToken) {
     return
   }
   if (!isLoaded(id)) {
-    await expandReplyForTarget(id)
+    await expandReplyForTarget(id, locate)
   }
   if (token !== locateToken) {
     return
@@ -194,15 +263,17 @@ const replyPages = reactive({}) // 评论 id -> 回复列表当前页
 父评论本身可能在后几页顶级评论里, 找不到时先跟着翻, 上限和上面一样。
 找不到父评论 / 页码已经因为并发新增漂移时安静放弃, 不比现在更差。
 */
-async function expandReplyForTarget(id) {
-  let loc
-  try {
-    const resp = await api.locateComment(id, { page_size: REPLY_PAGE_SIZE })
-    loc = resp?.data
-  }
-  catch (err) {
-    console.error(err)
-    return false
+async function expandReplyForTarget(id, locate = null) {
+  let loc = locate
+  if (!loc) {
+    try {
+      const resp = await api.locateComment(id, { page_size: REPLY_PAGE_SIZE })
+      loc = resp?.data
+    }
+    catch (err) {
+      console.error(err)
+      return false
+    }
   }
   if (!loc?.parent_id) {
     return false

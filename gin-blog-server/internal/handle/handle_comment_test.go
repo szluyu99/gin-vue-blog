@@ -315,12 +315,21 @@ func TestFrontLocateCommentAPI(t *testing.T) {
 	var loc model.CommentLocateVO
 	decodeData(t, resp.Data, &loc)
 	assert.Equal(t, 0, loc.ParentId)
+	assert.Equal(t, 1, loc.TopPageNum, "默认顶级评论每页 10 条")
 
 	resp = env.do(t, http.MethodGet, "/front/comment/locate/"+itoa(replies[0].ID)+"?page_size=5", nil)
 	assert.Equal(t, g.SUCCESS, resp.Code)
 	decodeData(t, resp.Data, &loc)
 	assert.Equal(t, root.ID, loc.ParentId)
 	assert.Equal(t, 2, loc.PageNum)
+
+	// 又盖了一层更新的楼, 顶级评论页按 top_page_size 往后算
+	_, err = model.AddComment(env.db, user.ID, model.TYPE_ARTICLE, article.ID, "更新的楼", true)
+	assert.Nil(t, err)
+	resp = env.do(t, http.MethodGet, "/front/comment/locate/"+itoa(root.ID)+"?page_size=5&top_page_size=1", nil)
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	decodeData(t, resp.Data, &loc)
+	assert.Equal(t, 2, loc.TopPageNum, "top_page_size=1 时目标被更新的楼挤到第 2 页")
 
 	// 已删除 / 不存在的 id: 前台安静地放弃定位
 	resp = env.do(t, http.MethodGet, "/front/comment/locate/999999?page_size=5", nil)

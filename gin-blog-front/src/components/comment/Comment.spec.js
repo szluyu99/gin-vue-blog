@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils'
+import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { reactive } from 'vue'
@@ -52,6 +52,10 @@ async function mountComment(comments) {
 }
 
 describe('前台评论列表', () => {
+  // 每个组件都在 watch route.query: 用例之间不卸载的话, 后面改 query 会同时
+  // 触发前面用例留下的组件去定位, 请求都记在同一个 api mock 上
+  enableAutoUnmount(afterEach)
+
   beforeEach(() => {
     vi.useFakeTimers()
     setActivePinia(createPinia())
@@ -535,6 +539,36 @@ describe('前台评论列表', () => {
     // 高亮几秒后自己褪去, 不然一直挂着很吵
     await vi.advanceTimersByTimeAsync(4100)
     expect(wrapper.find('#comment-22').classes()).not.toContain('ring-primary/40')
+    // 挂到 document 上的组件不卸载, 后面的用例改 route.query 会再触发它的定位,
+    // 把请求记到同一个 api mock 上
+    wrapper.unmount()
+  })
+
+  // 定位接口直接告诉前台目标在第几页: 一次并发补齐, 不用一页页等
+  it('定位接口给出页码时直接补到目标页, 不逐页翻', async () => {
+    route.query = { comment: '28' }
+    const scrollIntoView = vi.fn()
+    Element.prototype.scrollIntoView = scrollIntoView
+
+    api.getComments.mockImplementation(({ page_num }) => Promise.resolve({
+      code: 0,
+      // 顶级评论按 id 倒序, 每页一条便于断言
+      data: { page_data: [makeComment(30 - page_num)], total: 22 },
+    }))
+    api.locateComment.mockResolvedValue({
+      code: 0,
+      data: { top_page_num: 3, parent_id: 0, page_num: 0 },
+    })
+
+    const wrapper = mount(Comment, { props: { type: 1 }, attachTo: document.body })
+    await vi.advanceTimersByTimeAsync(900)
+    await wrapper.vm.$nextTick()
+
+    // 首屏第 1 页, 定位后把第 2、3 页一起拉回来
+    expect(api.getComments.mock.calls.map(([p]) => p.page_num)).toEqual([1, 2, 3])
+    expect(wrapper.find('#comment-28').classes()).toContain('ring-primary/40')
+    expect(scrollIntoView).toHaveBeenCalled()
+    wrapper.unmount()
   })
 
   // 回归: 4 秒内连续定位两条评论, 第一条的计时器到点会把第二条的高亮提前清掉
@@ -594,10 +628,11 @@ describe('前台评论列表', () => {
     await vi.advanceTimersByTimeAsync(900)
     await wrapper.vm.$nextTick()
 
-    expect(api.locateComment).toHaveBeenCalledWith(42, { page_size: 5 })
+    expect(api.locateComment).toHaveBeenCalledWith(42, { page_size: 5, top_page_size: 10 })
     expect(api.getCommentReplies).toHaveBeenCalledWith(1, { page_size: 5, page_num: 2 })
     expect(scrollIntoView).toHaveBeenCalled()
     expect(wrapper.find('#comment-42').classes()).toContain('ring-primary/40')
+    wrapper.unmount()
   })
 
   // 评论被删 / 没审核时定位接口返回空: 安静放弃, 不再继续发请求
@@ -609,7 +644,7 @@ describe('前台评论列表', () => {
     await vi.advanceTimersByTimeAsync(900)
     await wrapper.vm.$nextTick()
 
-    expect(api.locateComment).toHaveBeenCalledWith(42, { page_size: 5 })
+    expect(api.locateComment).toHaveBeenCalledWith(42, { page_size: 5, top_page_size: 10 })
     expect(api.getCommentReplies).not.toHaveBeenCalled()
   })
 
@@ -660,6 +695,7 @@ describe('前台评论列表', () => {
 
     expect(scrollIntoView).toHaveBeenCalled()
     expect(wrapper.find('#comment-33').classes()).toContain('ring-primary/40')
+    wrapper.unmount()
   })
 
   it('接口一回来就显示评论, 不再人为等 0.8s', async () => {

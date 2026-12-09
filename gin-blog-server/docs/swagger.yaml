@@ -1894,6 +1894,11 @@ definitions:
       parent_id:
         description: 0 表示本身就是顶级评论
         type: integer
+      top_page_num:
+        description: |-
+          顶级评论按 id 倒序分页后所在的页码, 从 1 开始; 前台据此直接拉那一页,
+          不用从第二页一页页翻到通知里的评论
+        type: integer
     type: object
   model.CommentVO:
     properties:
@@ -3430,7 +3435,7 @@ paths:
       - Front
   /front/comment/locate/{comment_id}:
     get:
-      description: 站内通知需要知道一条回复挂在哪个顶级评论下、在第几页回复里; 只返回审核通过的评论
+      description: 站内通知需要知道一条评论在顶级评论的第几页、回复挂在哪个顶级评论下; 只返回审核通过的评论
       parameters:
       - description: 评论 ID
         in: path
@@ -3441,6 +3446,10 @@ paths:
         in: query
         name: page_size
         type: integer
+      - description: 顶级评论每页数量
+        in: query
+        name: top_page_size
+        type: integer
       produces:
       - application/json
       responses:
@@ -3448,7 +3457,7 @@ paths:
           description: ""
           schema:
             $ref: '#/definitions/handle.Response-model_CommentLocateVO'
-      summary: 定位评论所在的回复页
+      summary: 定位评论所在的页
       tags:
       - Front
   /front/comment/replies/{comment_id}:

@@ -433,25 +433,49 @@ func GetCommentVOList(db *gorm.DB, page, size, topic, typ int) (data []CommentVO
 	return data, total, nil
 }
 
-// 站内通知定位用的最小信息: 这条回复挂在哪个顶级评论下、在该评论的第几页回复里
+// 站内通知定位用的最小信息: 目标所在的顶级评论页, 以及它挂在哪个顶级评论下、
+// 在该评论的第几页回复里
 type CommentLocateVO struct {
-	ParentId int `json:"parent_id"` // 0 表示本身就是顶级评论
-	PageNum  int `json:"page_num"`  // 回复列表按 id 倒序分页后的页码, 从 1 开始
+	// 顶级评论按 id 倒序分页后所在的页码, 从 1 开始; 前台据此直接拉那一页,
+	// 不用从第二页一页页翻到通知里的评论
+	TopPageNum int `json:"top_page_num"`
+	ParentId   int `json:"parent_id"` // 0 表示本身就是顶级评论
+	PageNum    int `json:"page_num"`  // 回复列表按 id 倒序分页后的页码, 从 1 开始
 }
 
 // 定位某条评论: 只认前台可见的评论, 私密主题 / 未审核的楼当作不存在
 //
 // 评论列表每条顶级评论只预带最新 3 条回复, 站内通知指向更早的回复时,
 // 前台光翻顶级评论页永远找不到它; 有了 parent_id 和页码就能直接展开对应的一页。
+// 目标评论本身也可能在很后面的顶级评论页, top_page_num 让前台能一次跳到那一页。
 // 这里不能只查目标行自己的 is_review: 私密文章下的评论、父评论待审的回复
 // 都在前台不可见, 返回定位结果等于告诉任何人这条评论存在、挂在哪个楼。
-func LocateComment(db *gorm.DB, id, size int) (*CommentLocateVO, error) {
+func LocateComment(db *gorm.DB, id, size, topSize int) (*CommentLocateVO, error) {
 	current, err := GetVisibleComment(db, id)
 	if err != nil {
 		return nil, err
 	}
 
 	vo := &CommentLocateVO{}
+	// 回复和它的楼在同一个主题下, type/topic_id 直接取目标行即可
+	rootId := current.ID
+	if current.ParentId != 0 {
+		rootId = current.ParentId
+	}
+
+	// 顶级评论按 id 倒序分页, 比目标所在楼更新的评论越多, 页码越靠后
+	if topSize <= 0 {
+		topSize = 10
+	}
+	var newerRoots int64
+	if err := db.Model(&Comment{}).
+		Where("parent_id = 0 AND is_review = ? AND type = ? AND topic_id = ? AND id > ?",
+			true, current.Type, current.TopicId, rootId).
+		Count(&newerRoots).Error; err != nil {
+		return nil, err
+	}
+	vo.TopPageNum = int(newerRoots)/topSize + 1
+
 	if current.ParentId == 0 {
 		return vo, nil
 	}
