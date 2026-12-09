@@ -453,6 +453,38 @@ func generateDefaultResources(db *gorm.DB, firstInit bool) {
 	}
 
 	if len(stale) > 0 {
+		// 只清理没有自定义角色引用的过期资源。降级到旧版本时, 新版本加的接口
+		// 会被判成「代码里不存在」, 连同自定义角色的授权一起删掉; 再升级回来
+		// 只重建资源、不恢复授权, 权限就永久丢了。admin 每次都会重新对账成
+		// 全部资源, 它的关联不算「自定义», 照常清理
+		adminRoleID := 0
+		var adminRole model.Role
+		if err := db.Where("name", model.AdminRoleName).First(&adminRole).Error; err == nil {
+			adminRoleID = adminRole.ID
+		}
+		var kept []int
+		if err := db.Model(&model.RoleResource{}).
+			Where("resource_id in ? AND role_id <> ?", stale, adminRoleID).
+			Distinct().Pluck("resource_id", &kept).Error; err != nil {
+			slog.Error("查询过期资源的角色关联失败" + err.Error())
+		}
+		if len(kept) > 0 {
+			keptSet := make(map[int]bool, len(kept))
+			for _, id := range kept {
+				keptSet[id] = true
+			}
+			filtered := stale[:0]
+			for _, id := range stale {
+				if !keptSet[id] {
+					filtered = append(filtered, id)
+				}
+			}
+			slog.Info(fmt.Sprintf("保留了 %d 条仍被自定义角色引用的过期资源", len(stale)-len(filtered)))
+			stale = filtered
+		}
+	}
+
+	if len(stale) > 0 {
 		if err := db.Delete(&model.RoleResource{}, "resource_id in ?", stale).Error; err != nil {
 			slog.Error("清理过期资源的角色关联失败" + err.Error())
 		}
