@@ -392,3 +392,94 @@ func TestRoleRejectsMissingGrants(t *testing.T) {
 	assert.Len(t, grants, 1)
 	assert.Equal(t, resource.ID, grants[0].ResourceId)
 }
+
+// 禁用角色只是把入口关掉: 非超管不能直接把它重新启用
+func TestRoleReenableRequiresOwnership(t *testing.T) {
+	env := newTestEnv(t)
+	api := Role{}
+	env.engine.POST("/role", api.SaveOrUpdate)
+
+	r1, err := model.AddResource(env.db, "文章列表", "/article/list", "GET", false)
+	assert.Nil(t, err)
+	r2, err := model.AddResource(env.db, "评论审核", "/comment/review", "PUT", false)
+	assert.Nil(t, err)
+
+	own := model.Role{Name: "operator-role", Label: "操作人角色"}
+	assert.Nil(t, env.db.Create(&own).Error)
+	assert.Nil(t, env.db.Create(&[]model.RoleResource{{RoleId: own.ID, ResourceId: r1.ID}}).Error)
+	operator := createUser(t, env, "operator", "操作人", "123456")
+	assert.Nil(t, env.db.Create(&model.UserAuthRole{UserAuthId: operator.ID, RoleId: own.ID}).Error)
+
+	privileged := model.Role{Name: "privileged", Label: "高权角色", IsDisable: true}
+	assert.Nil(t, env.db.Create(&privileged).Error)
+	assert.Nil(t, env.db.Create(&[]model.RoleResource{{RoleId: privileged.ID, ResourceId: r2.ID}}).Error)
+
+	env.user = operator
+	enable := func() Response[any] {
+		return env.do(t, http.MethodPost, "/role", map[string]any{
+			"id": privileged.ID, "name": privileged.Name, "label": privileged.Label,
+			"is_disable": false, "resource_ids": []int{r2.ID},
+		})
+	}
+
+	// 原样提交(资源没变)也不能启用: 启用的效果是把 r2 的权限发出去
+	resp := enable()
+	assert.Equal(t, g.ErrPermission.Code(), resp.Code)
+	var got model.Role
+	assert.Nil(t, env.db.First(&got, privileged.ID).Error)
+	assert.True(t, got.IsDisable, "没启用的角色仍然是禁用状态")
+
+	// 调用者关联着一个同样拥有 r2 的禁用角色: 禁用角色不参与鉴权, 不算「拥有」
+	disabledOwn := model.Role{Name: "disabled-own", Label: "禁用角色", IsDisable: true}
+	assert.Nil(t, env.db.Create(&disabledOwn).Error)
+	assert.Nil(t, env.db.Create(&[]model.RoleResource{{RoleId: disabledOwn.ID, ResourceId: r2.ID}}).Error)
+	assert.Nil(t, env.db.Create(&model.UserAuthRole{UserAuthId: operator.ID, RoleId: disabledOwn.ID}).Error)
+	resp = enable()
+	assert.Equal(t, g.ErrPermission.Code(), resp.Code)
+
+	// 超管不受限
+	env.user = &model.UserAuth{Model: model.Model{ID: 1}, Username: "super", IsSuper: true}
+	resp = enable()
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	assert.Nil(t, env.db.First(&got, privileged.ID).Error)
+	assert.False(t, got.IsDisable)
+}
+
+// 拿到「删除角色」一项权限不等于能删掉权限更高的角色
+func TestRoleDeleteRequiresOwnership(t *testing.T) {
+	env := newTestEnv(t)
+	api := Role{}
+	env.engine.DELETE("/role", api.Delete)
+
+	r1, err := model.AddResource(env.db, "文章列表", "/article/list", "GET", false)
+	assert.Nil(t, err)
+	r2, err := model.AddResource(env.db, "评论审核", "/comment/review", "PUT", false)
+	assert.Nil(t, err)
+
+	own := model.Role{Name: "operator-role", Label: "操作人角色"}
+	assert.Nil(t, env.db.Create(&own).Error)
+	assert.Nil(t, env.db.Create(&[]model.RoleResource{{RoleId: own.ID, ResourceId: r1.ID}}).Error)
+	operator := createUser(t, env, "operator", "操作人", "123456")
+	assert.Nil(t, env.db.Create(&model.UserAuthRole{UserAuthId: operator.ID, RoleId: own.ID}).Error)
+
+	privileged := model.Role{Name: "privileged", Label: "高权角色"}
+	assert.Nil(t, env.db.Create(&privileged).Error)
+	assert.Nil(t, env.db.Create(&[]model.RoleResource{{RoleId: privileged.ID, ResourceId: r2.ID}}).Error)
+
+	env.user = operator
+	resp := env.do(t, http.MethodDelete, "/role", []int{privileged.ID})
+	assert.Equal(t, g.ErrPermission.Code(), resp.Code)
+	assert.Nil(t, env.db.First(&model.Role{}, privileged.ID).Error, "权限更高的角色不能被删掉")
+
+	// 和自己权限相同的角色可以删
+	peer := model.Role{Name: "peer", Label: "同级角色"}
+	assert.Nil(t, env.db.Create(&peer).Error)
+	assert.Nil(t, env.db.Create(&[]model.RoleResource{{RoleId: peer.ID, ResourceId: r1.ID}}).Error)
+	resp = env.do(t, http.MethodDelete, "/role", []int{peer.ID})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+
+	// 超管可以删
+	env.user = &model.UserAuth{Model: model.Model{ID: 1}, Username: "super", IsSuper: true}
+	resp = env.do(t, http.MethodDelete, "/role", []int{privileged.ID})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+}

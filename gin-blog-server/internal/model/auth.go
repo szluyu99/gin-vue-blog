@@ -465,6 +465,19 @@ func GetRoleIdsByUserId(db *gorm.DB, userAuthId int) (ids []int, err error) {
 	return ids, result.Error
 }
 
+// GetEnabledRoleIdsByUserId 只返回未禁用的角色
+//
+// 禁用的角色不参与鉴权, 它的资源与菜单也不应该算进「调用者能授出的权限」:
+// 否则禁用只是把入口关掉, 管理员仍然能照着它的权限克隆出一个新角色。
+func GetEnabledRoleIdsByUserId(db *gorm.DB, userAuthId int) (ids []int, err error) {
+	result := db.
+		Model(&UserAuthRole{}).
+		Joins("JOIN role ON role.id = user_auth_role.role_id").
+		Where("user_auth_role.user_auth_id = ? AND role.is_disable = ?", userAuthId, false).
+		Pluck("user_auth_role.role_id", &ids)
+	return ids, result.Error
+}
+
 func SaveRole(db *gorm.DB, name, label string, isDisable bool, resourceIds, menuIds []int) error {
 	role := Role{
 		Name:      name,

@@ -15,6 +15,7 @@ import (
 // 资源接口: 树形结构 + 删除前的各种校验
 func TestResourceAPI(t *testing.T) {
 	env := newTestEnv(t)
+	env.user = &model.UserAuth{Model: model.Model{ID: 1}, Username: "super", IsSuper: true}
 	api := Resource{}
 	env.engine.GET("/resource/list", api.GetTreeList)
 	env.engine.GET("/resource/option", api.GetOption)
@@ -137,6 +138,7 @@ func TestResourceAnonymousRequiresSuper(t *testing.T) {
 // 资源的上级同样要校验: 不存在的上级或环会让节点从权限树里消失
 func TestResourceRejectsInvalidParent(t *testing.T) {
 	env := newTestEnv(t)
+	env.user = &model.UserAuth{Model: model.Model{ID: 1}, Username: "super", IsSuper: true}
 	api := Resource{}
 	env.engine.POST("/resource", api.SaveOrUpdate)
 	env.engine.GET("/resource/list", api.GetTreeList)
@@ -215,5 +217,45 @@ func TestResourceDeleteRejectsChildrenOfAnyLevel(t *testing.T) {
 	resp = env.do(t, http.MethodDelete, "/resource/"+strconv.Itoa(grand.ID), nil)
 	assert.Equal(t, g.SUCCESS, resp.Code)
 	resp = env.do(t, http.MethodDelete, "/resource/"+strconv.Itoa(child.ID), nil)
+	assert.Equal(t, g.SUCCESS, resp.Code)
+}
+
+/*
+非超管不能把已有资源改指到别的接口
+
+权限校验按 (url, method) 实时匹配, 把角色里已有的 GET /tag/list 改成
+PUT /user 就等于给自己加了一项权限, 绕过了「只能授出自己拥有的权限」。
+*/
+func TestResourceRepointRequiresSuper(t *testing.T) {
+	env := newTestEnv(t)
+	api := Resource{}
+	env.engine.POST("/resource", api.SaveOrUpdate)
+
+	resource, err := model.AddResource(env.db, "标签列表", "/tag/list", "GET", false)
+	assert.Nil(t, err)
+
+	env.user = createUser(t, env, "operator", "操作人", "123456")
+
+	// 改名字但接口不变: 允许
+	resp := env.do(t, http.MethodPost, "/resource", map[string]any{
+		"id": resource.ID, "name": "标签", "url": "/tag/list", "request_method": "GET",
+	})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+
+	// 改指向: 拒绝, 原值不变
+	resp = env.do(t, http.MethodPost, "/resource", map[string]any{
+		"id": resource.ID, "name": "标签", "url": "/user", "request_method": "PUT",
+	})
+	assert.Equal(t, g.ErrPermission.Code(), resp.Code)
+	got, err := model.GetResourceById(env.db, resource.ID)
+	assert.Nil(t, err)
+	assert.Equal(t, "/tag/list", got.Url)
+	assert.Equal(t, "GET", got.Method)
+
+	// 超管可以改
+	env.user = &model.UserAuth{Model: model.Model{ID: 1}, Username: "super", IsSuper: true}
+	resp = env.do(t, http.MethodPost, "/resource", map[string]any{
+		"id": resource.ID, "name": "标签", "url": "/user", "request_method": "PUT",
+	})
 	assert.Equal(t, g.SUCCESS, resp.Code)
 }

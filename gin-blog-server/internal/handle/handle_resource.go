@@ -143,6 +143,33 @@ func (*Resource) SaveOrUpdate(c *gin.Context) {
 
 	db := GetDB(c)
 
+	/*
+		非超管不能把已有资源改指到别的接口
+
+		资源授权是按 (url, method) 实时匹配的（middleware.PermissionCheck）,
+		把角色里已有的 GET /tag/list 改成 PUT /user 就等于给自己加了一项
+		权限, 「只能授出自己拥有的权限」整套限制被绕过。名字 / 上级不决定
+		权限边界, 仍允许修改。发未改动过的 url / method 不受影响。
+	*/
+	current, ok := MustCurrentUserAuth(c)
+	if !ok {
+		return
+	}
+	if req.ID > 0 && !current.IsSuper {
+		existing, err := model.GetResourceById(db, req.ID)
+		switch {
+		case err == nil:
+			if existing.Url != req.Url || existing.Method != req.Method {
+				ReturnError(c, g.ErrPermission, userErr("只有超级管理员可以修改资源的接口地址和请求方法"))
+				return
+			}
+		case !errors.Is(err, gorm.ErrRecordNotFound):
+			ReturnError(c, g.ErrDbOp, err)
+			return
+		}
+		// 不存在时交给后面的保存逻辑给出原有提示
+	}
+
 	// 上级必须存在且不能形成环: 否则资源保存后从树里消失, 界面上再也改不回来
 	if returnParentCheckError(c, checkParentChain(db, &model.Resource{}, req.ID, req.ParentId)) {
 		return
