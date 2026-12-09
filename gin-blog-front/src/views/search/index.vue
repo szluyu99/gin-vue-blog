@@ -133,8 +133,9 @@ watch([keyword, page], () => search(), { immediate: true })
       </button>
     </form>
 
-    <!-- 加载中不显示条数: total 还是上一次关键词的结果, 配上新关键词会像在报错 -->
-    <div v-if="keyword && !loadError && !loading" class="mb-4 text-sm color-muted">
+    <!-- 加载中不显示条数: total 还是上一次关键词的结果, 配上新关键词会像在报错。
+         0 条时也不显示: 下面已经有「没有找到相关文章」, 再说一句「共找到 0 篇」是重复 -->
+    <div v-if="keyword && !loadError && !loading && total > 0" class="mb-4 text-sm color-muted">
       共找到 {{ total }} 篇与「{{ keyword }}」相关的文章
     </div>
 

@@ -201,5 +201,7 @@ describe('搜索页', () => {
     expect(empty.exists()).toBe(true)
     expect(empty.text()).toContain('换个关键字试试')
     expect(empty.find('a').exists()).toBe(true)
+    // 有「没有找到相关文章」就够了, 再说一句「共找到 0 篇」是重复
+    expect(wrapper.text()).not.toContain('共找到')
   })
 })
