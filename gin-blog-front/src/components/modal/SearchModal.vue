@@ -266,8 +266,14 @@ function handleKeydown(e) {
               重试
             </button>
           </div>
-          <div v-else-if="trimmedKeyword" role="status">
-            找不到您查询的内容：{{ trimmedKeyword }}
+          <div v-else-if="trimmedKeyword" data-empty="modal-no-result" role="status" class="h-full flex flex-col items-center justify-center text-center">
+            <span class="i-mdi:file-search-outline mb-3 text-4xl color-muted opacity-50" aria-hidden="true" />
+            <p class="text-sm font-bold">
+              找不到您查询的内容：{{ trimmedKeyword }}
+            </p>
+            <p class="mt-2 text-xs color-muted">
+              换个关键字试试，或到独立搜索页翻一翻
+            </p>
           </div>
           <!-- 没输入内容且搜过东西: 显示最近搜过的词 -->
           <div v-else-if="history.length" class="space-y-2">
