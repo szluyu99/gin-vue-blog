@@ -221,6 +221,33 @@ describe('useNotificationStore', () => {
     expect(store.reading).toBe(false)
   })
 
+  // 回归: 旧会话的「全部已读」还挂在 12 秒超时里时退出再登录。新会话点
+  // 「全部已读」不能复用旧 Promise —— 它回来时会被代际校验丢弃, 按钮看着
+  // 能点却毫无反应。reset 要清掉在途记录, 新会话重新发请求
+  it('reset 后在途的标记请求不会被新会话复用', async () => {
+    const store = useNotificationStore()
+    let resolveOld
+    api.readNotifications.mockReset()
+      .mockImplementationOnce(() => new Promise((r) => {
+        resolveOld = r
+      }))
+      .mockResolvedValue({ code: 0, data: 1 })
+
+    const old = store.read([])
+    store.reset()
+    useUserStore().setLoggedIn()
+
+    const fresh = store.read([])
+    expect(api.readNotifications).toHaveBeenCalledTimes(2)
+    await expect(fresh).resolves.toBe(true)
+
+    // 旧请求晚到: 结果被丢弃, 也不能删掉新请求那条在途记录
+    resolveOld({ code: 0, data: 1 })
+    await expect(old).resolves.toBe(false)
+    expect(api.readNotifications).toHaveBeenCalledTimes(2)
+    expect(store.reading).toBe(false)
+  })
+
   it('未登录时不发未读数请求', async () => {
     const userStore = useUserStore()
     const store = useNotificationStore()

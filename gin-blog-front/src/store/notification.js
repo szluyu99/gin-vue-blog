@@ -15,7 +15,9 @@ import { latestOnly } from '@/utils/latest'
 // 同一批 id 的标记请求还没回来时, 再点不重复发: 页面上「全部标为已读」
 // 和头部下拉都会走到这里, 以前连点会发出多条一样的请求。
 // 存 Promise 而不是布尔: 两处同时点时要等的是同一次请求的结果,
-// 后到的那个直接拿到 false 会被当成「标记失败」, 页面就不置已读了
+// 后到的那个直接拿到 false 会被当成「标记失败」, 页面就不置已读了。
+// 同时记下发起时的登录代际: 退出 / 重新登录后, 旧请求不能再把新会话的
+// 同 key 调用当成「还在途」而直接复用 (它最终会被代际校验丢弃, 界面却没反应)
 const readingKeys = new Map()
 // 下拉同时绑了 mouseenter 和 focus, 又可能和重试一起发;
 // 只认最新一次列表请求, 旧响应(尤其是旧的失败)不能盖掉新结果
@@ -53,6 +55,7 @@ export const useNotificationStore = defineStore('notification', {
       const next = authEpoch + 1
       latestList()
       latestUnread()
+      readingKeys.clear()
       this.$reset()
       authEpoch = next
     },
@@ -113,16 +116,19 @@ export const useNotificationStore = defineStore('notification', {
     // 返回是否真的成功: 页面据此决定要不要把本地条目置为已读, 失败不能假装已读
     read(ids = []) {
       const key = ids.length ? [...ids].sort((a, b) => a - b).join(',') : 'all'
-      // 同一批还在途: 复用这次请求的 Promise, 两个入口等到的是同一个结果
+      // 同一批还在途: 复用这次请求的 Promise, 两个入口等到的是同一个结果。
+      // 只复用同一登录代际的请求: 退出 / 换账号后旧请求的结果会被丢弃,
+      // 新会话必须重新发一次
       const inflight = readingKeys.get(key)
-      if (inflight) {
-        return inflight
+      if (inflight && inflight.epoch === authEpoch) {
+        return inflight.task
       }
-      const task = this.applyRead(ids, key)
-      readingKeys.set(key, task)
-      return task
+      const entry = { epoch: authEpoch, task: null }
+      entry.task = this.applyRead(ids, key, entry)
+      readingKeys.set(key, entry)
+      return entry.task
     },
-    async applyRead(ids, key) {
+    async applyRead(ids, key, entry) {
       if (key === 'all') {
         this.reading = true
       }
@@ -161,7 +167,10 @@ export const useNotificationStore = defineStore('notification', {
         return false
       }
       finally {
-        readingKeys.delete(key)
+        // 只清理自己这一条: reset / 新一轮请求可能已经放了新的 entry 在同 key 下
+        if (readingKeys.get(key) === entry) {
+          readingKeys.delete(key)
+        }
         if (key === 'all') {
           this.reading = false
         }
