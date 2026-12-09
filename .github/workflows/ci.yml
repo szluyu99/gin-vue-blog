@@ -408,7 +408,9 @@ jobs:
           docker exec gvb-mysql mysql -uroot -p"$mysql_pwd" -N -B -e \
             "SHOW INDEX FROM gvb.article_tag WHERE Key_name = 'idx_article_tag_article'" 2>/dev/null | grep -q article_id
 
-      # 重启后种子数据不能重复写入, 且代码里已经不存在的资源要被清理掉
+      # 重启后种子数据不能重复写入; 过期资源的清理要区分角色:
+      # 非 admin 角色授权过的资源在降级对账时保留 (否则再升级回来授权就永久丢了),
+      # 只被 admin 引用或没人引用的过期资源照常删除
       - name: Seeding reconciles the resource table
         working-directory: deploy/start
         run: |
@@ -420,12 +422,19 @@ jobs:
           }
           before=$(mysql "SELECT COUNT(*) FROM gvb.resource")
 
-          # 伪造一条已经下线的接口资源, 并挂到 guest 角色上
+          # 1) guest (非 admin) 授权过的已下线接口: 降级对账时必须保留资源与授权
           mysql "INSERT INTO gvb.resource (name, parent_id, url, method, anonymous, created_at, updated_at)
                  VALUES ('已下线接口', 0, '/gone', 'GET', 0, NOW(), NOW())"
           mysql "INSERT INTO gvb.role_resource (role_id, resource_id)
                  SELECT r.id, res.id FROM gvb.role r, gvb.resource res
                  WHERE r.name = 'guest' AND res.url = '/gone'"
+
+          # 2) 只被 admin 引用的已下线接口: admin 每次启动都重新对账, 照常清理
+          mysql "INSERT INTO gvb.resource (name, parent_id, url, method, anonymous, created_at, updated_at)
+                 VALUES ('已下线管理接口', 0, '/gone-admin', 'GET', 0, NOW(), NOW())"
+          mysql "INSERT INTO gvb.role_resource (role_id, resource_id)
+                 SELECT r.id, res.id FROM gvb.role r, gvb.resource res
+                 WHERE r.name = 'admin' AND res.url = '/gone-admin'"
 
           docker restart gvb-server
           for i in $(seq 30); do
@@ -434,15 +443,22 @@ jobs:
           done
 
           after=$(mysql "SELECT COUNT(*) FROM gvb.resource")
-          stale=$(mysql "SELECT COUNT(*) FROM gvb.resource WHERE url = '/gone'")
+          kept=$(mysql "SELECT COUNT(*) FROM gvb.resource WHERE url = '/gone'")
+          kept_link=$(mysql "SELECT COUNT(*) FROM gvb.role_resource rr
+                             JOIN gvb.role r ON r.id = rr.role_id
+                             JOIN gvb.resource res ON res.id = rr.resource_id
+                             WHERE r.name = 'guest' AND res.url = '/gone'")
+          admin_stale=$(mysql "SELECT COUNT(*) FROM gvb.resource WHERE url = '/gone-admin'")
           orphan=$(mysql "SELECT COUNT(*) FROM gvb.role_resource rr
                           LEFT JOIN gvb.resource res ON res.id = rr.resource_id
                           WHERE res.id IS NULL")
-          echo "resource: $before -> $after, stale: $stale, orphan bindings: $orphan"
+          echo "resource: $before -> $after, kept: $kept, kept link: $kept_link, admin stale: $admin_stale, orphan bindings: $orphan"
 
-          [ "$before" = "$after" ] # 重复执行不新增
-          [ "$stale" = "0" ]       # 代码中不存在的资源被清理
-          [ "$orphan" = "0" ]      # 角色关联不残留
+          [ "$after" = "$((before + 1))" ] # 只留下非 admin 授权的那条
+          [ "$kept" = "1" ]                # 自定义/guest 授权过的资源保留
+          [ "$kept_link" = "1" ]           # 它的授权也不能丢
+          [ "$admin_stale" = "0" ]         # admin 单独引用的过期资源照常清理
+          [ "$orphan" = "0" ]              # 角色关联不残留
 
       # MySQL 模式也走一遍备份/恢复: mysqldump 和 restore.sh 的导入分支此前没测过
       - name: Backup and restore (MySQL)
