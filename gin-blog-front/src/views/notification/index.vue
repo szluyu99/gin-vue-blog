@@ -224,7 +224,8 @@ watch(() => userStore.userId, (id, prevId) => {
       </div>
     </template>
     <template v-else>
-      <div v-if="!loadError" class="flex items-center justify-between pb-4">
+      <!-- 0 条时下面已经是「还没有通知」, 上面再写「共 0 条通知」是重复 -->
+      <div v-if="!loadError && total > 0" class="flex items-center justify-between pb-4">
         <p class="text-lg">
           共 {{ total }} 条通知
         </p>
@@ -291,8 +292,14 @@ watch(() => userStore.userId, (id, prevId) => {
           </div>
         </div>
       </div>
-      <div v-else-if="!loading && !loadError" class="py-10 text-center color-muted">
-        还没有通知
+      <div v-else-if="!loading && !loadError" data-empty="notifications" class="flex flex-col items-center py-16 text-center">
+        <span class="i-mdi:bell-outline mb-3 text-4xl color-muted opacity-50" aria-hidden="true" />
+        <p class="text-base font-bold">
+          还没有通知
+        </p>
+        <p class="mt-2 text-sm color-muted">
+          有人评论或回复你时，会出现在这里
+        </p>
       </div>
 
       <div v-if="!loadError && pageCount > 1" class="mt-8 flex justify-center">

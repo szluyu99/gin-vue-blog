@@ -376,7 +376,12 @@ describe('站内通知页', () => {
     await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
     await wrapper.vm.$nextTick()
 
-    expect(wrapper.text()).toContain('还没有通知')
+    const empty = wrapper.find('[data-empty="notifications"]')
+    expect(empty.exists()).toBe(true)
+    expect(empty.text()).toContain('还没有通知')
+    expect(empty.text()).toContain('有人评论或回复你时')
+    expect(empty.find('[class*="bell"]').exists()).toBe(true)
+    expect(wrapper.text()).not.toContain('共 0 条通知')
   })
 
   it('接口失败时 loading 复位, 列表保持空数组', async () => {
