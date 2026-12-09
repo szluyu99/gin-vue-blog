@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
+import { lockBodyScroll, unlockBodyScroll } from '@/utils/body-scroll-lock'
 import { focusFirstWithin, trapTabKey } from '@/utils/focus-trap'
 
 const props = defineProps({
@@ -31,18 +32,32 @@ const emit = defineEmits(['update:modelValue', 'close'])
 
 const panelRef = ref(null)
 
-// 打开前的 overflow 与焦点, 关闭时还原。直接写 auto 会把页面其它地方设的值冲掉。
-let bodyOverflowBeforeOpen = null
+// 打开前的焦点, 关闭时还原; 滚动锁走全局引用计数(见 utils/body-scroll-lock)。
+// 直接写 auto 会把页面其它地方设的值冲掉。
 let focusBeforeOpen = null
+let scrollLocked = false
+
+function lockScroll() {
+  if (scrollLocked) {
+    return
+  }
+  lockBodyScroll()
+  scrollLocked = true
+}
+
+function unlockScroll() {
+  if (!scrollLocked) {
+    return
+  }
+  unlockBodyScroll()
+  scrollLocked = false
+}
 
 watch(
   () => props.modelValue,
   async (val) => {
     if (val) {
-      if (bodyOverflowBeforeOpen === null) {
-        bodyOverflowBeforeOpen = document.body.style.overflow
-      }
-      document.body.style.overflow = 'hidden'
+      lockScroll()
 
       focusBeforeOpen = document.activeElement
       await nextTick()
@@ -56,10 +71,7 @@ watch(
       }
     }
     else {
-      if (bodyOverflowBeforeOpen !== null) {
-        document.body.style.overflow = bodyOverflowBeforeOpen
-        bodyOverflowBeforeOpen = null
-      }
+      unlockScroll()
       focusBeforeOpen?.focus?.()
       focusBeforeOpen = null
     }
@@ -91,10 +103,7 @@ onMounted(() => document.addEventListener('keydown', onKeydown))
 
 onBeforeUnmount(() => {
   document.removeEventListener('keydown', onKeydown)
-  if (bodyOverflowBeforeOpen !== null) {
-    document.body.style.overflow = bodyOverflowBeforeOpen
-    bodyOverflowBeforeOpen = null
-  }
+  unlockScroll()
   if (props.modelValue) {
     focusBeforeOpen?.focus?.()
   }

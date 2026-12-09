@@ -85,6 +85,49 @@ describe('搜索弹窗', () => {
     expect(wrapper.text()).not.toContain('搜索失败')
   })
 
+  // 关闭再打开时, 上一次的失败提示 / 在途请求都属于上一次打开
+  it('关闭后重新打开不显示上一次的搜索失败', async () => {
+    const { wrapper } = await mountModal()
+    const appStore = useAppStore()
+
+    api.searchArticles.mockRejectedValue(new Error('boom'))
+    wrapper.vm.keyword = 'Vue'
+    await wrapper.vm.handleSearch()
+    await flushPromises()
+    expect(wrapper.text()).toContain('搜索失败')
+
+    appStore.setSearchFlag(false)
+    await wrapper.vm.$nextTick()
+    appStore.setSearchFlag(true)
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.text()).not.toContain('搜索失败')
+    expect(wrapper.findAll('button').find(b => b.text() === '重试')).toBeUndefined()
+  })
+
+  it('关闭时在途的搜索请求不会写进重新打开的弹窗', async () => {
+    const { wrapper } = await mountModal()
+    const appStore = useAppStore()
+
+    let resolveSearch
+    api.searchArticles.mockReturnValue(new Promise((resolve) => {
+      resolveSearch = resolve
+    }))
+    wrapper.vm.keyword = 'Go'
+    wrapper.vm.handleSearch()
+    await wrapper.vm.$nextTick()
+
+    appStore.setSearchFlag(false)
+    await wrapper.vm.$nextTick()
+    appStore.setSearchFlag(true)
+    await wrapper.vm.$nextTick()
+
+    resolveSearch({ code: 0, data: results.map(e => ({ ...e })) })
+    await flushPromises()
+
+    expect(wrapper.findAll('#article-search-results li')).toHaveLength(0)
+  })
+
   it('搜索结果高亮关键字, 并渲染正文摘要', async () => {
     const { wrapper } = await mountModal()
     await search(wrapper)

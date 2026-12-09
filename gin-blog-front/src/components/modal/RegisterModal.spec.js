@@ -120,4 +120,22 @@ describe('注册框', () => {
 
     await vi.waitFor(() => expect(api.register).toHaveBeenCalledWith({ email: 'new@example.com', password: 'pwd' }))
   })
+
+  // 共用浏览器时, 关掉再打开不能看到上一个人填的邮箱和密码
+  it('关闭后重新打开不保留上一次填的邮箱和密码', async () => {
+    const wrapper = mount(RegisterModal, { attachTo: document.body })
+    await openModal(wrapper, appStore)
+    await fill('old@example.com', 'secret')
+    await wrapper.vm.$nextTick()
+
+    appStore.setRegisterFlag(false)
+    await wrapper.vm.$nextTick()
+    appStore.setRegisterFlag(true)
+    await wrapper.vm.$nextTick()
+
+    const [email, password] = inputs()
+    expect(email.value).toBe('')
+    expect(password.value).toBe('')
+    wrapper.unmount()
+  })
 })

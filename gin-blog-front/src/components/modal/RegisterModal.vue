@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import api from '@/api'
 
 import UModal from '@/components/ui/UModal.vue'
@@ -20,6 +20,15 @@ const form = ref({
 
 // 注册中: 连点「注册」以前会重复建号 / 第二次报"邮箱已存在"
 const registering = ref(false)
+
+// 每次打开都清空: 不重置的话关闭后重新打开还留着上一个人填的邮箱和密码,
+// 共用浏览器时会泄露, 点「注册」还会直接拿那个密码建号
+watch(registerFlag, (open) => {
+  if (!open) {
+    return
+  }
+  form.value = { email: '', password: '' }
+})
 
 // 只排除明显的非邮箱: local part 允许 . / +, 域名允许多级, TLD 不限制 2-4 位。
 // 原来的正则把 john.doe@example.com、user+tag@example.com、user@mail.example.com

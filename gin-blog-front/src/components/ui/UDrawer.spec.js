@@ -71,6 +71,25 @@ describe('前台抽屉', () => {
     expect(document.body.style.overflow).toBe('scroll')
   })
 
+  it('两个抽屉先后打开再依次关闭后还原原值, 不会永久锁死', async () => {
+    document.body.style.overflow = 'scroll'
+    const first = mountDrawer()
+    const second = mountDrawer()
+
+    await first.setProps({ modelValue: true })
+    await second.setProps({ modelValue: true })
+    expect(document.body.style.overflow).toBe('hidden')
+
+    await first.setProps({ modelValue: false })
+    expect(document.body.style.overflow).toBe('hidden')
+
+    await second.setProps({ modelValue: false })
+    expect(document.body.style.overflow).toBe('scroll')
+
+    first.unmount()
+    second.unmount()
+  })
+
   it('打开时把焦点移进抽屉, 关闭后回到触发按钮', async () => {
     const trigger = document.createElement('button')
     trigger.textContent = '菜单'

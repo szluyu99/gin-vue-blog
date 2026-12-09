@@ -83,4 +83,27 @@ describe('正文图片放大层', () => {
     expect(dialog()).toBeNull()
     wrapper.unmount()
   })
+
+  it('两个放大层同时打开时滚动锁按引用计数, 依次关闭后还原', async () => {
+    document.body.style.overflow = 'scroll'
+    const first = mountZoom()
+    const second = mountZoom()
+
+    first.vm.show('/a.png')
+    second.vm.show('/b.png')
+    await first.vm.$nextTick()
+    await second.vm.$nextTick()
+    expect(document.body.style.overflow).toBe('hidden')
+
+    first.vm.close()
+    await first.vm.$nextTick()
+    expect(document.body.style.overflow).toBe('hidden')
+
+    second.vm.close()
+    await second.vm.$nextTick()
+    expect(document.body.style.overflow).toBe('scroll')
+
+    first.unmount()
+    second.unmount()
+  })
 })

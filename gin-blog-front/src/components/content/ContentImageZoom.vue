@@ -1,6 +1,7 @@
 <script setup>
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
+import { lockBodyScroll, unlockBodyScroll } from '@/utils/body-scroll-lock'
 import { focusFirstWithin, trapTabKey } from '@/utils/focus-trap'
 
 /*
@@ -17,7 +18,23 @@ const alt = ref('')
 const dialogRef = ref(null)
 
 let focusBeforeOpen = null
-let bodyOverflowBeforeOpen = null
+let scrollLocked = false
+
+function lockScroll() {
+  if (scrollLocked) {
+    return
+  }
+  lockBodyScroll()
+  scrollLocked = true
+}
+
+function unlockScroll() {
+  if (!scrollLocked) {
+    return
+  }
+  unlockBodyScroll()
+  scrollLocked = false
+}
 
 function show(imageSrc, imageAlt) {
   if (!imageSrc) {
@@ -35,26 +52,19 @@ function close() {
 watch(open, async (val) => {
   if (val) {
     focusBeforeOpen = document.activeElement
-    bodyOverflowBeforeOpen = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
+    lockScroll()
     await nextTick()
     focusFirstWithin(dialogRef.value)
   }
   else {
-    if (bodyOverflowBeforeOpen !== null) {
-      document.body.style.overflow = bodyOverflowBeforeOpen
-      bodyOverflowBeforeOpen = null
-    }
+    unlockScroll()
     focusBeforeOpen?.focus?.()
     focusBeforeOpen = null
   }
 })
 
 function restoreBody() {
-  if (bodyOverflowBeforeOpen !== null) {
-    document.body.style.overflow = bodyOverflowBeforeOpen
-    bodyOverflowBeforeOpen = null
-  }
+  unlockScroll()
 }
 
 // Esc 关闭, Tab 在层内循环

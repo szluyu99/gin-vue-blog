@@ -95,4 +95,25 @@ describe('前台弹窗', () => {
     expect(document.activeElement).toBe(trigger)
     wrapper.unmount()
   })
+
+  it('两个弹窗切换(先开新的再关旧的)后滚动恢复, 不会永久锁死', async () => {
+    // 登录 -> 注册 / 忘记密码: 新的先打开, 旧的后关闭
+    document.body.style.overflow = 'scroll'
+    const first = mountModal()
+    const second = mountModal()
+
+    await first.setProps({ modelValue: true })
+    await second.setProps({ modelValue: true })
+    expect(document.body.style.overflow).toBe('hidden')
+
+    // 关掉底下的那个: 上面还开着, 仍要保持锁定
+    await first.setProps({ modelValue: false })
+    expect(document.body.style.overflow).toBe('hidden')
+
+    await second.setProps({ modelValue: false })
+    expect(document.body.style.overflow).toBe('scroll')
+
+    first.unmount()
+    second.unmount()
+  })
 })
