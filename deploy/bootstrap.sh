@@ -104,7 +104,8 @@ fi
 
 # nginx 会挂载 start/server.crt 与 server.key; 文件不存在时 Docker 会把挂载点
 # 建成目录, 之后真放了证书反而起不来(报 is a directory)。先放空占位文件,
-# 需要 https 时直接覆盖内容即可。
+# 需要 https 时直接覆盖内容即可。这两个是运行时文件, 已在 .gitignore 里,
+# 真实证书和私钥不会因为 git add -A 被提交
 for cert_file in start/server.crt start/server.key; do
   if [ -d "$cert_file" ]; then
     rmdir "$cert_file" 2>/dev/null || true
