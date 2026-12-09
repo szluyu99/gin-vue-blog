@@ -564,6 +564,30 @@ func TestUserCannotUpdateSelfRoles(t *testing.T) {
 	assert.Equal(t, g.SUCCESS, resp.Code)
 }
 
+// 重复的 role id 不能绕过「不能改自己角色」: 去重后 {role1} 与 {role1, role2}
+// 是两个集合, 以前按长度比较会判成「没变」
+func TestUserCannotDropOwnRoleWithDuplicateIds(t *testing.T) {
+	env := newTestEnv(t)
+	env.engine.PUT("/user", (&User{}).Update)
+
+	role1 := model.Role{Name: "admin-role", Label: "管理员角色"}
+	role2 := model.Role{Name: "guest-role", Label: "访客角色"}
+	assert.Nil(t, env.db.Create(&role1).Error)
+	assert.Nil(t, env.db.Create(&role2).Error)
+	user := createUser(t, env, "admin", "管理员", "123456")
+	assert.Nil(t, env.db.Create(&model.UserAuthRole{UserAuthId: user.ID, RoleId: role1.ID}).Error)
+	assert.Nil(t, env.db.Create(&model.UserAuthRole{UserAuthId: user.ID, RoleId: role2.ID}).Error)
+	env.user = user
+
+	resp := env.do(t, http.MethodPut, "/user", map[string]any{
+		"id": user.ID, "nickname": "管理员", "role_ids": []int{role1.ID, role1.ID},
+	})
+	assert.Equal(t, g.ErrUpdateSelfRoles.Code(), resp.Code)
+	roleIds, err := model.GetRoleIdsByUserId(env.db, user.ID)
+	assert.Nil(t, err)
+	assert.ElementsMatch(t, []int{role1.ID, role2.ID}, roleIds)
+}
+
 // 给用户取消全部角色原来被静默忽略: 接口返回成功但角色没变
 func TestUserUpdateRejectsEmptyOrMissingRoles(t *testing.T) {
 	env := newTestEnv(t)
@@ -664,20 +688,25 @@ func TestUserCannotGrantUnownedRole(t *testing.T) {
 	})
 	assert.Equal(t, g.SUCCESS, resp.Code)
 
-	// 目标本来就有权限比自己大的角色、但这次原样保留: 不算越权授予, 允许
+	// 目标挂着权限比自己大的角色时, 连改昵称也不允许: 否则普通管理员能把
+	// 高权限账号改成任意名字用于冒充 / 钓鱼。角色本身保持不变
 	assert.Nil(t, env.db.Create(&model.UserAuthRole{UserAuthId: target.ID, RoleId: adminRole.ID}).Error)
 	resp = env.do(t, http.MethodPut, "/user", map[string]any{
 		"id":       target.ID,
-		"nickname": "目标用户",
+		"nickname": "冒充管理员",
 		"role_ids": []int{own.ID, adminRole.ID},
 	})
-	assert.Equal(t, g.SUCCESS, resp.Code)
+	assert.Equal(t, g.ErrPermission.Code(), resp.Code)
+	roleIds, err = model.GetRoleIdsByUserId(env.db, target.ID)
+	assert.Nil(t, err)
+	assert.ElementsMatch(t, []int{own.ID, adminRole.ID}, roleIds)
 }
 
 // 非超管不能重置 / 禁用 / 强制下线角色范围比自己大的账号。
 // admin 角色持有全部后台资源, 但它不是 is_super, 只拦超管会留下接管入口
 func TestUserCannotManageHigherRoleAccount(t *testing.T) {
 	env := newTestEnv(t)
+	env.engine.PUT("/user", (&User{}).Update)
 	env.engine.PUT("/user/password", (&User{}).UpdatePassword)
 	env.engine.PUT("/user/disable", (&User{}).UpdateDisable)
 	env.engine.POST("/user/offline/:id", (&User{}).ForceOffline)
@@ -713,6 +742,15 @@ func TestUserCannotManageHigherRoleAccount(t *testing.T) {
 	resp = env.do(t, http.MethodPost, "/user/offline/"+itoa(adminUser.ID), nil)
 	assert.Equal(t, g.ErrPermission.Code(), resp.Code)
 
+	// 改资料同样要守边界: 只拦超管会允许普通管理员改高权限非超管账号的昵称
+	resp = env.do(t, http.MethodPut, "/user", map[string]any{
+		"id": adminUser.ID, "nickname": "被改名", "role_ids": []int{adminRole.ID},
+	})
+	assert.Equal(t, g.ErrPermission.Code(), resp.Code)
+	var adminInfo model.UserInfo
+	assert.Nil(t, env.db.First(&adminInfo, adminUser.UserInfoId).Error)
+	assert.Equal(t, "管理员甲", adminInfo.Nickname)
+
 	var got model.UserAuth
 	assert.Nil(t, env.db.First(&got, adminUser.ID).Error)
 	assert.False(t, got.IsDisable)
@@ -720,7 +758,14 @@ func TestUserCannotManageHigherRoleAccount(t *testing.T) {
 	assert.Equal(t, adminUser.TokenVersion, got.TokenVersion, "token 不能被撤销")
 
 	// 角色范围内的账号照常可以操作
+	userRole := model.Role{Name: model.FrontUserRoleName, Label: "普通用户"}
+	assert.Nil(t, env.db.Create(&userRole).Error)
 	guest := createUser(t, env, "guest", "访客", "123456")
+	assert.Nil(t, env.db.Create(&model.UserAuthRole{UserAuthId: guest.ID, RoleId: userRole.ID}).Error)
+	resp = env.do(t, http.MethodPut, "/user", map[string]any{
+		"id": guest.ID, "nickname": "访客甲", "role_ids": []int{userRole.ID},
+	})
+	assert.Equal(t, g.SUCCESS, resp.Code)
 	resp = env.do(t, http.MethodPut, "/user/password", map[string]any{
 		"id": guest.ID, "password": "654321",
 	})
