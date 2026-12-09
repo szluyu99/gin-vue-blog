@@ -130,6 +130,14 @@ function handleFilterChange() {
   router.push({ path: '/search', query: buildQuery() })
 }
 
+// 一键清掉分类和标签, 保留关键字
+function clearFilters() {
+  categoryId.value = ''
+  tagId.value = ''
+  page.value = 1
+  router.push({ path: '/search', query: buildQuery() })
+}
+
 // 页码变化(点分页、后退)由下面的 watcher 统一发请求, 这里只负责换页和回到顶部
 function handlePageChange(value) {
   page.value = value
@@ -228,6 +236,14 @@ function clearAllHistory() {
           </option>
         </select>
       </template>
+      <button
+        v-if="categoryId || tagId"
+        type="button"
+        class="ml-auto text-primary hover:underline"
+        @click="clearFilters"
+      >
+        清除筛选
+      </button>
     </div>
 
     <!-- 加载中不显示条数: total 还是上一次关键词的结果, 配上新关键词会像在报错。

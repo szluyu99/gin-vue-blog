@@ -113,6 +113,24 @@ describe('搜索页', () => {
     expect(api.searchArticlesPage).toHaveBeenCalledWith(expect.objectContaining({ tag_id: 7 }))
   })
 
+  it('有筛选时可以一键清除, 保留关键字', async () => {
+    routeState.query = { keyword: '并发', category_id: '2', tag_id: '7' }
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.categories).toHaveLength(2))
+
+    const clear = wrapper.findAll('button').find(b => b.text() === '清除筛选')
+    expect(clear).toBeTruthy()
+    await clear.trigger('click')
+
+    expect(wrapper.vm.categoryId).toBe('')
+    expect(wrapper.vm.tagId).toBe('')
+    const pushed = routerMock.push.mock.calls.at(-1)[0]
+    expect(pushed.path).toBe('/search')
+    expect(pushed.query.keyword).toBe('并发')
+    expect(pushed.query.category_id).toBeUndefined()
+    expect(pushed.query.tag_id).toBeUndefined()
+  })
+
   it('地址栏带 page 时直接从那一页开始, 翻页写回地址', async () => {
     routeState.query = { keyword: '并发', page: '2' }
     const wrapper = mountPage()
