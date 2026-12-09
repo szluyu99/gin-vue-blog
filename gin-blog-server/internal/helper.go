@@ -61,30 +61,40 @@ func InitLogger(conf *g.Config) *slog.Logger {
 	return logger
 }
 
+/*
+SQLite 连接串补上 busy_timeout / WAL
+
+SQLite 默认不允许并发写: 两个请求同时写会直接报 "database is locked"。
+busy_timeout 让写操作等锁而不是立即失败, WAL 把读写分开(读不阻塞写)。
+
+参数只能挂在 URI 的 query 上: 相对路径 "gvb.db?..." 恰好能被驱动识别,
+绝对路径会被当成文件名, 所以补 "file:" 前缀。已有 query 时必须用 & 续接:
+"file:gvb.db?cache=shared?_pragma=..." 会让驱动把 cache 解析成
+"shared?_pragma=busy_timeout(5000)", busy_timeout 静默丢失, 并发写又回到
+database is locked。内存库不加。
+*/
+func sqliteDSN(dsn string) string {
+	if strings.Contains(dsn, "_pragma=") || strings.Contains(dsn, ":memory:") {
+		return dsn
+	}
+	pragmas := "_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)"
+	sep := "?"
+	if strings.Contains(dsn, "?") {
+		sep = "&"
+	}
+	if strings.HasPrefix(dsn, "file:") {
+		return dsn + sep + pragmas
+	}
+	return "file:" + dsn + sep + pragmas
+}
+
 // 根据配置文件初始化数据库
 func InitDatabase(conf *g.Config) *gorm.DB {
 	dbtype := conf.DbType()
 	dsn := conf.DbDSN()
 
-	// SQLite 默认不允许并发写: 两个请求同时写会直接报 "database is locked"。
-	// busy_timeout 让写操作等锁而不是立即失败, WAL 把读写分开(读不阻塞写)。
-	//
-	// 参数只能挂在 URI 上: 相对路径 "gvb.db?_pragma=..." 恰好能被驱动识别,
-	// 绝对路径会被当成文件名, 所以统一补 "file:" 前缀。内存库不加。
-	if dbtype == "sqlite" && !strings.Contains(dsn, "_pragma=") {
-		pragmas := "_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)"
-		switch {
-		case strings.Contains(dsn, ":memory:"):
-			// 内存库没有并发写问题, 也不支持 WAL
-		case strings.HasPrefix(dsn, "file:"):
-			sep := "?"
-			if strings.Contains(dsn, "?") {
-				sep = "&"
-			}
-			dsn += sep + pragmas
-		default:
-			dsn = "file:" + dsn + "?" + pragmas
-		}
+	if dbtype == "sqlite" {
+		dsn = sqliteDSN(dsn)
 	}
 
 	var db *gorm.DB
