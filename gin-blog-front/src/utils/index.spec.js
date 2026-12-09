@@ -64,6 +64,12 @@ describe('imageUrl', () => {
     expect(imageUrl('https://cdn.example.com/a.png')).toBe('https://cdn.example.com/a.png')
     expect(imageUrl('')).toBe(convertImgUrl(''))
   })
+
+  // 回归: 外链路径恰好以 /uploaded/ 结尾时, 以前会被换成本站的 /api/thumb
+  it('以 /uploaded/ 结尾的外链不走本地缩略图', () => {
+    expect(imageUrl('https://cdn.example.com/uploaded/a.png', 640)).toBe('https://cdn.example.com/uploaded/a.png')
+    expect(imageUrl('//cdn.example.com/uploaded/a.png', 640)).toBe('//cdn.example.com/uploaded/a.png')
+  })
 })
 
 describe('coverUrl', () => {
