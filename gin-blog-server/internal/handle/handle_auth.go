@@ -205,15 +205,17 @@ func (*UserAuth) Login(c *gin.Context) {
 		return
 	}
 
+	// 点赞集合只用于登录响应里的展示, 不是登录必需: Redis 运行期故障
+	// (重启 / 主从切换) 时降级成空集合, 否则所有新登录都会被挡在门外
 	articleLikeSet, err := rdb.SMembers(rctx, g.ARTICLE_USER_LIKE_SET+strconv.Itoa(userAuth.ID)).Result()
 	if err != nil {
-		ReturnError(c, g.ErrRedisOp, err)
-		return
+		slog.Warn("读取用户点赞集合失败, 按空集合登录", "username", userAuth.Username, "err", err)
+		articleLikeSet = nil
 	}
 	commentLikeSet, err := rdb.SMembers(rctx, g.COMMENT_USER_LIKE_SET+strconv.Itoa(userAuth.ID)).Result()
 	if err != nil {
-		ReturnError(c, g.ErrRedisOp, err)
-		return
+		slog.Warn("读取用户评论点赞集合失败, 按空集合登录", "username", userAuth.Username, "err", err)
+		commentLikeSet = nil
 	}
 
 	// 登录信息正确, 生成 Token

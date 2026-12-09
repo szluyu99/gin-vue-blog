@@ -118,10 +118,11 @@ func (*Page) SaveOrUpdate(c *gin.Context) {
 		return
 	}
 
-	// delete cache
+	// 页面已经写库, 缓存失效失败不能把请求判成失败: 管理员会以为没保存而重试,
+	// 读端还可能继续拿到旧页面。记日志后按成功返回, 旧缓存最多 10 分钟 TTL 过期;
+	// 和配置更新 (BlogInfo.UpdateConfig) 同一口径
 	if err := removePageCache(rdb); err != nil {
-		ReturnError(c, g.ErrRedisOp, err)
-		return
+		slog.Warn("页面已保存, 但清理页面缓存失败", "err", err)
 	}
 
 	ReturnSuccess(c, page)
@@ -152,10 +153,10 @@ func (*Page) Delete(c *gin.Context) {
 		return
 	}
 
-	// delete cache
+	// 删除已经生效, 缓存清理失败同样按成功返回: 不能让管理员以为没删掉,
+	// 也不能让读端因为一次失败一直看到已删除的页面
 	if err := removePageCache(GetRDB(c)); err != nil {
-		ReturnError(c, g.ErrRedisOp, err)
-		return
+		slog.Warn("页面已删除, 但清理页面缓存失败", "err", err)
 	}
 
 	ReturnSuccess(c, result.RowsAffected)
