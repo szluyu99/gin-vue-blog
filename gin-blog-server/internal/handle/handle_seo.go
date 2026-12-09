@@ -680,8 +680,8 @@ func (*SEO) LinksPrerender(c *gin.Context) {
 // @Router /prerender/about [get]
 func (*SEO) AboutPrerender(c *gin.Context) {
 	db := GetDB(c)
-	// 关于页是管理员写的 Markdown。快照按纯文本输出(和文章快照一致), 不解析也不放行 HTML,
-	// 没有注入面; 搜索引擎读文本已经够用。
+	// 关于页是管理员写的 Markdown。用不带 WithUnsafe 的渲染器输出 HTML:
+	// 标题 / 列表 / 链接对搜索引擎更友好, 原始 HTML 会被忽略, 没有注入面。
 	about := strings.TrimSpace(model.GetConfig(db, g.CONFIG_ABOUT))
 
 	base := siteBaseURL(c)
@@ -702,9 +702,15 @@ func (*SEO) AboutPrerender(c *gin.Context) {
 	if about == "" {
 		b.WriteString("<p>暂无内容</p>\n")
 	} else {
-		b.WriteString("<pre style=\"white-space:pre-wrap;word-break:break-word\">")
-		b.WriteString(html.EscapeString(about))
-		b.WriteString("</pre>\n")
+		var rendered bytes.Buffer
+		if err := safePrerenderMarkdown.Convert([]byte(about), &rendered); err != nil {
+			// 极少见: 渲染失败退回转义后的原文, 不让快照直接 500
+			rendered.Reset()
+			rendered.WriteString("<pre style=\"white-space:pre-wrap;word-break:break-word\">")
+			rendered.WriteString(html.EscapeString(about))
+			rendered.WriteString("</pre>\n")
+		}
+		b.WriteString(rendered.String())
 	}
 	b.WriteString("<p><a href=\"")
 	b.WriteString(html.EscapeString(url))
@@ -1081,6 +1087,12 @@ var rssMarkdown = goldmark.New(
 	goldmark.WithExtensions(extension.GFM),
 	goldmark.WithRendererOptions(gmhtml.WithUnsafe()),
 )
+
+/*
+关于页快照用的渲染器不带 WithUnsafe: 原始 HTML 会被替换成注释, 配置里的
+<script> / 事件属性进不了输出; 标题、列表、链接这些 Markdown 结构仍然正常渲染。
+*/
+var safePrerenderMarkdown = goldmark.New(goldmark.WithExtensions(extension.GFM))
 
 func renderRSSMarkdown(content string) string {
 	var buf bytes.Buffer

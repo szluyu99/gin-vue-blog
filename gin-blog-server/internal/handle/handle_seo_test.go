@@ -525,13 +525,13 @@ func TestLinksPrerender(t *testing.T) {
 	assert.NotContains(t, body, "友链 <b>")
 }
 
-// 关于页正文是 Markdown 原文, 快照按纯文本转义输出, 不允许任何 HTML 透传
+// 关于页正文是 Markdown, 快照渲染成安全的 HTML: 结构保留, 原始 HTML 不透传
 func TestAboutPrerender(t *testing.T) {
 	t.Setenv("SITE_URL", "https://blog.example.com")
 	env := newTestEnv(t)
 	env.engine.GET("/prerender/about", (&SEO{}).AboutPrerender)
 	env.db.Create(&model.Config{Key: "website_name", Value: "我的博客"})
-	env.db.Create(&model.Config{Key: "about", Value: "# 关于我\n\n<script>alert(1)</script> 你好"})
+	env.db.Create(&model.Config{Key: "about", Value: "# 关于我\n\n[站点](https://example.com) <script>alert(1)</script> 你好"})
 
 	w := seoRequest(t, env, "/prerender/about")
 	assert.Equal(t, http.StatusOK, w.Code)
@@ -539,8 +539,10 @@ func TestAboutPrerender(t *testing.T) {
 	body := w.Body.String()
 	assert.Contains(t, body, "<title>关于 - 我的博客</title>")
 	assert.Contains(t, body, "<link rel=\"canonical\" href=\"https://blog.example.com/about\">")
-	assert.Contains(t, body, "# 关于我")
-	assert.Contains(t, body, "&lt;script&gt;alert(1)&lt;/script&gt;")
+	// Markdown 结构正常渲染, 链接可被爬虫跟随
+	assert.Contains(t, body, "<h1>关于我</h1>")
+	assert.Contains(t, body, "<a href=\"https://example.com\">站点</a>")
+	// 原始 HTML 不放行 (安全渲染器会替换成注释)
 	assert.NotContains(t, body, "<script>alert(1)</script>")
 
 	// 没填关于信息时也返回 200, 明确写「暂无内容」而不是空 body
