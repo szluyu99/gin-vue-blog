@@ -5,10 +5,16 @@
 
 ## [Unreleased]
 
-> `v1.0.1` ~ `v1.0.116` 的改动都汇总在这里，每个 tag 的镜像已发布到 GHCR（public，无需登录）。
+> `v1.0.1` ~ `v1.0.117` 的改动都汇总在这里，每个 tag 的镜像已发布到 GHCR（public，无需登录）。
 
 ### 修复
 
+- 失效的登录 cookie 会被清掉，不再拖垮整站：改密 / 强制下线 / 账号禁用 / 24 小时过期后，浏览器继续携带的 HttpOnly token 以前会让公共读接口也全部返回 1201，用户关掉登录框后整站空白，`/logout` 也救不回来；现在服务端清掉坏 cookie，公共接口降级为匿名，需要登录的接口照常报错，前端同时引导重新登录
+- 浏览器禁用站点数据时不再整站白屏：`pinia-plugin-persistedstate` 未配置存储时会在创建 store 时直接读 `window.localStorage`（越过插件自身的 try/catch），getter 抛 `SecurityError` 会让 `useUserStore()` 抛错、`#app` 一直空白；user store 改用容错存储，读不到持久化数据就退回默认值
+- 正文缩略图加载失败时显示占位图而不是破图图标：图片同时带 `srcset` 时只改 `src` 不生效，兜底前先清掉 `srcset` / `sizes`
+- Firefox 下发版后的旧标签页也能自动恢复：动态 import 失败文案 `error loading dynamically imported module` 已纳入 chunk 错误识别，点菜单 / 弹窗不再一直没反应
+- 刷新评论列表时作废在途的回复请求：晚到的旧响应不再把新列表里同 id 的评论标成「已展开」而藏掉「点击查看」入口，剩下几条回复不再需要再刷新一次才能看到
+- 重新登录后「全部已读」不会空点：会话切换时清掉在途的标记请求记录，新账号的「全部已读」会重新发请求，而不是复用旧会话那个最终被丢弃的 Promise
 - 从 fork 部署时拉取自己的 GHCR 镜像：`bootstrap.sh` 从 `origin` 推导镜像 owner 并写入 `GVB_IMAGE_OWNER`，compose / restore 都使用它；fork 用户不再被迫拉上游 namespace 下不存在的镜像，也可以用 `GVB_IMAGE_OWNER` 手动覆盖
 - 后台菜单 / 接口资源列表也限制筛选关键字长度：超过 100 字符的关键字与其它列表口径一致直接拒绝，不再把超长 `LIKE` 拼进查询
 - 并发保存同名分类 / 标签不再让整篇文章回滚：两个请求同时带新分类 / 新标签时，后插入者撞唯一索引后改为重新查询已有行（MySQL 下加锁读），文章保存继续
