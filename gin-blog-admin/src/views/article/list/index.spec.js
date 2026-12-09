@@ -22,14 +22,19 @@ vi.mock('@/api', () => ({
   },
 }))
 
-// 只替换两个组合式函数: 整个模块换掉会让 src/router 里的 createRouter 变成 undefined
+// 只替换两个组合式函数: 整个模块换掉会让 src/router 里的 createRouter 变成 undefined。
+// route 必须是响应式的: 页面会监听 route.query.tab 同步筛选
 const routerMock = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }))
-const routeQuery = vi.hoisted(() => ({}))
-vi.mock('vue-router', async importOriginal => ({
-  ...await importOriginal(),
-  useRoute: () => ({ path: '/article/list', query: routeQuery, params: {} }),
-  useRouter: () => routerMock,
-}))
+const routeRef = vi.hoisted(() => ({ current: null }))
+vi.mock('vue-router', async (importOriginal) => {
+  const { reactive } = await import('vue')
+  routeRef.current = reactive({ path: '/article/list', query: {}, params: {} })
+  return {
+    ...await importOriginal(),
+    useRoute: () => routeRef.current,
+    useRouter: () => routerMock,
+  }
+})
 
 function mountPage() {
   return mount(ArticleList, {
@@ -64,7 +69,7 @@ const normal = {
 describe('文章列表', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
-    delete routeQuery.tab
+    delete routeRef.current.query.tab
     window.$message = { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() }
     window.$dialog = { confirm: ({ confirm }) => confirm() }
   })
@@ -499,9 +504,24 @@ describe('文章列表', () => {
 
   // 仪表盘的「回收站文章」数字是按 is_delete=true 统计的, 点进来要落在回收站
   it('从仪表盘回收站入口进来直接落在回收站', () => {
-    routeQuery.tab = 'delete'
+    routeRef.current.query.tab = 'delete'
     const wrapper = mountPage()
 
+    expect(wrapper.vm.extraParams.is_delete).toBe(1)
+  })
+
+  // 页面实例按 route.name 复用后, 同页 query 变化不会重挂载;
+  // 浏览器前进/后退、外部带 ?tab= 进来时要能同步筛选
+  it('地址栏 tab 变化时同步筛选 (前进 / 后退)', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.currentTab).toBe('all'))
+
+    routeRef.current.query.tab = 'draft'
+    await vi.waitFor(() => expect(wrapper.vm.currentTab).toBe('draft'))
+    expect(wrapper.vm.extraParams.status).toBe(3)
+
+    routeRef.current.query.tab = 'delete'
+    await vi.waitFor(() => expect(wrapper.vm.currentTab).toBe('delete'))
     expect(wrapper.vm.extraParams.is_delete).toBe(1)
   })
 
@@ -535,7 +555,7 @@ describe('文章列表', () => {
     await vi.waitFor(() => expect(handleSearch).toHaveBeenCalled())
     expect(wrapper.findComponent(ArticleList).vm.extraParams.is_delete).toBe(0)
 
-    routeQuery.tab = 'delete'
+    routeRef.current.query.tab = 'delete'
     wrapper.vm.show = false
     await wrapper.vm.$nextTick()
     wrapper.vm.show = true
