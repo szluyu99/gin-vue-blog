@@ -1,5 +1,4 @@
 <script setup>
-import { watchDebounced } from '@vueuse/core'
 import { NInput, NPopover } from 'naive-ui'
 import { ref } from 'vue'
 
@@ -29,10 +28,13 @@ function selectIcon(icon) {
   emit('update:value', choosed.value)
 }
 
-watchDebounced(choosed, () => {
-  filterIcons()
+// 手动输入的图标名要立即同步给父组件: 以前只在 500ms 防抖里 emit,
+// 输入后马上点「确定」会按旧图标保存, 组件卸载还会把待触发的 emit 一起丢掉
+function handleInput(value) {
+  choosed.value = value
   emit('update:value', choosed.value)
-}, { debounce: 500 })
+  filterIcons()
+}
 </script>
 
 <template>
@@ -42,7 +44,7 @@ watchDebounced(choosed, () => {
         <NInput
           v-model:value="choosed"
           placeholder="请输入图标名称"
-          @update:value="filterIcons"
+          @update:value="handleInput"
         >
           <template #prefix>
             <span class="i-mdi:magnify text-base" />
