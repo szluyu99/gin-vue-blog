@@ -139,3 +139,30 @@ describe('代码块复制按钮', () => {
     expect(addCopyButtons(makeArticle('<pre>裸 pre</pre>'))).toBe(0)
   })
 })
+
+describe('代码块语言角标', () => {
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  // 写没写语言原来完全看不出来, 左上角补一个角标
+  it('有 language-* 类名时在左上角显示语言', () => {
+    const root = makeArticle('<pre><code class="hljs language-go">fmt.Println()</code></pre>')
+    addCopyButtons(root)
+
+    const tag = root.querySelector('[data-code-lang]')
+    expect(tag.textContent).toBe('Go')
+    expect(tag.style.position).toBe('absolute')
+    expect(tag.style.left).toBe('10px')
+    // 纯装饰: 读屏已经在代码里, 角标不用再念一遍
+    expect(tag.getAttribute('aria-hidden')).toBe('true')
+  })
+
+  it('常见缩写映射成眼熟的写法, 没写语言不显示角标', () => {
+    const root = makeArticle('<pre><code class="language-js">a</code></pre><pre><code>plain</code></pre>')
+    addCopyButtons(root)
+
+    expect(root.querySelectorAll('[data-code-lang]')).toHaveLength(1)
+    expect(root.querySelector('[data-code-lang]').textContent).toBe('JS')
+  })
+})

@@ -110,6 +110,7 @@ export function enhanceContentImagesInHtml(html) {
       return
     }
     applyContentThumbnail(img, src)
+    applyFigureCaption(img)
     if (img.closest('a')) {
       return
     }
@@ -120,6 +121,36 @@ export function enhanceContentImagesInHtml(html) {
     img.setAttribute('aria-label', alt ? `查看大图：${alt}` : '查看大图')
   })
   return tpl.innerHTML
+}
+
+/**
+ * 把带 title 的独立图片包成 figure + figcaption
+ *
+ * Markdown 的 `![alt](src "说明")` 里 title 就是作者写的图注, 原来只有鼠标
+ * 悬停的 tooltip 能看到, 触屏上完全看不到。只处理独占一段的图片: 行内小图标
+ * 和同一段里还有文字的图片不动。
+ */
+function applyFigureCaption(img) {
+  const caption = (img.getAttribute('title') ?? '').trim()
+  if (!caption) {
+    return
+  }
+  // 图片外面包了一层链接时, 把整条链接搬进 figure, 不然 a 里套 figure 不合法
+  const block = img.parentElement?.tagName === 'A' ? img.parentElement : img
+  const p = block.parentElement
+  if (!p || p.tagName !== 'P' || p.children.length !== 1 || p.firstElementChild !== block) {
+    return
+  }
+  if (p.textContent.trim()) {
+    return
+  }
+  const figure = document.createElement('figure')
+  figure.className = 'content-figure'
+  const figcaption = document.createElement('figcaption')
+  figcaption.textContent = caption
+  figure.appendChild(block)
+  figure.appendChild(figcaption)
+  p.replaceWith(figure)
 }
 
 // 正文插图最多按这几档宽度取缩略图, 和后台缩略图接口的档位一致
