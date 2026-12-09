@@ -303,6 +303,38 @@ describe('搜索弹窗', () => {
     await search(wrapper)
     expect(wrapper.vm.activeIndex).toBe(-1)
   })
+
+  // 换关键词后在 300ms 防抖 / 请求返回前, 旧结果不能继续挂在新关键词下面,
+  // 也不能被回车打开 (会跳到上一个关键词的文章, 搜索历史还记成新词)
+  it('换关键词后旧结果立即失效, 回车不会打开旧文章', async () => {
+    const { wrapper, router } = await mountModal()
+    await search(wrapper)
+    const input = wrapper.find('input')
+    await input.trigger('keydown', { key: 'ArrowDown' })
+    expect(wrapper.vm.activeIndex).toBe(0)
+
+    let resolveSearch
+    api.searchArticles.mockReturnValue(new Promise((resolve) => {
+      resolveSearch = resolve
+    }))
+    wrapper.vm.keyword = 'Vue'
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.findAll('#article-search-results li')).toHaveLength(0)
+    expect(wrapper.text()).toContain('搜索中')
+    expect(wrapper.text()).not.toContain('找不到')
+
+    await input.trigger('keydown', { key: 'Enter' })
+    expect(router.currentRoute.value.path).toBe('/')
+    expect(wrapper.vm.searchFlag).toBe(true)
+
+    // 新关键词的结果回来后才允许打开
+    resolveSearch({ code: 0, data: [{ id: 9, title: 'Vue 组合式 API', content: 'setup' }] })
+    await wrapper.vm.handleSearch()
+    await flushPromises()
+    expect(wrapper.findAll('#article-search-results li')).toHaveLength(1)
+    expect(wrapper.text()).toContain('Vue 组合式 API')
+  })
 })
 
 // 回归: 关掉弹窗时不重置 keyword, 下次打开看到的还是上次的结果,

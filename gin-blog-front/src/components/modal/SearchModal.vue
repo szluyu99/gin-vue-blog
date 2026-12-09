@@ -24,6 +24,11 @@ const keyword = ref('')
 const trimmedKeyword = computed(() => keyword.value.trim())
 // 搜索结果
 const articleList = ref([])
+// 这批结果属于哪个关键词: 输入框换词后到新结果回来前, 旧结果不能继续显示,
+// 否则 300ms 防抖 + 网络期间按回车会打开上一个关键词的文章
+const resultsFor = ref('')
+// 当前关键词还没有对应结果: 显示「搜索中」而不是「找不到」
+const resultsPending = computed(() => !!trimmedKeyword.value && resultsFor.value !== trimmedKeyword.value)
 // 请求进行中: 防抖的 300ms 加上网络时间, 不能先闪一下「找不到」
 const searching = ref(false)
 // 搜索失败要和「找不到」分开, 也不能把上一次的结果留在新关键词下面
@@ -50,6 +55,7 @@ watch(searchFlag, (open) => {
   history.value = loadHistory()
   keyword.value = ''
   articleList.value = []
+  resultsFor.value = ''
   activeIndex.value = -1
   // 上一次关闭前发起的请求、失败提示都属于上一次打开, 不能带进来;
   // 序号 +1 让在途请求回来时对不上号, 直接丢弃
@@ -69,6 +75,10 @@ function clearAllHistory() {
 watch(articleList, () => {
   activeIndex.value = -1
 })
+// 换了关键词, 旧结果立即失效, 高亮也要复位
+watch(keyword, () => {
+  activeIndex.value = -1
+})
 
 // 防抖 watch, 节流: throttledWatch
 debouncedWatch(
@@ -81,6 +91,7 @@ debouncedWatch(
       // 清空后让在途请求失效, 避免结果又冒出来
       searchSeq++
       articleList.value = []
+      resultsFor.value = ''
       searching.value = false
       searchError.value = false
     }
@@ -102,6 +113,7 @@ async function handleSearch() {
       return
     }
     articleList.value = resp.data ?? []
+    resultsFor.value = word
   }
   catch (err) {
     // 清空输入框时在途的请求可能被取消, 不当作错误
@@ -109,6 +121,7 @@ async function handleSearch() {
     if (seq === searchSeq) {
       searchError.value = true
       articleList.value = []
+      resultsFor.value = word
     }
   }
   finally {
@@ -121,6 +134,10 @@ async function handleSearch() {
 
 // ↑↓ 在结果里循环移动, 没有选中时按 ↓ 从第一条开始、按 ↑ 从最后一条开始
 function moveActive(step) {
+  // 结果还不属于当前关键词时, 不能拿旧列表来移动高亮
+  if (resultsFor.value !== trimmedKeyword.value) {
+    return
+  }
   const total = articleList.value.length
   if (!total) {
     return
@@ -139,6 +156,10 @@ function moveActive(step) {
 
 function openArticle(item, event) {
   if (!item) {
+    return
+  }
+  // 防抖 / 请求返回前, 旧结果不能当作当前关键词的结果打开
+  if (resultsFor.value !== trimmedKeyword.value) {
     return
   }
   rememberKeyword()
@@ -206,7 +227,7 @@ function handleKeydown(e) {
             aria-autocomplete="list"
             autocomplete="off"
             aria-controls="article-search-results"
-            :aria-expanded="articleList.length > 0"
+            :aria-expanded="articleList.length > 0 && resultsFor === trimmedKeyword"
             :aria-activedescendant="activeIndex >= 0 ? `article-search-option-${activeIndex}` : undefined"
             @keydown="handleKeydown"
           >
@@ -215,7 +236,7 @@ function handleKeydown(e) {
         <!-- 结果区固定高度、自己滚动: 给容器加 tabindex, 键盘用户才能滚动它
              (选项本身不可聚焦, axe 的 scrollable-region-focusable 会报) -->
         <div class="search-results h-[420px] overflow-y-auto" tabindex="0" role="region" aria-label="搜索内容">
-          <ul v-if="articleList.length" id="article-search-results" ref="resultList" role="listbox" aria-label="搜索结果">
+          <ul v-if="articleList.length && resultsFor === trimmedKeyword" id="article-search-results" ref="resultList" role="listbox" aria-label="搜索结果">
             <li
               v-for="(item, index) of articleList"
               :id="`article-search-option-${index}`"
@@ -236,7 +257,7 @@ function handleKeydown(e) {
               <hr class="my-3 border-1 border-divider border-dashed">
             </li>
           </ul>
-          <div v-else-if="searching" role="status" class="text-sm color-muted">
+          <div v-else-if="searching || resultsPending" role="status" class="text-sm color-muted">
             搜索中…
           </div>
           <div v-else-if="searchError" role="status" class="text-sm color-muted">
