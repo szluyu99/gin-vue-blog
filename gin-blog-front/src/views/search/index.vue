@@ -202,8 +202,9 @@ function clearAllHistory() {
       </button>
     </form>
 
-    <!-- 分类 / 标签筛选: 只在拉到了列表时出现, 拉取失败不影响正常搜索 -->
-    <div v-if="categories.length || tags.length" class="mb-4 flex flex-wrap items-center gap-3 text-sm">
+    <!-- 分类 / 标签筛选: 只在拉到了列表时出现, 拉取失败不影响正常搜索;
+         地址里带了筛选但列表没拉回来时, 至少保留「清除筛选」出口 -->
+    <div v-if="categories.length || tags.length || categoryId || tagId" class="mb-4 flex flex-wrap items-center gap-3 text-sm">
       <template v-if="categories.length">
         <label for="search-category" class="color-muted">分类</label>
         <select
