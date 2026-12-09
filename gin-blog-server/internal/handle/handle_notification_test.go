@@ -159,3 +159,72 @@ func TestUpdateCommentReviewNotifies(t *testing.T) {
 	count, _ = model.GetUnreadNotificationCount(env.db, author.ID)
 	assert.Equal(t, int64(1), count)
 }
+
+// 只过审回复、父评论还在待审时, 回复在前台依然不可见: 不能把
+// 「有人回复了你」推给对方, 点进去定位不到, 邮件也撤不回
+func TestUpdateCommentReviewSkipsReplyWithPendingParent(t *testing.T) {
+	env := newTestEnv(t)
+	env.engine.PUT("/comment/review", (&Comment{}).UpdateReview)
+
+	author := model.UserAuth{Model: model.Model{ID: 2}, Username: "author", Password: "x"}
+	assert.Nil(t, env.db.Create(&author).Error)
+	article := model.Article{Title: "文章", Status: model.STATUS_PUBLIC, UserId: author.ID}
+	assert.Nil(t, env.db.Create(&article).Error)
+
+	top, err := model.AddComment(env.db, 1, model.TYPE_ARTICLE, article.ID, "待审核的楼", false)
+	assert.Nil(t, err)
+	reply, err := model.ReplyComment(env.db, 3, 1, top.ID, "待审核的回复", false)
+	assert.Nil(t, err)
+
+	resp := env.do(t, http.MethodPut, "/comment/review", UpdateReviewReq{Ids: []int{reply.ID}, IsReview: true})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+
+	count, _ := model.GetUnreadNotificationCount(env.db, 1)
+	assert.Zero(t, count, "父评论未过审时回复不可见, 不该通知被回复者")
+}
+
+// 父评论和回复一起过审: 两条都可见, 回复的通知照常发出
+func TestUpdateCommentReviewNotifiesReplyWhenParentApprovedTogether(t *testing.T) {
+	env := newTestEnv(t)
+	env.engine.PUT("/comment/review", (&Comment{}).UpdateReview)
+
+	author := model.UserAuth{Model: model.Model{ID: 2}, Username: "author", Password: "x"}
+	assert.Nil(t, env.db.Create(&author).Error)
+	article := model.Article{Title: "文章", Status: model.STATUS_PUBLIC, UserId: author.ID}
+	assert.Nil(t, env.db.Create(&article).Error)
+
+	top, err := model.AddComment(env.db, 1, model.TYPE_ARTICLE, article.ID, "待审核的楼", false)
+	assert.Nil(t, err)
+	reply, err := model.ReplyComment(env.db, 3, 1, top.ID, "待审核的回复", false)
+	assert.Nil(t, err)
+
+	resp := env.do(t, http.MethodPut, "/comment/review", UpdateReviewReq{Ids: []int{top.ID, reply.ID}, IsReview: true})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+
+	// 楼里回复的是 1 号用户; 顶级评论则通知文章作者
+	count, _ := model.GetUnreadNotificationCount(env.db, 1)
+	assert.Equal(t, int64(1), count, "父评论一起过审后回复可见, 应该通知被回复者")
+	count, _ = model.GetUnreadNotificationCount(env.db, author.ID)
+	assert.Equal(t, int64(1), count)
+}
+
+// 评论待审期间文章被改成私密: 过审后评论依然不可见, 不发通知
+func TestUpdateCommentReviewSkipsWhenTopicClosed(t *testing.T) {
+	env := newTestEnv(t)
+	env.engine.PUT("/comment/review", (&Comment{}).UpdateReview)
+
+	author := model.UserAuth{Model: model.Model{ID: 2}, Username: "author", Password: "x"}
+	assert.Nil(t, env.db.Create(&author).Error)
+	article := model.Article{Title: "文章", Status: model.STATUS_PUBLIC, UserId: author.ID}
+	assert.Nil(t, env.db.Create(&article).Error)
+
+	pending, err := model.AddComment(env.db, 1, model.TYPE_ARTICLE, article.ID, "待审核", false)
+	assert.Nil(t, err)
+	assert.Nil(t, env.db.Model(&article).Update("status", model.STATUS_SECRET).Error)
+
+	resp := env.do(t, http.MethodPut, "/comment/review", UpdateReviewReq{Ids: []int{pending.ID}, IsReview: true})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+
+	count, _ := model.GetUnreadNotificationCount(env.db, author.ID)
+	assert.Zero(t, count, "文章已不公开, 评论不可见, 不该通知")
+}
