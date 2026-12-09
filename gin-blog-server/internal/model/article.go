@@ -363,12 +363,16 @@ func searchOrder(like string) clause.OrderBy {
 	}}
 }
 
-// SearchArticlePage 分页版搜索, 给独立搜索页用; 弹窗仍用上面的前 20 条
-func SearchArticlePage(db *gorm.DB, keyword string, page, size int) (list []Article, total int64, err error) {
+// SearchArticlePage 分页版搜索, 给独立搜索页用; 弹窗仍用上面的前 20 条。
+// categoryID > 0 时只搜该分类下的文章。
+func SearchArticlePage(db *gorm.DB, keyword string, categoryID, page, size int) (list []Article, total int64, err error) {
 	like := containsLike(keyword)
 	query := db.Model(&Article{}).
 		Where("is_delete = ? AND status = ? AND (title LIKE ? ESCAPE '!' OR content LIKE ? ESCAPE '!')",
 			false, STATUS_PUBLIC, like, like)
+	if categoryID > 0 {
+		query = query.Where("category_id = ?", categoryID)
+	}
 
 	if err := query.Count(&total).Error; err != nil {
 		return nil, 0, err

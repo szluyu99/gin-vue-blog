@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import api from '@/api'
@@ -28,6 +28,21 @@ const loading = ref(false)
 const loadError = ref(false)
 // 最近搜索: 和搜索弹窗共用同一份 localStorage, 两边搜过的词都能看到
 const history = ref(loadHistory())
+// 分类筛选: 地址里没有 category_id 就是全部分类
+const categories = ref([])
+const categoryId = ref('')
+
+// 分类列表只用于筛选下拉, 拉不到就不显示筛选, 不能挡搜索
+onMounted(async () => {
+  try {
+    const resp = await api.getCategorys()
+    categories.value = resp.data ?? []
+  }
+  catch (err) {
+    console.error(err)
+    categories.value = []
+  }
+})
 const pageCount = computed(() => Math.ceil(total.value / PAGE_SIZE))
 
 // 快速翻页、前进后退换关键字时, 慢回来的旧请求不能盖掉新结果, 见 utils/latest.js
@@ -47,6 +62,7 @@ async function search() {
   try {
     const resp = await api.searchArticlesPage({
       keyword: keyword.value,
+      category_id: Number(categoryId.value) || undefined,
       page_num: page.value,
       page_size: PAGE_SIZE,
     })
@@ -85,7 +101,21 @@ function handleSubmit() {
     search()
     return
   }
-  router.push({ path: '/search', query: { keyword: kw } })
+  router.push({ path: '/search', query: buildQuery(kw) })
+}
+
+// 搜索页的地址参数: 关键字 + 当前分类, 翻页和分享都能带上
+function buildQuery(kw = keyword.value) {
+  return {
+    keyword: kw || undefined,
+    category_id: categoryId.value || undefined,
+  }
+}
+
+// 切分类时回到第 1 页: 第 3 页的页码在筛选后通常已经没有对应数据
+function handleCategoryChange() {
+  page.value = 1
+  router.push({ path: '/search', query: buildQuery() })
 }
 
 // 页码变化(点分页、后退)由下面的 watcher 统一发请求, 这里只负责换页和回到顶部
@@ -95,10 +125,11 @@ function handlePageChange(value) {
 }
 
 // 地址栏的 keyword 是唯一来源: 从搜索弹窗「查看全部」跳进来、浏览器前进后退
-// 都靠这个 watcher 同步
-watch(() => route.query.keyword, (value) => {
+// 都靠这个 watcher 同步; category_id 同理
+watch(() => [route.query.keyword, route.query.category_id], ([value, category]) => {
   keyword.value = String(value ?? '').trim()
   input.value = keyword.value
+  categoryId.value = String(category ?? '')
   // 独立搜索页也记历史: 以前只有搜索弹窗会记, 在页面里搜完再打开弹窗看不到
   if (keyword.value) {
     history.value = addHistory(keyword.value)
@@ -111,12 +142,12 @@ watch(() => route.query.keyword, (value) => {
   })
 }, { immediate: true })
 
-// 关键字和页码任意一个变了就重新搜一次; 新的关键字会把网址里的 page 去掉,
-// 页码由 usePageQuery 同步回 1, 两条路径最终都落到这里
-watch([keyword, page], () => search(), { immediate: true })
+// 关键字、页码、分类任意一个变了就重新搜一次; 新的关键字会把网址里的 page 去掉,
+// 页码由 usePageQuery 同步回 1, 几条路径最终都落到这里
+watch([keyword, page, categoryId], () => search(), { immediate: true })
 
 function useHistory(word) {
-  router.push({ path: '/search', query: { keyword: word } })
+  router.push({ path: '/search', query: buildQuery(word) })
 }
 
 function clearAllHistory() {
@@ -149,6 +180,24 @@ function clearAllHistory() {
         搜索
       </button>
     </form>
+
+    <!-- 分类筛选: 只在拉到了分类列表时出现, 拉取失败不影响正常搜索 -->
+    <div v-if="categories.length" class="mb-4 flex items-center gap-2 text-sm">
+      <label for="search-category" class="color-muted">分类</label>
+      <select
+        id="search-category"
+        v-model="categoryId"
+        class="border-0 rounded-full bg-surface px-3 py-1.5 text-main outline-none ring-1 ring-line ring-inset focus:ring-2 focus:ring-primary/60"
+        @change="handleCategoryChange"
+      >
+        <option value="">
+          全部分类
+        </option>
+        <option v-for="category in categories" :key="category.id" :value="String(category.id)">
+          {{ category.name }}
+        </option>
+      </select>
+    </div>
 
     <!-- 加载中不显示条数: total 还是上一次关键词的结果, 配上新关键词会像在报错。
          0 条时也不显示: 下面已经有「没有找到相关文章」, 再说一句「共找到 0 篇」是重复 -->

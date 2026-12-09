@@ -18,6 +18,7 @@ vi.mock('vue-router', async importOriginal => ({
 vi.mock('@/api', () => ({
   default: {
     searchArticlesPage: vi.fn(),
+    getCategorys: vi.fn(),
   },
 }))
 
@@ -34,6 +35,10 @@ describe('搜索页', () => {
     routeState.query = { keyword: '并发' }
     routerMock.push.mockClear()
     routerMock.replace.mockReset()
+    api.getCategorys.mockReset().mockResolvedValue({
+      code: 0,
+      data: [{ id: 1, name: 'Go' }, { id: 2, name: 'Vue' }],
+    })
     api.searchArticlesPage.mockReset().mockResolvedValue({
       code: 0,
       data: {
@@ -57,6 +62,28 @@ describe('搜索页', () => {
     }))
     expect(wrapper.vm.total).toBe(12)
     expect(wrapper.vm.pageCount).toBe(2)
+  })
+
+  it('分类下拉列出分类, 切换后写回地址', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.categories).toHaveLength(2))
+
+    const select = wrapper.find('#search-category')
+    expect(select.findAll('option').map(o => o.text())).toEqual(['全部分类', 'Go', 'Vue'])
+
+    await select.setValue('2')
+    expect(routerMock.push).toHaveBeenCalledWith({
+      path: '/search',
+      query: { keyword: '并发', category_id: '2' },
+    })
+  })
+
+  it('地址里的分类筛选传给搜索接口', async () => {
+    routeState.query = { keyword: '并发', category_id: '2' }
+    mountPage()
+    await vi.waitFor(() => expect(api.searchArticlesPage).toHaveBeenCalled())
+
+    expect(api.searchArticlesPage).toHaveBeenCalledWith(expect.objectContaining({ category_id: 2 }))
   })
 
   it('地址栏带 page 时直接从那一页开始, 翻页写回地址', async () => {

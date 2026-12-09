@@ -1157,6 +1157,12 @@ const docTemplate = `{
                     },
                     {
                         "type": "integer",
+                        "description": "只搜该分类, 不传为全部",
+                        "name": "category_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
                         "description": "页码",
                         "name": "page_num",
                         "in": "query"
