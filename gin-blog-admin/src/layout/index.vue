@@ -72,7 +72,7 @@ const keepAliveRouteNames = computed(() => {
             <component
               :is="Component"
               v-if="tagStore.reloading"
-              :key="tagStore.aliveKeys[route.name] || route.fullPath"
+              :key="tagStore.aliveKeys[route.name] || route.name || route.path"
             />
           </keepalive>
         </RouterView>

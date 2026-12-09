@@ -16,12 +16,17 @@ vi.mock('@/api', () => ({
 }))
 
 const routerMock = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }))
-const routeQuery = vi.hoisted(() => ({}))
-vi.mock('vue-router', async importOriginal => ({
-  ...await importOriginal(),
-  useRoute: () => ({ path: '/message/comment', query: routeQuery }),
-  useRouter: () => routerMock,
-}))
+// route 必须是响应式的: 页面会监听 route.query.tab 同步筛选
+const routeRef = vi.hoisted(() => ({ current: null }))
+vi.mock('vue-router', async (importOriginal) => {
+  const { reactive } = await import('vue')
+  routeRef.current = reactive({ path: '/message/comment', query: {} })
+  return {
+    ...await importOriginal(),
+    useRoute: () => routeRef.current,
+    useRouter: () => routerMock,
+  }
+})
 
 function mountPage() {
   return mount(CommentPage, {
@@ -32,7 +37,7 @@ function mountPage() {
 describe('评论管理', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
-    delete routeQuery.tab
+    delete routeRef.current.query.tab
     api.getComments.mockReset().mockResolvedValue({ code: 0, data: { page_data: [], total: 0 } })
     api.updateCommentReview.mockReset().mockResolvedValue({ code: 0 })
     window.$message = { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() }
@@ -189,10 +194,25 @@ describe('评论管理', () => {
   // 仪表盘的「待审核评论」数字是按 is_review=false 统计的, 点进来要落在「审核中」
   // 标签上, 否则显示的是「全部」, 和刚看到的数字对不上
   it('从仪表盘待审核入口进来直接落在审核中', () => {
-    routeQuery.tab = 'not_review'
+    routeRef.current.query.tab = 'not_review'
     const wrapper = mountPage()
 
     expect(wrapper.vm.extraParams.is_review).toBe(false)
+  })
+
+  // 页面实例按 route.name 复用后, 同页 query 变化不会重挂载;
+  // 浏览器前进/后退时要能同步筛选
+  it('地址栏 tab 变化时同步筛选 (前进 / 后退)', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.currentTab).toBe('all'))
+
+    routeRef.current.query.tab = 'not_review'
+    await vi.waitFor(() => expect(wrapper.vm.currentTab).toBe('not_review'))
+    expect(wrapper.vm.extraParams.is_review).toBe(false)
+
+    routeRef.current.query.tab = 'has_review'
+    await vi.waitFor(() => expect(wrapper.vm.currentTab).toBe('has_review'))
+    expect(wrapper.vm.extraParams.is_review).toBe(true)
   })
 
   // 用户手动换筛选要写回地址: keep-alive 重新激活 / 点回标签时按最后选择的
@@ -215,7 +235,7 @@ describe('评论管理', () => {
     const handleSearch = vi.fn()
     const CrudTableStub = defineComponent({
       setup(_, { expose }) {
-        expose({ handleSearch, selections: [], tableData: [] })
+        expose({ handleSearch, refresh: vi.fn(), selections: [], tableData: [] })
         return () => h('div')
       },
     })
@@ -238,7 +258,7 @@ describe('评论管理', () => {
     await vi.waitFor(() => expect(handleSearch).toHaveBeenCalledTimes(1))
     expect(wrapper.findComponent(CommentPage).vm.extraParams.is_review).toBe(null)
 
-    routeQuery.tab = 'not_review'
+    routeRef.current.query.tab = 'not_review'
     wrapper.vm.show = false
     await wrapper.vm.$nextTick()
     wrapper.vm.show = true

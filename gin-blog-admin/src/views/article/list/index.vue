@@ -1,6 +1,6 @@
 <script setup>
 import { NButton, NImage, NInput, NPopconfirm, NSelect, NSwitch, NTabPane, NTabs, NTag, NUpload } from 'naive-ui'
-import { computed, defineOptions, h, onActivated, onMounted, ref } from 'vue'
+import { computed, defineOptions, h, onActivated, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import api from '@/api'
@@ -70,6 +70,18 @@ const initialTab = TAB_NAMES.includes(route.query.tab) ? route.query.tab : 'all'
 // 受控: NTabs 的 default-value 只在创建时生效, keep-alive 复用实例时
 // 从 ?tab=delete 进来数据切到了回收站, 标签栏却还高亮着「全部」
 const currentTab = ref(initialTab)
+
+// 地址栏的 tab 变了 (浏览器前进/后退、外部带 ?tab= 进入) 时同步筛选。
+// 页面实例现在按 route.name 复用, 同页 query 变化不会重挂载, 只靠
+// onActivated 等不到已经激活的页面; 离开本页时 route.name 变了, 不跟着重置,
+// 保留上次选择 — 页签点回来还是同一个筛选。
+const myRouteName = route.name
+watch(() => route.query.tab, (tab) => {
+  if (route.name !== myRouteName || !TAB_NAMES.includes(tab) || tab === currentTab.value) {
+    return
+  }
+  handleChangeTab(tab)
+})
 
 onMounted(() => {
   loadCategoryOptions()
