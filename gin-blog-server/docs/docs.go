@@ -2898,6 +2898,26 @@ const docTemplate = `{
                 }
             }
         },
+        "/prerender/about": {
+            "get": {
+                "description": "关于页对爬虫输出纯 HTML, 正文为转义后的 Markdown 原文; /about 在 sitemap 里, 不能只给 SPA 空壳",
+                "produces": [
+                    "text/html"
+                ],
+                "tags": [
+                    "SEO"
+                ],
+                "summary": "关于页 HTML 快照(爬虫)",
+                "responses": {
+                    "200": {
+                        "description": "关于 HTML 页面",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
         "/prerender/archives": {
             "get": {
                 "description": "归档页对爬虫输出纯 HTML, 按月份列出公开文章入口; /archives 在 sitemap 里, 不能只给 SPA 空壳",
@@ -3021,6 +3041,26 @@ const docTemplate = `{
                 "responses": {
                     "200": {
                         "description": "首页 HTML 页面",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/prerender/links": {
+            "get": {
+                "description": "友链页对爬虫输出纯 HTML, 列出全部友情链接; /links 在 sitemap 里, 不能只给 SPA 空壳",
+                "produces": [
+                    "text/html"
+                ],
+                "tags": [
+                    "SEO"
+                ],
+                "summary": "友链页 HTML 快照(爬虫)",
+                "responses": {
+                    "200": {
+                        "description": "友链 HTML 页面",
                         "schema": {
                             "type": "string"
                         }

@@ -616,6 +616,101 @@ func (*SEO) HomePrerender(c *gin.Context) {
 	c.Data(http.StatusOK, "text/html; charset=utf-8", []byte(b.String()))
 }
 
+// @Summary 友链页 HTML 快照(爬虫)
+// @Description 友链页对爬虫输出纯 HTML, 列出全部友情链接; /links 在 sitemap 里, 不能只给 SPA 空壳
+// @Tags SEO
+// @Produce html
+// @Success 200 {string} string "友链 HTML 页面"
+// @Router /prerender/links [get]
+func (*SEO) LinksPrerender(c *gin.Context) {
+	db := GetDB(c)
+	// 友链数量有限, 一次取全, 不做分页
+	links, _, err := model.GetLinkList(db, 1, model.PageSizeAll, "")
+	if err != nil {
+		ReturnError(c, g.ErrDbOp, err)
+		return
+	}
+
+	base := siteBaseURL(c)
+	url := base + "/links"
+	siteName := model.GetConfig(db, "website_name")
+	if siteName == "" {
+		siteName = "Blog"
+	}
+
+	var b strings.Builder
+	writePrerenderHead(&b, "友情链接 - "+siteName, "友情链接", url, siteName, "website")
+	writePrerenderHeader(&b, base, siteName)
+	b.WriteString("<main>\n<h1>友情链接</h1>\n")
+	if len(links) == 0 {
+		b.WriteString("<p>暂无友情链接</p>\n")
+	} else {
+		b.WriteString("<ul>\n")
+		for _, link := range links {
+			b.WriteString("<li><a href=\"")
+			b.WriteString(html.EscapeString(link.Address))
+			b.WriteString("\">")
+			b.WriteString(html.EscapeString(link.Name))
+			b.WriteString("</a>")
+			if intro := strings.Join(strings.Fields(link.Intro), " "); intro != "" {
+				b.WriteString(" <span>")
+				b.WriteString(html.EscapeString(intro))
+				b.WriteString("</span>")
+			}
+			b.WriteString("</li>\n")
+		}
+		b.WriteString("</ul>\n")
+	}
+	b.WriteString("<p><a href=\"")
+	b.WriteString(html.EscapeString(url))
+	b.WriteString("\">在浏览器中阅读</a></p>\n</main>\n</body>\n</html>\n")
+
+	c.Header("Cache-Control", "public, max-age=600")
+	c.Data(http.StatusOK, "text/html; charset=utf-8", []byte(b.String()))
+}
+
+// @Summary 关于页 HTML 快照(爬虫)
+// @Description 关于页对爬虫输出纯 HTML, 正文为转义后的 Markdown 原文; /about 在 sitemap 里, 不能只给 SPA 空壳
+// @Tags SEO
+// @Produce html
+// @Success 200 {string} string "关于 HTML 页面"
+// @Router /prerender/about [get]
+func (*SEO) AboutPrerender(c *gin.Context) {
+	db := GetDB(c)
+	// 关于页是管理员写的 Markdown。快照按纯文本输出(和文章快照一致), 不解析也不放行 HTML,
+	// 没有注入面; 搜索引擎读文本已经够用。
+	about := strings.TrimSpace(model.GetConfig(db, g.CONFIG_ABOUT))
+
+	base := siteBaseURL(c)
+	url := base + "/about"
+	siteName := model.GetConfig(db, "website_name")
+	if siteName == "" {
+		siteName = "Blog"
+	}
+	desc := talkPrerenderSnippet(about, 160)
+	if desc == "" {
+		desc = "关于 " + siteName
+	}
+
+	var b strings.Builder
+	writePrerenderHead(&b, "关于 - "+siteName, desc, url, siteName, "website")
+	writePrerenderHeader(&b, base, siteName)
+	b.WriteString("<main>\n<h1>关于</h1>\n")
+	if about == "" {
+		b.WriteString("<p>暂无内容</p>\n")
+	} else {
+		b.WriteString("<pre style=\"white-space:pre-wrap;word-break:break-word\">")
+		b.WriteString(html.EscapeString(about))
+		b.WriteString("</pre>\n")
+	}
+	b.WriteString("<p><a href=\"")
+	b.WriteString(html.EscapeString(url))
+	b.WriteString("\">在浏览器中阅读</a></p>\n</main>\n</body>\n</html>\n")
+
+	c.Header("Cache-Control", "public, max-age=600")
+	c.Data(http.StatusOK, "text/html; charset=utf-8", []byte(b.String()))
+}
+
 // 列表里每条只说开头: 空白压成单个空格, 超长按字符截断
 func talkPrerenderSnippet(content string, max int) string {
 	plain := strings.Join(strings.Fields(content), " ")

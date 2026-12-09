@@ -72,6 +72,9 @@ func RegisterHandlers(r *gin.Engine) {
 	r.GET("/prerender/archives", prerenderLimit, seoAPI.ArchivesPrerender)
 	// 首页快照: 列出最新文章和站内各索引页入口
 	r.GET("/prerender/home", prerenderLimit, seoAPI.HomePrerender)
+	// 友链 / 关于快照: 这两个固定页也在 sitemap 里
+	r.GET("/prerender/links", prerenderLimit, seoAPI.LinksPrerender)
+	r.GET("/prerender/about", prerenderLimit, seoAPI.AboutPrerender)
 
 	registerBaseHandler(r)
 	registerAdminHandler(r)
