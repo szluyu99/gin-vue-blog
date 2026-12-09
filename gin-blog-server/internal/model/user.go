@@ -93,6 +93,9 @@ func GetUserList(db *gorm.DB, page, size int, loginType int8, nickname, username
 		Preload("UserInfo").
 		Preload("Roles").
 		Count(&total).
+		// join 之后 LIMIT/OFFSET 没有排序时, 行顺序由数据库决定:
+		// 翻页会重复或漏掉用户。和其他分页列表一样按 id 倒序兜底
+		Order("user_auth.id DESC").
 		Scopes(Paginate(page, size)).
 		Find(&list)
 
