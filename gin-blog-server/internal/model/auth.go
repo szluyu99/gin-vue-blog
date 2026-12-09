@@ -188,6 +188,11 @@ func GetMenuListByUserId(db *gorm.DB, id int) (menus []Menu, err error) {
 
 	set := make(map[int]Menu)
 	for _, role := range userAuth.Roles {
+		// 被禁用的角色不参与权限 (见 middleware.PermissionCheck), 菜单也不能再给:
+		// 否则侧边栏有入口、点进去全部「权限不足」, 禁用角色只生效了一半
+		if role.IsDisable {
+			continue
+		}
 		for _, menu := range role.Menus {
 			set[menu.ID] = menu
 		}
