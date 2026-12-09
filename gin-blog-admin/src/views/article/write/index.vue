@@ -224,6 +224,10 @@ async function handleDraft() {
   // 没发出去的新内容也记成已保存。status=3 只进请求体不回写表单,
   // 基准按保存后界面上的样子算, 否则一存草稿就一直提示有改动
   const snapshot = formSnapshot({ ...formModel.value, title: payload.title })
+  // 请求在途时用户可能已经离开编辑器: 记下发起时的地址, 晚到的响应不能再
+  // 把他拽回编辑页, 也不能删掉他现在所在页面的标签
+  const pathAtSave = route.path
+  const wasNewArticle = !route.params.id
 
   btnLoading.value = true
   try {
@@ -231,8 +235,10 @@ async function handleDraft() {
     const resp = await api.saveOrUpdateArticle(payload)
     $message.success('草稿已保存')
 
-    // 保存成功后才把占位标题写回表单, 和库里保持一致
-    if (!title) {
+    // 保存成功后才把占位标题写回表单, 和库里保持一致。
+    // 请求在途时用户输入的标题优先: 不能拿这次请求的占位标题覆盖掉,
+    // 否则用户会以为保存的是刚输入的标题, 实际被改回「无标题草稿」
+    if (!title && !formModel.value.title?.trim()) {
       formModel.value.title = '无标题草稿'
     }
 
@@ -241,11 +247,11 @@ async function handleDraft() {
       formModel.value.id = savedId
     }
     savedSnapshot.value = snapshot
-    // 新建的草稿要换成编辑地址, 否则下一次保存又会新建一篇
-    if (!route.params.id && savedId) {
-      const oldPath = route.path
+    // 新建的草稿要换成编辑地址, 否则下一次保存又会新建一篇。
+    // 只在用户还停在这个编辑器时跳转/删旧标签
+    if (wasNewArticle && savedId && route.path === pathAtSave) {
       await router.replace(`/article/write/${savedId}`)
-      tagStore.removeTag(oldPath)
+      tagStore.removeTag(pathAtSave)
     }
   }
   catch (err) {

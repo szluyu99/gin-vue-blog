@@ -51,6 +51,7 @@ describe('写文章', () => {
     routeState.params = {}
     routeState.name = '修改文章'
     routeState.fullPath = '/article/write'
+    routeState.path = '/article/write'
     window.$message = { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() }
     window.$loadingBar = { start: vi.fn(), finish: vi.fn(), error: vi.fn() }
     window.$dialog = { warning: vi.fn() }
@@ -230,6 +231,59 @@ describe('写文章', () => {
 
     expect(wrapper.vm.formModel.title).toBe('   ')
     expect(window.$message.success).not.toHaveBeenCalled()
+  })
+
+  // 回归: 请求在途时用户输入了标题, 晚到的响应不能拿请求里的「无标题草稿」
+  // 覆盖掉刚输入的标题, 否则用户以为保存的是新标题, 实际又被改回去
+  it('保存草稿期间输入的标题不会被占位标题覆盖', async () => {
+    let resolveSave
+    api.saveOrUpdateArticle.mockImplementationOnce(() => new Promise((r) => {
+      resolveSave = r
+    }))
+
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getCategoryOption).toHaveBeenCalled())
+
+    wrapper.vm.formModel.title = '   '
+    const pending = wrapper.vm.handleDraft()
+    await vi.waitFor(() => expect(resolveSave).toBeTruthy())
+
+    wrapper.vm.formModel.title = '刚输入的标题'
+    resolveSave({ code: 0, data: { id: 13 } })
+    await pending
+
+    expect(wrapper.vm.formModel.title).toBe('刚输入的标题')
+    // 库里存的是占位标题, 实时表单和已保存基准不一致, 离开时仍要提示未保存
+    expect(wrapper.vm.isDirty).toBe(true)
+  })
+
+  // 回归: 草稿保存期间用户切到文章列表, 晚到的响应不能再把他拽回编辑页,
+  // 也不能把列表页的标签删掉
+  it('保存期间离开编辑页后晚到的响应不再跳回编辑页', async () => {
+    let resolveSave
+    api.saveOrUpdateArticle.mockImplementationOnce(() => new Promise((r) => {
+      resolveSave = r
+    }))
+    routerMock.replace.mockClear()
+    const tagStore = useTagStore()
+    const removeTag = vi.spyOn(tagStore, 'removeTag').mockImplementation(() => {})
+
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getCategoryOption).toHaveBeenCalled())
+
+    const pending = wrapper.vm.handleDraft()
+    await vi.waitFor(() => expect(resolveSave).toBeTruthy())
+
+    // 用户已经切到文章列表
+    routeState.name = '文章列表'
+    routeState.path = '/article/list'
+    routeState.fullPath = '/article/list'
+
+    resolveSave({ code: 0, data: { id: 13 } })
+    await pending
+
+    expect(routerMock.replace).not.toHaveBeenCalled()
+    expect(removeTag).not.toHaveBeenCalled()
   })
 
   // 页面在 KeepAlive 里, watcher 离开后仍然存活: 不判断当前路由的话,
