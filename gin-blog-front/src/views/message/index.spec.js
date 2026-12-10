@@ -119,6 +119,18 @@ describe('留言板', () => {
     expect(input.attributes('maxlength')).toBe('255')
   })
 
+  // 接近 255 字上限时才显示计数
+  it('快到字数上限时显示计数', async () => {
+    const wrapper = mountPage()
+    const input = wrapper.find('input[placeholder="说点什么吧？"]')
+
+    await input.setValue('字'.repeat(200))
+    expect(wrapper.find('[data-message-count]').exists()).toBe(false)
+
+    await input.setValue('字'.repeat(220))
+    expect(wrapper.find('[data-message-count]').text()).toBe('220 / 255')
+  })
+
   it('内容为空时不发请求', async () => {
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.vm.danmus).toHaveLength(2))
