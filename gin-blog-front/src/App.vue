@@ -47,7 +47,11 @@ onMounted(() => {
   <!-- 氛围光: 纯装饰, 在内容之下; 关掉特效时由 CSS 隐藏 -->
   <AmbientLight />
 
-  <div class="relative z-10 h-full w-full flex flex-col">
+  <!--
+    层级: 氛围光 z-0 < 内容 z-1 < 侧边工具条 z-4 / 桌宠 z-20 / 主题面板 z-30。
+    内容层不能压过工具条, 否则它会拦掉悬浮按钮的点击(实测 z-10 时点不到主题按钮)。
+  -->
+  <div class="relative z-1 h-full w-full flex flex-col">
     <!-- 顶部导航栏 -->
     <AppHeader />
     <!-- 中间内容(包含底部信息): 整站唯一的主内容地标, 页面内部不再嵌 main -->
