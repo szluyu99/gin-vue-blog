@@ -48,7 +48,8 @@ async function mountComment(comments) {
     code: 0,
     data: { page_data: comments, total: comments.length },
   })
-  const wrapper = mount(Comment, { props: { type: 1 } })
+  // 挂到真实 body 上: 焦点相关的断言要求节点在文档里
+  const wrapper = mount(Comment, { props: { type: 1 }, attachTo: document.body })
   await vi.advanceTimersByTimeAsync(900)
   await wrapper.vm.$nextTick()
   return wrapper
@@ -208,6 +209,24 @@ describe('前台评论列表', () => {
     const fields = wrapper.findAllComponents(CommentField)
     expect(fields).toHaveLength(2) // 仍然只有一个回复框
     expect(fields[1].props('parentId')).toBe(2)
+  })
+
+  // 点「回复」后光标直接在输入框里; 取消后回到刚才点的按钮, 不掉到 body
+  it('回复框打开即聚焦, 取消后焦点回到「回复」按钮', async () => {
+    const wrapper = await mountComment([makeComment(1)])
+    const replyBtn = wrapper.find('button[data-action="reply"]')
+    // jsdom 的 click 不会自动聚焦, 先模拟真实点击前按钮已有焦点
+    replyBtn.element.focus()
+    await replyBtn.trigger('click')
+
+    const field = wrapper.findAllComponents(CommentField)[1]
+    await wrapper.vm.$nextTick()
+    expect(document.activeElement).toBe(field.find('textarea').element)
+
+    await field.findAll('button').find(b => b.text() === '取消').trigger('click')
+    await wrapper.vm.$nextTick()
+    expect(wrapper.findAllComponents(CommentField)).toHaveLength(1)
+    expect(document.activeElement).toBe(replyBtn.element)
   })
 
   // 回归: 原来用 checkRefs[idx].style.display 直接改 DOM

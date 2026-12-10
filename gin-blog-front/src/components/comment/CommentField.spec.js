@@ -244,6 +244,21 @@ describe('评论提交', () => {
   })
 })
 
+describe('回复框焦点', () => {
+  it('autofocus 时挂载后光标在输入框里', async () => {
+    const wrapper = mountField({ nickname: '小明', replyUserId: 2, parentId: 5, autofocus: true })
+    await wrapper.vm.$nextTick()
+    expect(document.activeElement).toBe(wrapper.find('textarea').element)
+    wrapper.unmount()
+  })
+
+  it('普通评论框不抢焦点', () => {
+    const wrapper = mountField()
+    expect(document.activeElement).not.toBe(wrapper.find('textarea').element)
+    wrapper.unmount()
+  })
+})
+
 describe('评论草稿', () => {
   // 用户写了一半切到别的文章 / 刷新, 回来不该重新敲一遍
   it('切走再回来, 草稿还在并给出提示', async () => {
