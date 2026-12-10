@@ -4,6 +4,16 @@ import { useRouter } from 'vue-router'
 import BannerPage from '@/components/BannerPage.vue'
 
 const router = useRouter()
+
+// 直接打开 404 (外链 / 收藏) 时 history 只有一条, back() 会停在原地
+function goBack() {
+  if (window.history.length > 1) {
+    router.back()
+  }
+  else {
+    router.push('/')
+  }
+}
 </script>
 
 <template>
@@ -20,6 +30,9 @@ const router = useRouter()
         <img class="w-50" src="/images/404.svg" alt="页面不存在">
       </div>
       <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
+        <button type="button" class="border border-line rounded-full px-5 py-2 transition-colors hover:border-primary/40 hover:text-primary" @click="goBack">
+          返回上一页
+        </button>
         <button type="button" class="btn-primary px-5 py-2" @click="router.push('/')">
           回到首页
         </button>
