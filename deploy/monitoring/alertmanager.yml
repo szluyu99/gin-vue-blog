@@ -1,0 +1,42 @@
+# Alertmanager 配置示例
+#
+# 配合同目录的 alerts.yml 使用: Prometheus 负责评估规则并把触发的告警推给
+# Alertmanager, 由它去重、分组、抑制后发给 webhook / 邮件。
+# 下面的地址和账号都是占位符, 换成自己的再重启 alertmanager。
+route:
+  receiver: default
+  group_by: ["alertname"]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  routes:
+    # critical 的告警更快通知, 恢复也单独发一次
+    - matchers: ['severity="critical"']
+      receiver: oncall
+      repeat_interval: 1h
+
+receivers:
+  - name: default
+    webhook_configs:
+      - url: "https://example.com/webhook/gin-vue-blog"
+        send_resolved: true
+
+  - name: oncall
+    webhook_configs:
+      - url: "https://example.com/webhook/gin-vue-blog-oncall"
+        send_resolved: true
+    # 邮件通知示例: smarthost 填 SMTP 服务器, auth_password 填授权码而不是登录密码。
+    # 不需要邮件的话整段删掉即可。
+    email_configs:
+      - to: "admin@example.com"
+        from: "alertmanager@example.com"
+        smarthost: "smtp.example.com:587"
+        auth_username: "alertmanager@example.com"
+        auth_password: "换成 SMTP 授权码"
+        send_resolved: true
+
+# 后端整个不可达时, 数据库不可用等派生告警没有意义, 同一个实例上抑制掉
+inhibit_rules:
+  - source_matchers: ['alertname="GvbDown"']
+    target_matchers: ['severity=~"warning|critical"']
+    equal: ["instance"]
