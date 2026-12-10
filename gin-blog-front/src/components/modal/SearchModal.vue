@@ -222,7 +222,7 @@ function handleKeydown(e) {
             v-model="keyword"
             :maxlength="FIELD_LIMITS.searchKeyword"
             class="block w-full border-0 rounded-full py-2 pl-8 pr-5 text-main outline-none ring-1 ring-line ring-inset placeholder:text-muted focus:ring-2 focus:ring-primary/60"
-            placeholder="输入文章标题或内容..."
+            placeholder="输入文章标题或内容，多个词用空格分开"
             aria-label="搜索文章标题或内容"
             role="combobox"
             aria-autocomplete="list"

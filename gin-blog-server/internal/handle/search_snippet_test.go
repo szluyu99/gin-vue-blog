@@ -3,6 +3,7 @@ package handle
 import (
 	"gin-blog/internal/model"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -51,6 +52,22 @@ func TestHighlightKeywordDoesNotSplitEntities(t *testing.T) {
 	assert.Equal(t, "a <mark>&amp;</mark> b", highlightKeyword("a & b", "&"))
 }
 
+// 多词搜索: 摘要取正文里最早出现的那个词附近
+func TestSearchSnippetMultipleTerms(t *testing.T) {
+	content := strings.Repeat("前", 100) + "第二个词" + strings.Repeat("中", 100) + "第一个词" + strings.Repeat("后", 300)
+	got := searchSnippet(content, "第一个词 第二个词")
+	assert.True(t, utf8.ValidString(got))
+	assert.Contains(t, got, "第二个词")
+	assert.Less(t, utf8.RuneCountInString(got), utf8.RuneCountInString(content))
+}
+
+// 多词高亮: 每个词都标出来, 长词优先, 依旧先转义
+func TestHighlightKeywordMultipleTerms(t *testing.T) {
+	assert.Equal(t, "<mark>Gin</mark> 的 <mark>路由</mark>", highlightKeyword("Gin 的 路由", "路由 Gin"))
+	assert.Equal(t, "<mark>Golang</mark>", highlightKeyword("Golang", "go golang"))
+	assert.Equal(t, "a &amp; b <mark>Gin</mark>", highlightKeyword("a & b Gin", "amp Gin"))
+}
+
 // 接口层: 只命中标题的长文章, 返回的正文是截断后的摘要
 func TestFrontSearchArticleTitleOnlyMatchIsTruncated(t *testing.T) {
 	env := newTestEnv(t)
@@ -64,4 +81,25 @@ func TestFrontSearchArticleTitleOnlyMatchIsTruncated(t *testing.T) {
 	assert.Len(t, result, 1)
 	assert.Equal(t, "<mark>Golang</mark> 入门", result[0].Title)
 	assert.Equal(t, snippetFallback, utf8.RuneCountInString(result[0].Content))
+}
+
+// 接口层: 多个关键字用空格分开, 每个词都要命中; 标题和正文分别命中也能搜到
+func TestFrontSearchArticleMultipleKeywords(t *testing.T) {
+	env := newTestEnv(t)
+	env.engine.GET("/front/article/search", (&Front{}).SearchArticle)
+	for _, a := range []model.Article{
+		{Title: "Gin 路由详解", Content: "中间件", Status: model.STATUS_PUBLIC},
+		{Title: "随笔", Content: "gin 和 路由 都提到", Status: model.STATUS_PUBLIC},
+		{Title: "Gin 笔记", Content: "无关内容", Status: model.STATUS_PUBLIC},
+	} {
+		assert.Nil(t, env.db.Create(&a).Error)
+	}
+
+	var result []ArticleSearchVO
+	path := "/front/article/search?keyword=" + url.QueryEscape("gin 路由")
+	decodeData(t, env.do(t, http.MethodGet, path, nil).Data, &result)
+	assert.Len(t, result, 2)
+	assert.Equal(t, "<mark>Gin</mark> <mark>路由</mark>详解", result[0].Title)
+	assert.Contains(t, result[1].Content, "<mark>gin</mark>")
+	assert.Contains(t, result[1].Content, "<mark>路由</mark>")
 }

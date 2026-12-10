@@ -5,6 +5,8 @@ import (
 	"strings"
 	"time"
 
+	"gin-blog/internal/utils"
+
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -493,26 +495,48 @@ func GetNewestList(db *gorm.DB, n int) (data []RecommendArticleVO, err error) {
 命中多少篇就把多少篇的完整正文全查回来, 只为截取关键字附近的一小段。
 */
 func SearchArticle(db *gorm.DB, keyword string, limit int) (list []Article, err error) {
-	like := containsLike(keyword)
+	terms := utils.SplitSearchTerms(keyword)
+	if len(terms) == 0 {
+		return list, nil
+	}
 	result := db.Model(&Article{}).
 		Select("id", "title", "content").
-		Where("is_delete = ? AND status = ? AND (title LIKE ? ESCAPE '!' OR content LIKE ? ESCAPE '!')",
-			false, STATUS_PUBLIC, like, like).
-		Order(searchOrder(like)).
+		Where("is_delete = ? AND status = ?", false, STATUS_PUBLIC).
+		Scopes(whereSearchTerms(terms)).
+		Order(searchOrder(terms)).
 		Limit(limit).
 		Find(&list)
 	return list, result.Error
 }
 
+// 每个词都要命中标题或正文: "gin 路由" 要求两处都出现, 顺序不限
+func whereSearchTerms(terms []string) func(*gorm.DB) *gorm.DB {
+	return func(db *gorm.DB) *gorm.DB {
+		for _, term := range terms {
+			like := containsLike(term)
+			db = db.Where("(title LIKE ? ESCAPE '!' OR content LIKE ? ESCAPE '!')", like, like)
+		}
+		return db
+	}
+}
+
 /*
-搜索结果排序: 标题命中的排前面, 同一档里按发布时间倒序 (和前台列表一致)。
-以前按 id 倒序, 正文里顺带提了一句的文章会压在标题就是这个词的文章上面。
+搜索结果排序: 标题里命中的词越多越靠前, 同一档里按发布时间倒序 (和前台列表一致)。
+以前按 id 倒序, 正文里顺带提了一句的文章会压在标题就是这个词的文章上面;
+多词搜索时又只看「标题命中任意一个词」, 标题同时包含两个词的反而可能排在后面。
 CASE WHEN ... LIKE 在 MySQL / SQLite 都能用。
 */
-func searchOrder(like string) clause.OrderBy {
+func searchOrder(terms []string) clause.OrderBy {
+	parts := make([]string, 0, len(terms))
+	vars := make([]any, 0, len(terms))
+	for _, term := range terms {
+		parts = append(parts, "CASE WHEN title LIKE ? ESCAPE '!' THEN 1 ELSE 0 END")
+		vars = append(vars, containsLike(term))
+	}
+	sql := strings.Join(parts, " + ") + " DESC, created_at DESC, id DESC"
 	return clause.OrderBy{Expression: clause.Expr{
-		SQL:                "CASE WHEN title LIKE ? ESCAPE '!' THEN 0 ELSE 1 END, created_at DESC, id DESC",
-		Vars:               []any{like},
+		SQL:                sql,
+		Vars:               vars,
 		WithoutParentheses: true,
 	}}
 }
@@ -522,10 +546,13 @@ func searchOrder(like string) clause.OrderBy {
 // sort 为 "new" 时按发布时间倒序, 其余按相关度(标题命中优先);
 // dateFrom / dateTo 非零值时按发布时间过滤, dateTo 是开区间上界(调用方传次日零点)。
 func SearchArticlePage(db *gorm.DB, keyword string, categoryID, tagID int, sort string, dateFrom, dateTo time.Time, page, size int) (list []Article, total int64, err error) {
-	like := containsLike(keyword)
+	terms := utils.SplitSearchTerms(keyword)
+	if len(terms) == 0 {
+		return list, 0, nil
+	}
 	query := db.Model(&Article{}).
-		Where("is_delete = ? AND status = ? AND (title LIKE ? ESCAPE '!' OR content LIKE ? ESCAPE '!')",
-			false, STATUS_PUBLIC, like, like)
+		Where("is_delete = ? AND status = ?", false, STATUS_PUBLIC).
+		Scopes(whereSearchTerms(terms))
 	if !dateFrom.IsZero() {
 		query = query.Where("created_at >= ?", dateFrom)
 	}
@@ -551,7 +578,7 @@ func SearchArticlePage(db *gorm.DB, keyword string, categoryID, tagID int, sort 
 	if sort == "new" {
 		query = query.Order("created_at DESC, id DESC")
 	} else {
-		query = query.Order(searchOrder(like))
+		query = query.Order(searchOrder(terms))
 	}
 	err = query.Scopes(Paginate(page, size)).Find(&list).Error
 	return list, total, err

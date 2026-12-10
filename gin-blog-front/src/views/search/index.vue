@@ -218,7 +218,7 @@ function clearAllHistory() {
         v-model="input"
         :maxlength="FIELD_LIMITS.searchKeyword"
         class="block w-full border-0 rounded-full bg-surface px-4 py-2 text-main outline-none ring-1 ring-line ring-inset placeholder:text-muted focus:ring-2 focus:ring-primary/60"
-        placeholder="输入文章标题或内容..."
+        placeholder="输入文章标题或内容，多个词用空格分开"
         aria-label="搜索文章标题或内容"
         autocomplete="off"
         enterkeyhint="search"
@@ -394,7 +394,7 @@ function clearAllHistory() {
       <UEmpty
         data-empty="idle"
         icon="i-mdi:magnify" title="输入关键字开始搜索"
-        description="搜文章标题或正文，按回车即搜"
+        description="搜文章标题或正文，按回车即搜；多个关键字用空格分开，需同时命中"
       />
     </div>
 
