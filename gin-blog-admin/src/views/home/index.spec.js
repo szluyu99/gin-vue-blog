@@ -117,6 +117,22 @@ describe('后台首页', () => {
     expect(card.text()).toContain('3')
   })
 
+  // 能对应到列表页的统计数字做成链接, 点进去看到的就是同一批数据
+  it('有对应列表页的统计卡片渲染成链接', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.homeInfo.view_count).toBe(10))
+
+    const linkOf = href => wrapper.findAll('a').find(a => a.attributes('href') === href)
+    expect(linkOf('/article/list?tab=public')?.text()).toContain('文章量')
+    expect(linkOf('/article/list?tab=scheduled')?.text()).toContain('待发布')
+    expect(linkOf('/user/list')?.text()).toContain('用户量')
+    expect(linkOf('/message/leave-msg')?.text()).toContain('留言量')
+
+    // 访问量 / 收藏量没有对应的列表页, 保持普通卡片
+    const plain = wrapper.findAll('.n-statistic').find(c => c.text().includes('收藏量'))
+    expect(plain.find('a').exists()).toBe(false)
+  })
+
   // 刷新在途时连点只发一轮, 否则后一次请求的结果/失败数会把前一次盖成中间态
   it('刷新在途时连点只发一轮请求, 完成后再点能继续刷新', async () => {
     let resolveHome
