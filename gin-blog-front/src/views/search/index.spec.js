@@ -203,6 +203,22 @@ describe('搜索页', () => {
     expect(pushed.query.date_to).toBeUndefined()
   })
 
+  // 结果数量通过 status 区域播报, 读屏才能知道新结果
+  it('结果数量写进 status 播报区', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(1))
+    expect(wrapper.find('[data-search-status]').text()).toBe('找到 12 篇文章')
+
+    // 0 条时播报「没有找到」
+    api.searchArticlesPage.mockResolvedValue({
+      code: 0,
+      data: { page_data: [], total: 0, page_num: 1, page_size: 10 },
+    })
+    routeState.query = { keyword: '不存在的词' }
+    const empty = mountPage()
+    await vi.waitFor(() => expect(empty.find('[data-search-status]').text()).toBe('没有找到相关文章'))
+  })
+
   // 手机上筛选面板默认收起, 点「筛选」展开; 桌面靠 lg:block 始终展示
   it('筛选面板默认收起, 点按钮展开', async () => {
     const wrapper = mountPage()
