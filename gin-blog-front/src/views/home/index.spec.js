@@ -90,6 +90,20 @@ describe('前台首页', () => {
       .toBe('往事随风而去')
   })
 
+  // 分享首页时没有 og:image, 多数平台只显示一行文字
+  it('首页分享卡片带上横幅封面', async () => {
+    const appStore = useAppStore()
+    appStore.blog_config.website_name = '阵雨的博客'
+    mountPage()
+
+    // 封面是异步拉回来的页面数据
+    appStore.page_list = [{ label: 'home', cover: 'public/uploaded/home-cover.png' }]
+    await vi.waitFor(() => {
+      const content = document.head.querySelector('meta[property="og:image"]')?.getAttribute('content')
+      expect(content).toContain('home-cover.png')
+    })
+  })
+
   // 回归: 无限加载靠 !loading 才会继续请求, 首屏失败后 loading 停在 true
   // 就等于首页彻底不再加载文章
   it('首屏失败时 loading 复位', async () => {
