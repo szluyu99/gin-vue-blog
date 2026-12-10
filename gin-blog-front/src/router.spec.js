@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { applyRouteMeta, router } from './router'
+import { describe, expect, it, vi } from 'vitest'
+import { applyRouteMeta, prefetchLink, prefetchRoute, router } from './router'
 
 describe('路由滚动行为', () => {
   const scrollBehavior = (to, from = {}) => router.options.scrollBehavior(to, from, null)
@@ -93,6 +93,45 @@ describe('路由分享元信息', () => {
   it('私有页面标 noindex', () => {
     for (const path of ['/user', '/notifications', '/reset-password', '/404']) {
       expect(meta(path).robots, path).toBe('noindex')
+    }
+  })
+})
+
+describe('站内链接预取', () => {
+  // 同一页面的懒加载函数只预取一次, 划过链接不会反复下载
+  it('同一页面的 chunk 只预取一次', () => {
+    const loader = vi.fn(() => Promise.resolve({}))
+    router.addRoute({ name: 'PrefetchProbe', path: '/__prefetch-probe', component: loader })
+    try {
+      prefetchRoute('/__prefetch-probe')
+      prefetchRoute('/__prefetch-probe')
+      expect(loader).toHaveBeenCalledTimes(1)
+    }
+    finally {
+      router.removeRoute('PrefetchProbe')
+    }
+  })
+
+  // 外链、页内锚点、非链接元素都不该触发预取
+  it('悬停站内链接时预取, 外链和非链接不处理', () => {
+    const loader = vi.fn(() => Promise.resolve({}))
+    router.addRoute({ name: 'PrefetchLinkProbe', path: '/__prefetch-link', component: loader })
+    const link = document.createElement('a')
+    link.setAttribute('href', '/__prefetch-link')
+    document.body.append(link)
+    try {
+      prefetchLink({ target: link })
+      expect(loader).toHaveBeenCalledTimes(1)
+
+      prefetchLink({ target: document.createElement('span') })
+      const external = document.createElement('a')
+      external.setAttribute('href', 'https://example.com/x')
+      prefetchLink({ target: external })
+      expect(loader).toHaveBeenCalledTimes(1)
+    }
+    finally {
+      link.remove()
+      router.removeRoute('PrefetchLinkProbe')
     }
   })
 })

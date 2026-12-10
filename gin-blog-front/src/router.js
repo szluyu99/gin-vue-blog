@@ -217,6 +217,59 @@ export const router = createRouter({
   scrollBehavior: (to, from) => (to.query.comment && to.path === from.path ? false : { left: 0, top: 0 }),
 })
 
+/*
+悬停 / 聚焦站内链接时预取目标页面的代码
+
+路由组件都按需加载, 点进去才开始下载 chunk, 弱网下要多等一次往返。桌面端鼠标
+划过链接时就提前下载:
+
+- 按路由记录里的懒加载函数去重, 同一页面只加载一次
+- 预取失败只是从去重表里移除, 不影响真正的跳转(那边有自己的 chunk 错误兜底)
+- 外链、页内锚点、非站内地址都不处理
+*/
+const prefetchedComponents = new Set()
+
+export function prefetchRoute(path) {
+  let resolved
+  try {
+    resolved = router.resolve(path)
+  }
+  catch {
+    return
+  }
+  for (const record of resolved.matched) {
+    for (const component of Object.values(record.components ?? {})) {
+      if (typeof component !== 'function' || prefetchedComponents.has(component)) {
+        continue
+      }
+      prefetchedComponents.add(component)
+      Promise.resolve(component()).catch(() => {
+        prefetchedComponents.delete(component)
+      })
+    }
+  }
+}
+
+export function prefetchLink(event) {
+  const target = event.target
+  const anchor = target instanceof Element ? target.closest('a[href]') : null
+  if (!anchor) {
+    return
+  }
+  let href = anchor.getAttribute('href')
+  if (!href || href.startsWith('//')) {
+    return
+  }
+  // hash 路由模式下 RouterLink 渲染成 #/path
+  if (href.startsWith('#/')) {
+    href = href.slice(1)
+  }
+  if (!href.startsWith('/')) {
+    return
+  }
+  prefetchRoute(href)
+}
+
 /**
  * 路由切换后更新分享元信息
  *
