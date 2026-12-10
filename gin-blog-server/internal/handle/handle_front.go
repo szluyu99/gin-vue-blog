@@ -1104,6 +1104,35 @@ type SearchArticleQuery struct {
 	TagId      int `form:"tag_id"`
 	// new: 按发布时间倒序; 其余按相关度
 	Sort string `form:"sort"`
+	// 发布时间范围, 格式 2006-01-02, 起止都含当天
+	DateFrom string `form:"date_from"`
+	DateTo   string `form:"date_to"`
+}
+
+const searchDateLayout = "2006-01-02"
+
+// 解析搜索的发布日期范围。结束日按次日零点做开区间, 这样用户选 12-01 能包含当天的文章。
+func parseSearchDateRange(from, to string) (time.Time, time.Time, error) {
+	var start time.Time
+	if from != "" {
+		day, err := time.Parse(searchDateLayout, from)
+		if err != nil {
+			return time.Time{}, time.Time{}, userErr("开始日期格式不正确")
+		}
+		start = day
+	}
+	var end time.Time
+	if to != "" {
+		day, err := time.Parse(searchDateLayout, to)
+		if err != nil {
+			return time.Time{}, time.Time{}, userErr("结束日期格式不正确")
+		}
+		end = day.AddDate(0, 0, 1)
+	}
+	if !start.IsZero() && !end.IsZero() && !start.Before(end) {
+		return time.Time{}, time.Time{}, userErr("开始日期不能晚于结束日期")
+	}
+	return start, end, nil
 }
 
 // @Summary 搜索文章(分页)
@@ -1114,6 +1143,8 @@ type SearchArticleQuery struct {
 // @Param category_id query int false "只搜该分类, 不传为全部"
 // @Param tag_id query int false "只搜该标签, 不传为全部"
 // @Param sort query string false "排序: new 为最新发布, 不传按相关度"
+// @Param date_from query string false "发布起始日期, 格式 2006-01-02, 含当天"
+// @Param date_to query string false "发布截止日期, 格式 2006-01-02, 含当天"
 // @Param page_num query int false "页码"
 // @Param page_size query int false "每页数量"
 // @Success 0 {object} Response[PageResult[ArticleSearchVO]]
@@ -1132,10 +1163,16 @@ func (*Front) SearchArticlePage(c *gin.Context) {
 		return
 	}
 
+	dateFrom, dateTo, err := parseSearchDateRange(query.DateFrom, query.DateTo)
+	if err != nil {
+		ReturnError(c, g.ErrRequest, err)
+		return
+	}
+
 	list := make([]ArticleSearchVO, 0)
 	var total int64
 	if keyword != "" {
-		articles, count, err := model.SearchArticlePage(GetDB(c), keyword, query.CategoryId, query.TagId, query.Sort, query.Page, query.Size)
+		articles, count, err := model.SearchArticlePage(GetDB(c), keyword, query.CategoryId, query.TagId, query.Sort, dateFrom, dateTo, query.Page, query.Size)
 		if err != nil {
 			ReturnError(c, g.ErrDbOp, err)
 			return

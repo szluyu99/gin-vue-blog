@@ -135,6 +135,59 @@ describe('搜索页', () => {
     expect(api.searchArticlesPage).toHaveBeenCalledWith(expect.objectContaining({ tag_id: 7 }))
   })
 
+  it('发布日期写进地址并传给搜索接口', async () => {
+    routeState.query = { keyword: '并发', date_from: '2026-03-01', date_to: '2026-03-10' }
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.searchArticlesPage).toHaveBeenCalledWith(expect.objectContaining({
+      date_from: '2026-03-01',
+      date_to: '2026-03-10',
+    })))
+
+    expect(wrapper.find('#search-date-from').element.value).toBe('2026-03-01')
+    expect(wrapper.find('#search-date-to').element.value).toBe('2026-03-10')
+  })
+
+  it('改发布日期后写回地址, 回到第 1 页', async () => {
+    routeState.query = { keyword: '并发', page: '2', date_from: '2026-03-01' }
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.find('#search-date-to').exists()).toBe(true))
+
+    const to = wrapper.find('#search-date-to')
+    await to.setValue('2026-03-10')
+    await to.trigger('change')
+
+    expect(routerMock.push).toHaveBeenCalledWith({
+      path: '/search',
+      query: { keyword: '并发', date_from: '2026-03-01', date_to: '2026-03-10' },
+    })
+  })
+
+  it('起止日期填反时自动交换', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.find('#search-date-from').exists()).toBe(true))
+
+    wrapper.vm.dateFrom = '2026-03-10'
+    wrapper.vm.dateTo = '2026-03-01'
+    wrapper.vm.handleDateChange()
+
+    expect(wrapper.vm.dateFrom).toBe('2026-03-01')
+    expect(wrapper.vm.dateTo).toBe('2026-03-10')
+  })
+
+  it('清除筛选时连日期一起清掉', async () => {
+    routeState.query = { keyword: '并发', date_from: '2026-03-01', date_to: '2026-03-10' }
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.dateFrom).toBe('2026-03-01'))
+
+    await wrapper.findAll('button').find(b => b.text() === '清除筛选').trigger('click')
+
+    expect(wrapper.vm.dateFrom).toBe('')
+    expect(wrapper.vm.dateTo).toBe('')
+    const pushed = routerMock.push.mock.calls.at(-1)[0]
+    expect(pushed.query.date_from).toBeUndefined()
+    expect(pushed.query.date_to).toBeUndefined()
+  })
+
   // 筛选列表没拉回来时, 地址里带的筛选也要能清掉, 否则只能手改 URL
   it('筛选列表加载失败时仍能清除地址里的筛选', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})

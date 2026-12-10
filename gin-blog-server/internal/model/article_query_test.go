@@ -573,7 +573,7 @@ func TestSearchArticleTitleMatchFirst(t *testing.T) {
 	}
 	assert.Equal(t, want, got)
 
-	page, total, err := SearchArticlePage(db, "golang", 0, 0, "", 1, 10)
+	page, total, err := SearchArticlePage(db, "golang", 0, 0, "", time.Time{}, time.Time{}, 1, 10)
 	assert.Nil(t, err)
 	assert.Equal(t, int64(4), total)
 	got = got[:0]
@@ -583,7 +583,7 @@ func TestSearchArticleTitleMatchFirst(t *testing.T) {
 	assert.Equal(t, want, got)
 
 	// sort=new: 只看发布时间倒序, 标题命中不再优先
-	page, total, err = SearchArticlePage(db, "golang", 0, 0, "new", 1, 10)
+	page, total, err = SearchArticlePage(db, "golang", 0, 0, "new", time.Time{}, time.Time{}, 1, 10)
 	assert.Nil(t, err)
 	assert.Equal(t, int64(4), total)
 	got = got[:0]
@@ -591,6 +591,57 @@ func TestSearchArticleTitleMatchFirst(t *testing.T) {
 		got = append(got, a.ID)
 	}
 	assert.Equal(t, []int{newBody, newTitle, oldBody, oldTitle}, got)
+}
+
+// 搜索按发布日期过滤: dateFrom 含当天, dateTo 是次日零点开区间, 起止都能单独用
+func TestSearchArticleDateRange(t *testing.T) {
+	db := newModelDB(t)
+	at := func(month, day, hour int) time.Time {
+		return time.Date(2026, time.Month(month), day, hour, 0, 0, 0, time.Local)
+	}
+	mk := func(title string, created time.Time) int {
+		a := Article{Title: title, Content: "golang 正文", Status: STATUS_PUBLIC}
+		assert.Nil(t, db.Create(&a).Error)
+		assert.Nil(t, db.Model(&a).UpdateColumn("created_at", created).Error)
+		return a.ID
+	}
+	february := mk("Golang 二月", at(2, 28, 10))
+	marchFirst := mk("Golang 三月初", at(3, 1, 0))
+	marchLast := mk("Golang 三月末", at(3, 10, 23))
+	april := mk("Golang 四月", at(4, 1, 9))
+
+	ids := func(list []Article) []int {
+		out := make([]int, 0, len(list))
+		for _, a := range list {
+			out = append(out, a.ID)
+		}
+		return out
+	}
+	search := func(from, to time.Time) ([]int, int64) {
+		list, total, err := SearchArticlePage(db, "golang", 0, 0, "", from, to, 1, 10)
+		assert.Nil(t, err)
+		return ids(list), total
+	}
+
+	// 起止都含当天: 3-01 00:00 和 3-10 23:00 都要进来, 边界外的不要
+	got, total := search(at(3, 1, 0), at(3, 11, 0))
+	assert.Equal(t, int64(2), total)
+	assert.Equal(t, []int{marchLast, marchFirst}, got)
+
+	// 只给起始日期: 之后发布的都算
+	got, total = search(at(3, 2, 0), time.Time{})
+	assert.Equal(t, int64(2), total)
+	assert.Equal(t, []int{april, marchLast}, got)
+
+	// 只给截止日期: 之前发布的都算, 结束当天包含在内
+	got, total = search(time.Time{}, at(3, 2, 0))
+	assert.Equal(t, int64(2), total)
+	assert.Equal(t, []int{marchFirst, february}, got)
+
+	// 区间内没有文章
+	got, total = search(at(5, 1, 0), at(5, 2, 0))
+	assert.Equal(t, int64(0), total)
+	assert.Empty(t, got)
 }
 
 // 「最新文章」同一发布时间时新插入的排前面, 和列表 / 归档 / 上下篇的兜底一致

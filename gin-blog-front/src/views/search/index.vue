@@ -35,6 +35,9 @@ const tags = ref([])
 const tagId = ref('')
 // 排序: 空为相关度, new 为最新发布
 const sort = ref('')
+// 发布日期范围: 空为不限, 起止都含当天
+const dateFrom = ref('')
+const dateTo = ref('')
 
 // 筛选项只用于下拉, 拉不到就不显示, 不能挡搜索
 onMounted(async () => {
@@ -77,6 +80,8 @@ async function search() {
       category_id: Number(categoryId.value) || undefined,
       tag_id: Number(tagId.value) || undefined,
       sort: sort.value || undefined,
+      date_from: dateFrom.value || undefined,
+      date_to: dateTo.value || undefined,
       page_num: page.value,
       page_size: PAGE_SIZE,
     })
@@ -118,13 +123,15 @@ function handleSubmit() {
   router.push({ path: '/search', query: buildQuery(kw) })
 }
 
-// 搜索页的地址参数: 关键字 + 当前分类 / 标签, 翻页和分享都能带上
+// 搜索页的地址参数: 关键字 + 当前分类 / 标签 / 排序 / 日期范围, 翻页和分享都能带上
 function buildQuery(kw = keyword.value) {
   return {
     keyword: kw || undefined,
     category_id: categoryId.value || undefined,
     tag_id: tagId.value || undefined,
     sort: sort.value || undefined,
+    date_from: dateFrom.value || undefined,
+    date_to: dateTo.value || undefined,
   }
 }
 
@@ -134,12 +141,22 @@ function handleFilterChange() {
   router.push({ path: '/search', query: buildQuery() })
 }
 
-// 一键清掉分类和标签, 保留关键字
+// 一键清掉分类、标签和日期范围, 保留关键字
 function clearFilters() {
   categoryId.value = ''
   tagId.value = ''
+  dateFrom.value = ''
+  dateTo.value = ''
   page.value = 1
   router.push({ path: '/search', query: buildQuery() })
+}
+
+// 起止日期填反了就交换, 用户不用先去理解哪个是哪个
+function handleDateChange() {
+  if (dateFrom.value && dateTo.value && dateFrom.value > dateTo.value) {
+    [dateFrom.value, dateTo.value] = [dateTo.value, dateFrom.value]
+  }
+  handleFilterChange()
 }
 
 // 页码变化(点分页、后退)由下面的 watcher 统一发请求, 这里只负责换页和回到顶部
@@ -149,13 +166,15 @@ function handlePageChange(value) {
 }
 
 // 地址栏的 keyword 是唯一来源: 从搜索弹窗「查看全部」跳进来、浏览器前进后退
-// 都靠这个 watcher 同步; category_id / tag_id / sort 同理
-watch(() => [route.query.keyword, route.query.category_id, route.query.tag_id, route.query.sort], ([value, category, tag, order]) => {
+// 都靠这个 watcher 同步; category_id / tag_id / sort / date_from / date_to 同理
+watch(() => [route.query.keyword, route.query.category_id, route.query.tag_id, route.query.sort, route.query.date_from, route.query.date_to], ([value, category, tag, order, from, to]) => {
   keyword.value = String(value ?? '').trim()
   input.value = keyword.value
   categoryId.value = String(category ?? '')
   tagId.value = String(tag ?? '')
   sort.value = String(order ?? '')
+  dateFrom.value = String(from ?? '')
+  dateTo.value = String(to ?? '')
   // 独立搜索页也记历史: 以前只有搜索弹窗会记, 在页面里搜完再打开弹窗看不到
   if (keyword.value) {
     history.value = addHistory(keyword.value)
@@ -168,9 +187,9 @@ watch(() => [route.query.keyword, route.query.category_id, route.query.tag_id, r
   })
 }, { immediate: true })
 
-// 关键字、页码、分类、标签、排序任意一个变了就重新搜一次; 新的关键字会把网址里的 page 去掉,
+// 关键字、页码、分类、标签、排序、日期任意一个变了就重新搜一次; 新的关键字会把网址里的 page 去掉,
 // 页码由 usePageQuery 同步回 1, 几条路径最终都落到这里
-watch([keyword, page, categoryId, tagId, sort], () => search(), { immediate: true })
+watch([keyword, page, categoryId, tagId, sort, dateFrom, dateTo], () => search(), { immediate: true })
 
 function useHistory(word) {
   router.push({ path: '/search', query: buildQuery(word) })
@@ -225,9 +244,29 @@ function clearAllHistory() {
       </select>
     </div>
 
+    <!-- 发布日期: 起止都含当天, 留空即不限; 和排序一样写进地址栏 -->
+    <div v-if="keyword" class="mb-4 flex flex-wrap items-center gap-2 text-sm">
+      <label for="search-date-from" class="color-muted">发布于</label>
+      <input
+        id="search-date-from"
+        v-model="dateFrom"
+        type="date"
+        class="border-0 rounded-full bg-surface px-3 py-1.5 text-main outline-none ring-1 ring-line ring-inset focus:ring-2 focus:ring-primary/60"
+        @change="handleDateChange"
+      >
+      <span class="color-muted">至</span>
+      <input
+        id="search-date-to"
+        v-model="dateTo"
+        type="date"
+        class="border-0 rounded-full bg-surface px-3 py-1.5 text-main outline-none ring-1 ring-line ring-inset focus:ring-2 focus:ring-primary/60"
+        @change="handleDateChange"
+      >
+    </div>
+
     <!-- 分类 / 标签筛选: 只在拉到了列表时出现, 拉取失败不影响正常搜索;
          地址里带了筛选但列表没拉回来时, 至少保留「清除筛选」出口 -->
-    <div v-if="categories.length || tags.length || categoryId || tagId" class="mb-4 flex flex-wrap items-center gap-3 text-sm">
+    <div v-if="keyword" class="mb-4 flex flex-wrap items-center gap-3 text-sm">
       <template v-if="categories.length">
         <label for="search-category" class="color-muted">分类</label>
         <select
@@ -261,7 +300,7 @@ function clearAllHistory() {
         </select>
       </template>
       <button
-        v-if="categoryId || tagId"
+        v-if="categoryId || tagId || dateFrom || dateTo"
         type="button"
         class="ml-auto text-primary hover:underline"
         @click="clearFilters"

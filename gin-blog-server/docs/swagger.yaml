@@ -3470,6 +3470,14 @@ paths:
         in: query
         name: sort
         type: string
+      - description: 发布起始日期, 格式 2006-01-02, 含当天
+        in: query
+        name: date_from
+        type: string
+      - description: 发布截止日期, 格式 2006-01-02, 含当天
+        in: query
+        name: date_to
+        type: string
       - description: 页码
         in: query
         name: page_num
