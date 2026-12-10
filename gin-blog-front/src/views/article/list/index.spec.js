@@ -62,6 +62,18 @@ describe('前台文章列表', () => {
     expect(imgs[0].attributes('src')).toBe('/api/thumb?name=a.png&w=640')
   })
 
+  // 列表里直接看到阅读时长, 不用点进详情才知道
+  it('显示阅读时长', async () => {
+    api.getArticles.mockResolvedValue({
+      code: 0,
+      data: { page_data: [{ ...articles[0], content: `<p>${'字'.repeat(800)}</p>` }], total: 1 },
+    })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.articleList).toHaveLength(1))
+
+    expect(wrapper.text()).toContain('约 2 分钟')
+  })
+
   // 列表里的专栏入口: 点进去看整个系列, 不用先进详情页
   it('专栏文章显示专栏入口', async () => {
     api.getArticles.mockResolvedValue({

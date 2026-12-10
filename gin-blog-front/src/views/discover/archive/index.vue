@@ -1,6 +1,6 @@
 <script setup>
 import dayjs from 'dayjs'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 
 import api from '@/api'
 import BannerPage from '@/components/BannerPage.vue'
@@ -22,9 +22,18 @@ const PAGE_SIZE = 50
 const current = usePageQuery()
 const pageCount = computed(() => Math.ceil(total.value / PAGE_SIZE))
 
+// 点年份跳页时不要滚回顶部: 页加载完后要落到该年第一篇文章, 见 scrollToYear
+const pendingYear = ref('')
+// 高亮的年份: 默认是当前页第一个分组所在的年份 (页面里可能还有上一年的尾巴),
+// 点了年份跳转后以点中的那个为准
+const activeYear = ref('')
+
 watch(current, () => {
+  activeYear.value = ''
   getArchives()
-  window.scrollTo({ behavior: scrollBehavior(), top: 0 })
+  if (!pendingYear.value) {
+    window.scrollTo({ behavior: scrollBehavior(), top: 0 })
+  }
 })
 
 // 快速翻页时只认最后一次请求, 见 utils/latest.js
@@ -69,6 +78,17 @@ async function getArchives() {
   finally {
     if (isLatest()) {
       loading.value = false
+      // 跳年跨页时, 数据到了再滚到该年第一篇文章:
+      // 年份的首页只是「包含第一篇的那一页」, 页首往往还是上一年的尾巴
+      if (pendingYear.value) {
+        const year = pendingYear.value
+        pendingYear.value = ''
+        if (!loadError.value) {
+          activeYear.value = year
+          await nextTick()
+          scrollToYear(year)
+        }
+      }
     }
   }
 }
@@ -113,15 +133,38 @@ onMounted(async () => {
   }
 })
 
-// 当前页第一个分组所在的年份: 页面里可能同时有上一年的尾巴, 以第一个分组为准
-const activeYear = computed(() => monthGroups.value[0]?.key.slice(0, 4) ?? '')
+watch(monthGroups, (groups) => {
+  if (!activeYear.value) {
+    activeYear.value = groups[0]?.key.slice(0, 4) ?? ''
+  }
+}, { immediate: true })
+
+// 月份分组对应的 DOM: 跳年后滚到该年第一组, 而不是页首
+const sectionRefs = new Map()
+function setSectionRef(el, key) {
+  if (el) {
+    sectionRefs.set(key, el)
+  }
+  else {
+    sectionRefs.delete(key)
+  }
+}
+
+function scrollToYear(year) {
+  const group = monthGroups.value.find(g => g.key.startsWith(`${year}-`))
+  const el = group ? sectionRefs.get(group.key) : null
+  el?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' })
+}
 
 function jumpToYear(item) {
   if (item.page_num === current.value) {
-    window.scrollTo({ behavior: scrollBehavior(), top: 0 })
+    // 同一页里可能有两年的文章, 直接滚到该年第一组
+    activeYear.value = item.year
+    scrollToYear(item.year)
     return
   }
-  // 页码变化由 watch(current) 拉数据并滚回顶部
+  // 页码变化由 watch(current) 拉数据, 拉完再滚到该年
+  pendingYear.value = item.year
   current.value = item.page_num
 }
 </script>
@@ -153,7 +196,12 @@ function jumpToYear(item) {
         </button>
       </div>
 
-      <section v-for="group of monthGroups" :key="group.key" class="mb-7 last:mb-0">
+      <section
+        v-for="group of monthGroups"
+        :key="group.key"
+        :ref="el => setSectionRef(el, group.key)"
+        class="mb-7 scroll-mt-24 last:mb-0"
+      >
         <!-- 页面标题是 h1, 月份分组用 h2: 原来直接写 h3, 读屏的标题大纲会断一档 -->
         <h2 class="mb-3 flex items-center gap-2 text-lg font-bold">
           <span class="i-mdi:calendar-blank-outline text-primary" />
