@@ -223,7 +223,8 @@ const handlers = [
   ['GET', /^\/logout$/, () => ok()],
   ['POST', /^\/report$/, () => ok()],
   ['GET', /^\/home$/, () => ok({
-    article_count: state.articles.length,
+    article_count: state.articles.filter(e => e.status === 1 && !e.is_delete).length,
+    scheduled_count: state.articles.filter(e => e.status === 4 && !e.is_delete).length,
     user_count: state.users.length,
     message_count: state.messages.length,
     view_count: state.articles.reduce((sum, e) => sum + e.view_count, 0),

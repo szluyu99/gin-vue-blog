@@ -106,6 +106,17 @@ describe('后台首页', () => {
     expect(wrapper.text()).toContain('收藏量')
   })
 
+  // 定时文章不占「文章量」, 单独给一张待发布卡片
+  it('待发布卡片显示定时文章数', async () => {
+    api.getHomeInfo.mockResolvedValue({ code: 0, data: { ...homeInfo, scheduled_count: 3 } })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.homeInfo.scheduled_count).toBe(3))
+
+    const card = wrapper.findAll('.n-statistic').find(c => c.text().includes('待发布'))
+    expect(card).toBeTruthy()
+    expect(card.text()).toContain('3')
+  })
+
   // 刷新在途时连点只发一轮, 否则后一次请求的结果/失败数会把前一次盖成中间态
   it('刷新在途时连点只发一轮请求, 完成后再点能继续刷新', async () => {
     let resolveHome
