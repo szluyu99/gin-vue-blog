@@ -19,6 +19,15 @@ describe('useUserStore', () => {
     api.getUserInfo.mockResolvedValue({ code: 0, data: { ...user } })
   })
 
+  // 顶栏 / 首页头像 32~64px, 本地头像不必下载原图
+  it('头像本地地址走缩略图, gif 保留原图', () => {
+    const store = useUserStore()
+    store.userInfo = { ...user, avatar: 'public/uploaded/me.png' }
+    expect(store.avatar).toBe('/api/thumb?name=me.png&w=160')
+    store.userInfo = { ...user, avatar: 'public/uploaded/me.gif' }
+    expect(store.avatar).toBe('/public/uploaded/me.gif')
+  })
+
   it('正常拉取时写入用户信息', async () => {
     useAuthStore().setLoggedIn()
     const store = useUserStore()

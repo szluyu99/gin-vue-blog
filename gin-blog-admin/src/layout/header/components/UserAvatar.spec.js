@@ -33,11 +33,11 @@ describe('顶栏账户按钮', () => {
     expect(wrapper.get('img').attributes('src')).toBe(IMG_PLACEHOLDER)
   })
 
-  it('普通头像保持相对路径', () => {
+  it('普通头像走缩略图', () => {
     const store = useUserStore()
     store.userInfo = { id: 1, nickname: '阵雨', avatar: 'public/uploaded/a.jpg' }
 
     const wrapper = mount(UserAvatar)
-    expect(wrapper.get('img').attributes('src')).toBe('/public/uploaded/a.jpg')
+    expect(wrapper.get('img').attributes('src')).toBe('/api/thumb?name=a.jpg&w=160')
   })
 })
