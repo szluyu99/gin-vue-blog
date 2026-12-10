@@ -26,6 +26,17 @@ describe('uploadEditorImages', () => {
     expect(fetchMock.mock.calls[0][0]).toBe('/blog/api/upload')
   })
 
+  // 演示站没有后端: 直接提示, 不发起请求
+  it('mock 演示站里直接提示不支持上传', async () => {
+    vi.stubEnv('VITE_USE_MOCK', 'true')
+    window.$message.info = vi.fn()
+    const callback = vi.fn()
+    await uploadEditorImages([file('a.png')], callback)
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(window.$message.info).toHaveBeenCalledWith('演示站不支持上传图片')
+    expect(callback).toHaveBeenCalledWith([])
+  })
+
   it('上传成功后插入站内地址', async () => {
     fetchMock.mockResolvedValue({ status: 200, json: async () => ({ code: 0, data: 'public/uploaded/a.png' }) })
     const callback = vi.fn()

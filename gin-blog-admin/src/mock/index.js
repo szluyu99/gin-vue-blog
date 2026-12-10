@@ -245,11 +245,14 @@ const handlers = [
       status: e => e.status,
       category_id: e => e.category_id,
       is_delete: e => e.is_delete,
+      series: e => e.series,
       tag_id: e => e.tag_ids.join(','),
     })
     const page = paginate(list, params)
     return ok({ ...page, page_data: page.page_data.map(toArticle) })
   }],
+  // 专栏筛选下拉: 后台列表打开时就会拉, 未定义会让演示站每次都弹一条错误提示
+  ['GET', /^\/article\/series\/list$/, () => ok([...new Set(state.articles.map(e => e.series).filter(Boolean))])],
   ['POST', /^\/article\/export$/, () => ok([])],
   ['POST', /^\/article\/import$/, () => ok()],
   // Mock 模式不维护修订历史, 返回空列表让页面正常降级
