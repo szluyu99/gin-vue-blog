@@ -148,7 +148,7 @@ function swatch(item) {
         @click="appStore.toggleEffects()"
       >
         <span class="flex items-center gap-2">
-          <span class="i-mdi:creation-outline text-primary" aria-hidden="true" /> 氛围光效
+          <span class="i-mdi:creation-outline text-primary" aria-hidden="true" /> 页面动效
         </span>
         <span
           class="relative h-5 w-9 shrink-0 rounded-full transition-colors"
@@ -162,7 +162,7 @@ function swatch(item) {
         </span>
       </button>
       <p class="mt-1 text-xs color-muted">
-        跟随指针的柔光与缓慢漂移的背景光，关闭后只保留静态主题色
+        氛围光、卡片倾斜、页面转场与封面视差，关闭后只保留静态样式
       </p>
     </section>
   </Transition>

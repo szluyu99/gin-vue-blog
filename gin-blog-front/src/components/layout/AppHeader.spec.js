@@ -6,7 +6,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 
 import api from '@/api'
 import { useUnsavedGuard } from '@/composables/useUnsavedGuard'
-import { useNotificationStore, useUserStore } from '@/store'
+import { useAppStore, useNotificationStore, useUserStore } from '@/store'
 import AppHeader from './AppHeader.vue'
 
 vi.mock('@/api', () => ({
@@ -54,6 +54,23 @@ describe('顶部导航', () => {
     api.getUnreadNotificationCount.mockClear()
     // 上一条用例可能把 logout 换成未完成的 Promise, 不还原会卡住后续退出
     api.logout.mockReset().mockResolvedValue({ code: 0 })
+  })
+
+  // Ctrl / Cmd + K 直接开搜索, 不用先找搜索图标
+  it('搜索快捷键 Ctrl / Cmd + K 打开搜索, 不按修饰键不响应', async () => {
+    const appStore = useAppStore()
+    mountHeader()
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }))
+    expect(appStore.searchFlag).toBe(true)
+
+    appStore.setSearchFlag(false)
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'K', metaKey: true, bubbles: true }))
+    expect(appStore.searchFlag).toBe(true)
+
+    appStore.setSearchFlag(false)
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', bubbles: true }))
+    expect(appStore.searchFlag).toBe(false)
   })
 
   // 强刷时资料加载完成 (userId '' → 真实 id) 不是换账号, 首屏已经拉过未读数

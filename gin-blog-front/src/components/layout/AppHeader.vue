@@ -1,6 +1,6 @@
 <script setup>
 import { useWindowScroll, watchThrottled } from '@vueuse/core'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { resetSkipUnsavedGuard, skipUnsavedGuard } from '@/composables/useUnsavedGuard'
@@ -43,7 +43,21 @@ onMounted(() => {
   if (userStore.loggedIn) {
     refreshUnread()
   }
+  document.addEventListener('keydown', onSearchShortcut)
 })
+
+onBeforeUnmount(() => {
+  document.removeEventListener('keydown', onSearchShortcut)
+})
+
+// Ctrl / Cmd + K 打开搜索: 和常见文档站一致, 不用先去点搜索图标。
+// 正在输入时也允许: 这是明确的组合键, 不会像单字符快捷键那样打断输入
+function onSearchShortcut(e) {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+    e.preventDefault()
+    appStore.setSearchFlag(true)
+  }
+}
 
 watch(() => userStore.userId, (id, prevId) => {
   if (id) {
@@ -176,7 +190,7 @@ async function logout() {
           >
             <span aria-hidden="true" class="i-mdi:palette-outline" />
           </button>
-          <button aria-label="搜索" @click="appStore.setSearchFlag(true)">
+          <button aria-label="搜索" aria-keyshortcuts="Control+K Meta+K" @click="appStore.setSearchFlag(true)">
             <span aria-hidden="true" class="i-ic:round-search" />
           </button>
           <button
@@ -204,7 +218,7 @@ async function logout() {
           <nav aria-label="主导航" class="flex items-center space-x-4">
             <!-- 搜索 -->
             <div class="menus-item">
-              <button type="button" class="menu-btn flex items-center" aria-label="搜索" @click="appStore.setSearchFlag(true)">
+              <button type="button" class="menu-btn flex items-center" aria-label="搜索" aria-keyshortcuts="Control+K Meta+K" title="搜索 (Ctrl / Cmd + K)" @click="appStore.setSearchFlag(true)">
                 <span class="i-mdi:magnify text-xl" />
                 <span class="ml-1"> 搜索 </span>
               </button>
