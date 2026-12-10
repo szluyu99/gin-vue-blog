@@ -109,6 +109,23 @@ describe('首页说说轮播', () => {
     expect(wrapper.find('a').attributes('aria-label')).toBe('查看全部说说')
   })
 
+  // 系统减少动态效果时不自动换内容; 首条仍然正常显示
+  it('系统减少动效时不创建自动轮播定时器', async () => {
+    api.getTalks.mockResolvedValue({ code: 0, data: { page_data: [{ content: '说说一' }], total: 1 } })
+    vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })))
+    const setInterval = vi.spyOn(globalThis, 'setInterval')
+    setInterval.mockClear()
+
+    const wrapper = mount(TalkingCarousel)
+    await vi.waitFor(() => expect(wrapper.text()).toContain('说说一'))
+    await Promise.resolve()
+
+    expect(setInterval).not.toHaveBeenCalled()
+    setInterval.mockRestore()
+    vi.unstubAllGlobals()
+    wrapper.unmount()
+  })
+
   // 接口还没回来就切走: onUnmounted 先跑了, 这时不能再建定时器, 否则永远没人清
   it('接口返回前卸载不再创建轮播定时器', async () => {
     let resolveTalks

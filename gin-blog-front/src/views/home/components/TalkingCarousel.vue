@@ -46,7 +46,9 @@ onMounted(async () => {
   }
 
   await rotate(true)
-  if (disposed) {
+  // 系统开了「减少动态效果」就不自动翻: 内容自己会变, 对阅读也是一种打扰;
+  // 用户想换一条可以进说说页, 悬停 / 聚焦暂停仍然保留
+  if (disposed || window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) {
     return
   }
   timer = setInterval(rotate, 5000)
