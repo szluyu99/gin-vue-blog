@@ -182,6 +182,16 @@ func TestSEORSSByTagAndCategory(t *testing.T) {
 	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
 	resp = env.do(t, http.MethodGet, "/rss.xml?category_id=9999", nil)
 	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+
+	// 写坏的 id 不能悄悄退回全站订阅
+	for _, raw := range []string{"?tag_id=abc", "?tag_id=0", "?tag_id=-1", "?category_id=abc", "?category_id=0"} {
+		resp = env.do(t, http.MethodGet, "/rss.xml"+raw, nil)
+		assert.Equal(t, g.ErrRequest.Code(), resp.Code, raw)
+	}
+
+	// 不传 id 时仍是全站订阅, 没有回归
+	all := seoRequest(t, env, "/rss.xml").Body.String()
+	assert.Contains(t, all, "别的文章")
 }
 
 // RSS / sitemap 支持条件请求: 内容没变时回 304, 阅读器轮询不用每次重传全文。

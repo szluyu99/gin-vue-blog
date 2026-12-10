@@ -196,6 +196,18 @@ func (*SEO) Sitemap(c *gin.Context) {
 	writeFeedWithETag(c, "application/xml; charset=utf-8", b.String())
 }
 
+// 订阅地址里的可选 id: 空串表示不筛选, 其它必须是正整数
+func parseFeedQueryID(raw string) (int, error) {
+	if raw == "" {
+		return 0, nil
+	}
+	id, err := strconv.Atoi(raw)
+	if err != nil || id <= 0 {
+		return 0, userErr("id 不合法")
+	}
+	return id, nil
+}
+
 // @Summary RSS 订阅
 // @Description 最新 20 篇公开文章的 RSS 2.0 订阅源; 传 series / tag_id / category_id 时只输出对应范围的文章
 // @Tags SEO
@@ -209,20 +221,23 @@ func (*SEO) RSS(c *gin.Context) {
 	base := siteBaseURL(c)
 	db := GetDB(c)
 	series := strings.TrimSpace(c.Query("series"))
-	tagId, _ := strconv.Atoi(c.Query("tag_id"))
-	categoryId, _ := strconv.Atoi(c.Query("category_id"))
-	if tagId < 0 {
-		tagId = 0
+	// 写坏的 id (abc / 0 / 负数) 直接报错: 忽略掉会悄悄退回全站订阅,
+	// 用户以为订阅的是某个标签, 实际收到全部文章
+	tagId, err := parseFeedQueryID(c.Query("tag_id"))
+	if err != nil {
+		ReturnError(c, g.ErrRequest, userErr("标签 ID 不合法"))
+		return
 	}
-	if categoryId < 0 {
-		categoryId = 0
+	categoryId, err := parseFeedQueryID(c.Query("category_id"))
+	if err != nil {
+		ReturnError(c, g.ErrRequest, userErr("分类 ID 不合法"))
+		return
 	}
 
 	// 三种范围同时传时按 series > tag > category 取第一个, 不叠成「与」条件:
 	// 订阅地址只该有一个语义, 叠起来查不到东西时用户会以为订阅坏了
 	var tagName, categoryName string
 	var articles []model.SitemapArticle
-	var err error
 	switch {
 	case series != "":
 		articles, err = model.GetPublicArticlesForRSSBySeries(db, series, 20)
