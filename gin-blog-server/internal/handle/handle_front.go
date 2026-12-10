@@ -1165,10 +1165,14 @@ type SearchArticleQuery struct {
 const searchDateLayout = "2006-01-02"
 
 // 解析发布日期范围。结束日按次日零点做开区间, 这样用户选 12-01 能包含当天的文章。
+//
+// 必须按服务器本地时区解析: 库里存的是本地墙上时间 (DSN 带 loc=Local,
+// 驱动会把绑定参数换算到 Local 再写进 DATETIME)。time.Parse 得到的是 UTC,
+// 在东八区服务器上会被换成当天 08:00, 上午发布的文章就查不到了。
 func parseDateRange(from, to string) (time.Time, time.Time, error) {
 	var start time.Time
 	if from != "" {
-		day, err := time.Parse(searchDateLayout, from)
+		day, err := time.ParseInLocation(searchDateLayout, from, time.Local)
 		if err != nil {
 			return time.Time{}, time.Time{}, userErr("开始日期格式不正确")
 		}
@@ -1176,7 +1180,7 @@ func parseDateRange(from, to string) (time.Time, time.Time, error) {
 	}
 	var end time.Time
 	if to != "" {
-		day, err := time.Parse(searchDateLayout, to)
+		day, err := time.ParseInLocation(searchDateLayout, to, time.Local)
 		if err != nil {
 			return time.Time{}, time.Time{}, userErr("结束日期格式不正确")
 		}

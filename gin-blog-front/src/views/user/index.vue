@@ -85,8 +85,11 @@ const favoriteGroups = computed(() => {
 const latestFavorites = latestOnly()
 
 async function loadFavorites(append = false) {
-  if (favLoading.value)
+  // 「加载更多」按旧分页追加, 在途时不能重入; 重新拉第一页 (搜索 / 清除搜索)
+  // 则必须能打断在途请求, 否则旧请求把 favLoading 占着, 新搜索结果被静默丢掉
+  if (append && favLoading.value)
     return
+  // 每次拉第一页都作废前面的请求, 旧响应不能再写回列表
   const isLatest = latestFavorites()
   favLoading.value = true
   if (!append) {

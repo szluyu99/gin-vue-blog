@@ -456,6 +456,42 @@ describe('个人中心', () => {
     }))
   })
 
+  // 回归: 首次收藏还在路上时搜索, 曾被 favLoading 直接挡掉,
+  // 用户敲了关键字却一直显示旧列表
+  it('收藏加载中搜索也能生效, 旧响应不会覆盖结果', async () => {
+    api.getUser.mockResolvedValue({ code: 0, data: userData })
+    useUserStore().setLoggedIn()
+
+    let resolveOld
+    api.getFavorites.mockReset()
+    api.getFavorites.mockImplementationOnce(() => new Promise((resolve) => {
+      resolveOld = resolve
+    })).mockResolvedValue({
+      code: 0,
+      data: { page_data: [{ id: 3, title: '缓存的文章', favorited_at: '2026-02-01T00:00:00Z' }], total: 1 },
+    })
+
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.profileReady).toBe(true))
+    await vi.waitFor(() => expect(api.getFavorites).toHaveBeenCalledTimes(1))
+
+    wrapper.vm.favInput = ' 缓存 '
+    wrapper.vm.handleFavSearch()
+    await vi.waitFor(() => expect(api.getFavorites).toHaveBeenLastCalledWith({
+      page_num: 1,
+      page_size: 20,
+      keyword: '缓存',
+    }))
+    await vi.waitFor(() => expect(wrapper.text()).toContain('缓存的文章'))
+
+    // 慢请求晚回来也不能把搜索结果换回全部收藏
+    resolveOld({ code: 0, data: { page_data: [{ id: 1, title: '全部收藏', favorited_at: '2026-01-01T00:00:00Z' }], total: 1 } })
+    await flushPromises()
+
+    expect(wrapper.vm.favorites.map(item => item.id)).toEqual([3])
+    expect(wrapper.vm.favLoading).toBe(false)
+  })
+
   // 收藏多了以后只靠每行日期很难扫, 按月份分段, 但列表本身仍保持收藏时间倒序
   it('收藏按月份分组, 同月只出现一次标题', async () => {
     api.getUser.mockResolvedValue({ code: 0, data: userData })

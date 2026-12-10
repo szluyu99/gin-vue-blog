@@ -34,6 +34,13 @@ watch(current, () => {
 
 // 快速翻页 / 换账号时只认最新一次请求
 const latest = latestOnly()
+// 首屏是否已经带着登录态拉过列表: 强刷时资料加载完成 (userId '' → 真实 id)
+// 不是换账号, 不能清空列表、把页码打回第 1 页。请求所属的登录代际也要记下:
+// 旧 cookie 失效被重置、重新登录后代际对不上, 那次结果不算数, 需要补拉
+let loadedWithSession = false
+let loadedEpoch = null
+// 首屏那次请求是否真的成功了: 失败后资料才回来时要按当前页重试
+let loadedOk = false
 
 async function getComments() {
   const isLatest = latest()
@@ -43,6 +50,9 @@ async function getComments() {
     return
   }
   loading.value = true
+  loadedWithSession = true
+  loadedEpoch = userStore.authEpoch
+  loadedOk = false
   try {
     const params = { page_num: current.value, page_size: PAGE_SIZE }
     if (keyword.value) {
@@ -53,6 +63,7 @@ async function getComments() {
       return
     }
     loadError.value = false
+    loadedOk = true
     list.value = resp.data?.page_data ?? []
     total.value = resp.data?.total ?? 0
     // 评论被删到不够这一页时回到最后一页
@@ -110,23 +121,43 @@ function clearSearch() {
 onMounted(getComments)
 
 // 登录 / 换账号 / 退出: 列表属于具体账号, 不能把上一个账号的评论留给下一个
-watch(() => userStore.userId, (id) => {
+watch(() => userStore.userId, (id, prevId) => {
+  if (id) {
+    if (!prevId) {
+      // 强刷时资料才加载出来 ('' → 真实 id), 不是换账号: 首屏请求在途或
+      // 已经带着同一代际的登录态拉成功, 就保持当前页, 不要把 ?page=N 冲掉。
+      // 旧 cookie 被作废 / 重新登录后代际对不上, 或首屏请求失败, 按当前页补拉
+      if (loadedWithSession && loadedEpoch === userStore.authEpoch && (loading.value || loadedOk)) {
+        return
+      }
+      getComments()
+      return
+    }
+    // 换账号后列表、总数、页码都属于上一个账号: 先清空并从第 1 页重拉
+    latest()
+    list.value = []
+    keyword.value = ''
+    searchInput.value = ''
+    total.value = 0
+    loadError.value = false
+    const wasFirst = current.value === 1
+    current.value = 1
+    // 页码变了就交给 watch(current) 拉第 1 页; 本来就在第 1 页时它不会触发
+    if (wasFirst) {
+      getComments()
+    }
+    return
+  }
+  // 退出登录: 让在途请求失效, 旧账号的评论晚回来也不能再填进列表
   latest()
+  loading.value = false
+  loadedWithSession = false
+  loadedOk = false
   list.value = []
   keyword.value = ''
   searchInput.value = ''
   total.value = 0
   loadError.value = false
-  const wasFirst = current.value === 1
-  current.value = 1
-  if (!id) {
-    loading.value = false
-    return
-  }
-  // 页码变了就交给 watch(current) 拉第 1 页; 本来就在第 1 页时它不会触发
-  if (wasFirst) {
-    getComments()
-  }
 })
 </script>
 

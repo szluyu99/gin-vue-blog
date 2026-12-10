@@ -679,6 +679,20 @@ func TestFrontArchiveYears(t *testing.T) {
 	}
 }
 
+// 日期筛选按服务器本地时区解析: 库里存的是本地墙上时间, 用 UTC 解析会错开时区偏移,
+// 东八区服务器上会变成当天 08:00, 上午发布的文章就查不到了
+func TestParseDateRangeUsesLocalTime(t *testing.T) {
+	from, to, err := parseDateRange("2026-03-05", "2026-03-05")
+	assert.Nil(t, err)
+	assert.Equal(t, time.Local, from.Location())
+	assert.Equal(t, time.Local, to.Location())
+	assert.Equal(t, 5, from.Day())
+	assert.Equal(t, 0, from.Hour())
+	// 结束日按次日零点做开区间
+	assert.Equal(t, 6, to.Day())
+	assert.Equal(t, 0, to.Hour())
+}
+
 // 搜索排序: sort=new 按发布时间倒序, 不传时标题命中优先
 func TestFrontSearchArticlePageSortNew(t *testing.T) {
 	env := newTestEnv(t)
