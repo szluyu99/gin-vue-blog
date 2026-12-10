@@ -78,6 +78,9 @@ describe('文章详情', () => {
   // 结构化数据写在全局 document 上, 上一个用例的晚到响应不能留给下一个用例
   afterEach(() => {
     document.getElementById('gvb-structured-data')?.remove()
+    // 专注阅读会改 <html> 的 class 并写 localStorage, 用例之间要清掉
+    document.documentElement.classList.remove('reading-mode')
+    localStorage.removeItem('gvb_reading_mode')
   })
 
   it('markdown 正文被解析成 HTML', async () => {
@@ -151,6 +154,37 @@ describe('文章详情', () => {
     expect(wrapper2.find('.banner-scene img.banner-cover-img').exists()).toBe(false)
     expect(wrapper2.vm.styleVal['--banner-fallback']).toContain('linear-gradient')
     expect(wrapper2.vm.styleVal['--banner-fallback']).toContain('--c-primary')
+  })
+
+  // 专注阅读: 收起侧栏与装饰, 正文限宽居中, 偏好下次打开文章仍然生效
+  it('专注阅读开关收起侧栏并记住偏好', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
+
+    expect(wrapper.find('.article-sidebar').exists()).toBe(true)
+    expect(document.documentElement.classList.contains('reading-mode')).toBe(false)
+
+    await wrapper.findAll('button').find(b => b.text().includes('专注阅读')).trigger('click')
+
+    expect(wrapper.vm.readingMode).toBe(true)
+    expect(document.documentElement.classList.contains('reading-mode')).toBe(true)
+    expect(localStorage.getItem('gvb_reading_mode')).toBe('1')
+    // 侧栏里的目录和热门文章整列收起 (手机抽屉里的目录不受影响)
+    expect(wrapper.find('.article-sidebar').exists()).toBe(false)
+    expect(wrapper.text()).toContain('退出专注')
+    expect(wrapper.find('.card-view').classes()).toContain('lg:max-w-[860px]')
+
+    wrapper.unmount()
+    expect(document.documentElement.classList.contains('reading-mode')).toBe(false)
+  })
+
+  it('上次开启过专注阅读, 再打开文章时直接进入', async () => {
+    localStorage.setItem('gvb_reading_mode', '1')
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
+
+    expect(wrapper.vm.readingMode).toBe(true)
+    expect(document.documentElement.classList.contains('reading-mode')).toBe(true)
   })
 
   // 回归: 以前在 try 里 await typesetMath, loading 要等 MathJax(约 1MB, 走 CDN)

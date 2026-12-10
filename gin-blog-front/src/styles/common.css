@@ -53,6 +53,22 @@ html[data-font-size='l'] .article-content {
   font-size: 1.15rem;
 }
 
+/*
+ * 专注阅读: 文章详情页开启后, 收起桌宠、悬浮工具条、氛围光和手机底栏,
+ * 只留正文与目录; 页面本身的布局收窄在详情页组件里做。
+ */
+html.reading-mode .desk-pet,
+html.reading-mode .side-tools,
+html.reading-mode .ambient-layer,
+html.reading-mode .mobile-bottom-nav {
+  display: none !important;
+}
+
+/* 底栏收起后, 手机目录按钮落回屏幕底部附近 */
+html.reading-mode .article-toc-trigger {
+  bottom: 1.5rem;
+}
+
 /* 行内代码
  * Tailwind Typography 默认在 code 前后用 ` 包起来, 和正文里真正的标点混在一起,
  * 中文段落里看着像多打了两个反引号, 而且没有任何底色, 扫读时分不出来。
