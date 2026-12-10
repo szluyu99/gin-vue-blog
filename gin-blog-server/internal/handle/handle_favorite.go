@@ -86,6 +86,7 @@ func (*Front) UnfavoriteArticle(c *gin.Context) {
 // @Description 按收藏时间倒序, 只包含公开的文章
 // @Tags Front
 // @Produce json
+// @Param keyword query string false "按文章标题或摘要搜索"
 // @Param page_num query int false "页码"
 // @Param page_size query int false "每页数量"
 // @Success 0 {object} Response[PageResult[model.FavoriteArticleVO]]
@@ -96,14 +97,20 @@ func (*Front) GetFavoriteList(c *gin.Context) {
 		return
 	}
 
-	var query PageQuery
+	var query struct {
+		PageQuery
+		Keyword string `form:"keyword"`
+	}
 	if err := c.ShouldBindQuery(&query); err != nil {
 		ReturnError(c, g.ErrRequest, err)
 		return
 	}
 	query.Normalize()
+	if !checkFilterKeyword(c, query.Keyword) {
+		return
+	}
 
-	list, total, err := model.GetFavoriteArticleList(GetDB(c), auth.ID, query.Page, query.Size)
+	list, total, err := model.GetFavoriteArticleList(GetDB(c), auth.ID, query.Keyword, query.Page, query.Size)
 	if err != nil {
 		ReturnError(c, g.ErrDbOp, err)
 		return
