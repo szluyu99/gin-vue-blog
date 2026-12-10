@@ -175,6 +175,14 @@ describe('桌宠', () => {
     expect(wrapper.find('button[aria-label="叫出桌宠"]').exists()).toBe(true)
   })
 
+  // 手机底部有常驻导航, 桌宠默认位置要往上让开, 否则被盖住一半
+  it('窄屏位置让开底部导航', async () => {
+    window.innerWidth = 390
+    wrapper = mountPet()
+    await nextTick()
+    expect(wrapper.find('.desk-pet').attributes('style')).toContain('bottom: 64px')
+  })
+
   it('拖动会移动并记住位置; 不拖只点一下会说话', async () => {
     wrapper = mountPet()
     const body = wrapper.find('.pet-body')

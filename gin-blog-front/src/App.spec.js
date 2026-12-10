@@ -18,6 +18,7 @@ const stubs = {
   AppHeader: true,
   DeskPet: true,
   GlobalModal: true,
+  MobileBottomNav: true,
   RouterView: { template: '<div>页面内容</div>' },
   SideTools: true,
   UToast: true,

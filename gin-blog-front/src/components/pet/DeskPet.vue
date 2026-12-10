@@ -176,8 +176,14 @@ function defaultPos() {
     : { x: 16, y: 16 }
 }
 const pos = ref({ x: 16, y: 16 })
+// 手机底部有一条常驻导航, 桌宠不能被压在它下面
+const BOTTOM_NAV_H = 56
 function fit(p) {
-  return clampPos(p, { w: vw.value, h: vh.value }, petSize.value)
+  const next = clampPos(p, { w: vw.value, h: vh.value }, petSize.value)
+  if (narrow.value) {
+    next.y = Math.max(next.y, BOTTOM_NAV_H + 8)
+  }
+  return next
 }
 watch([vw, vh, petSize], () => (pos.value = fit(pos.value)))
 watch(() => settings.value.side, () => {

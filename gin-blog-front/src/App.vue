@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue'
 
 import AmbientLight from '@/components/effects/AmbientLight.vue'
 import AppHeader from '@/components/layout/AppHeader.vue'
+import MobileBottomNav from '@/components/layout/MobileBottomNav.vue'
 import GlobalModal from '@/components/modal/index.vue'
 import DeskPet from '@/components/pet/DeskPet.vue'
 import SideTools from '@/components/SideTools.vue'
@@ -55,7 +56,8 @@ onMounted(() => {
     <!-- 顶部导航栏 -->
     <AppHeader />
     <!-- 中间内容(包含底部信息): 整站唯一的主内容地标, 页面内部不再嵌 main -->
-    <main id="main-content" tabindex="-1" class="flex flex-1 flex-col outline-none">
+    <!-- 手机底部导航是固定定位, 主内容留出它的高度, 否则页脚最后一行被盖住 -->
+    <main id="main-content" tabindex="-1" class="flex flex-1 flex-col pb-[calc(3.5rem+env(safe-area-inset-bottom))] outline-none lg:pb-0">
       <RouterView v-slot="{ Component, route }">
         <component :is="Component" :key="route.path" />
       </RouterView>
@@ -65,6 +67,8 @@ onMounted(() => {
   <SideTools />
   <!-- 左下角桌宠: 后台可关, 访客可隐藏 -->
   <DeskPet />
+  <!-- 手机底部导航: 桌面端隐藏, 顶部导航不受影响 -->
+  <MobileBottomNav />
   <!-- 全局弹窗 -->
   <GlobalModal />
 </template>
