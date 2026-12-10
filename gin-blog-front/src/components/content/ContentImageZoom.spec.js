@@ -84,6 +84,45 @@ describe('正文图片放大层', () => {
     wrapper.unmount()
   })
 
+  // 手机上左右滑动切图: 和相册大图一致, 滑完补发的 click 不能关掉大图
+  it('多图时触屏左右滑动切换', async () => {
+    const wrapper = mountZoom()
+    const list = [
+      { src: '/1.png', alt: '一' },
+      { src: '/2.png', alt: '二' },
+      { src: '/3.png', alt: '三' },
+    ]
+    wrapper.vm.show('/2.png', '二', list, 1)
+    await wrapper.vm.$nextTick()
+
+    const panel = dialog()
+    const pointer = (type, clientX, clientY) => {
+      const event = new MouseEvent(type, { bubbles: true, clientX, clientY })
+      Object.defineProperty(event, 'pointerType', { value: 'touch' })
+      panel.dispatchEvent(event)
+    }
+
+    // 左滑看下一张
+    pointer('pointerdown', 240, 100)
+    pointer('pointermove', 160, 104)
+    pointer('pointerup', 160, 104)
+    await wrapper.vm.$nextTick()
+    expect(panel.querySelector('img').getAttribute('src')).toBe('/3.png')
+
+    // 右滑回到上一张
+    pointer('pointerdown', 160, 100)
+    pointer('pointermove', 240, 96)
+    pointer('pointerup', 240, 96)
+    await wrapper.vm.$nextTick()
+    expect(panel.querySelector('img').getAttribute('src')).toBe('/2.png')
+
+    // 滑动松手后补发的 click 落在遮罩上, 不能关闭
+    panel.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await wrapper.vm.$nextTick()
+    expect(dialog()).not.toBeNull()
+    wrapper.unmount()
+  })
+
   // 手机上向下拖动超过阈值关闭; 小幅拖动弹回, 滑动后的 click 不提前关闭
   it('触屏向下拖动关闭大图', async () => {
     const wrapper = mountZoom()
