@@ -46,9 +46,10 @@ jobs:
         working-directory: gin-blog-server
         run: go vet ./...
 
+      # -race 防并发回归: 点赞 / 计数器 / 缓存这些路径都有共享状态, 普通测试发现不了
       - name: Test
         working-directory: gin-blog-server
-        run: go test ./...
+        run: go test -race ./...
 
       # swag 每次都要从源码编译, 单独缓存二进制
       - name: Cache swag
