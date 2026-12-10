@@ -200,7 +200,7 @@ function jumpToYear(item) {
         v-for="group of monthGroups"
         :key="group.key"
         :ref="el => setSectionRef(el, group.key)"
-        class="mb-7 scroll-mt-24 last:mb-0"
+        class="reveal-view mb-7 scroll-mt-24 last:mb-0"
       >
         <!-- 页面标题是 h1, 月份分组用 h2: 原来直接写 h3, 读屏的标题大纲会断一档 -->
         <h2 class="mb-3 flex items-center gap-2 text-lg font-bold">
