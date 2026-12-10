@@ -1,9 +1,4 @@
 <script setup>
-import hljs from 'highlight.js/lib/core'
-import bash from 'highlight.js/lib/languages/bash'
-import go from 'highlight.js/lib/languages/go'
-import javascript from 'highlight.js/lib/languages/javascript'
-import json from 'highlight.js/lib/languages/json'
 import { marked } from 'marked'
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import api from '@/api'
@@ -16,16 +11,12 @@ import { useAppStore } from '@/store'
 import { avatarUrl } from '@/utils'
 import { enhanceContentImagesInHtml, lazyLoadImagesInHtml, wrapWideTablesInHtml } from '@/utils/article-content'
 import { addCopyButtons } from '@/utils/code-block'
+import { highlightCodeBlocks } from '@/utils/highlight'
 import { latestOnly } from '@/utils/latest'
 import { typesetMath } from '@/utils/mathjax'
 import { setPageMeta } from '@/utils/meta'
 import { sanitizeHtml } from '@/utils/sanitize'
 import 'highlight.js/styles/a11y-dark.css'
-
-hljs.registerLanguage('go', go)
-hljs.registerLanguage('bash', bash)
-hljs.registerLanguage('json', json)
-hljs.registerLanguage('javascript', javascript)
 
 // 不解构: blogConfig 是 getter, store 里 blog_config 是整体重新赋值的,
 // 解构后拿到的是接口回来之前的旧对象, 头像不会更新
@@ -81,8 +72,8 @@ async function loadAbout() {
   if (!isLatest()) {
     return
   }
-  // higlight.js 代码高亮
-  document.querySelectorAll('pre code').forEach(el => hljs.highlightElement(el))
+  // 有代码块才加载 highlight.js 并高亮
+  await highlightCodeBlocks(document.querySelector('article')).catch(err => console.error(err))
   // 代码块加「复制」按钮, 和文章详情页一致
   addCopyButtons(document.querySelector('article'))
   // 内容里有公式才加载 MathJax
