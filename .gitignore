@@ -9,6 +9,9 @@ node_modules
 # .vscode/
 *.log
 
+# 监控栈的本地配置: 含 metrics-token / 通知地址, 从 example 复制后不要提交
+deploy/monitoring/prometheus.yml
+
 # Binaries for programs and plugins
 *.exe
 *.exe~

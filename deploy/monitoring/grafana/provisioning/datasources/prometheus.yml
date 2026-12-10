@@ -1,0 +1,10 @@
+apiVersion: 1
+
+# 数据源指向 compose 里的 prometheus 服务; 面板的 DS_PROMETHEUS 变量默认选中它
+datasources:
+  - name: Prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+    editable: false

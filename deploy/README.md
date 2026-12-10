@@ -283,6 +283,25 @@ scrape_configs:
 
 告警的去重、分组和通知交给 Alertmanager：`deploy/monitoring/alertmanager.yml` 是一份带 webhook / 邮件占位符的示例，把地址换成自己的即可；`GvbDown` 触发时会抑制同一实例上的派生告警，避免刷一屏。
 
+### 一条命令起整套监控（可选）
+
+`deploy/monitoring/docker-compose.yml` 会把 Prometheus、Alertmanager、Grafana 一起拉起来，面板自动导入，端口只绑本机：
+
+```bash
+cd deploy/monitoring
+cp prometheus.example.yml prometheus.yml   # 填 metrics-token 与站点地址
+vi alertmanager.yml                        # 把 webhook / 邮件占位符换成自己的
+GRAFANA_PASSWORD='换成强密码' docker compose up -d
+```
+
+起来之后：
+
+- Prometheus：`http://127.0.0.1:9090`（抓取目标与告警规则都能在这里看到）
+- Alertmanager：`http://127.0.0.1:9093`
+- Grafana：`http://127.0.0.1:3000`，`admin` / `GRAFANA_PASSWORD`；「gin-vue-blog」文件夹里已有概览面板
+
+`prometheus.yml` 里有 token，已加进 `.gitignore`，不要提交。要在远程看面板，别直接改端口绑定，在前面加一层反向代理与鉴权更稳妥。
+
 `deploy/monitoring/dashboard.json` 是可以直接导入 Grafana 的概览面板（Dashboards → New → Import → 上传文件），包含后端 / 数据库存活、5xx 比例、p95 延迟与最慢路由、定时发布状态、请求速率、内存与 goroutine。导入后先选 Prometheus 数据源，`Job` 变量默认 `gin-vue-blog`。
 
 ## 修改源码后，进行运行

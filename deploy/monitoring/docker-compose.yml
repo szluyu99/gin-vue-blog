@@ -1,0 +1,60 @@
+# gin-vue-blog 的监控栈: Prometheus + Alertmanager + Grafana
+#
+# 用法见 deploy/README.md「监控指标（可选）」:
+#   1. cp prometheus.example.yml prometheus.yml, 填上 metrics-token 与站点地址
+#   2. cp alertmanager.example.yml alertmanager.yml, 填通知地址
+#   3. docker compose -f deploy/monitoring/docker-compose.yml up -d
+#
+# 只监听本机端口: 监控面板 / Prometheus 默认不该直接暴露到公网。
+# 需要远程看的话在前面加一层反向代理 + 鉴权。
+services:
+  prometheus:
+    image: prom/prometheus:v2.53.0
+    container_name: gvb-prometheus
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      # 默认只留 15 天, 够看趋势又不至于把磁盘吃满
+      - --storage.tsdb.retention.time=15d
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+
+  alertmanager:
+    image: prom/alertmanager:v0.27.0
+    container_name: gvb-alertmanager
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+    volumes:
+      - ./alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager-data:/alertmanager
+    ports:
+      - "127.0.0.1:9093:9093"
+
+  grafana:
+    image: grafana/grafana:11.1.0
+    container_name: gvb-grafana
+    restart: unless-stopped
+    environment:
+      # 首次登录用, 记得改掉; 也可以不设, Grafana 会生成随机密码并打印在日志里
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./dashboard.json:/var/lib/grafana/dashboards/gvb/dashboard.json:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - prometheus
+
+volumes:
+  prometheus-data:
+  alertmanager-data:
+  grafana-data:
