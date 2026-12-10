@@ -77,6 +77,39 @@ describe('我的评论页', () => {
     expect(links).toContain('/article/5?comment=7')
   })
 
+  // 评论多了以后按文章标题 / 内容找自己的评论
+  it('按关键字搜索我的评论', async () => {
+    login()
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(2))
+
+    wrapper.vm.searchInput = ' 标题 '
+    wrapper.vm.handleSearch()
+
+    await vi.waitFor(() => expect(api.getMyComments).toHaveBeenLastCalledWith({
+      page_num: 1,
+      page_size: 10,
+      keyword: '标题',
+    }))
+  })
+
+  it('搜索没有结果时提示, 清除后恢复全部', async () => {
+    login()
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(2))
+
+    api.getMyComments.mockResolvedValue({ code: 0, data: { page_data: [], total: 0 } })
+    wrapper.vm.searchInput = '不存在的词'
+    wrapper.vm.handleSearch()
+    await vi.waitFor(() => expect(wrapper.text()).toContain('没有找到匹配的评论'))
+
+    await wrapper.findAll('button').find(b => b.text() === '清除').trigger('click')
+    await vi.waitFor(() => expect(api.getMyComments).toHaveBeenLastCalledWith({
+      page_num: 1,
+      page_size: 10,
+    }))
+  })
+
   it('没有评论时显示空状态', async () => {
     login()
     api.getMyComments.mockResolvedValue({ code: 0, data: { page_data: [], total: 0 } })

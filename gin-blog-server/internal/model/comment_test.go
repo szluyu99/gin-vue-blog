@@ -465,7 +465,7 @@ func TestGetMyArticleCommentList(t *testing.T) {
 	_, err = AddComment(db, other.ID, TYPE_ARTICLE, pub.ID, "别人的", true)
 	assert.Nil(t, err)
 
-	list, total, err := GetMyArticleCommentList(db, me.ID, 1, 10)
+	list, total, err := GetMyArticleCommentList(db, me.ID, "", 1, 10)
 	assert.Nil(t, err)
 	assert.Equal(t, int64(2), total, "只算自己的、公开文章下审核通过的评论和回复")
 	assert.Len(t, list, 2)
@@ -477,13 +477,32 @@ func TestGetMyArticleCommentList(t *testing.T) {
 	assert.Equal(t, 0, list[1].ParentId)
 
 	// 分页: 每页 1 条, 第 2 页是更早的顶级评论
-	page2, total, err := GetMyArticleCommentList(db, me.ID, 2, 1)
+	page2, total, err := GetMyArticleCommentList(db, me.ID, "", 2, 1)
 	assert.Nil(t, err)
 	assert.Equal(t, int64(2), total)
 	assert.Len(t, page2, 1)
 	assert.Equal(t, first.ID, page2[0].ID)
 
-	empty, total, err := GetMyArticleCommentList(db, other.ID, 1, 10)
+	// 按文章标题 / 评论内容搜索自己的评论, 别人的不命中
+	for _, tc := range []struct {
+		keyword string
+		want    int
+	}{
+		{"公开", 2},
+		{"回复", 1},
+		{"第一条", 1},
+		{"别人的", 0},
+		{"不存在的词", 0},
+	} {
+		filtered, total, err := GetMyArticleCommentList(db, me.ID, tc.keyword, 1, 10)
+		assert.Nil(t, err)
+		assert.Equal(t, int64(tc.want), total, tc.keyword)
+		if tc.want > 0 {
+			assert.Len(t, filtered, tc.want)
+		}
+	}
+
+	empty, total, err := GetMyArticleCommentList(db, other.ID, "", 1, 10)
 	assert.Nil(t, err)
 	assert.Equal(t, int64(1), total)
 	assert.Len(t, empty, 1)

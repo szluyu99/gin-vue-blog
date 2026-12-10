@@ -682,6 +682,7 @@ func (*Front) GetReplyListByCommentId(c *gin.Context) {
 // @Description 当前用户在公开文章下审核通过的评论和回复, 带上文章标题
 // @Tags Front
 // @Produce json
+// @Param keyword query string false "按文章标题或评论内容搜索"
 // @Param page_num query int false "页码"
 // @Param page_size query int false "每页数量"
 // @Success 0 {object} Response[PageResult[model.MyCommentVO]]
@@ -692,14 +693,20 @@ func (*Front) GetMyCommentList(c *gin.Context) {
 	if !ok {
 		return
 	}
-	var query PageQuery
+	var query struct {
+		PageQuery
+		Keyword string `form:"keyword"`
+	}
 	if err := c.ShouldBindQuery(&query); err != nil {
 		ReturnError(c, g.ErrRequest, err)
 		return
 	}
 	query.Normalize()
+	if !checkFilterKeyword(c, query.Keyword) {
+		return
+	}
 
-	list, total, err := model.GetMyArticleCommentList(GetDB(c), auth.ID, query.Page, query.Size)
+	list, total, err := model.GetMyArticleCommentList(GetDB(c), auth.ID, query.Keyword, query.Page, query.Size)
 	if err != nil {
 		ReturnError(c, g.ErrDbOp, err)
 		return

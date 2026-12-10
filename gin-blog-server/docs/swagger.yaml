@@ -3672,6 +3672,10 @@ paths:
     get:
       description: 当前用户在公开文章下审核通过的评论和回复, 带上文章标题
       parameters:
+      - description: 按文章标题或评论内容搜索
+        in: query
+        name: keyword
+        type: string
       - description: 页码
         in: query
         name: page_num
