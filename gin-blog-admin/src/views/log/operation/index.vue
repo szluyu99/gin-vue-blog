@@ -2,7 +2,7 @@
 import { useClipboard } from '@vueuse/core'
 import hljs from 'highlight.js/lib/core'
 import json from 'highlight.js/lib/languages/json'
-import { NButton, NCode, NForm, NFormItem, NInput, NPopconfirm, NTag } from 'naive-ui'
+import { NButton, NCode, NDatePicker, NForm, NFormItem, NInput, NPopconfirm, NTag } from 'naive-ui'
 import { h, onMounted, ref } from 'vue'
 
 import api from '@/api'
@@ -38,6 +38,8 @@ function tagType(type) {
 const $table = ref(null)
 const queryItems = ref({
   keyword: '',
+  date_from: null, // 操作起始日期, yyyy-MM-dd
+  date_to: null, // 操作截止日期, yyyy-MM-dd
 })
 
 const {
@@ -181,6 +183,26 @@ function copyFormatCode(code) {
             type="text"
             placeholder="请输入模块名或描述"
             @keydown.enter="$table?.handleSearch($event)"
+          />
+        </QueryItem>
+        <QueryItem label="操作时间" :label-width="60" :content-width="150">
+          <NDatePicker
+            v-model:formatted-value="queryItems.date_from"
+            value-format="yyyy-MM-dd"
+            type="date"
+            clearable
+            placeholder="起始日期"
+            @update:formatted-value="$table?.handleSearch()"
+          />
+        </QueryItem>
+        <QueryItem label="至" :label-width="40" :content-width="150">
+          <NDatePicker
+            v-model:formatted-value="queryItems.date_to"
+            value-format="yyyy-MM-dd"
+            type="date"
+            clearable
+            placeholder="截止日期"
+            @update:formatted-value="$table?.handleSearch()"
           />
         </QueryItem>
       </template>

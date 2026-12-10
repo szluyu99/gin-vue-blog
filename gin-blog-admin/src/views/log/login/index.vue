@@ -1,5 +1,5 @@
 <script setup>
-import { NButton, NInput, NPopconfirm, NTag } from 'naive-ui'
+import { NButton, NDatePicker, NInput, NPopconfirm, NTag } from 'naive-ui'
 import { h, onMounted, ref } from 'vue'
 
 import api from '@/api'
@@ -14,6 +14,8 @@ defineOptions({ name: '登录日志' })
 const $table = ref(null)
 const queryItems = ref({
   keyword: '',
+  date_from: null, // 登录起始日期, yyyy-MM-dd
+  date_to: null, // 登录截止日期, yyyy-MM-dd
 })
 
 const { deleting, handleDelete } = useCRUD({
@@ -142,6 +144,26 @@ const columns = [
             type="text"
             placeholder="用户名 / 昵称 / IP"
             @keydown.enter="$table?.handleSearch($event)"
+          />
+        </QueryItem>
+        <QueryItem label="登录时间" :label-width="60" :content-width="150">
+          <NDatePicker
+            v-model:formatted-value="queryItems.date_from"
+            value-format="yyyy-MM-dd"
+            type="date"
+            clearable
+            placeholder="起始日期"
+            @update:formatted-value="$table?.handleSearch()"
+          />
+        </QueryItem>
+        <QueryItem label="至" :label-width="40" :content-width="150">
+          <NDatePicker
+            v-model:formatted-value="queryItems.date_to"
+            value-format="yyyy-MM-dd"
+            type="date"
+            clearable
+            placeholder="截止日期"
+            @update:formatted-value="$table?.handleSearch()"
           />
         </QueryItem>
       </template>

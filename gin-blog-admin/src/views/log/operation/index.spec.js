@@ -1,8 +1,10 @@
 import { mount } from '@vue/test-utils'
+import { NDatePicker } from 'naive-ui'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import api from '@/api'
+import CrudTable from '@/components/crud/CrudTable.vue'
 import OperationLogPage from './index.vue'
 
 const { copy } = vi.hoisted(() => ({ copy: vi.fn() }))
@@ -88,5 +90,24 @@ describe('操作日志', () => {
     actions.render(log)[1].props.onPositiveClick()
     await vi.waitFor(() => expect(api.deleteOperationLogs).toHaveBeenCalled())
     expect(api.deleteOperationLogs).toHaveBeenCalledWith(JSON.stringify([7]))
+  })
+
+  // 操作日期区间: 起止写进请求参数, 和关键字一起过滤
+  it('操作日期区间传给列表接口', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getOperationLogs).toHaveBeenCalled())
+    // 查询栏里真的渲染出起止两个日期框, 不是只有字段没有入口
+    expect(wrapper.findAllComponents(NDatePicker)).toHaveLength(2)
+    expect(wrapper.vm.queryItems.date_from).toBeNull()
+    expect(wrapper.vm.queryItems.date_to).toBeNull()
+
+    wrapper.vm.queryItems.date_from = '2026-03-01'
+    wrapper.vm.queryItems.date_to = '2026-03-10'
+    wrapper.findComponent(CrudTable).vm.handleSearch()
+
+    await vi.waitFor(() => expect(api.getOperationLogs).toHaveBeenLastCalledWith(expect.objectContaining({
+      date_from: '2026-03-01',
+      date_to: '2026-03-10',
+    })))
   })
 })

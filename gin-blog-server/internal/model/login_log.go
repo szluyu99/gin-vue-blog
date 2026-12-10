@@ -1,6 +1,10 @@
 package model
 
-import "gorm.io/gorm"
+import (
+	"time"
+
+	"gorm.io/gorm"
+)
 
 // 登录状态
 const (
@@ -29,11 +33,18 @@ func AddLoginLog(db *gorm.DB, log *LoginLog) error {
 }
 
 // 关键字匹配用户名、昵称与登录 IP
-func GetLoginLogList(db *gorm.DB, num, size int, keyword string) (data []LoginLog, total int64, err error) {
+func GetLoginLogList(db *gorm.DB, num, size int, keyword string, dateFrom, dateTo time.Time) (data []LoginLog, total int64, err error) {
 	db = db.Model(&LoginLog{})
 	if keyword != "" {
 		like := containsLike(keyword)
-		db = db.Where("username LIKE ? ESCAPE '!' OR nickname LIKE ? ESCAPE '!' OR ip_address LIKE ? ESCAPE '!'", like, like, like)
+		db = db.Where("(username LIKE ? ESCAPE '!' OR nickname LIKE ? ESCAPE '!' OR ip_address LIKE ? ESCAPE '!')", like, like, like)
+	}
+	// 登录时间范围, dateTo 是调用方算好的次日零点 (开区间)
+	if !dateFrom.IsZero() {
+		db = db.Where("created_at >= ?", dateFrom)
+	}
+	if !dateTo.IsZero() {
+		db = db.Where("created_at < ?", dateTo)
 	}
 	db.Count(&total)
 	result := db.Order("created_at DESC, id DESC").

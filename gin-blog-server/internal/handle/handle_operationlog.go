@@ -14,13 +14,19 @@ type OperationLog struct{}
 // @Tags OperationLog
 // @Produce json
 // @Param keyword query string false "关键字"
+// @Param date_from query string false "操作起始日期, 格式 2006-01-02"
+// @Param date_to query string false "操作截止日期, 格式 2006-01-02"
 // @Param page_num query int false "页码"
 // @Param page_size query int false "每页数量"
 // @Success 0 {object} Response[PageResult[model.OperationLog]]
 // @Security ApiKeyAuth
 // @Router /operation/log/list [get]
 func (*OperationLog) GetList(c *gin.Context) {
-	var query PageQuery
+	var query struct {
+		PageQuery
+		DateFrom string `form:"date_from"`
+		DateTo   string `form:"date_to"`
+	}
 	if err := c.ShouldBindQuery(&query); err != nil {
 		ReturnError(c, g.ErrRequest, err)
 		return
@@ -29,8 +35,13 @@ func (*OperationLog) GetList(c *gin.Context) {
 	if !checkFilterKeyword(c, query.Keyword) {
 		return
 	}
+	dateFrom, dateTo, err := parseDateRange(query.DateFrom, query.DateTo)
+	if err != nil {
+		ReturnError(c, g.ErrRequest, err)
+		return
+	}
 
-	list, total, err := model.GetOperationLogList(GetDB(c), query.Page, query.Size, query.Keyword)
+	list, total, err := model.GetOperationLogList(GetDB(c), query.Page, query.Size, query.Keyword, dateFrom, dateTo)
 	if err != nil {
 		ReturnError(c, g.ErrDbOp, err)
 		return

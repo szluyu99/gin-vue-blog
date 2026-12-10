@@ -276,12 +276,12 @@ func TestGetOperationLogList(t *testing.T) {
 	assert.Nil(t, db.Create(&OperationLog{OptModule: "文章", OptDesc: "新增文章"}).Error)
 	assert.Nil(t, db.Create(&OperationLog{OptModule: "标签", OptDesc: "删除标签"}).Error)
 
-	list, total, err := GetOperationLogList(db, 1, 10, "")
+	list, total, err := GetOperationLogList(db, 1, 10, "", time.Time{}, time.Time{})
 	assert.Nil(t, err)
 	assert.Equal(t, int64(2), total)
 	assert.Len(t, list, 2)
 
-	_, total, err = GetOperationLogList(db, 1, 10, "文章")
+	_, total, err = GetOperationLogList(db, 1, 10, "文章", time.Time{}, time.Time{})
 	assert.Nil(t, err)
 	assert.Equal(t, int64(1), total)
 }
