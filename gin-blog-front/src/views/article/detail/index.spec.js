@@ -116,7 +116,9 @@ describe('文章详情', () => {
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
 
-    // 封面地址和渐变兜底交给 .banner-scene 的伪元素做视差背景
+    // 封面地址和渐变兜底交给 .banner-scene 的伪元素做视差背景;
+    // 模板里漏掉类名时视差会静默失效, 所以这里连类名一起断言
+    expect(wrapper.find('.banner-scene').exists()).toBe(true)
     expect(wrapper.vm.styleVal['--banner-cover']).toContain('/public/uploaded/a.png')
     expect(wrapper.vm.styleVal['--banner-fallback']).toContain('linear-gradient')
     expect(wrapper.vm.styleVal['--banner-fallback']).toContain('--c-primary')
