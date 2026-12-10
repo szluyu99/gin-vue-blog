@@ -49,10 +49,16 @@ function typeSentence(text) {
   }, TYPE_SPEED)
 }
 
+// 一言要等接口: 请求还没回来就切走页面时不能再启动定时器, 否则组件已经销毁,
+// 打字机还会继续往一个没人看的 reactive 对象里写、并多跑一个 interval
+let disposed = false
+
 onMounted(async () => {
   // 一言接口不通时 getOneSentence 内部会随机取一句内置文案
   sentence = await getOneSentence()
-  typeSentence(sentence)
+  if (!disposed) {
+    typeSentence(sentence)
+  }
 })
 
 // 打字过程中关掉动效: 立刻补全, 不要让用户等剩余字符
@@ -63,7 +69,10 @@ watch(effects, (on) => {
   }
 })
 
-onBeforeUnmount(stopTyper)
+onBeforeUnmount(() => {
+  disposed = true
+  stopTyper()
+})
 
 function scrollDown() {
   window.scrollTo({
