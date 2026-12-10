@@ -308,6 +308,7 @@
 
 ### 改进
 
+- 文章详情先出正文再高亮 / 渲染公式：以前 `loading` 要等 highlight.js 逐块处理完、MathJax（约 1MB，走 jsdelivr）下载并排版完才复位，有公式的文章在慢网络下正文要空白好几秒；现在正文一进 DOM 就撤掉骨架，高亮和公式放到 `requestIdleCallback`（不支持时 `setTimeout`，1s 超时兜底）里做，切走文章后旧任务自动作废
 - 首屏封面从 CSS 背景改成 `<img fetchpriority="high">`：以前封面挂在元素 / 伪元素的 `background` 上，浏览器要等样式计算完才发现图片、还按背景图的最低优先级下载，详情页实测 LCP 八成时间在等它；现在首页、文章详情、页面横幅、留言板都走同一个 `BannerCover` 组件，可以提前抢带宽，窄屏仍取 1280 宽缩略图。演示站首页 LCP 4.9s → 3.5s、性能分 73 → 87（Lighthouse 移动端）
 - 演示数据图片换成 WebP 并按展示尺寸缩小：首页封面 201KB → 24KB，文章列表封面 336KB → 36KB，留言页横幅 557KB → 77KB，头像 / 默认封面也一并换成 320~640 宽的 WebP；示例种子数据、两个前端的 mock 与默认头像同步更新，没有收益的扁平插画（归档 / 相册）保留原 PNG
 - 监控栈一条命令起整套：`deploy/monitoring` 增加 `docker-compose.yml`，Prometheus / Alertmanager / Grafana 一起启动，Grafana 的数据源、面板目录通过 provisioning 挂载；面板 JSON 与告警规则改完不用重建容器。`prometheus.example.yml` 里的抓取目标与 metrics token 留空给人填，`prometheus.yml` 已加进 `.gitignore`，避免把 token 提交上去
