@@ -875,4 +875,19 @@ describe('写文章', () => {
 
     expect(wrapper.vm.isDirty).toBe(true)
   })
+
+  // 编辑器标题栏实时显示字数与阅读时长, 空正文时不占位置
+  it('实时显示正文字数与阅读时长', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getCategoryOption).toHaveBeenCalled())
+    expect(wrapper.vm.wordCount).toBe(0)
+    expect(wrapper.find('[data-write-stats]').exists()).toBe(false)
+
+    wrapper.vm.formModel.content = '中 文 测 试'
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.vm.wordCount).toBe(4)
+    expect(wrapper.vm.readingMinutes).toBe(1)
+    expect(wrapper.find('[data-write-stats]').text()).toContain('4 字')
+  })
 })
