@@ -191,7 +191,7 @@ onMounted(() => {
           </p>
         </div>
         <RouterLink :to="`/article/${article.id}`" class="hidden w-44 shrink-0 overflow-hidden rounded-lg md:block">
-          <img :src="imageUrl(article.img, 640)" :alt="article.title" loading="lazy" class="aspect-video w-full object-cover transition-700 group-hover:scale-105">
+          <img v-fade-image :src="imageUrl(article.img, 640)" :alt="article.title" loading="lazy" class="aspect-video w-full object-cover transition-700 group-hover:scale-105">
         </RouterLink>
       </article>
     </div>
