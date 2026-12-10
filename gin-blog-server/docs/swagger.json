@@ -82,6 +82,121 @@
                         }
                     }
                 }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "按上传记录 ID 修改说明; 空说明时前台退回显示文件名",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Album"
+                ],
+                "summary": "修改相册照片说明",
+                "parameters": [
+                    {
+                        "description": "说明",
+                        "name": "form",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/handle.UpdateAlbumCaptionReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "0": {
+                        "description": "",
+                        "schema": {
+                            "$ref": "#/definitions/handle.Response-any"
+                        }
+                    }
+                }
+            }
+        },
+        "/album/list": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "按前台同样的顺序分页返回, 带原始说明与文件名, 供后台编辑",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Album"
+                ],
+                "summary": "后台相册列表",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "页码",
+                        "name": "page_num",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "每页数量",
+                        "name": "page_size",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "0": {
+                        "description": "",
+                        "schema": {
+                            "$ref": "#/definitions/handle.Response-handle_PageResult-model_AlbumAdminVO"
+                        }
+                    }
+                }
+            }
+        },
+        "/album/move": {
+            "put": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "上移 / 下移一位; 已经在两端时不做改动",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Album"
+                ],
+                "summary": "调整相册照片顺序",
+                "parameters": [
+                    {
+                        "description": "相册照片 ID 与方向",
+                        "name": "form",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/handle.MoveAlbumPhotoReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "0": {
+                        "description": "",
+                        "schema": {
+                            "$ref": "#/definitions/handle.Response-any"
+                        }
+                    }
+                }
             }
         },
         "/article": {
@@ -5801,6 +5916,26 @@
                 }
             }
         },
+        "handle.MoveAlbumPhotoReq": {
+            "type": "object",
+            "required": [
+                "direction",
+                "id"
+            ],
+            "properties": {
+                "direction": {
+                    "type": "string",
+                    "enum": [
+                        "up",
+                        "down"
+                    ]
+                },
+                "id": {
+                    "type": "integer",
+                    "minimum": 1
+                }
+            }
+        },
         "handle.PageResult-handle_ArticleSearchVO": {
             "type": "object",
             "properties": {
@@ -5833,6 +5968,30 @@
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/handle.ArticleVO"
+                    }
+                },
+                "page_num": {
+                    "description": "每页条数",
+                    "type": "integer"
+                },
+                "page_size": {
+                    "description": "上次页数",
+                    "type": "integer"
+                },
+                "total": {
+                    "description": "总条数",
+                    "type": "integer"
+                }
+            }
+        },
+        "handle.PageResult-model_AlbumAdminVO": {
+            "type": "object",
+            "properties": {
+                "page_data": {
+                    "description": "分页数据",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/model.AlbumAdminVO"
                     }
                 },
                 "page_num": {
@@ -6902,6 +7061,27 @@
                 }
             }
         },
+        "handle.Response-handle_PageResult-model_AlbumAdminVO": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "description": "业务状态码",
+                    "type": "integer"
+                },
+                "data": {
+                    "description": "响应数据",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/handle.PageResult-model_AlbumAdminVO"
+                        }
+                    ]
+                },
+                "message": {
+                    "description": "响应消息",
+                    "type": "string"
+                }
+            }
+        },
         "handle.Response-handle_PageResult-model_AlbumPhotoVO": {
             "type": "object",
             "properties": {
@@ -7744,6 +7924,22 @@
                 }
             }
         },
+        "handle.UpdateAlbumCaptionReq": {
+            "type": "object",
+            "required": [
+                "upload_id"
+            ],
+            "properties": {
+                "caption": {
+                    "type": "string",
+                    "maxLength": 255
+                },
+                "upload_id": {
+                    "type": "integer",
+                    "minimum": 1
+                }
+            }
+        },
         "handle.UpdateArticleTopReq": {
             "type": "object",
             "properties": {
@@ -7883,6 +8079,33 @@
             "type": "object",
             "additionalProperties": {
                 "type": "string"
+            }
+        },
+        "model.AlbumAdminVO": {
+            "type": "object",
+            "properties": {
+                "caption": {
+                    "description": "原始说明, 不做文件名回落, 供编辑",
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "sort": {
+                    "type": "integer"
+                },
+                "upload_id": {
+                    "type": "integer"
+                },
+                "url": {
+                    "type": "string"
+                }
             }
         },
         "model.AlbumPhotoVO": {

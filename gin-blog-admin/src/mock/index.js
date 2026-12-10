@@ -2,6 +2,7 @@
 // 开启方式: .env.development 中设置 VITE_USE_MOCK = true
 import {
   about,
+  album,
   articles,
   categories,
   comments,
@@ -42,6 +43,7 @@ const state = {
   pages: pages.map(e => ({ ...e })),
   config: { ...config },
   uploads: uploads.map(e => ({ ...e })),
+  album: album.map(e => ({ ...e })),
   about,
   onlineUserIds: [1],
 }
@@ -478,15 +480,45 @@ const handlers = [
     return ok(paginate(filtered, params))
   }],
   ['DELETE', /^\/upload$/, (params, body) => removeByIds(state.uploads, body)],
-  // 相册: 只改 in_album 标记, 演示站里够用
+  // 相册: 维护 state.album 与媒体库的 in_album 标记, 演示站里和后台行为一致
+  ['GET', /^\/album\/list$/, params => ok(paginate(state.album, params))],
   ['PUT', /^\/album$/, (params, body) => {
     const ids = body.upload_ids ?? []
     let added = 0
     state.uploads.filter(e => ids.includes(e.id) && !e.in_album).forEach((e) => {
       e.in_album = true
       added++
+      state.album.unshift({
+        id: nextId(),
+        upload_id: e.id,
+        url: e.url,
+        name: e.name,
+        caption: '',
+        sort: 0,
+        created_at: nowISO(),
+      })
     })
     return ok(added)
+  }],
+  ['PATCH', /^\/album$/, (params, body) => {
+    const photo = state.album.find(e => e.upload_id === Number(body.upload_id))
+    if (!photo) {
+      return fail('相册照片不存在')
+    }
+    photo.caption = (body.caption ?? '').trim()
+    return ok(null)
+  }],
+  ['PUT', /^\/album\/move$/, (params, body) => {
+    const index = state.album.findIndex(e => e.id === Number(body.id))
+    if (index < 0) {
+      return fail('相册照片不存在')
+    }
+    const target = body.direction === 'up' ? index - 1 : index + 1
+    if (target >= 0 && target < state.album.length) {
+      const [item] = state.album.splice(index, 1)
+      state.album.splice(target, 0, item)
+    }
+    return ok(null)
   }],
   ['DELETE', /^\/album$/, (params, body) => {
     const ids = body.upload_ids ?? []
@@ -495,6 +527,7 @@ const handlers = [
       e.in_album = false
       removed++
     })
+    state.album = state.album.filter(e => !ids.includes(e.upload_id))
     return ok(removed)
   }],
 

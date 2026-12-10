@@ -290,6 +290,28 @@ describe('媒体库', () => {
     expect(window.$message.success).toHaveBeenCalledWith('已移出相册')
   })
 
+  // 勾选多张后批量加入 / 移出相册
+  it('勾选多张可以批量加入相册', async () => {
+    api.getUploads.mockResolvedValue({
+      code: 0,
+      data: { page_data: [{ ...item }, { ...item, id: 2, name: 'b.png' }], total: 2, page_num: 1, page_size: 12 },
+    })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(2))
+
+    wrapper.vm.toggleSelect(1)
+    wrapper.vm.toggleSelect(2)
+    await wrapper.vm.$nextTick()
+    expect(wrapper.text()).toContain('已选 2 张')
+
+    const callsBefore = api.getUploads.mock.calls.length
+    await wrapper.findAll('button').find(b => b.text() === '批量加入相册').trigger('click')
+    expect(api.addAlbumPhotos).toHaveBeenCalledWith([1, 2])
+    expect(window.$message.success).toHaveBeenCalledWith('已把 2 张图片加入相册')
+    expect(wrapper.vm.selected.size).toBe(0)
+    expect(api.getUploads.mock.calls.length).toBeGreaterThan(callsBefore)
+  })
+
   // 同一条连点只发一次, 不同图片互不影响
   it('加入相册在途时连点同一条只发一次', async () => {
     api.getUploads.mockResolvedValue({

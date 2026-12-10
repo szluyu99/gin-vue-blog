@@ -1,6 +1,6 @@
 <script setup>
 import { useClipboard } from '@vueuse/core'
-import { NAlert, NButton, NEmpty, NImage, NInput, NPagination, NPopconfirm, NTag } from 'naive-ui'
+import { NAlert, NButton, NCheckbox, NEmpty, NImage, NInput, NPagination, NPopconfirm, NTag } from 'naive-ui'
 import { onMounted, reactive, ref } from 'vue'
 
 import api from '@/api'
@@ -140,6 +140,45 @@ async function toggleAlbum(item) {
   }
 }
 
+// 批量加入 / 移出: 勾选多张一次处理, 不用一张张点
+const selected = reactive(new Set())
+
+function toggleSelect(id) {
+  if (selected.has(id)) {
+    selected.delete(id)
+  }
+  else {
+    selected.add(id)
+  }
+}
+
+const batchAlbumming = ref(false)
+
+async function batchAlbum(add) {
+  const ids = [...selected]
+  if (!ids.length || batchAlbumming.value) {
+    return
+  }
+  batchAlbumming.value = true
+  try {
+    if (add) {
+      await api.addAlbumPhotos(ids)
+    }
+    else {
+      await api.removeAlbumPhotos(ids)
+    }
+    window.$message?.success(add ? `已把 ${ids.length} 张图片加入相册` : `已把 ${ids.length} 张图片移出相册`)
+    selected.clear()
+    await fetchList()
+  }
+  catch (err) {
+    console.error(err)
+  }
+  finally {
+    batchAlbumming.value = false
+  }
+}
+
 function copyUrl(url) {
   // 库里存的是 public/uploaded/xxx 这种相对路径 (没有前导斜杠): 原样复制,
   // 粘到文章 / 别的页面会被当成相对当前路由的地址, 图片直接裂掉。
@@ -179,6 +218,19 @@ onMounted(fetchList)
         搜索
       </NButton>
       <span class="text-sm text-gray-500">共 {{ loadError ? '—' : total }} 个文件</span>
+      <!-- 勾选多张后批量加/移出相册 -->
+      <template v-if="selected.size">
+        <span class="text-sm text-primary">已选 {{ selected.size }} 张</span>
+        <NButton size="small" secondary :loading="batchAlbumming" :disabled="batchAlbumming" @click="batchAlbum(true)">
+          批量加入相册
+        </NButton>
+        <NButton size="small" secondary :loading="batchAlbumming" :disabled="batchAlbumming" @click="batchAlbum(false)">
+          批量移出相册
+        </NButton>
+        <NButton size="small" quaternary @click="selected.clear()">
+          取消选择
+        </NButton>
+      </template>
     </div>
 
     <NAlert v-if="loadError" type="error" class="mb-4" title="媒体库没加载出来">
@@ -202,16 +254,23 @@ onMounted(fetchList)
         :key="item.id"
         class="border border-gray-200 rounded p-3 dark:border-gray-700"
       >
+        <div class="mb-2 flex items-center justify-between">
+          <NCheckbox
+            :checked="selected.has(item.id)"
+            :aria-label="`选择 ${item.name}`"
+            @update:checked="toggleSelect(item.id)"
+          />
+          <NTag v-if="item.in_album" type="success" size="small" class="shrink-0">
+            相册
+          </NTag>
+        </div>
         <NImage
           :src="convertImgUrl(item.url)"
           :fallback-src="IMG_PLACEHOLDER"
           :img-props="{ style: { width: '100%', height: '140px', objectFit: 'cover', borderRadius: '3px' } }"
         />
-        <div class="mt-2 flex items-center gap-2">
-          <span class="truncate" :title="item.name">{{ item.name }}</span>
-          <NTag v-if="item.in_album" type="success" size="small" class="shrink-0">
-            相册
-          </NTag>
+        <div class="mt-2 truncate" :title="item.name">
+          {{ item.name }}
         </div>
         <div class="text-xs text-gray-500">
           {{ sizeText(item.size) }} · {{ formatDate(item.created_at, 'YYYY-MM-DD HH:mm') }}

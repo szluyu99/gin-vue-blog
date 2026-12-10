@@ -159,8 +159,11 @@ func registerAdminHandler(r *gin.Engine) {
 	// 相册: 从媒体库挑图加入前台相册
 	album := auth.Group("/album")
 	{
-		album.PUT("", albumAPI.Add)       // 加入相册
-		album.DELETE("", albumAPI.Remove) // 移出相册
+		album.GET("/list", albumAPI.GetList)    // 相册列表(后台)
+		album.PUT("", albumAPI.Add)             // 加入相册
+		album.PATCH("", albumAPI.UpdateCaption) // 修改照片说明
+		album.PUT("/move", albumAPI.Move)       // 调整顺序
+		album.DELETE("", albumAPI.Remove)       // 移出相册
 	}
 
 	// 博客设置

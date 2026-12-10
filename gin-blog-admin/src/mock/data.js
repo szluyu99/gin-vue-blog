@@ -158,8 +158,14 @@ export const config = {
 // 媒体库: 上传记录
 export const uploads = [
   { id: 1, user_id: 1, name: 'header.jpeg', url: `${IMG_BASE}/common/header.jpeg`, size: 102400, created_at: '2026-12-01T10:00:00.000Z', updated_at: '2026-12-01T10:00:00.000Z', in_album: true },
-  { id: 2, user_id: 1, name: 'default_article_cover.png', url: `${IMG_BASE}/config/default_article_cover.png`, size: 204800, created_at: '2026-11-28T08:30:00.000Z', updated_at: '2026-11-28T08:30:00.000Z' },
+  { id: 2, user_id: 1, name: 'default_article_cover.png', url: `${IMG_BASE}/config/default_article_cover.png`, size: 204800, created_at: '2026-11-28T08:30:00.000Z', updated_at: '2026-11-28T08:30:00.000Z', in_album: true },
   { id: 3, user_id: 1, name: 'user_avatar.jpeg', url: `${IMG_BASE}/config/user_avatar.jpeg`, size: 51200, created_at: '2026-11-20T15:20:00.000Z', updated_at: '2026-11-20T15:20:00.000Z' },
+]
+
+// 相册(媒体库挑出来的照片), 与后台 AlbumAdminVO 一致
+export const album = [
+  { id: 1, upload_id: 1, url: `${IMG_BASE}/common/header.jpeg`, name: 'header.jpeg', caption: '站点头图', sort: 0, created_at: '2026-12-01T10:00:00.000Z' },
+  { id: 2, upload_id: 2, url: `${IMG_BASE}/config/default_article_cover.png`, name: 'default_article_cover.png', caption: '', sort: 0, created_at: '2026-11-28T08:30:00.000Z' },
 ]
 
 // 分类

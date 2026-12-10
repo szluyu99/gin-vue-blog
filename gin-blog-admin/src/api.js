@@ -86,6 +86,9 @@ export default {
   deleteUploads: (data = []) => request.delete('/upload', { data }),
   addAlbumPhotos: uploadIds => request.put('/album', { upload_ids: uploadIds }), // 图片加入相册
   removeAlbumPhotos: uploadIds => request.delete('/album', { data: { upload_ids: uploadIds } }), // 图片移出相册
+  getAlbums: (params = {}) => request.get('/album/list', { params }), // 相册列表(后台)
+  updateAlbumCaption: (upload_id, caption) => request.patch('/album', { upload_id, caption }), // 修改照片说明
+  moveAlbumPhoto: (id, direction) => request.put('/album/move', { id, direction }), // 调整照片顺序
 
   // 博客设置相关接口
   getConfig: () => request.get('/config'),

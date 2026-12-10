@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"gorm.io/gorm"
 )
 
 // 加入相册: 只收真实的上传记录, 重复加入不新增, 返回新增数量
@@ -114,4 +115,95 @@ func TestGetUploadListMarksAlbum(t *testing.T) {
 			assert.False(t, item.InAlbum)
 		}
 	}
+}
+
+// 说明可以改, 后台列表给的是原始说明 (不做文件名回落), 前台才回落
+func TestUpdateAlbumCaption(t *testing.T) {
+	db := newModelDB(t)
+
+	a := Upload{Name: "a.png", Key: "k-a", Url: "public/uploaded/a.png"}
+	assert.Nil(t, db.Create(&a).Error)
+	_, err := AddAlbumPhotos(db, []int{a.ID})
+	assert.Nil(t, err)
+
+	assert.Nil(t, UpdateAlbumCaption(db, a.ID, "海边"))
+	front, _, err := GetAlbumPhotos(db, 1, 10)
+	assert.Nil(t, err)
+	assert.Equal(t, "海边", front[0].Caption)
+
+	// 后台列表: 原始说明与文件名都在
+	admin, total, err := GetAlbumAdminList(db, 1, 10)
+	assert.Nil(t, err)
+	assert.Equal(t, int64(1), total)
+	assert.Equal(t, "海边", admin[0].Caption)
+	assert.Equal(t, "a.png", admin[0].Name)
+	assert.Equal(t, a.ID, admin[0].UploadId)
+
+	// 清空说明: 前台退回文件名
+	assert.Nil(t, UpdateAlbumCaption(db, a.ID, ""))
+	front, _, _ = GetAlbumPhotos(db, 1, 10)
+	assert.Equal(t, "a.png", front[0].Caption)
+
+	// 不在相册里的上传记录: 返回未找到
+	assert.ErrorIs(t, UpdateAlbumCaption(db, 999, "x"), gorm.ErrRecordNotFound)
+}
+
+// 上移 / 下移: 相邻交换并把整表重排成 0..n-1; 两端不动; 不存在的 id 报未找到
+func TestMoveAlbumPhoto(t *testing.T) {
+	db := newModelDB(t)
+
+	var uploads []Upload
+	for _, name := range []string{"a.png", "b.png", "c.png"} {
+		u := Upload{Name: name, Key: "k-" + name, Url: "public/uploaded/" + name}
+		assert.Nil(t, db.Create(&u).Error)
+		uploads = append(uploads, u)
+	}
+	ids := []int{uploads[0].ID, uploads[1].ID, uploads[2].ID}
+	_, err := AddAlbumPhotos(db, ids)
+	assert.Nil(t, err)
+
+	order := func() []string {
+		list, _, err := GetAlbumAdminList(db, 1, 10)
+		assert.Nil(t, err)
+		names := make([]string, 0, len(list))
+		for _, item := range list {
+			names = append(names, item.Name)
+		}
+		return names
+	}
+
+	// 初始: 同 sort=0, 按 id 倒序, 最后加进来的 c 在最前
+	assert.Equal(t, []string{"c.png", "b.png", "a.png"}, order())
+
+	// c 下移一位: c 与 b 交换
+	assert.Nil(t, MoveAlbumPhoto(db, adminIdOf(t, db, uploads[2].ID), false))
+	assert.Equal(t, []string{"b.png", "c.png", "a.png"}, order())
+
+	// a 上移两次: [b,c,a] -> [b,a,c] -> [a,b,c]
+	assert.Nil(t, MoveAlbumPhoto(db, adminIdOf(t, db, uploads[0].ID), true))
+	assert.Equal(t, []string{"b.png", "a.png", "c.png"}, order())
+	assert.Nil(t, MoveAlbumPhoto(db, adminIdOf(t, db, uploads[0].ID), true))
+	assert.Equal(t, []string{"a.png", "b.png", "c.png"}, order())
+
+	// 已经在最前再上移: 不动, 也不报错
+	assert.Nil(t, MoveAlbumPhoto(db, adminIdOf(t, db, uploads[0].ID), true))
+	assert.Equal(t, []string{"a.png", "b.png", "c.png"}, order())
+
+	// 重排后 sort 是 0..n-1
+	admin, _, err := GetAlbumAdminList(db, 1, 10)
+	assert.Nil(t, err)
+	for i, item := range admin {
+		assert.Equal(t, i, item.Sort)
+	}
+
+	// 不存在的相册照片
+	assert.ErrorIs(t, MoveAlbumPhoto(db, 999, true), gorm.ErrRecordNotFound)
+}
+
+// 取某条上传记录在相册里的行 id
+func adminIdOf(t *testing.T, db *gorm.DB, uploadId int) int {
+	t.Helper()
+	var photo AlbumPhoto
+	assert.Nil(t, db.Where("upload_id = ?", uploadId).First(&photo).Error)
+	return photo.ID
 }

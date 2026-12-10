@@ -598,6 +598,7 @@ func generateDefaultMenus(db *gorm.DB, firstInit bool) {
 		{Name: "友链管理", Path: "link", Component: "/setting/link", Icon: "mdi:telegram", OrderNum: 3, ParentId: parents[6].ID},
 		{Name: "关于我", Path: "about", Component: "/setting/about", Icon: "cib:about-me", OrderNum: 4, ParentId: parents[6].ID},
 		{Name: "媒体库", Path: "media", Component: "/setting/media", Icon: "mdi:image-multiple-outline", OrderNum: 5, ParentId: parents[6].ID},
+		{Name: "相册管理", Path: "album", Component: "/setting/album", Icon: "mdi:image-album", OrderNum: 6, ParentId: parents[6].ID},
 	}
 
 	for i := range menus {
