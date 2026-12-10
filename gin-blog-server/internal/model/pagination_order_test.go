@@ -55,7 +55,7 @@ func TestMessageListPaginationOrderIsStable(t *testing.T) {
 
 	var ids []int
 	for page := 1; page <= 2; page++ {
-		list, total, err := GetMessageList(db, page, 2, "", nil)
+		list, total, err := GetMessageList(db, page, 2, "", "", nil)
 		require.NoError(t, err)
 		assert.EqualValues(t, 4, total)
 		for _, item := range list {

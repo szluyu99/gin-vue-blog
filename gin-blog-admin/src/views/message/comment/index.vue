@@ -69,6 +69,7 @@ onActivated(() => {
 })
 const queryItems = ref({
   nickname: '',
+  article_title: '',
   type: '',
 })
 const extraParams = ref({
@@ -378,6 +379,15 @@ function handleTabChange(value) {
             clearable
             type="text"
             placeholder="请输入用户昵称"
+            @keydown.enter="$table?.handleSearch($event)"
+          />
+        </QueryItem>
+        <QueryItem label="文章" :label-width="40" :content-width="180">
+          <NInput
+            v-model:value="queryItems.article_title"
+            clearable
+            type="text"
+            placeholder="请输入所属文章标题"
             @keydown.enter="$table?.handleSearch($event)"
           />
         </QueryItem>

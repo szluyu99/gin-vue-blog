@@ -13,6 +13,8 @@ type CommentQuery struct {
 	Nickname string `form:"nickname"`
 	IsReview *bool  `form:"is_review"`
 	Type     int    `form:"type"`
+	// 按所属文章标题找评论, 只匹配文章评论
+	ArticleTitle string `form:"article_title"`
 }
 
 type Comment struct{}
@@ -96,10 +98,11 @@ func (*Comment) UpdateReview(c *gin.Context) {
 }
 
 // @Summary 条件查询评论列表
-// @Description 支持按昵称/审核状态/类型过滤
+// @Description 支持按昵称/所属文章标题/审核状态/类型过滤
 // @Tags Comment
 // @Produce json
 // @Param nickname query string false "昵称"
+// @Param article_title query string false "所属文章标题关键字, 只匹配文章评论"
 // @Param is_review query bool false "审核状态"
 // @Param type query int false "评论类型(1-文章 2-友链 3-说说)"
 // @Param page_num query int false "页码"
@@ -114,10 +117,10 @@ func (*Comment) GetList(c *gin.Context) {
 		return
 	}
 	query.Normalize()
-	if !checkFilterKeyword(c, query.Nickname) {
+	if !checkFilterKeyword(c, query.Nickname) || !checkFilterKeyword(c, query.ArticleTitle) {
 		return
 	}
-	list, total, err := model.GetCommentList(GetDB(c), query.Page, query.Size, query.Type, query.IsReview, query.Nickname)
+	list, total, err := model.GetCommentList(GetDB(c), query.Page, query.Size, query.Type, query.IsReview, query.Nickname, query.ArticleTitle)
 	if err != nil {
 		ReturnError(c, g.ErrDbOp, err)
 		return

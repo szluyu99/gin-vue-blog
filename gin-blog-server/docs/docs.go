@@ -720,7 +720,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "支持按昵称/审核状态/类型过滤",
+                "description": "支持按昵称/所属文章标题/审核状态/类型过滤",
                 "produces": [
                     "application/json"
                 ],
@@ -733,6 +733,12 @@ const docTemplate = `{
                         "type": "string",
                         "description": "昵称",
                         "name": "nickname",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "所属文章标题关键字, 只匹配文章评论",
+                        "name": "article_title",
                         "in": "query"
                     },
                     {
@@ -2728,7 +2734,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "支持按昵称与审核状态过滤",
+                "description": "支持按昵称/内容关键字与审核状态过滤",
                 "produces": [
                     "application/json"
                 ],
@@ -2741,6 +2747,12 @@ const docTemplate = `{
                         "type": "string",
                         "description": "昵称",
                         "name": "nickname",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "内容关键字",
+                        "name": "content",
                         "in": "query"
                     },
                     {

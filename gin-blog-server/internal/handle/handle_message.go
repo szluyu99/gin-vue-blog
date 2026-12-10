@@ -17,6 +17,8 @@ type UpdateReviewReq struct {
 type MessageQuery struct {
 	PageQuery
 	Nickname string `form:"nickname"`
+	// 按留言内容关键字过滤
+	Content  string `form:"content"`
 	IsReview *bool  `form:"is_review"`
 }
 
@@ -80,10 +82,11 @@ func (*Message) UpdateReview(c *gin.Context) {
 }
 
 // @Summary 条件查询留言列表
-// @Description 支持按昵称与审核状态过滤
+// @Description 支持按昵称/内容关键字与审核状态过滤
 // @Tags Message
 // @Produce json
 // @Param nickname query string false "昵称"
+// @Param content query string false "内容关键字"
 // @Param is_review query bool false "审核状态"
 // @Param page_num query int false "页码"
 // @Param page_size query int false "每页数量"
@@ -97,11 +100,11 @@ func (*Message) GetList(c *gin.Context) {
 		return
 	}
 	query.Normalize()
-	if !checkFilterKeyword(c, query.Nickname) {
+	if !checkFilterKeyword(c, query.Nickname) || !checkFilterKeyword(c, query.Content) {
 		return
 	}
 
-	data, total, err := model.GetMessageList(GetDB(c), query.Page, query.Size, query.Nickname, query.IsReview)
+	data, total, err := model.GetMessageList(GetDB(c), query.Page, query.Size, query.Nickname, query.Content, query.IsReview)
 	if err != nil {
 		ReturnError(c, g.ErrDbOp, err)
 		return

@@ -3107,11 +3107,15 @@ paths:
       - Comment
   /comment/list:
     get:
-      description: 支持按昵称/审核状态/类型过滤
+      description: 支持按昵称/所属文章标题/审核状态/类型过滤
       parameters:
       - description: 昵称
         in: query
         name: nickname
+        type: string
+      - description: 所属文章标题关键字, 只匹配文章评论
+        in: query
+        name: article_title
         type: string
       - description: 审核状态
         in: query
@@ -4377,11 +4381,15 @@ paths:
       - Message
   /message/list:
     get:
-      description: 支持按昵称与审核状态过滤
+      description: 支持按昵称/内容关键字与审核状态过滤
       parameters:
       - description: 昵称
         in: query
         name: nickname
+        type: string
+      - description: 内容关键字
+        in: query
+        name: content
         type: string
       - description: 审核状态
         in: query

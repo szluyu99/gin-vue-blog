@@ -48,7 +48,7 @@ func TestGetCommentList(t *testing.T) {
 	comment, _ := AddComment(db, user.ID, TYPE_ARTICLE, article.ID, "content", true)
 	_, _ = ReplyComment(db, user.ID, user.ID, comment.ID, "reply_content", true)
 
-	data, total, err := GetCommentList(db, 1, 10, TYPE_ARTICLE, nil, "")
+	data, total, err := GetCommentList(db, 1, 10, TYPE_ARTICLE, nil, "", "")
 	assert.Nil(t, err)
 	assert.Equal(t, 2, int(total))
 	assert.Equal(t, "reply_content", data[0].Content)
@@ -85,15 +85,62 @@ func TestGetCommentListFilterByNickname(t *testing.T) {
 	}
 
 	// 子串匹配, 两个「小明」都要
-	data, total, err := GetCommentList(db, 1, 10, 0, nil, "小明")
+	data, total, err := GetCommentList(db, 1, 10, 0, nil, "小明", "")
 	assert.Nil(t, err)
 	assert.Equal(t, 2, int(total))
 	assert.Len(t, data, 2)
 
 	// % 是普通字符: 只命中昵称里真的带「100%」的那个
-	_, total, err = GetCommentList(db, 1, 10, 0, nil, "100%")
+	_, total, err = GetCommentList(db, 1, 10, 0, nil, "100%", "")
 	assert.Nil(t, err)
 	assert.Equal(t, 1, int(total))
+}
+
+// 后台按文章标题过滤评论: 只留这篇文章的评论, 说说评论 topic_id 撞号也不能混进来
+func TestGetCommentListFilterByArticleTitle(t *testing.T) {
+	db := newModelDB(t)
+
+	alice := UserAuth{Username: "alice", Password: "x", UserInfo: &UserInfo{Nickname: "小明"}}
+	bob := UserAuth{Username: "bob", Password: "x", UserInfo: &UserInfo{Nickname: "小红"}}
+	for _, u := range []*UserAuth{&alice, &bob} {
+		assert.Nil(t, db.Create(u).Error)
+	}
+	goArticle := Article{Title: "Go 并发实战"}
+	vueArticle := Article{Title: "Vue 组件设计"}
+	for _, a := range []*Article{&goArticle, &vueArticle} {
+		assert.Nil(t, db.Create(a).Error)
+	}
+
+	_, err := AddComment(db, alice.ID, TYPE_ARTICLE, goArticle.ID, "来自小明的文章评论", true)
+	assert.Nil(t, err)
+	_, err = AddComment(db, bob.ID, TYPE_ARTICLE, goArticle.ID, "来自小红的文章评论", true)
+	assert.Nil(t, err)
+	_, err = AddComment(db, alice.ID, TYPE_ARTICLE, vueArticle.ID, "Vue 文章评论", true)
+	assert.Nil(t, err)
+	// 说说 id 恰好和 Go 文章相同: topic_id 一样, 但不是文章评论
+	_, err = AddComment(db, alice.ID, TYPE_TALK, goArticle.ID, "说说评论", true)
+	assert.Nil(t, err)
+
+	for _, tc := range []struct {
+		nickname     string
+		articleTitle string
+		wantTotal    int
+		wantContent  string
+	}{
+		{"", "并发", 2, ""},
+		{"", "Vue", 1, "Vue 文章评论"},
+		{"", "不存在的文章", 0, ""},
+		{"小明", "并发", 1, "来自小明的文章评论"},
+		{"小明", "Vue", 1, "Vue 文章评论"},
+		{"小红", "Vue", 0, ""},
+	} {
+		data, total, err := GetCommentList(db, 1, 10, 0, nil, tc.nickname, tc.articleTitle)
+		assert.Nil(t, err)
+		assert.Equal(t, tc.wantTotal, int(total), "昵称 %q 文章 %q", tc.nickname, tc.articleTitle)
+		if tc.wantContent != "" {
+			assert.Equal(t, tc.wantContent, data[0].Content)
+		}
+	}
 }
 
 // 说说评论的 topic_id 是说说 id, 不能被挂上同 id 的文章
@@ -108,7 +155,7 @@ func TestGetCommentListTalkHasNoArticle(t *testing.T) {
 	_, err := AddComment(db, user.ID, TYPE_TALK, article.ID, "说说评论", true)
 	assert.Nil(t, err)
 
-	data, total, err := GetCommentList(db, 1, 10, 0, nil, "")
+	data, total, err := GetCommentList(db, 1, 10, 0, nil, "", "")
 	assert.Nil(t, err)
 	assert.Equal(t, 1, int(total))
 	assert.Nil(t, data[0].Article)

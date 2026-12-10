@@ -4,6 +4,7 @@ import (
 	g "gin-blog/internal/global"
 	"gin-blog/internal/model"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -51,6 +52,17 @@ func TestCommentAPI(t *testing.T) {
 	decodeData(t, resp.Data, &page)
 	assert.Equal(t, int64(1), page.Total)
 	assert.Equal(t, "文章评论", page.List[0].Content)
+
+	// 按所属文章标题过滤: 只命中这篇文章的评论, 友链评论 topic_id 为空不受影响
+	resp = env.do(t, http.MethodGet, "/comment/list?article_title="+url.QueryEscape("文章"), nil)
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	decodeData(t, resp.Data, &page)
+	assert.Equal(t, int64(1), page.Total)
+	assert.Equal(t, "文章评论", page.List[0].Content)
+
+	resp = env.do(t, http.MethodGet, "/comment/list?article_title="+url.QueryEscape("不存在"), nil)
+	decodeData(t, resp.Data, &page)
+	assert.Equal(t, int64(0), page.Total)
 
 	// 批量通过审核
 	resp = env.do(t, http.MethodPut, "/comment/review", map[string]any{
@@ -169,6 +181,16 @@ func TestMessageAPI(t *testing.T) {
 	decodeData(t, resp.Data, &page)
 	assert.Equal(t, int64(1), page.Total)
 	assert.Equal(t, "你好", page.List[0].Content)
+
+	// 内容关键字, 可与昵称叠加
+	resp = env.do(t, http.MethodGet, "/message/list?content="+url.QueryEscape("在吗"), nil)
+	decodeData(t, resp.Data, &page)
+	assert.Equal(t, int64(1), page.Total)
+	assert.Equal(t, "李四", page.List[0].Nickname)
+
+	resp = env.do(t, http.MethodGet, "/message/list?nickname="+url.QueryEscape("张三")+"&content="+url.QueryEscape("在吗"), nil)
+	decodeData(t, resp.Data, &page)
+	assert.Equal(t, int64(0), page.Total)
 
 	// 未审核的留言
 	resp = env.do(t, http.MethodGet, "/message/list?is_review=false", nil)

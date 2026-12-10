@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
 
 import api from '@/api'
+import CrudTable from '@/components/crud/CrudTable.vue'
 import CommentPage from './index.vue'
 
 vi.mock('@/api', () => ({
@@ -50,6 +51,20 @@ describe('评论管理', () => {
     const labels = wrapper.findAll('.n-tabs-tab__label').map(e => e.text())
 
     expect(labels).toEqual(['全部', '通过', '审核中'])
+  })
+
+  // 按所属文章标题筛评论: 参数原样传给列表接口
+  it('文章标题筛选传给评论列表接口', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getComments).toHaveBeenCalled())
+    expect(wrapper.vm.queryItems.article_title).toBe('')
+
+    wrapper.vm.queryItems.article_title = '并发'
+    wrapper.findComponent(CrudTable).vm.handleSearch()
+
+    await vi.waitFor(() => expect(api.getComments).toHaveBeenLastCalledWith(expect.objectContaining({
+      article_title: '并发',
+    })))
   })
 
   // 回归 A16: 「评论类型」和「来源」渲染的是同一个 type 字段, 前者 key 还是空串
