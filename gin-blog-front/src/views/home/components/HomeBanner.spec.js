@@ -65,24 +65,28 @@ describe('首页封面', () => {
     expect(wrapper.text()).toContain('测试一言')
   })
 
-  // 封面和渐变兜底是挂在 CSS 变量上的, 由 .banner-scene::after 渲染;
-  // 模板里漏掉变量或类名, 视差和兜底底色都会失效, 但没有其它用例会变红
-  it('封面与兜底渐变交给 banner-scene 的伪元素', async () => {
+  // 回归: 封面以前是 CSS 背景, 浏览器按背景图的最低优先级下载, 详情页实测
+  // LCP 八成时间都在等它; 现在必须是能标高优先级的 <img>
+  it('封面用 img 按首屏高优先级加载, 兜底渐变仍交给 banner-scene', async () => {
     const wrapper = mountBanner()
     await wrapper.vm.$nextTick()
 
     const banner = wrapper.find('.banner-scene')
     expect(banner.exists()).toBe(true)
-    expect(banner.attributes('style')).toContain('--banner-cover')
-    expect(banner.attributes('style')).toContain('home.png')
     expect(banner.attributes('style')).toContain('linear-gradient')
+
+    const cover = banner.find('img.banner-cover-img')
+    expect(cover.exists()).toBe(true)
+    expect(cover.attributes('src')).toContain('home.png')
+    expect(cover.attributes('fetchpriority')).toBe('high')
+    expect(cover.attributes('loading')).toBe('eager')
   })
 
-  it('没有配置封面时只保留渐变兜底', async () => {
+  it('没有配置封面时不渲染封面图, 只保留渐变兜底', async () => {
     const wrapper = mountBanner('')
     await wrapper.vm.$nextTick()
 
-    expect(wrapper.vm.coverStyle['--banner-cover']).toBe('none')
+    expect(wrapper.find('img.banner-cover-img').exists()).toBe(false)
     expect(wrapper.vm.coverStyle['--banner-fallback']).toContain('linear-gradient')
   })
 })

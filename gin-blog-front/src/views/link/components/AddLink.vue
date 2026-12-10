@@ -10,7 +10,7 @@
       <p>简介：往事随风而去</p>
       <!-- break-all: 这串 URL 已经快占满整行, 窄屏下不断行会撑破容器 -->
       <p class="break-all">
-        头像：https://raw.githubusercontent.com/szluyu99/gin-vue-blog/main/images/common/header.jpeg
+        头像：https://raw.githubusercontent.com/szluyu99/gin-vue-blog/main/images/common/header.webp
       </p>
     </blockquote>
     <p>

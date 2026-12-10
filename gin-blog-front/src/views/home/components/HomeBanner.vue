@@ -1,10 +1,10 @@
 <script setup>
-import { useMediaQuery } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import BannerCover from '@/components/BannerCover.vue'
 import { useAppStore } from '@/store'
-import { coverUrl, getOneSentence } from '@/utils'
+import { getOneSentence } from '@/utils'
 import { scrollBehavior } from '@/utils/motion'
 
 const { pageList, blogConfig, effects } = storeToRefs(useAppStore())
@@ -82,17 +82,12 @@ function scrollDown() {
   })
 }
 
-// 窄屏用缩略图, 见 utils coverUrl
-const narrow = useMediaQuery('(max-width: 767px)')
-
-// 封面图放到伪元素上, 由 CSS 做滚动视差; 这里只把地址和兜底渐变交给样式
-const coverStyle = computed(() => {
-  const page = pageList.value.find(e => e.label === 'home')
-  return {
-    '--banner-cover': page?.cover ? `url('${coverUrl(page.cover, narrow.value)}')` : 'none',
-    '--banner-fallback': 'linear-gradient(135deg, rgb(var(--c-primary)), rgb(var(--c-accent)))',
-  }
-})
+// 封面图是真正的 <img>(BannerCover), 可以标高优先级; 窄屏缩略图在那个组件里处理。
+// 兜底渐变交给 ::after, 图片加载失败 / 没有配置封面时露出主题色
+const coverSrc = computed(() => pageList.value.find(e => e.label === 'home')?.cover ?? '')
+const coverStyle = computed(() => ({
+  '--banner-fallback': 'linear-gradient(135deg, rgb(var(--c-primary)), rgb(var(--c-accent)))',
+}))
 </script>
 
 <template>
@@ -100,6 +95,7 @@ const coverStyle = computed(() => {
        bottom-0 按「工具栏展开」的小视口算、100vh 按「工具栏收起」的大视口算, 封面被顶上去一截,
        和下面按 100vh 排的内容之间空出一条工具栏高的白带 -->
   <div ref="bannerRef" class="hero-height banner-overlay banner-fade-down banner-scene absolute left-0 right-0 top-0 text-center text-white" :style="coverStyle">
+    <BannerCover :src="coverSrc" />
     <div class="absolute inset-x-0 mt-[40vh] px-4 text-center space-y-4">
       <h1 class="banner-title animate-zoom-in text-4xl font-bold tracking-wide lg:text-6xl">
         {{ blogConfig.website_name }}

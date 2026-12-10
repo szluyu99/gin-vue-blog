@@ -253,26 +253,44 @@
 }
 
 /*
-首页 / 详情页封面视差: 封面图放在 ::after 上单独做滚动驱动位移,
+首页 / 详情页封面视差: 封面图是真正的 <img>(BannerCover), 单独做滚动驱动位移,
 不碰外层的入场动画, 也不影响标题等内容所在的正常流。
-::before 已经被 banner-overlay 的蒙层占用, 所以用蒙层下一层的 ::after(z-index:-2)。
+::before 已经被 banner-overlay 的蒙层占用, 所以封面放在蒙层下一层(z-index:-2)。
 */
 .banner-scene {
   overflow: hidden;
 }
 
+/* 封面图: 首屏横幅的底图, 不接收点击, 蒙层和内容都盖在它上面 */
+.banner-cover-img {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+/* 视差要在上下各留一点余量, 图片位移时不露出边缘 */
+.banner-scene .banner-cover-img {
+  inset: -8% 0 auto;
+  height: 116%;
+}
+
+/* 图片没加载出来 / 没有配置封面时的兜底底色 */
 .banner-scene::after {
   content: '';
   position: absolute;
   inset: -8% 0;
-  z-index: -2;
-  background: var(--banner-cover, none) center center / cover no-repeat, var(--banner-fallback);
+  z-index: -3;
+  background: var(--banner-fallback);
   pointer-events: none;
 }
 
 @supports (animation-timeline: scroll()) {
   @media (prefers-reduced-motion: no-preference) {
-    :root[data-effects='on'] .banner-scene::after {
+    :root[data-effects='on'] .banner-scene .banner-cover-img {
       animation: banner-parallax linear both;
       animation-timeline: scroll(root);
       animation-range: 0 100vh;

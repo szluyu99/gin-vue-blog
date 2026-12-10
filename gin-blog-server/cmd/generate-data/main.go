@@ -119,18 +119,18 @@ func generateDefaultPages(db *gorm.DB) {
 	}
 
 	pages := []model.Page{
-		{Name: "首页", Label: "home", Cover: imgBase + "/page/home.jpg"},
+		{Name: "首页", Label: "home", Cover: imgBase + "/page/home.webp"},
 		{Name: "归档", Label: "archive", Cover: imgBase + "/page/archive.png"},
-		{Name: "分类", Label: "category", Cover: imgBase + "/page/category.png"},
-		{Name: "标签", Label: "tag", Cover: imgBase + "/page/tag.png"},
-		{Name: "友链", Label: "link", Cover: imgBase + "/page/link.jpg"},
-		{Name: "关于", Label: "about", Cover: imgBase + "/page/about.jpg"},
-		{Name: "留言", Label: "message", Cover: imgBase + "/page/message.jpeg"},
-		{Name: "个人中心", Label: "user", Cover: imgBase + "/page/user.jpg"},
+		{Name: "分类", Label: "category", Cover: imgBase + "/page/category.webp"},
+		{Name: "标签", Label: "tag", Cover: imgBase + "/page/tag.webp"},
+		{Name: "友链", Label: "link", Cover: imgBase + "/page/link.webp"},
+		{Name: "关于", Label: "about", Cover: imgBase + "/page/about.webp"},
+		{Name: "留言", Label: "message", Cover: imgBase + "/page/message.webp"},
+		{Name: "个人中心", Label: "user", Cover: imgBase + "/page/user.webp"},
 		{Name: "相册", Label: "album", Cover: imgBase + "/page/album.png"},
-		{Name: "说说", Label: "talk", Cover: imgBase + "/page/talking.jpg"},
-		{Name: "错误页面", Label: "404", Cover: imgBase + "/page/404.jpg"},
-		{Name: "文章列表", Label: "article_list", Cover: imgBase + "/page/article_list.jpg"},
+		{Name: "说说", Label: "talk", Cover: imgBase + "/page/talking.webp"},
+		{Name: "错误页面", Label: "404", Cover: imgBase + "/page/404.webp"},
+		{Name: "文章列表", Label: "article_list", Cover: imgBase + "/page/article_list.webp"},
 	}
 
 	for _, page := range pages {
@@ -151,7 +151,7 @@ func generateDefaultConfigs(db *gorm.DB) {
 	slog.Info("-----初始化博客配置 start-----")
 
 	configs := []model.Config{
-		{Key: "website_avatar", Value: imgBase + "/common/header.jpeg", Desc: "网站头像"},
+		{Key: "website_avatar", Value: imgBase + "/common/header.webp", Desc: "网站头像"},
 		{Key: "website_name", Value: "阵雨的个人博客", Desc: "网站名称"},
 		{Key: "website_author", Value: "阵雨", Desc: "网站作者"},
 		{Key: "website_intro", Value: "往事随风而去", Desc: "网站介绍"},
@@ -161,9 +161,9 @@ func generateDefaultConfigs(db *gorm.DB) {
 		{Key: "qq", Value: "123456789", Desc: "QQ"},
 		{Key: "github", Value: "https://github.com/szluyu99", Desc: "github"},
 		{Key: "gitee", Value: "https://gitee.com/szluyu99", Desc: "gitee"},
-		{Key: "tourist_avatar", Value: imgBase + "/config/tourist_avatar.jpeg", Desc: "默认游客头像"},
-		{Key: "user_avatar", Value: imgBase + "/config/user_avatar.jpeg", Desc: "默认用户头像"},
-		{Key: "article_cover", Value: imgBase + "/config/default_article_cover.png", Desc: "默认文章封面"},
+		{Key: "tourist_avatar", Value: imgBase + "/config/tourist_avatar.webp", Desc: "默认游客头像"},
+		{Key: "user_avatar", Value: imgBase + "/config/user_avatar.webp", Desc: "默认用户头像"},
+		{Key: "article_cover", Value: imgBase + "/config/default_article_cover.webp", Desc: "默认文章封面"},
 		// 名字读起来像「需要审核」, 实际语义是「免审核」: true = 新内容直接展示,
 		// false = 要在后台点「通过」。Desc 写清楚, 免得照名字理解反了
 		{Key: "is_comment_review", Value: "true", Desc: "评论免审核(true 新评论直接展示, false 需后台通过)"},
@@ -251,7 +251,7 @@ func generateDefaultRolesAndUsers(db *gorm.DB, release, firstInit bool) {
 		Password: pwd,
 		UserInfo: &model.UserInfo{
 			Nickname: "admin",
-			Avatar:   imgBase + "/config/user_avatar.jpeg",
+			Avatar:   imgBase + "/config/user_avatar.webp",
 		},
 	}}
 	roleIDs := []int{roles[0].ID}
@@ -263,7 +263,7 @@ func generateDefaultRolesAndUsers(db *gorm.DB, release, firstInit bool) {
 			Password: pwd,
 			UserInfo: &model.UserInfo{
 				Nickname: "guest",
-				Avatar:   imgBase + "/config/user_avatar.jpeg",
+				Avatar:   imgBase + "/config/user_avatar.webp",
 			},
 		})
 		roleIDs = append(roleIDs, roles[1].ID)

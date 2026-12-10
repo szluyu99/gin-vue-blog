@@ -679,7 +679,7 @@ func GetUserAuthInfoById(db *gorm.DB, id int) (*UserAuth, error) {
 }
 
 // 新注册用户的默认头像: 原来是 bing 的一张外链图, 换成本仓库 images/ 下的图片
-const DefaultAvatar = "https://raw.githubusercontent.com/szluyu99/gin-vue-blog/main/images/config/user_avatar.jpeg"
+const DefaultAvatar = "https://raw.githubusercontent.com/szluyu99/gin-vue-blog/main/images/config/user_avatar.webp"
 
 // 新注册用户默认关联的角色。
 //

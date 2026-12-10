@@ -3,9 +3,9 @@
 // 也不再依赖第三方示例图站点
 const IMG_BASE = 'https://raw.githubusercontent.com/szluyu99/gin-vue-blog/main/images'
 
-const COVER = `${IMG_BASE}/page/article_list.jpg`
-const AVATAR = `${IMG_BASE}/common/header.jpeg`
-const TOURIST_AVATAR = `${IMG_BASE}/config/tourist_avatar.jpeg`
+const COVER = `${IMG_BASE}/page/article_list.webp`
+const AVATAR = `${IMG_BASE}/common/header.webp`
+const TOURIST_AVATAR = `${IMG_BASE}/config/tourist_avatar.webp`
 
 export const blogConfig = {
   website_name: 'Gin Vue Blog (Mock)',
@@ -26,18 +26,18 @@ export const blogConfig = {
 }
 
 export const pages = [
-  { id: 1, name: '首页', label: 'home', cover: `${IMG_BASE}/page/home.jpg` },
+  { id: 1, name: '首页', label: 'home', cover: `${IMG_BASE}/page/home.webp` },
   { id: 2, name: '归档', label: 'archive', cover: `${IMG_BASE}/page/archive.png` },
-  { id: 3, name: '分类', label: 'category', cover: `${IMG_BASE}/page/category.png` },
-  { id: 4, name: '标签', label: 'tag', cover: `${IMG_BASE}/page/tag.png` },
-  { id: 5, name: '友链', label: 'link', cover: `${IMG_BASE}/page/link.jpg` },
-  { id: 6, name: '关于', label: 'about', cover: `${IMG_BASE}/page/about.jpg` },
-  { id: 7, name: '留言', label: 'message', cover: `${IMG_BASE}/page/message.jpeg` },
-  { id: 8, name: '个人中心', label: 'user', cover: `${IMG_BASE}/page/user.jpg` },
+  { id: 3, name: '分类', label: 'category', cover: `${IMG_BASE}/page/category.webp` },
+  { id: 4, name: '标签', label: 'tag', cover: `${IMG_BASE}/page/tag.webp` },
+  { id: 5, name: '友链', label: 'link', cover: `${IMG_BASE}/page/link.webp` },
+  { id: 6, name: '关于', label: 'about', cover: `${IMG_BASE}/page/about.webp` },
+  { id: 7, name: '留言', label: 'message', cover: `${IMG_BASE}/page/message.webp` },
+  { id: 8, name: '个人中心', label: 'user', cover: `${IMG_BASE}/page/user.webp` },
   { id: 9, name: '相册', label: 'album', cover: `${IMG_BASE}/page/album.png` },
-  { id: 12, name: '说说', label: 'talk', cover: `${IMG_BASE}/page/talking.jpg` },
-  { id: 10, name: '错误页面', label: '404', cover: `${IMG_BASE}/page/404.jpg` },
-  { id: 11, name: '文章列表', label: 'article_list', cover: `${IMG_BASE}/page/article_list.jpg` },
+  { id: 12, name: '说说', label: 'talk', cover: `${IMG_BASE}/page/talking.webp` },
+  { id: 10, name: '错误页面', label: '404', cover: `${IMG_BASE}/page/404.webp` },
+  { id: 11, name: '文章列表', label: 'article_list', cover: `${IMG_BASE}/page/article_list.webp` },
 ]
 
 export const categories = [
@@ -166,13 +166,13 @@ export const talks = [
 // 相册: 后台媒体库里挑出来的照片, 说明为空时后端会退回文件名
 export const album = [
   { id: 1, url: `${IMG_BASE}/page/album.png`, caption: '相册页的封面', created_at: '2026-12-01T10:00:00.000Z' },
-  { id: 2, url: `${IMG_BASE}/page/home.jpg`, caption: '首页', created_at: '2026-11-30T10:00:00.000Z' },
-  { id: 3, url: `${IMG_BASE}/page/article_list.jpg`, caption: '文章列表', created_at: '2026-11-29T10:00:00.000Z' },
-  { id: 4, url: `${IMG_BASE}/page/talking.jpg`, caption: '说说', created_at: '2026-11-28T10:00:00.000Z' },
+  { id: 2, url: `${IMG_BASE}/page/home.webp`, caption: '首页', created_at: '2026-11-30T10:00:00.000Z' },
+  { id: 3, url: `${IMG_BASE}/page/article_list.webp`, caption: '文章列表', created_at: '2026-11-29T10:00:00.000Z' },
+  { id: 4, url: `${IMG_BASE}/page/talking.webp`, caption: '说说', created_at: '2026-11-28T10:00:00.000Z' },
   { id: 5, url: `${IMG_BASE}/page/archive.png`, caption: '归档', created_at: '2026-11-27T10:00:00.000Z' },
-  { id: 6, url: `${IMG_BASE}/page/category.png`, caption: '', created_at: '2026-11-26T10:00:00.000Z' },
+  { id: 6, url: `${IMG_BASE}/page/category.webp`, caption: '', created_at: '2026-11-26T10:00:00.000Z' },
   { id: 7, url: `${IMG_BASE}/background.jpg`, caption: '背景图', created_at: '2026-11-25T10:00:00.000Z' },
-  { id: 8, url: `${IMG_BASE}/page/link.jpg`, caption: '友链', created_at: '2026-11-24T10:00:00.000Z' },
+  { id: 8, url: `${IMG_BASE}/page/link.webp`, caption: '友链', created_at: '2026-11-24T10:00:00.000Z' },
 ]
 
 export const about = '## 关于本站\n\n这是 Mock 模式下的关于页面内容, 可以在 `src/mock/data.js` 中修改。\n\n- 技术栈: Vue3 + Vite + UnoCSS\n- 后端: Gin + GORM\n'

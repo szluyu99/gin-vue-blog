@@ -308,6 +308,8 @@
 
 ### 改进
 
+- 首屏封面从 CSS 背景改成 `<img fetchpriority="high">`：以前封面挂在元素 / 伪元素的 `background` 上，浏览器要等样式计算完才发现图片、还按背景图的最低优先级下载，详情页实测 LCP 八成时间在等它；现在首页、文章详情、页面横幅、留言板都走同一个 `BannerCover` 组件，可以提前抢带宽，窄屏仍取 1280 宽缩略图。演示站首页 LCP 4.9s → 3.5s、性能分 73 → 87（Lighthouse 移动端）
+- 演示数据图片换成 WebP 并按展示尺寸缩小：首页封面 201KB → 24KB，文章列表封面 336KB → 36KB，留言页横幅 557KB → 77KB，头像 / 默认封面也一并换成 320~640 宽的 WebP；示例种子数据、两个前端的 mock 与默认头像同步更新，没有收益的扁平插画（归档 / 相册）保留原 PNG
 - 监控栈一条命令起整套：`deploy/monitoring` 增加 `docker-compose.yml`，Prometheus / Alertmanager / Grafana 一起启动，Grafana 的数据源、面板目录通过 provisioning 挂载；面板 JSON 与告警规则改完不用重建容器。`prometheus.example.yml` 里的抓取目标与 metrics token 留空给人填，`prometheus.yml` 已加进 `.gitignore`，避免把 token 提交上去
 - 后台文章列表页拆分：1017 行的 `views/article/list/index.vue` 拆成列定义、批量操作、筛选项与「转移文章」几个模块，页面本体降到 504 行；原有交互和测试全部保留，后续加列 / 加批量操作不用再在同一个文件里绕
 - 编辑器历史版本逐行对比 + 本地草稿：版本面板里能选两个版本按行比对，相同行折叠、差异行红绿标出，长文只比对开头结尾相同的行之间的部分；写文章时草稿按防抖周期存进 `localStorage`，切走页面（keep-alive）立即落盘，刷新或误关标签不再丢正文

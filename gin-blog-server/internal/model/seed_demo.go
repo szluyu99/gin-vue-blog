@@ -73,14 +73,14 @@ func SeedDemoContent(db *gorm.DB) error {
 const demoImgBase = "https://raw.githubusercontent.com/szluyu99/gin-vue-blog/main/images"
 
 var demoCovers = []string{
-	demoImgBase + "/page/home.jpg",
+	demoImgBase + "/page/home.webp",
 	demoImgBase + "/page/archive.png",
-	demoImgBase + "/page/category.png",
-	demoImgBase + "/page/tag.png",
-	demoImgBase + "/page/link.jpg",
-	demoImgBase + "/page/about.jpg",
-	demoImgBase + "/page/message.jpeg",
-	demoImgBase + "/page/article_list.jpg",
+	demoImgBase + "/page/category.webp",
+	demoImgBase + "/page/tag.webp",
+	demoImgBase + "/page/link.webp",
+	demoImgBase + "/page/about.webp",
+	demoImgBase + "/page/message.webp",
+	demoImgBase + "/page/article_list.webp",
 }
 
 func seedDemoCategories(tx *gorm.DB) ([]Category, error) {
@@ -372,9 +372,9 @@ func seedDemoMessages(tx *gorm.DB) error {
 
 func seedDemoLinks(tx *gorm.DB) error {
 	links := []FriendLink{
-		{Name: "Go 官方博客", Avatar: demoImgBase + "/common/header.jpeg", Address: "https://go.dev/blog/", Intro: "Go 团队的官方博客"},
-		{Name: "Vue 官方文档", Avatar: demoImgBase + "/common/header.jpeg", Address: "https://cn.vuejs.org/", Intro: "Vue 3 中文文档"},
-		{Name: "gin-vue-blog", Avatar: demoImgBase + "/common/header.jpeg", Address: "https://github.com/szluyu99/gin-vue-blog", Intro: "本项目的源码仓库"},
+		{Name: "Go 官方博客", Avatar: demoImgBase + "/common/header.webp", Address: "https://go.dev/blog/", Intro: "Go 团队的官方博客"},
+		{Name: "Vue 官方文档", Avatar: demoImgBase + "/common/header.webp", Address: "https://cn.vuejs.org/", Intro: "Vue 3 中文文档"},
+		{Name: "gin-vue-blog", Avatar: demoImgBase + "/common/header.webp", Address: "https://github.com/szluyu99/gin-vue-blog", Intro: "本项目的源码仓库"},
 	}
 
 	for i := range links {
