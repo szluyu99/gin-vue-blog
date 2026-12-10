@@ -7,6 +7,7 @@ import (
 	"fmt"
 	ginblog "gin-blog/internal"
 	g "gin-blog/internal/global"
+	"gin-blog/internal/handle"
 	"gin-blog/internal/middleware"
 	"gin-blog/internal/model"
 	"log/slog"
@@ -216,7 +217,10 @@ const scheduledPublishInterval = 30 * time.Second
 
 func publishScheduledArticlesPeriodically(ctx context.Context, db *gorm.DB) {
 	publish := func() {
-		n, err := model.PublishScheduledArticles(db.WithContext(ctx), time.Now())
+		now := time.Now()
+		n, err := model.PublishScheduledArticles(db.WithContext(ctx), now)
+		// 成功才更新「最近执行时间」, 连续失败由告警规则按陈旧程度兜住
+		handle.RecordScheduledPublishRun(now, n, err)
 		if err != nil {
 			// 失败只告警, 下个周期还会重试
 			slog.Warn("定时发布文章失败", "err", err)

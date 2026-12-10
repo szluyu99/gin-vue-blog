@@ -276,8 +276,10 @@ scrape_configs:
 
 - `gvb_http_requests_total{method,route,status}`：按请求数。`route` 是注册的路由模板（如 `/api/article/:id`）而不是真实 URL，否则每个 id 都会生成一条新序列；没匹配到路由的一律记为 `unmatched`，抓取 `/api/metrics` 本身不计入
 - `gvb_http_request_duration_seconds`：请求耗时直方图，可配合 `histogram_quantile(0.95, ...)` 看 p95
+- `gvb_scheduled_job_last_run_timestamp_seconds`：定时发布任务最近一次成功执行的时间（30 秒一轮）；`time()` 减去它持续变大说明任务停了或一直失败，即使当前没有到点的文章也能发现
+- `gvb_scheduled_published_total`：定时发布任务累计转公开的文章数
 
-`deploy/monitoring/alerts.yml` 提供了一组告警规则示例（后端不可达、数据库不可用、定时文章过点未发布、5xx 比例过高、p95 偏慢、堆内存偏高），在 Prometheus 的 `rule_files` 里引用即可；`gvb_scheduled_overdue` 正常应恒为 0，持续大于 0 说明定时发布任务没在跑。
+`deploy/monitoring/alerts.yml` 提供了一组告警规则示例（后端不可达、数据库不可用、定时文章过点未发布、定时任务停摆、5xx 比例过高、p95 偏慢、堆内存偏高），在 Prometheus 的 `rule_files` 里引用即可；`gvb_scheduled_overdue` 正常应恒为 0，持续大于 0 说明定时发布任务没在跑。
 
 ## 修改源码后，进行运行
 
