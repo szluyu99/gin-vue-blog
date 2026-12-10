@@ -612,6 +612,7 @@
 
 ### 工程化
 
+- 单测复用 jsdom 环境：两个前端 vitest 改用 `vmThreads`，每个 worker 只建一次 jsdom，仍按文件隔离模块与全局状态；本地前台全量 29.6s → 8.4s、后台 32s → 18s，PR CI 等待同步缩短
 - 移除 `easy-typer-js` 依赖并同步锁文件：锁文件手工删掉 importer / packages / snapshots 三处条目，用 `pnpm install --frozen-lockfile --offline` 验证与 package.json 一致
 - 前端 lint 门槛收紧到 0 告警：两个前端的 `lint` 脚本加 `--max-warnings=0`，CI 会因新告警失败；存量告警一并清理（UnoCSS 工具类顺序、段落换行、JSDoc 说明）
 - 图片淡入补齐首页精选卡与专栏封面，并为封面视差、骨架屏补上会出现 / 会消失的回归用例（回退实现时会变红）

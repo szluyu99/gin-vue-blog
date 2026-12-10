@@ -14,6 +14,9 @@ export default defineConfig({
   test: {
     // sessionStorage / document 等浏览器 API 需要 jsdom
     environment: 'jsdom',
+    // 每个测试文件建一次 jsdom 很贵; vmThreads 让每个 worker 只建一次环境,
+    // 仍按文件隔离模块与全局状态 (run 本地 32s -> 18s)
+    pool: 'vmThreads',
     include: ['src/**/*.spec.js'],
     /*
       只保留失败用例的 console 输出
