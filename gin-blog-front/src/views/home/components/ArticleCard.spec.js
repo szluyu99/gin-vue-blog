@@ -33,6 +33,15 @@ describe('首页文章卡片', () => {
     expect(mountCard().text()).not.toContain('置顶')
   })
 
+  // 列表里直接看到要读多久, 不用点进详情才知道; hero 和列表行都要有
+  it('两种卡片都显示阅读时长', () => {
+    for (const idx of [0, 1]) {
+      const wrapper = mountCard({ idx, article: { ...article, content: `<p>${'字'.repeat(800)}</p>` } })
+
+      expect(wrapper.text()).toContain('约 2 分钟')
+    }
+  })
+
   it('渲染标题、分类与标签, 链接指向详情页', () => {
     const wrapper = mountCard()
 

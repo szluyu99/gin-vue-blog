@@ -13,6 +13,7 @@ import { categoryArticlesPath, imageUrl, seriesPagePath, stripMarkdown, tagArtic
 import { latestOnly } from '@/utils/latest'
 import { setPageMeta } from '@/utils/meta'
 import { scrollBehavior } from '@/utils/motion'
+import { readingMinutes } from '@/utils/reading'
 
 const route = useRoute()
 
@@ -177,6 +178,7 @@ onMounted(() => {
             <RouterLink v-for="tag of article.tags" :key="tag.id" :to="tagArticlesPath(tag)" class="mr-2 transition-colors hover:text-primary">
               #{{ tag.name }}
             </RouterLink>
+            <span class="tabular-nums">约 {{ readingMinutes(article.content) }} 分钟</span>
           </div>
           <RouterLink :to="`/article/${article.id}`">
             <h2 class="font-heading text-xl font-bold leading-snug transition-300 md:text-2xl group-hover:text-primary">
