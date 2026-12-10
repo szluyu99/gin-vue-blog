@@ -22,6 +22,7 @@ vi.mock('@/api', () => ({
     updateArticleTop: vi.fn().mockResolvedValue({ code: 0 }),
     batchUpdateArticleStatus: vi.fn().mockResolvedValue({ code: 0 }),
     batchUpdateArticleCategory: vi.fn().mockResolvedValue({ code: 0 }),
+    publishArticlesNow: vi.fn().mockResolvedValue({ code: 0, data: { published: 2, skipped: 0 } }),
   },
 }))
 
@@ -313,6 +314,54 @@ describe('文章列表', () => {
     await wrapper.vm.handleBatchStatus(3, [5])
     expect(api.batchUpdateArticleStatus).toHaveBeenLastCalledWith([5], 3)
     expect(window.$message.success).toHaveBeenLastCalledWith('已把 1 篇文章转为草稿')
+  })
+
+  // 立即发布: 定时页签里的批量发布, 按后端返回的数量提示, 跳过项要说清楚
+  it('立即发布定时文章按后端返回的数量提示', async () => {
+    const refresh = vi.fn()
+    const CrudTableStub = defineComponent({
+      setup(_, { expose }) {
+        expose({ refresh, handleSearch: vi.fn(), selections: [], tableData: [], exporting: false })
+        return () => h('div')
+      },
+    })
+    const wrapper = mount(ArticleList, {
+      global: {
+        stubs: {
+          CommonPage: { template: '<div><slot name="action" /><slot /></div>' },
+          CrudTable: CrudTableStub,
+        },
+      },
+    })
+
+    api.publishArticlesNow.mockResolvedValueOnce({ code: 0, data: { published: 2, skipped: 1 } })
+    await wrapper.vm.handlePublishNow([7, 8, 9])
+    expect(api.publishArticlesNow).toHaveBeenCalledWith([7, 8, 9])
+    expect(window.$message.warning).toHaveBeenCalledWith('已发布 2 篇，跳过 1 篇非定时文章')
+    expect(refresh).toHaveBeenLastCalledWith(false)
+
+    api.publishArticlesNow.mockResolvedValueOnce({ code: 0, data: { published: 0, skipped: 2 } })
+    await wrapper.vm.handlePublishNow([7, 8])
+    expect(window.$message.info).toHaveBeenCalledWith('选中的文章都不是定时状态，没有发布')
+  })
+
+  it('立即发布未选择时只提示不发请求', async () => {
+    const wrapper = mountPage()
+
+    await wrapper.vm.handlePublishNow([])
+
+    expect(api.publishArticlesNow).not.toHaveBeenCalled()
+    expect(window.$message.info).toHaveBeenCalledWith('请选择要发布的文章')
+  })
+
+  // 立即发布只在定时页签出现: 其他页签里的文章都不是待发布状态
+  it('立即发布按钮只在定时页签出现', async () => {
+    const wrapper = mountPage()
+    expect(wrapper.text()).not.toContain('立即发布')
+
+    wrapper.vm.handleChangeTab('scheduled')
+    await wrapper.vm.$nextTick()
+    expect(wrapper.text()).toContain('立即发布')
   })
 
   it('批量改状态未选择时只提示不发请求', async () => {

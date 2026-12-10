@@ -56,6 +56,51 @@ func TestPublishScheduledArticles(t *testing.T) {
 	assert.Zero(t, rows)
 }
 
+// 立即发布: 只动定时文章, 草稿 / 已发布的混进来原样不动, 空正文的不发
+func TestPublishArticlesNow(t *testing.T) {
+	db := newModelDB(t)
+	now := time.Now()
+	futureAt := now.Add(time.Hour)
+	scheduled := Article{Title: "定时", Status: STATUS_SCHEDULED, Content: "正文", PublishAt: &futureAt}
+	draft := Article{Title: "草稿", Status: STATUS_DRAFT, Content: "正文"}
+	already := Article{Title: "已公开", Status: STATUS_PUBLIC, Content: "正文"}
+	empty := Article{Title: "空正文", Status: STATUS_SCHEDULED, PublishAt: &futureAt}
+	deleted := Article{Title: "已删除", Status: STATUS_SCHEDULED, Content: "正文", IsDelete: true, PublishAt: &futureAt}
+	for _, article := range []*Article{&scheduled, &draft, &already, &empty, &deleted} {
+		assert.Nil(t, db.Create(article).Error)
+	}
+
+	ids := []int{scheduled.ID, draft.ID, already.ID, empty.ID, deleted.ID}
+	rows, err := PublishArticlesNow(db, ids, now)
+	assert.Nil(t, err)
+	assert.Equal(t, int64(1), rows, "只有一条正常的定时文章应该被发布")
+
+	load := func(id int) Article {
+		var article Article
+		assert.Nil(t, db.First(&article, id).Error)
+		return article
+	}
+
+	got := load(scheduled.ID)
+	assert.Equal(t, STATUS_PUBLIC, got.Status)
+	assert.Nil(t, got.PublishAt)
+	// 立即发布是按「现在」上线, 不能保留原来的预约时间
+	assert.WithinDuration(t, now, got.CreatedAt, time.Second)
+
+	assert.Equal(t, STATUS_DRAFT, load(draft.ID).Status)
+	assert.Equal(t, STATUS_PUBLIC, load(already.ID).Status)
+	// 空正文的仍是定时状态, 不会被绕开正文校验发出去
+	gotEmpty := load(empty.ID)
+	assert.Equal(t, STATUS_SCHEDULED, gotEmpty.Status)
+	assert.NotNil(t, gotEmpty.PublishAt)
+	assert.Equal(t, STATUS_SCHEDULED, load(deleted.ID).Status)
+
+	// 重复调用不会重复计数
+	rows, err = PublishArticlesNow(db, ids, now)
+	assert.Nil(t, err)
+	assert.Zero(t, rows)
+}
+
 // 批量转私密 / 草稿要清掉定时时间, 否则文章改存草稿后还会到点自己上线
 func TestUpdateArticleStatusClearsPublishAt(t *testing.T) {
 	db := newModelDB(t)

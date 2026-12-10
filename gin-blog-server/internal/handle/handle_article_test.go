@@ -28,6 +28,7 @@ func newArticleEnv(t *testing.T) *testEnv {
 	env.engine.PUT("/article/top", api.UpdateTop)
 	env.engine.PUT("/article/batch/status", api.BatchUpdateStatus)
 	env.engine.PUT("/article/batch/category", api.BatchUpdateCategory)
+	env.engine.PUT("/article/publish-now", api.PublishNow)
 	env.engine.POST("/article/export", api.Export)
 	env.engine.DELETE("/article", api.Delete)
 	env.engine.POST("/article/import", api.Import)

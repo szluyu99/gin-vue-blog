@@ -350,6 +350,45 @@ const docTemplate = `{
                 }
             }
         },
+        "/article/publish-now": {
+            "put": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "把选中的定时文章立刻转成公开, 不等预约时间; 非定时 / 已删除 / 空正文的会跳过",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Article"
+                ],
+                "summary": "立即发布定时文章",
+                "parameters": [
+                    {
+                        "description": "要发布的作品 id",
+                        "name": "form",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/handle.PublishArticlesNowReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "0": {
+                        "description": "",
+                        "schema": {
+                            "$ref": "#/definitions/handle.Response-handle_PublishArticlesNowVO"
+                        }
+                    }
+                }
+            }
+        },
         "/article/revision/list": {
             "get": {
                 "security": [
@@ -6125,6 +6164,31 @@ const docTemplate = `{
                 }
             }
         },
+        "handle.PublishArticlesNowReq": {
+            "type": "object",
+            "required": [
+                "ids"
+            ],
+            "properties": {
+                "ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                }
+            }
+        },
+        "handle.PublishArticlesNowVO": {
+            "type": "object",
+            "properties": {
+                "published": {
+                    "type": "integer"
+                },
+                "skipped": {
+                    "type": "integer"
+                }
+            }
+        },
         "handle.ReadNotificationReq": {
             "type": "object",
             "properties": {
@@ -7066,6 +7130,27 @@ const docTemplate = `{
                     "allOf": [
                         {
                             "$ref": "#/definitions/handle.PageResult-model_UserAuth"
+                        }
+                    ]
+                },
+                "message": {
+                    "description": "响应消息",
+                    "type": "string"
+                }
+            }
+        },
+        "handle.Response-handle_PublishArticlesNowVO": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "description": "业务状态码",
+                    "type": "integer"
+                },
+                "data": {
+                    "description": "响应数据",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/handle.PublishArticlesNowVO"
                         }
                     ]
                 },

@@ -260,6 +260,19 @@ const handlers = [
     state.articles.filter(e => body.ids?.includes(e.id)).forEach(e => e.is_delete = body.is_delete)
     return ok()
   }],
+  // 立即发布定时文章: 只动 status=4 的, 返回实际发布与跳过的数量
+  ['PUT', /^\/article\/publish-now$/, (params, body) => {
+    const ids = body.ids ?? []
+    let published = 0
+    state.articles
+      .filter(e => ids.includes(e.id) && e.status === 4 && !e.is_delete)
+      .forEach((e) => {
+        e.status = 1
+        e.publish_at = null
+        published++
+      })
+    return ok({ published, skipped: ids.length - published })
+  }],
   ['PUT', /^\/article\/top$/, (params, body) => {
     const article = state.articles.find(e => e.id === Number(body.id))
     if (!article) {

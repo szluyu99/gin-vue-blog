@@ -49,6 +49,8 @@ const $table = ref(null)
 const restoring = ref(false)
 // 批量转私密 / 转草稿在途: 防止连点重复提交同一批
 const statusUpdating = ref(false)
+// 立即发布在途: 和批量改状态一样防止连点重复提交
+const publishingNow = ref(false)
 // 批量改分类: 弹窗选目标分类, 0 表示未分类
 const categoryModalVisible = ref(false)
 const batchCategoryId = ref(null)
@@ -477,6 +479,42 @@ async function handleBatchStatus(status, ids = []) {
   }
 }
 
+// 立即发布选中的定时文章, 不等预约时间。
+// 后端只对定时状态生效, 实际发布了几篇以返回值为准: 选中项里混了草稿 /
+// 已发布文章时按「跳过」提示, 不能按选中数量报成功
+async function handlePublishNow(ids = []) {
+  const keys = ids?.length ? ids : ($table.value?.selections ?? [])
+  if (!keys.length) {
+    $message?.info('请选择要发布的文章')
+    return
+  }
+  if (publishingNow.value) {
+    return
+  }
+  publishingNow.value = true
+  try {
+    const res = await api.publishArticlesNow(keys)
+    const published = res?.data?.published ?? 0
+    const skipped = res?.data?.skipped ?? (keys.length - published)
+    if (published && skipped) {
+      $message?.warning(`已发布 ${published} 篇，跳过 ${skipped} 篇非定时文章`)
+    }
+    else if (published) {
+      $message?.success(`已发布 ${published} 篇文章`)
+    }
+    else {
+      $message?.info('选中的文章都不是定时状态，没有发布')
+    }
+    await $table.value?.refresh(false)
+  }
+  catch (err) {
+    console.error(err)
+  }
+  finally {
+    publishingNow.value = false
+  }
+}
+
 function openBatchCategory() {
   if (!$table.value?.selections.length) {
     $message?.info('请选择要修改的数据')
@@ -695,6 +733,26 @@ function afterUploadError({ event }) {
         </template>
         批量恢复
       </NButton>
+      <!-- 立即发布只对定时页签有意义: 其他页签里的文章本来就不是待发布状态 -->
+      <NPopconfirm
+        v-if="!extraParams.is_delete && currentTab === 'scheduled'"
+        :disabled="!$table?.selections.length"
+        @positive-click="handlePublishNow($table?.selections)"
+      >
+        <template #trigger>
+          <NButton
+            secondary
+            :disabled="!$table?.selections.length"
+            :loading="publishingNow"
+          >
+            <template #icon>
+              <i class="i-mdi:send" />
+            </template>
+            立即发布
+          </NButton>
+        </template>
+        立即发布选中的定时文章？发布后按现在的时间上线，不再等预约时间。
+      </NPopconfirm>
       <NButton
         v-if="!extraParams.is_delete"
         secondary
