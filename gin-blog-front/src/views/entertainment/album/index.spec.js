@@ -175,6 +175,42 @@ describe('相册页', () => {
     expect(wrapper.vm.viewerIndex).toBe(-1)
   })
 
+  // 打开大图时预取前后两张原图, 左右切换少一次等待
+  it('打开大图时预取相邻照片', async () => {
+    const sources = []
+    const OriginalImage = window.Image
+    window.Image = class {
+      get src() {
+        return this.currentSrc
+      }
+
+      set src(value) {
+        this.currentSrc = value
+        sources.push(value)
+      }
+    }
+
+    api.getAlbum.mockResolvedValue(page([photo(1), photo(2), photo(3)]))
+    let wrapper
+    try {
+      wrapper = mountPage()
+      await vi.waitFor(() => expect(wrapper.vm.photos).toHaveLength(3))
+      await wrapper.findAll('button')[0].trigger('click')
+      await wrapper.vm.$nextTick()
+
+      // 第一张的前后是第三张和第二张, 各预取一次
+      expect(sources).toHaveLength(2)
+      expect(new Set(sources).size).toBe(2)
+      expect(sources.join(' ')).toContain('2.png')
+      expect(sources.join(' ')).toContain('3.png')
+    }
+    finally {
+      // 大图是 Teleport 到 body 的, 不卸载会留给后面的用例
+      wrapper?.unmount()
+      window.Image = OriginalImage
+    }
+  })
+
   // 触屏向下拖动关闭大图; 小幅拖动跟手移动后弹回
   it('触屏向下拖动关闭大图', async () => {
     const wrapper = mountPage()

@@ -143,6 +143,20 @@ onBeforeUnmount(() => {
 */
 const viewerIndex = ref(-1)
 const viewerPhoto = computed(() => photos.value[viewerIndex.value] ?? null)
+
+// 预取前后两张原图: 左右滑动 / 方向键切换时少一次等待。
+// 只在打开大图时预取, 最多两个请求, 不增加列表页流量。
+watch(viewerPhoto, (photo) => {
+  if (!photo || photos.value.length < 2) {
+    return
+  }
+  for (const delta of [1, -1]) {
+    const next = photos.value[(viewerIndex.value + delta + photos.value.length) % photos.value.length]
+    if (next?.url) {
+      new Image().src = imageUrl(next.url, 1600)
+    }
+  }
+})
 // 打开大图时把焦点移进弹层, 关闭后还给原来那张缩略图:
 // 否则键盘用户打开后按 Tab, 焦点还在背后页面的链接上走, 完全看不到
 const viewerRef = ref(null)
