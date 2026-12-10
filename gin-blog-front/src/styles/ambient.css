@@ -159,3 +159,31 @@
     display: none;
   }
 }
+
+/*
+滚动驱动动效: 归档月份随着滚入视口淡入。
+
+只在支持 scroll-driven animations 的浏览器上启用, 不支持的浏览器完全静态;
+减少动效或关掉特效时也不启用, 不引入任何 JS 监听。
+*/
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    :root[data-effects='on'] .reveal-view {
+      animation: reveal-view linear both;
+      animation-timeline: view();
+      animation-range: entry 5% cover 22%;
+    }
+
+    @keyframes reveal-view {
+      from {
+        opacity: 0;
+        transform: translate3d(0, 14px, 0);
+      }
+
+      to {
+        opacity: 1;
+        transform: none;
+      }
+    }
+  }
+}
