@@ -185,6 +185,9 @@ function preferReading() {
   }
 }
 const readingMode = ref(preferReading())
+// 专注模式下工具条被收起, 字号入口跟着移到右上角
+const FONT_SIZE_LABELS = { s: '小', m: '中', l: '大' }
+const fontLabel = computed(() => FONT_SIZE_LABELS[appStore.fontSize] ?? '中')
 function syncReadingMode() {
   document.documentElement.classList.toggle('reading-mode', readingMode.value)
   try {
@@ -533,17 +536,27 @@ const styleVal = computed(() => ({ '--banner-fallback': bannerGradient }))
     <AppFooter />
   </footer>
 
-  <!-- 专注阅读: 右上角常驻退出按钮, 滚到正文深处也能一键退出 -->
-  <button
-    v-if="readingMode"
-    type="button"
-    class="fixed right-4 top-16 z-50 flex items-center gap-1 border border-line rounded-full bg-surface/95 px-3 py-1.5 text-sm shadow-md backdrop-blur"
-    :aria-pressed="true"
-    @click="toggleReadingMode"
-  >
-    <span class="i-mdi:book-open-page-variant-outline" aria-hidden="true" />
-    退出专注
-  </button>
+  <!-- 专注阅读: 右上角常驻字号与退出按钮, 滚到正文深处也能操作 -->
+  <div v-if="readingMode" class="fixed right-4 top-16 z-50 flex items-center gap-2">
+    <button
+      type="button"
+      class="flex items-center gap-1 border border-line rounded-full bg-surface/95 px-3 py-1.5 text-sm shadow-md backdrop-blur"
+      :aria-label="`切换阅读字号，当前${fontLabel}`"
+      @click="appStore.cycleFontSize()"
+    >
+      <span class="i-mdi:format-size" aria-hidden="true" />
+      字号·{{ fontLabel }}
+    </button>
+    <button
+      type="button"
+      class="flex items-center gap-1 border border-line rounded-full bg-surface/95 px-3 py-1.5 text-sm shadow-md backdrop-blur"
+      :aria-pressed="true"
+      @click="toggleReadingMode"
+    >
+      <span class="i-mdi:book-open-page-variant-outline" aria-hidden="true" />
+      退出专注
+    </button>
+  </div>
 
   <!-- 窄屏目录: 侧边栏在手机上不显示, 长文章只能靠抽屉里的目录跳转 -->
   <button

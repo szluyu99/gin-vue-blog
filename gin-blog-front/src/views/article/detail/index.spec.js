@@ -81,6 +81,7 @@ describe('文章详情', () => {
     // 专注阅读会改 <html> 的 class 并写 localStorage, 用例之间要清掉
     document.documentElement.classList.remove('reading-mode')
     localStorage.removeItem('gvb_reading_mode')
+    delete document.documentElement.dataset.fontSize
   })
 
   it('markdown 正文被解析成 HTML', async () => {
@@ -173,6 +174,11 @@ describe('文章详情', () => {
     expect(wrapper.find('.article-sidebar').exists()).toBe(false)
     expect(wrapper.text()).toContain('退出专注')
     expect(wrapper.find('.card-view').classes()).toContain('lg:max-w-[860px]')
+    // 工具条收起了, 字号仍能在右上角调整
+    const fontBtn = wrapper.findAll('button').find(b => b.text().includes('字号'))
+    expect(fontBtn.text()).toContain('中')
+    await fontBtn.trigger('click')
+    expect(document.documentElement.dataset.fontSize).toBe('l')
 
     wrapper.unmount()
     expect(document.documentElement.classList.contains('reading-mode')).toBe(false)
