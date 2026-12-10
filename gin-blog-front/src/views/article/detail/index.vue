@@ -1,5 +1,6 @@
 <script setup>
 import { useWindowScroll, useWindowSize, watchThrottled } from '@vueuse/core'
+import dayjs from 'dayjs'
 import hljs from 'highlight.js/lib/core'
 import bash from 'highlight.js/lib/languages/bash'
 import go from 'highlight.js/lib/languages/go'
@@ -408,7 +409,7 @@ const styleVal = computed(() => ({ '--banner-fallback': bannerGradient }))
 <template>
   <!-- 阅读进度 -->
   <div
-    class="fixed inset-x-0 top-0 z-999 h-[3px] from-primary to-accent bg-gradient-to-r"
+    class="fixed inset-x-0 top-0 z-999 h-[3px] from-primary to-accent bg-gradient-to-r print:hidden"
     :style="{ width: `${readProgress}%`, transition: 'width .1s linear' }"
   />
   <!-- 头部 -->
@@ -423,17 +424,25 @@ const styleVal = computed(() => ({ '--banner-fallback': bannerGradient }))
         <LoadFailed title="文章没加载出来" :loading="loading" @retry="loadArticle" />
       </div>
     </div>
-    <div v-else class="card-fade-up grid grid-cols-12 mx-auto mb-3 mt-[380px] gap-4 px-1 lg:mt-[440px] lg:max-w-[1200px]">
+    <div v-else class="article-main card-fade-up grid grid-cols-12 mx-auto mb-3 mt-[380px] gap-4 px-1 lg:mt-[440px] lg:max-w-[1200px]">
       <!-- 文章主体: 专注阅读时占满整行, 并把正文限在舒服的行宽里 -->
       <div
         class="card-view col-span-12 mx-2 pt-7 lg:mx-0"
         :class="readingMode ? 'lg:col-span-12 lg:mx-auto lg:max-w-[860px]' : 'lg:col-span-9'"
       >
+        <!-- 打印用的抬头: 横幅是封面叠白字, 纸面上背景图不输出, 标题会消失 -->
+        <div v-if="!loading" class="print-only">
+          <h1>{{ data.title }}</h1>
+          <p>
+            {{ dayjs(data.created_at).format('YYYY-MM-DD') }}
+            <span v-if="data.category?.name"> · {{ data.category.name }}</span>
+          </p>
+        </div>
         <!-- 文章内容 -->
         <!-- 上次读到一半: 提示继续阅读, 不自动跳, 免得想从头读的人莫名停在中间 -->
         <div
           v-if="resumedAt !== null"
-          class="mb-5 flex flex-wrap items-center gap-3 border border-line rounded bg-surface-soft px-4 py-2 text-sm lg:mx-10"
+          class="mb-5 flex flex-wrap items-center gap-3 border border-line rounded bg-surface-soft px-4 py-2 text-sm lg:mx-10 print:hidden"
         >
           <span class="i-mdi:bookmark-outline text-base text-accent" aria-hidden="true" />
           <span>上次读到 {{ resumedAt }}%</span>
@@ -453,7 +462,7 @@ const styleVal = computed(() => ({ '--banner-fallback': bannerGradient }))
           本文最后更新于 {{ staleDays }} 天前，部分内容可能已经过时。
         </div>
         <!-- 专注阅读入口: 进正文前先能看到, 开启后右上角常驻退出按钮 -->
-        <div v-if="!loading && !readingMode" class="mb-2 flex justify-end lg:mx-10">
+        <div v-if="!loading && !readingMode" class="mb-2 flex justify-end lg:mx-10 print:hidden">
           <button
             type="button"
             class="flex items-center gap-1 border border-line rounded-full px-3 py-1 text-sm color-muted hover:text-primary"
@@ -482,17 +491,17 @@ const styleVal = computed(() => ({ '--banner-fallback': bannerGradient }))
         <!-- 版权声明 -->
         <Copyright v-if="!loading" :article="data" class="my-5 lg:mx-5" />
         <!-- 标签、转发 -->
-        <Forward v-if="!loading" :tag-list="data.tags" class="mb-6 lg:mx-5" />
+        <Forward v-if="!loading" :tag-list="data.tags" class="mb-6 lg:mx-5 print:hidden" />
         <!-- 同专栏文章: 读系列时常要接着看下一/上一篇 -->
         <SeriesNav
           v-if="data.series"
           :series="data.series"
           :articles="data.series_articles ?? []"
           :current-id="data.id"
-          class="mb-10 lg:mx-5"
+          class="mb-10 lg:mx-5 print:hidden"
         />
         <!-- 点赞、打赏、收藏 -->
-        <div v-if="!loading" class="mb-10 flex flex-wrap items-center justify-center gap-3">
+        <div v-if="!loading" class="mb-10 flex flex-wrap items-center justify-center gap-3 print:hidden">
           <Reward
             :article-id="data.id"
             :like-count="data.like_count"
@@ -504,18 +513,18 @@ const styleVal = computed(() => ({ '--banner-fallback': bannerGradient }))
           v-if="!loading"
           :last-article="data.last_article"
           :next-article="data.next_article"
-          class="lg:mx-5"
+          class="lg:mx-5 print:hidden"
         />
         <!-- 推荐文章 -->
         <Recommend
           v-if="!loading"
           :recommend-list="data.recommend_articles"
-          class="mt-7 lg:mx-5"
+          class="mt-7 lg:mx-5 print:hidden"
         />
         <!-- 分隔线 -->
-        <hr class="my-10 border-0 border-t border-divider lg:mx-5">
+        <hr class="my-10 border-0 border-t border-divider lg:mx-5 print:hidden">
         <!-- 文章评论 -->
-        <Comment :type="1" class="lg:mx-5" @count-change="onCommentCountChange" />
+        <Comment :type="1" class="lg:mx-5 print:hidden" @count-change="onCommentCountChange" />
       </div>
       <!-- 文章侧边栏: 专注阅读时整列收起 -->
       <div v-if="!readingMode" class="article-sidebar col-span-0 lg:col-span-3">
@@ -537,7 +546,7 @@ const styleVal = computed(() => ({ '--banner-fallback': bannerGradient }))
   </footer>
 
   <!-- 专注阅读: 右上角常驻字号与退出按钮, 滚到正文深处也能操作 -->
-  <div v-if="readingMode" class="fixed right-4 top-16 z-50 flex items-center gap-2">
+  <div v-if="readingMode" class="fixed right-4 top-16 z-50 flex items-center gap-2 print:hidden">
     <button
       type="button"
       class="flex items-center gap-1 border border-line rounded-full bg-surface/95 px-3 py-1.5 text-sm shadow-md backdrop-blur"
