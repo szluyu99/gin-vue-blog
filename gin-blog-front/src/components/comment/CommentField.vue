@@ -20,6 +20,8 @@ const props = defineProps({
   nickname: { type: String, default: '' },
   replyUserId: { type: Number, default: 0 },
   parentId: { type: Number, default: 0 },
+  // 回复框是点「回复」才出现的, 挂载后直接把光标放进输入框
+  autofocus: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['afterSubmit', 'cancel']) // 调用父方法
@@ -198,6 +200,10 @@ onMounted(() => {
       data.content = draft
       restoredFromDraft.value = true
     }
+  }
+  // 回复框: 点完「回复」就能直接打字, 手机上浏览器也会把它滚进可视区
+  if (props.autofocus) {
+    textareaRef.value?.focus()
   }
 })
 onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick))

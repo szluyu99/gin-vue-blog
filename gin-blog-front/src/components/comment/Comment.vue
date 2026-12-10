@@ -342,7 +342,10 @@ async function expandReplyForTarget(id, locate = null) {
 }
 
 // 回复评论: target 可能是评论本身, 也可能是某条回复
+let replyTrigger = null
 function replyComment(comment, target) {
+  // 记下点的是哪个「回复」按钮: 取消 / 提交后焦点回到它, 不留在被卸载的输入框上
+  replyTrigger = document.activeElement
   activeReply.value = {
     commentId: comment.id,
     // 原来取的是 obj.nickname, 而接口返回的昵称在 user.info.nickname 下,
@@ -351,6 +354,14 @@ function replyComment(comment, target) {
     replyUserId: target.user_id,
     parentId: comment.id,
   }
+}
+
+function closeReply() {
+  activeReply.value = null
+  if (replyTrigger?.isConnected) {
+    replyTrigger.focus()
+  }
+  replyTrigger = null
 }
 
 // 每条评论的回复各自只认最新一次请求: 连点回复页码时, 慢回来的旧页不能盖掉新页
@@ -733,7 +744,8 @@ const isLike = computed(() => id => userStore.commentLikeSet.includes(id))
             :nickname="activeReply.nickname"
             :reply-user-id="activeReply.replyUserId"
             :parent-id="activeReply.parentId"
-            @cancel="activeReply = null"
+            autofocus
+            @cancel="closeReply"
             @after-submit="created => reloadReplies(comment, created)"
           />
           <!-- 分隔线: 注意最后一个评论没有线 (比的是已加载条数, 不是总数) -->
