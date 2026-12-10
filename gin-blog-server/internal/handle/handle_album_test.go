@@ -19,7 +19,14 @@ func newAlbumEnv(t *testing.T) *testEnv {
 	env.engine.GET("/album/list", api.GetList)
 	env.engine.PATCH("/album", api.UpdateCaption)
 	env.engine.PUT("/album/move", api.Move)
+	env.engine.GET("/album/collections", api.GetCollections)
+	env.engine.POST("/album/collection", api.CreateCollection)
+	env.engine.PATCH("/album/collection", api.RenameCollection)
+	env.engine.DELETE("/album/collection", api.RemoveCollection)
+	env.engine.PUT("/album/collection", api.SetPhotoCollection)
+	env.engine.PUT("/album/collection/batch", api.SetPhotosCollection)
 	env.engine.GET("/front/album", api.FrontList)
+	env.engine.GET("/front/album/collections", api.FrontCollections)
 	return env
 }
 
@@ -127,4 +134,84 @@ func TestAlbumRejectsEmptyAndMissing(t *testing.T) {
 	var count int64
 	assert.Nil(t, env.db.Model(&model.AlbumPhoto{}).Count(&count).Error)
 	assert.Zero(t, count)
+}
+
+// 相册合集: 新建 / 改名 / 分照片 / 前台筛选 / 删除后回到未分组
+func TestAlbumCollections(t *testing.T) {
+	env := newAlbumEnv(t)
+
+	// 新建两个合集, 重名报参数错误
+	resp := env.do(t, http.MethodPost, "/album/collection", map[string]any{"name": "  旅行  "})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	var travel model.AlbumCollection
+	decodeData(t, resp.Data, &travel)
+	assert.Equal(t, "旅行", travel.Name, "名称前后空格要去掉")
+
+	resp = env.do(t, http.MethodPost, "/album/collection", map[string]any{"name": "日常"})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	var daily model.AlbumCollection
+	decodeData(t, resp.Data, &daily)
+
+	resp = env.do(t, http.MethodPost, "/album/collection", map[string]any{"name": "旅行"})
+	assert.NotEqual(t, g.SUCCESS, resp.Code)
+	resp = env.do(t, http.MethodPost, "/album/collection", map[string]any{"name": "   "})
+	assert.NotEqual(t, g.SUCCESS, resp.Code)
+
+	// 改名成已有名称被拒绝, 改成新名字成功
+	resp = env.do(t, http.MethodPatch, "/album/collection", map[string]any{"id": daily.ID, "name": "旅行"})
+	assert.NotEqual(t, g.SUCCESS, resp.Code)
+	resp = env.do(t, http.MethodPatch, "/album/collection", map[string]any{"id": daily.ID, "name": "生活"})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+
+	a := model.Upload{Name: "a.png", Key: "k-a", Url: "public/uploaded/a.png"}
+	b := model.Upload{Name: "b.png", Key: "k-b", Url: "public/uploaded/b.png"}
+	assert.Nil(t, env.db.Create(&a).Error)
+	assert.Nil(t, env.db.Create(&b).Error)
+	assert.Equal(t, g.SUCCESS, env.do(t, http.MethodPut, "/album", map[string]any{
+		"upload_ids": []int{a.ID, b.ID},
+	}).Code)
+
+	// 单张放进旅行; 批量把两张都放进旅行
+	resp = env.do(t, http.MethodPut, "/album/collection", map[string]any{"upload_id": a.ID, "collection_id": travel.ID})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	resp = env.do(t, http.MethodPut, "/album/collection/batch", map[string]any{
+		"upload_ids": []int{a.ID, b.ID}, "collection_id": travel.ID,
+	})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	var updated int64
+	decodeData(t, resp.Data, &updated)
+	assert.Equal(t, int64(2), updated)
+
+	// 不存在的合集 / 照片
+	resp = env.do(t, http.MethodPut, "/album/collection", map[string]any{"upload_id": a.ID, "collection_id": 999})
+	assert.NotEqual(t, g.SUCCESS, resp.Code)
+	resp = env.do(t, http.MethodPut, "/album/collection/batch", map[string]any{
+		"upload_ids": []int{}, "collection_id": 0,
+	})
+	assert.NotEqual(t, g.SUCCESS, resp.Code)
+
+	// 合集列表带照片数
+	var collections []model.AlbumCollectionVO
+	decodeData(t, env.do(t, http.MethodGet, "/album/collections", nil).Data, &collections)
+	assert.Len(t, collections, 2)
+	assert.Equal(t, "旅行", collections[0].Name)
+	assert.Equal(t, int64(2), collections[0].Count)
+
+	// 前台按合集筛选
+	var front PageResult[model.AlbumPhotoVO]
+	decodeData(t, env.do(t, http.MethodGet, "/front/album?collection_id="+itoa(travel.ID), nil).Data, &front)
+	assert.Equal(t, int64(2), front.Total)
+	decodeData(t, env.do(t, http.MethodGet, "/front/album?collection_id="+itoa(daily.ID), nil).Data, &front)
+	assert.Zero(t, front.Total)
+	// 前台合集列表
+	decodeData(t, env.do(t, http.MethodGet, "/front/album/collections", nil).Data, &collections)
+	assert.Len(t, collections, 2)
+
+	// 删除合集: 照片回到未分组, 没有被删
+	resp = env.do(t, http.MethodDelete, "/album/collection?id="+itoa(travel.ID), nil)
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	decodeData(t, env.do(t, http.MethodGet, "/front/album", nil).Data, &front)
+	assert.Equal(t, int64(2), front.Total)
+	resp = env.do(t, http.MethodDelete, "/album/collection?id="+itoa(travel.ID), nil)
+	assert.NotEqual(t, g.SUCCESS, resp.Code)
 }

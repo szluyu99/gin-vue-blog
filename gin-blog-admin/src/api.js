@@ -89,6 +89,12 @@ export default {
   getAlbums: (params = {}) => request.get('/album/list', { params }), // 相册列表(后台)
   updateAlbumCaption: (upload_id, caption) => request.patch('/album', { upload_id, caption }), // 修改照片说明
   moveAlbumPhoto: (id, direction) => request.put('/album/move', { id, direction }), // 调整照片顺序
+  getAlbumCollections: () => request.get('/album/collections'), // 相册合集列表
+  createAlbumCollection: name => request.post('/album/collection', { name }), // 新建合集
+  renameAlbumCollection: (id, name) => request.patch('/album/collection', { id, name }), // 合集改名
+  deleteAlbumCollection: id => request.delete('/album/collection', { params: { id } }), // 删除合集
+  setAlbumPhotoCollection: (upload_id, collection_id) => request.put('/album/collection', { upload_id, collection_id }), // 单张放进合集
+  setAlbumPhotosCollection: (upload_ids, collection_id) => request.put('/album/collection/batch', { upload_ids, collection_id }), // 批量放进合集
 
   // 博客设置相关接口
   getConfig: () => request.get('/config'),

@@ -1,5 +1,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 
 import api from '@/api'
 import BannerPage from '@/components/BannerPage.vue'
@@ -13,8 +14,16 @@ import { latestOnly } from '@/utils/latest'
 import { scrollBehavior } from '@/utils/motion'
 
 const PAGE_SIZE = 12
+const route = useRoute()
+const router = useRouter()
 // 页码写进地址栏: 刷新、分享、从大图退出后都能回到原来那一页
 const current = usePageQuery()
+
+// 合集筛选: 0 表示全部。合集 id 也写进地址, 刷新 / 分享后仍停在同一个合集
+const collections = ref([])
+const collection = ref(0)
+const visibleCollections = computed(() => collections.value.filter(c => c.count > 0))
+
 const loading = ref(true)
 const loadError = ref(false)
 const photos = ref([])
@@ -22,6 +31,15 @@ const total = ref(0)
 const pageCount = computed(() => Math.ceil(total.value / PAGE_SIZE))
 // 快速翻页时只认最后一次请求
 const latest = latestOnly()
+
+// 地址里的 collection 只有在合集列表里存在时才认, 手改地址不会一直空着
+function parseCollection(value, list = collections.value) {
+  const id = Number.parseInt(value, 10)
+  if (!Number.isInteger(id) || id <= 0) {
+    return 0
+  }
+  return list.some(c => c.id === id) ? id : 0
+}
 
 async function getAlbum() {
   const isLatest = latest()
@@ -31,6 +49,7 @@ async function getAlbum() {
     const resp = await api.getAlbum({
       page_num: current.value,
       page_size: PAGE_SIZE,
+      ...(collection.value > 0 ? { collection_id: collection.value } : {}),
     })
     if (!isLatest()) {
       return
@@ -57,13 +76,57 @@ async function getAlbum() {
   }
 }
 
-watch(current, () => {
+function selectCollection(id) {
+  if (id === collection.value) {
+    return
+  }
+  collection.value = id
+  // 切合集回到第 1 页; 页码和合集写在同一个地址里
+  current.value = 1
+  router.replace({
+    query: {
+      ...route.query,
+      collection: id > 0 ? String(id) : undefined,
+      page: undefined,
+    },
+  })
+}
+
+// 合集或页码变化都重新拉; 两个值同时改时 Vue 会把回调合并成一次
+watch([current, collection], () => {
   getAlbum()
   window.scrollTo({ behavior: scrollBehavior(), top: 0 })
 })
 
-onMounted(() => {
-  getAlbum()
+// 浏览器后退 / 前进改变地址里的合集时同步回来
+watch(() => route.query.collection, (value) => {
+  const id = parseCollection(value)
+  if (id !== collection.value) {
+    collection.value = id
+  }
+})
+
+async function loadCollections() {
+  try {
+    const resp = await api.getAlbumCollections()
+    collections.value = resp.data ?? []
+  }
+  catch (err) {
+    // 合集拉不到不影响看图: 只显示「全部」, 照片照常加载
+    console.error(err)
+  }
+}
+
+onMounted(async () => {
+  await loadCollections()
+  const wanted = parseCollection(route.query.collection)
+  if (wanted > 0 && wanted !== collection.value) {
+    // 触发上面的 watch 去加载, 避免同一份数据请求两次
+    collection.value = wanted
+  }
+  else {
+    getAlbum()
+  }
   window.addEventListener('keydown', onKeydown)
 })
 
@@ -160,39 +223,72 @@ function onKeydown(event) {
       <UEmpty
         v-if="!loading && !photos.length"
         icon="i-mdi:image-multiple-outline"
-        title="还没有照片"
-        description="博主还没往相册里放照片，先去逛逛文章吧"
+        :title="collection > 0 ? '这个合集还没有照片' : '还没有照片'"
+        :description="collection > 0 ? '换个合集看看，或者先看全部照片' : '博主还没往相册里放照片，先去逛逛文章吧'"
       />
-      <div v-else class="grid grid-cols-2 gap-4 lg:grid-cols-4 sm:grid-cols-3">
-        <button
-          v-for="(photo, idx) of photos"
-          :key="photo.id"
-          type="button"
-          class="card-enter group overflow-hidden border-0 rounded-xl bg-surface-soft p-0 text-left shadow-sm transition-300 hover:shadow-md"
-          :style="{ '--i': idx }"
-          @click="openViewer(idx)"
+      <template v-else>
+        <!-- 合集筛选: 空合集不显示, 免得点进去只有一块空白 -->
+        <div
+          v-if="visibleCollections.length"
+          class="mb-5 flex flex-wrap justify-center gap-2"
+          role="tablist"
+          aria-label="相册合集"
         >
-          <span class="block aspect-square w-full overflow-hidden">
-            <img
-              :src="imageUrl(photo.url, 640)"
-              :alt="photo.caption || '相册照片'"
-              class="h-full w-full object-cover transition-500 group-hover:scale-105"
-              loading="lazy"
-            >
-          </span>
-          <span v-if="photo.caption" class="block truncate px-3 py-2 text-sm">
-            {{ photo.caption }}
-          </span>
-        </button>
-      </div>
+          <button
+            type="button"
+            role="tab"
+            :aria-selected="collection === 0"
+            class="rounded-full px-3 py-1 text-sm transition-colors"
+            :class="collection === 0 ? 'bg-primary text-white' : 'bg-surface-soft color-muted hover:text-primary'"
+            @click="selectCollection(0)"
+          >
+            全部
+          </button>
+          <button
+            v-for="item in visibleCollections"
+            :key="item.id"
+            type="button"
+            role="tab"
+            :aria-selected="collection === item.id"
+            class="rounded-full px-3 py-1 text-sm transition-colors"
+            :class="collection === item.id ? 'bg-primary text-white' : 'bg-surface-soft color-muted hover:text-primary'"
+            @click="selectCollection(item.id)"
+          >
+            {{ item.name }}
+            <span class="text-xs opacity-70">{{ item.count }}</span>
+          </button>
+        </div>
+        <div class="grid grid-cols-2 gap-4 lg:grid-cols-4 sm:grid-cols-3">
+          <button
+            v-for="(photo, idx) of photos"
+            :key="photo.id"
+            type="button"
+            class="card-enter group overflow-hidden border-0 rounded-xl bg-surface-soft p-0 text-left shadow-sm transition-300 hover:shadow-md"
+            :style="{ '--i': idx }"
+            @click="openViewer(idx)"
+          >
+            <span class="block aspect-square w-full overflow-hidden">
+              <img
+                :src="imageUrl(photo.url, 640)"
+                :alt="photo.caption || '相册照片'"
+                class="h-full w-full object-cover transition-500 group-hover:scale-105"
+                loading="lazy"
+              >
+            </span>
+            <span v-if="photo.caption" class="block truncate px-3 py-2 text-sm">
+              {{ photo.caption }}
+            </span>
+          </button>
+        </div>
 
-      <div v-if="pageCount > 1" class="mt-8 flex justify-center">
-        <UPagination
-          :page="current"
-          :page-count="pageCount"
-          @update:page="current = $event"
-        />
-      </div>
+        <div v-if="pageCount > 1" class="mt-8 flex justify-center">
+          <UPagination
+            :page="current"
+            :page-count="pageCount"
+            @update:page="current = $event"
+          />
+        </div>
+      </template>
     </template>
 
     <!-- 大图预览: 遮罩点击关闭, 图片本身不拦截 -->

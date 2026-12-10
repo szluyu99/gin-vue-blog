@@ -36,6 +36,7 @@ func MakeMigrate(db *gorm.DB) error {
 		&Notification{},    // 站内通知
 		&Upload{},          // 上传记录(后台媒体库)
 		&AlbumPhoto{},      // 相册(从媒体库挑出的照片)
+		&AlbumCollection{}, // 相册合集
 		&UserInfo{},        // 用户信息
 
 		&CounterSnapshot{}, // Redis 计数的落库备份

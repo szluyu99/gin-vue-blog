@@ -1,10 +1,11 @@
 <script setup>
-import { NAlert, NButton, NEmpty, NImage, NInput, NPopconfirm } from 'naive-ui'
-import { onMounted, reactive, ref } from 'vue'
+import { NAlert, NButton, NEmpty, NImage, NInput, NPopconfirm, NSelect } from 'naive-ui'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import api from '@/api'
 import CommonPage from '@/components/common/CommonPage.vue'
+import CrudModal from '@/components/crud/CrudModal.vue'
 import { convertImgUrl, IMG_PLACEHOLDER } from '@/utils'
 import { latestOnly } from '@/utils/latest'
 
@@ -22,6 +23,114 @@ const latest = latestOnly()
 const saving = reactive(new Set())
 const moving = reactive(new Set())
 const removing = reactive(new Set())
+// 改合集 / 管理合集各自的在途标记
+const collecting = reactive(new Set())
+const savingCollection = reactive(new Set())
+const removingCollection = reactive(new Set())
+
+// 相册合集: 新建 / 改名 / 删除; 每张照片可以从下拉里选一个合集
+const collections = ref([])
+const collectionsVisible = ref(false)
+const newCollectionName = ref('')
+const creatingCollection = ref(false)
+const collectionOptions = computed(() => [
+  { label: '未分组', value: 0 },
+  ...collections.value.map(c => ({ label: c.name, value: c.id })),
+])
+
+async function fetchCollections() {
+  try {
+    const resp = await api.getAlbumCollections()
+    collections.value = (resp.data ?? []).map(c => ({ ...c, draft: c.name }))
+  }
+  catch (err) {
+    // 合集拉不到不影响照片列表, 只是下拉里只剩「未分组」
+    console.error(err)
+  }
+}
+
+async function changeCollection(item, collectionId) {
+  if (collecting.has(item.id) || collectionId === item.collection_id) {
+    return
+  }
+  collecting.add(item.id)
+  try {
+    await api.setAlbumPhotoCollection(item.upload_id, collectionId)
+    item.collection_id = collectionId
+    item.collection_name = collections.value.find(c => c.id === collectionId)?.name ?? ''
+    window.$message?.success(collectionId > 0 ? '已放进合集' : '已移回未分组')
+  }
+  catch (err) {
+    console.error(err)
+  }
+  finally {
+    collecting.delete(item.id)
+  }
+}
+
+async function createCollection() {
+  const name = newCollectionName.value.trim()
+  if (!name || creatingCollection.value) {
+    return
+  }
+  creatingCollection.value = true
+  try {
+    await api.createAlbumCollection(name)
+    newCollectionName.value = ''
+    window.$message?.success('合集已创建')
+    await fetchCollections()
+  }
+  catch (err) {
+    console.error(err)
+  }
+  finally {
+    creatingCollection.value = false
+  }
+}
+
+async function renameCollection(item) {
+  const name = item.draft?.trim() ?? ''
+  if (!name || savingCollection.has(item.id) || name === item.name) {
+    return
+  }
+  savingCollection.add(item.id)
+  try {
+    await api.renameAlbumCollection(item.id, name)
+    item.name = name
+    item.draft = name
+    // 照片卡片上的合集名跟着改
+    list.value.forEach((photo) => {
+      if (photo.collection_id === item.id) {
+        photo.collection_name = name
+      }
+    })
+    window.$message?.success('合集已改名')
+  }
+  catch (err) {
+    console.error(err)
+  }
+  finally {
+    savingCollection.delete(item.id)
+  }
+}
+
+async function removeCollection(item) {
+  if (removingCollection.has(item.id)) {
+    return
+  }
+  removingCollection.add(item.id)
+  try {
+    await api.deleteAlbumCollection(item.id)
+    window.$message?.success('合集已删除，照片回到未分组')
+    await Promise.all([fetchCollections(), fetchList()])
+  }
+  catch (err) {
+    console.error(err)
+  }
+  finally {
+    removingCollection.delete(item.id)
+  }
+}
 
 // 输入框里的值去掉首尾空白后和已保存的说明不一样才算有改动:
 // 只多打了空格时保存按钮不该亮, 点了也不该假装保存了一次
@@ -127,12 +236,21 @@ async function remove(item) {
   }
 }
 
-onMounted(fetchList)
+onMounted(() => {
+  fetchList()
+  fetchCollections()
+})
 </script>
 
 <template>
   <CommonPage title="相册管理">
     <template #action>
+      <NButton secondary @click="collectionsVisible = true">
+        <template #icon>
+          <i class="i-mdi:folder-multiple-image" />
+        </template>
+        管理合集
+      </NButton>
       <RouterLink to="/setting/media">
         <NButton type="primary">
           <template #icon>
@@ -178,6 +296,16 @@ onMounted(fetchList)
           <div class="mt-2 truncate text-xs text-gray-500" :title="item.name">
             {{ item.name }}
           </div>
+          <!-- 所属合集: 换合集只影响前台筛选, 不改变照片顺序 -->
+          <NSelect
+            class="mt-2"
+            size="small"
+            :value="item.collection_id"
+            :options="collectionOptions"
+            :loading="collecting.has(item.id)"
+            :disabled="collecting.has(item.id)"
+            @update:value="changeCollection(item, $event)"
+          />
           <div class="mt-2 flex gap-2">
             <NInput
               v-model:value="item.draft"
@@ -234,5 +362,42 @@ onMounted(fetchList)
         </div>
       </div>
     </template>
+
+    <CrudModal v-model:visible="collectionsVisible" title="管理相册合集" :show-footer="false">
+      <div class="mb-4 flex gap-2">
+        <NInput
+          v-model:value="newCollectionName"
+          maxlength="50"
+          placeholder="新合集名称，如「旅行」"
+          @keyup.enter="createCollection"
+        />
+        <NButton type="primary" :loading="creatingCollection" :disabled="creatingCollection" @click="createCollection">
+          新建
+        </NButton>
+      </div>
+      <NEmpty v-if="!collections.length" description="还没有合集，先新建一个" />
+      <div v-else class="space-y-2">
+        <div v-for="item in collections" :key="item.id" class="flex items-center gap-2">
+          <NInput v-model:value="item.draft" size="small" maxlength="50" />
+          <span class="shrink-0 text-xs text-gray-500">{{ item.count }} 张</span>
+          <NButton
+            size="small"
+            :loading="savingCollection.has(item.id)"
+            :disabled="savingCollection.has(item.id) || !item.draft?.trim() || item.draft.trim() === item.name"
+            @click="renameCollection(item)"
+          >
+            保存
+          </NButton>
+          <NPopconfirm @positive-click="removeCollection(item)">
+            <template #trigger>
+              <NButton size="small" type="error" ghost :loading="removingCollection.has(item.id)" :disabled="removingCollection.has(item.id)">
+                删除
+              </NButton>
+            </template>
+            删除后合集里的照片回到未分组，不会被删除。确定吗？
+          </NPopconfirm>
+        </div>
+      </div>
+    </CrudModal>
   </CommonPage>
 </template>

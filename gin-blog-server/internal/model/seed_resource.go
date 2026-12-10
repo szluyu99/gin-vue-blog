@@ -136,6 +136,12 @@ var AdminResources = []ResourceModule{
 			{Name: "修改相册说明", Url: "/album", Method: "PATCH"},
 			{Name: "调整相册顺序", Url: "/album/move", Method: "PUT"},
 			{Name: "移出相册", Url: "/album", Method: "DELETE"},
+			{Name: "相册合集列表", Url: "/album/collections", Method: "GET"},
+			{Name: "新建相册合集", Url: "/album/collection", Method: "POST"},
+			{Name: "相册合集改名", Url: "/album/collection", Method: "PATCH"},
+			{Name: "删除相册合集", Url: "/album/collection", Method: "DELETE"},
+			{Name: "照片放进合集", Url: "/album/collection", Method: "PUT"},
+			{Name: "批量放进合集", Url: "/album/collection/batch", Method: "PUT"},
 		},
 	},
 	{

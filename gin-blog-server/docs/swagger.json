@@ -121,6 +121,213 @@
                 }
             }
         },
+        "/album/collection": {
+            "put": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "collection_id=0 表示移回未分组",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Album"
+                ],
+                "summary": "把一张照片放进合集",
+                "parameters": [
+                    {
+                        "description": "上传记录与合集",
+                        "name": "form",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/handle.SetAlbumPhotoCollectionReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "0": {
+                        "description": "",
+                        "schema": {
+                            "$ref": "#/definitions/handle.Response-any"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Album"
+                ],
+                "summary": "新建相册合集",
+                "parameters": [
+                    {
+                        "description": "合集名称",
+                        "name": "form",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/handle.CreateAlbumCollectionReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "0": {
+                        "description": "",
+                        "schema": {
+                            "$ref": "#/definitions/handle.Response-model_AlbumCollection"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "合集里的照片回到未分组, 不会被一起删除",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Album"
+                ],
+                "summary": "删除相册合集",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "合集 ID",
+                        "name": "id",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "0": {
+                        "description": "",
+                        "schema": {
+                            "$ref": "#/definitions/handle.Response-any"
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Album"
+                ],
+                "summary": "合集改名",
+                "parameters": [
+                    {
+                        "description": "合集 ID 与新名称",
+                        "name": "form",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/handle.RenameAlbumCollectionReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "0": {
+                        "description": "",
+                        "schema": {
+                            "$ref": "#/definitions/handle.Response-any"
+                        }
+                    }
+                }
+            }
+        },
+        "/album/collection/batch": {
+            "put": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "collection_id=0 表示移回未分组",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Album"
+                ],
+                "summary": "批量把照片放进合集",
+                "parameters": [
+                    {
+                        "description": "上传记录与合集",
+                        "name": "form",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/handle.SetAlbumPhotosCollectionReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "0": {
+                        "description": "",
+                        "schema": {
+                            "$ref": "#/definitions/handle.Response-int64"
+                        }
+                    }
+                }
+            }
+        },
+        "/album/collections": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "同前台, 空合集也返回, 供管理",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Album"
+                ],
+                "summary": "后台相册合集列表",
+                "responses": {
+                    "0": {
+                        "description": "",
+                        "schema": {
+                            "$ref": "#/definitions/handle.Response-array_model_AlbumCollectionVO"
+                        }
+                    }
+                }
+            }
+        },
         "/album/list": {
             "get": {
                 "security": [
@@ -1377,6 +1584,26 @@
                         "description": "",
                         "schema": {
                             "$ref": "#/definitions/handle.Response-handle_PageResult-model_AlbumPhotoVO"
+                        }
+                    }
+                }
+            }
+        },
+        "/front/album/collections": {
+            "get": {
+                "description": "按展示顺序返回全部合集, 带每个合集的照片数",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Album"
+                ],
+                "summary": "相册合集列表",
+                "responses": {
+                    "0": {
+                        "description": "",
+                        "schema": {
+                            "$ref": "#/definitions/handle.Response-array_model_AlbumCollectionVO"
                         }
                     }
                 }
@@ -5712,6 +5939,18 @@
                 }
             }
         },
+        "handle.CreateAlbumCollectionReq": {
+            "type": "object",
+            "required": [
+                "name"
+            ],
+            "properties": {
+                "name": {
+                    "type": "string",
+                    "maxLength": 50
+                }
+            }
+        },
         "handle.EditAnonymousReq": {
             "type": "object",
             "required": [
@@ -6517,6 +6756,23 @@
                 }
             }
         },
+        "handle.RenameAlbumCollectionReq": {
+            "type": "object",
+            "required": [
+                "id",
+                "name"
+            ],
+            "properties": {
+                "id": {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "name": {
+                    "type": "string",
+                    "maxLength": 50
+                }
+            }
+        },
         "handle.ReportErrorReq": {
             "type": "object",
             "required": [
@@ -6708,6 +6964,26 @@
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/handle.TreeOptionVO"
+                    }
+                },
+                "message": {
+                    "description": "响应消息",
+                    "type": "string"
+                }
+            }
+        },
+        "handle.Response-array_model_AlbumCollectionVO": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "description": "业务状态码",
+                    "type": "integer"
+                },
+                "data": {
+                    "description": "响应数据",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/model.AlbumCollectionVO"
                     }
                 },
                 "message": {
@@ -7540,6 +7816,27 @@
                 }
             }
         },
+        "handle.Response-model_AlbumCollection": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "description": "业务状态码",
+                    "type": "integer"
+                },
+                "data": {
+                    "description": "响应数据",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/model.AlbumCollection"
+                        }
+                    ]
+                },
+                "message": {
+                    "description": "响应消息",
+                    "type": "string"
+                }
+            }
+        },
         "handle.Response-model_Article": {
             "type": "object",
             "properties": {
@@ -7893,6 +8190,40 @@
                 }
             }
         },
+        "handle.SetAlbumPhotoCollectionReq": {
+            "type": "object",
+            "required": [
+                "upload_id"
+            ],
+            "properties": {
+                "collection_id": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "upload_id": {
+                    "type": "integer",
+                    "minimum": 1
+                }
+            }
+        },
+        "handle.SetAlbumPhotosCollectionReq": {
+            "type": "object",
+            "required": [
+                "upload_ids"
+            ],
+            "properties": {
+                "collection_id": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "upload_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                }
+            }
+        },
         "handle.SoftDeleteReq": {
             "type": "object",
             "properties": {
@@ -8088,6 +8419,12 @@
                     "description": "原始说明, 不做文件名回落, 供编辑",
                     "type": "string"
                 },
+                "collection_id": {
+                    "type": "integer"
+                },
+                "collection_name": {
+                    "type": "string"
+                },
                 "created_at": {
                     "type": "string"
                 },
@@ -8105,6 +8442,43 @@
                 },
                 "url": {
                     "type": "string"
+                }
+            }
+        },
+        "model.AlbumCollection": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "sort": {
+                    "type": "integer"
+                },
+                "updated_at": {
+                    "type": "string"
+                }
+            }
+        },
+        "model.AlbumCollectionVO": {
+            "type": "object",
+            "properties": {
+                "count": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "sort": {
+                    "type": "integer"
                 }
             }
         },
