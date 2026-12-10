@@ -144,6 +144,14 @@ const coverStyle = computed(() => ({ background: messageBannerGradient }))
           发送
         </button>
       </div>
+      <!-- 接近 255 字上限时才提示字数, 平时不占位置 -->
+      <p
+        v-if="content.length >= FIELD_LIMITS.messageContent - 50"
+        class="mt-2 text-xs text-#eee/70 tabular-nums"
+        data-message-count
+      >
+        {{ content.length }} / {{ FIELD_LIMITS.messageContent }}
+      </p>
       <!-- 加载失败时弹幕里只剩作者欢迎语, 看起来像没人留言; 给一个重试出口 -->
       <p v-if="loadError" class="mt-3 text-sm text-#eee" role="status">
         留言没加载出来，
