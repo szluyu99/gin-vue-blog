@@ -892,6 +892,30 @@ describe('写文章', () => {
     expect(wrapper.find('[data-write-stats]').text()).toContain('4 字')
   })
 
+  // Cmd / Ctrl + S 保存草稿: 弹窗打开时不抢快捷键
+  it('cmd / Ctrl + S 保存草稿', async () => {
+    api.saveOrUpdateArticle.mockClear()
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getCategoryOption).toHaveBeenCalled())
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true }))
+    await flushPromises()
+    expect(api.saveOrUpdateArticle).toHaveBeenCalledTimes(1)
+    expect(api.saveOrUpdateArticle.mock.calls[0][0]).toMatchObject({ status: 3 })
+
+    // 发布弹窗打开时不动表单
+    wrapper.vm.modalVisible = true
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 's', metaKey: true }))
+    await flushPromises()
+    expect(api.saveOrUpdateArticle).toHaveBeenCalledTimes(1)
+
+    // 其它按键不触发
+    wrapper.vm.modalVisible = false
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }))
+    await flushPromises()
+    expect(api.saveOrUpdateArticle).toHaveBeenCalledTimes(1)
+  })
+
   // 搜索 / 分享预览: 标题与摘要按常见长度截断, 没填摘要时从正文里去掉 Markdown
   it('搜索与分享预览按标题 / 摘要 / 正文生成', async () => {
     const wrapper = mountPage()

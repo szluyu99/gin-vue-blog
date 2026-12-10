@@ -2,7 +2,7 @@
 import { EditorView } from '@codemirror/view'
 import { config, MdEditor } from 'md-editor-v3'
 import { NAlert, NButton, NDatePicker, NDynamicTags, NForm, NFormItem, NInput, NInputNumber, NRadio, NRadioGroup, NSelect, NSpace, NSwitch, NTag } from 'naive-ui'
-import { computed, h, onActivated, onMounted, ref, watch } from 'vue'
+import { computed, h, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import api from '@/api'
@@ -165,6 +165,26 @@ onActivated(async () => {
 // 搜索 / 分享预览: 标题和摘要按搜索引擎常见长度截断;
 // 没填摘要时用正文去掉 Markdown 记号后的开头
 const previewVisible = ref(false)
+
+/*
+Cmd / Ctrl + S 保存草稿: 在编辑器里这是肌肉记忆, 顺手拦掉浏览器的「另存为」。
+弹窗打开时不触发, 避免在选分类 / 看预览 / 恢复历史版本时把半截表单存成草稿。
+页面在 KeepAlive 里: 只在激活时监听, 切走后摘掉, 不能在后台页面上抢快捷键。
+*/
+function onSaveShortcut(event) {
+  if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 's') {
+    return
+  }
+  event.preventDefault()
+  if (modalVisible.value || previewVisible.value || revisionVisible.value) {
+    return
+  }
+  handleDraft()
+}
+onMounted(() => document.addEventListener('keydown', onSaveShortcut))
+onActivated(() => document.addEventListener('keydown', onSaveShortcut))
+onDeactivated(() => document.removeEventListener('keydown', onSaveShortcut))
+onBeforeUnmount(() => document.removeEventListener('keydown', onSaveShortcut))
 // 预览里的站点名取自站点配置, 首次打开预览时才请求, 失败就用占位
 const siteName = ref('我的博客')
 let siteNameLoaded = false
@@ -291,7 +311,7 @@ function renderTag(tag, index) {
           </template>
           历史版本
         </NButton>
-        <NButton secondary :loading="btnLoading" @click="handleDraft">
+        <NButton secondary :loading="btnLoading" title="保存草稿（Ctrl / ⌘ + S）" @click="handleDraft">
           <template #icon>
             <span v-if="!btnLoading" class="i-line-md:uploading-loop" />
           </template>
