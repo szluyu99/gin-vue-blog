@@ -6,7 +6,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { resetSkipUnsavedGuard, skipUnsavedGuard } from '@/composables/useUnsavedGuard'
 import { useAppStore, useNotificationStore, useUserStore } from '@/store'
 import { avatarUrl, notificationActionText, notificationTarget } from '@/utils'
-import { decodeHtml } from '@/utils/sanitize'
+import { decodeHtml } from '@/utils/html'
 import MobileSideBar from './MobileSideBar.vue'
 
 const appStore = useAppStore()

@@ -11,9 +11,9 @@ import UPagination from '@/components/ui/UPagination.vue'
 import { clampPage, usePageQuery } from '@/composables/usePageQuery'
 import { useAppStore, useNotificationStore, useUserStore } from '@/store'
 import { avatarUrl, notificationActionText, notificationTarget } from '@/utils'
+import { decodeHtml } from '@/utils/html'
 import { latestOnly } from '@/utils/latest'
 import { scrollBehavior } from '@/utils/motion'
-import { decodeHtml } from '@/utils/sanitize'
 
 const router = useRouter()
 const appStore = useAppStore()
