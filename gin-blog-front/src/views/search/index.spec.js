@@ -203,6 +203,30 @@ describe('搜索页', () => {
     expect(pushed.query.date_to).toBeUndefined()
   })
 
+  // 手机上筛选面板默认收起, 点「筛选」展开; 桌面靠 lg:block 始终展示
+  it('筛选面板默认收起, 点按钮展开', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.searchArticlesPage).toHaveBeenCalled())
+
+    const toggle = wrapper.find('[data-filter-toggle]')
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+    const panel = wrapper.find('[data-search-filters]')
+    expect(panel.classes()).toContain('hidden')
+
+    await toggle.trigger('click')
+    expect(toggle.attributes('aria-expanded')).toBe('true')
+    expect(panel.classes()).not.toContain('hidden')
+    expect(panel.classes()).toContain('block')
+  })
+
+  // 面板收起时也能看出筛了几项
+  it('筛选按钮显示已启用的项数', async () => {
+    routeState.query = { keyword: '并发', category_id: '1', tag_id: '7' }
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.find('[data-filter-count]').exists()).toBe(true))
+    expect(wrapper.find('[data-filter-count]').text()).toBe('2')
+  })
+
   // 筛选把结果筛没时, 空状态只提示换关键字会让人一直在词上打转
   it('有筛选且没有结果时提供清除筛选入口', async () => {
     routeState.query = { keyword: '并发', date_from: '2026-03-01' }
