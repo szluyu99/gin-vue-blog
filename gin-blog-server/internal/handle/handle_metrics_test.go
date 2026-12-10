@@ -1,6 +1,8 @@
 package handle
 
 import (
+	"errors"
+	"fmt"
 	g "gin-blog/internal/global"
 	"gin-blog/internal/model"
 	"net/http"
@@ -57,6 +59,38 @@ func TestMetricsRequiresBearerToken(t *testing.T) {
 
 	w = scrapeMetrics(env, "s3cret-token")
 	assert.Equal(t, http.StatusUnauthorized, w.Code, "裸 token 不算")
+}
+
+// 定时任务指标: 没跑过时只有累计数; 成功后记录时间; 失败不更新, 连续失败
+// 会表现为时间戳不前进, 由告警规则兜住
+func TestMetricsScheduledJobState(t *testing.T) {
+	env := newMetricsEnv(t)
+	old := g.Conf.Server.MetricsToken
+	g.Conf.Server.MetricsToken = "s3cret-token"
+	t.Cleanup(func() { g.Conf.Server.MetricsToken = old })
+	scheduledJobLastRunUnix.Store(0)
+	scheduledJobPublished.Store(0)
+	t.Cleanup(func() {
+		scheduledJobLastRunUnix.Store(0)
+		scheduledJobPublished.Store(0)
+	})
+
+	body := scrapeMetrics(env, "Bearer s3cret-token").Body.String()
+	assert.Contains(t, body, "gvb_scheduled_published_total 0")
+	// 还没执行过, 不能输出一个 0 让 time()-0 直接触发陈旧告警
+	assert.NotContains(t, body, "gvb_scheduled_job_last_run_timestamp_seconds ")
+
+	runAt := time.Now().Add(-time.Minute).Truncate(time.Second)
+	RecordScheduledPublishRun(runAt, 2, nil)
+	body = scrapeMetrics(env, "Bearer s3cret-token").Body.String()
+	assert.Contains(t, body, fmt.Sprintf("gvb_scheduled_job_last_run_timestamp_seconds %d", runAt.Unix()))
+	assert.Contains(t, body, "gvb_scheduled_published_total 2")
+
+	// 失败的那一轮不推进时间戳, 也不加累计数
+	RecordScheduledPublishRun(time.Now(), 5, errors.New("db down"))
+	body = scrapeMetrics(env, "Bearer s3cret-token").Body.String()
+	assert.Contains(t, body, fmt.Sprintf("gvb_scheduled_job_last_run_timestamp_seconds %d", runAt.Unix()))
+	assert.Contains(t, body, "gvb_scheduled_published_total 2")
 }
 
 // 正常抓取: 基础指标 + 文章 / 定时文章计数 + 运行时指标

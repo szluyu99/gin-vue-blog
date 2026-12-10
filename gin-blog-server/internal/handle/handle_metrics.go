@@ -8,6 +8,7 @@ import (
 	"gin-blog/internal/model"
 	"net/http"
 	"runtime"
+	"sync/atomic"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -18,6 +19,30 @@ type Metrics struct{}
 
 // 进程启动时间, 给 process_uptime_seconds 用
 var processStart = time.Now()
+
+/*
+定时发布任务的执行情况
+
+gvb_scheduled_overdue 只能发现「有文章过点但没发」, 如果任务本身早就停了、
+而下一篇文章排在一周后, 在下一篇文章过点之前都看不出来。记一个最近一次
+成功执行的时间, 抓取时用 time() 减去它就是任务停了多少秒。
+*/
+var (
+	scheduledJobLastRunUnix atomic.Int64
+	scheduledJobPublished   atomic.Uint64
+)
+
+// RecordScheduledPublishRun 每轮定时发布任务结束后调用。失败时不更新
+// 最近执行时间: 连续失败会让它的陈旧程度持续增长, 由告警规则兜住。
+func RecordScheduledPublishRun(at time.Time, published int64, err error) {
+	if err != nil {
+		return
+	}
+	scheduledJobLastRunUnix.Store(at.Unix())
+	if published > 0 {
+		scheduledJobPublished.Add(uint64(published))
+	}
+}
 
 // @Summary Prometheus 指标
 // @Description 需要 Authorization: Bearer <metrics-token>; 未配置 metrics-token 时返回 404
@@ -113,6 +138,16 @@ func (*Metrics) Serve(c *gin.Context) {
 	fmt.Fprintln(c.Writer, "# HELP go_gc_cycles_total GC 完成次数")
 	fmt.Fprintln(c.Writer, "# TYPE go_gc_cycles_total counter")
 	fmt.Fprintf(c.Writer, "go_gc_cycles_total %d\n", mem.NumGC)
+
+	// 定时任务最近一次成功执行的时间: 还没跑过时先不输出, 免得 time()-0 直接触发告警
+	if last := scheduledJobLastRunUnix.Load(); last > 0 {
+		fmt.Fprintln(c.Writer, "# HELP gvb_scheduled_job_last_run_timestamp_seconds 定时发布任务最近一次成功执行的时间")
+		fmt.Fprintln(c.Writer, "# TYPE gvb_scheduled_job_last_run_timestamp_seconds gauge")
+		fmt.Fprintf(c.Writer, "gvb_scheduled_job_last_run_timestamp_seconds %d\n", last)
+	}
+	fmt.Fprintln(c.Writer, "# HELP gvb_scheduled_published_total 定时发布任务累计转公开的文章数")
+	fmt.Fprintln(c.Writer, "# TYPE gvb_scheduled_published_total counter")
+	fmt.Fprintf(c.Writer, "gvb_scheduled_published_total %d\n", scheduledJobPublished.Load())
 
 	// 请求数 / 延迟: 只有挂了 MetricsMiddleware (即配置了 token) 且已有请求时才有内容
 	writeHTTPMetrics(c.Writer)

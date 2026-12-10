@@ -36,6 +36,17 @@ groups:
           summary: "有定时文章过了发布时间仍未公开"
           description: "{{ $value }} 篇定时文章已过点 5 分钟仍未转公开, 检查后台定时发布任务"
 
+      # 定时任务 30 秒一轮; 时间戳超过 5 分钟没前进说明任务停了或一直失败。
+      # 和上一条互补: 没有到点文章时 overdue 恒为 0, 这条仍能发现任务死了
+      - alert: GvbScheduledJobStalled
+        expr: time() - gvb_scheduled_job_last_run_timestamp_seconds > 300
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "定时发布任务超过 5 分钟没有成功执行"
+          description: "最近一次成功执行在 {{ $value | humanizeDuration }} 前, 检查 gvb-server 日志里的「定时发布文章失败」"
+
       # 5xx 占比超过 5%: 4xx 是访客行为(扫路径、登录失败), 只看服务端错误
       - alert: GvbHighErrorRate
         expr: |
