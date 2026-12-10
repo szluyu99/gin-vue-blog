@@ -190,6 +190,7 @@ func registerAdminHandler(r *gin.Engine) {
 		articles.PUT("/top", articleAPI.UpdateTop)                     // 更新文章置顶
 		articles.GET("/:id", articleAPI.GetDetail)                     // 文章详情
 		articles.PUT("/soft-delete", articleAPI.UpdateSoftDelete)      // 软删除文章
+		articles.PUT("/batch/status", articleAPI.BatchUpdateStatus)    // 批量修改文章状态
 		articles.DELETE("", articleAPI.Delete)                         // 物理删除文章
 		articles.POST("/export", articleAPI.Export)                    // 导出文章
 		articles.POST("/import", articleAPI.Import)                    // 导入文章

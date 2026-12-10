@@ -16,6 +16,7 @@ export default {
   deleteArticle: (data = []) => request.delete('/article', { data }), // 物理删除
   softDeleteArticle: (ids, is_delete) => request.put('/article/soft-delete', { ids, is_delete }), // 软删除
   updateArticleTop: (id, is_top) => request.put('/article/top', { id, is_top }), // 修改文章置顶
+  batchUpdateArticleStatus: (ids, status) => request.put('/article/batch/status', { ids, status }), // 批量修改文章状态(私密/草稿)
   exportArticles: (data = []) => request.post('/article/export', data), // 导出文章
   importArticles: data => request.post('/article/import', data), // 导入文章
   getArticleRevisions: articleId => request.get('/article/revision/list', { params: { article_id: articleId } }), // 文章修订列表

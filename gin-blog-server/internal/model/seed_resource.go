@@ -25,6 +25,7 @@ var AdminResources = []ResourceModule{
 			{Name: "文章详情", Url: "/article/:id", Method: "GET"},
 			{Name: "新增/编辑文章", Url: "/article", Method: "POST"},
 			{Name: "更新文章软删除", Url: "/article/soft-delete", Method: "PUT"},
+			{Name: "批量修改文章状态", Url: "/article/batch/status", Method: "PUT"},
 			{Name: "删除文章", Url: "/article", Method: "DELETE"},
 			{Name: "修改文章置顶", Url: "/article/top", Method: "PUT"},
 			{Name: "导出文章", Url: "/article/export", Method: "POST"},

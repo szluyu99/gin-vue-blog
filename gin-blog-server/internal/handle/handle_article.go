@@ -497,6 +497,43 @@ func (*Article) UpdateTop(c *gin.Context) {
 	ReturnSuccess(c, nil)
 }
 
+type BatchUpdateArticleStatusReq struct {
+	Ids    []int `json:"ids" binding:"required"`
+	Status int   `json:"status" binding:"required,min=2,max=3"` // 2-私密 3-草稿, 公开走编辑器
+}
+
+// @Summary 批量修改文章状态
+// @Description 把选中的文章批量设为私密或草稿; 公开需要走编辑器, 以便校验正文
+// @Tags Article
+// @Accept json
+// @Produce json
+// @Param form body BatchUpdateArticleStatusReq true "批量修改状态"
+// @Success 0 {object} Response[int64]
+// @Security ApiKeyAuth
+// @Router /article/batch/status [put]
+func (*Article) BatchUpdateStatus(c *gin.Context) {
+	var req BatchUpdateArticleStatusReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		ReturnError(c, g.ErrRequest, err)
+		return
+	}
+	if len(req.Ids) == 0 {
+		ReturnError(c, g.ErrRequest, userErr("请选择要修改的文章"))
+		return
+	}
+	if tooManyBatchIds(c, len(req.Ids)) {
+		return
+	}
+
+	rows, err := model.UpdateArticleStatus(GetDB(c), req.Ids, req.Status)
+	if err != nil {
+		ReturnError(c, g.ErrDbOp, err)
+		return
+	}
+
+	ReturnSuccess(c, rows)
+}
+
 type revisionQuery struct {
 	ArticleId int `form:"article_id"`
 }
