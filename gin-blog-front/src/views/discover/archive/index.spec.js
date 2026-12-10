@@ -48,6 +48,7 @@ describe('归档', () => {
     routerMock.replace.mockReset()
     api.getArchives.mockReset().mockResolvedValue({ code: 0, data: { ...page1 } })
     api.getArchiveYears.mockReset().mockResolvedValue({ code: 0, data: [] })
+    Element.prototype.scrollIntoView = vi.fn()
   })
 
   // 归档一页 50 条, 老文章要翻很多页; 年份入口直接落到该年第一篇所在的页
@@ -68,6 +69,76 @@ describe('归档', () => {
 
     await chips[1].trigger('click')
     await vi.waitFor(() => expect(api.getArchives).toHaveBeenLastCalledWith({ page_num: 2, page_size: 50 }))
+  })
+
+  // 年份所在页往往以上一年的尾巴开头, 跳页后要滚到该年第一组, 不能停在页首;
+  // 跳页时也不该先滚回页首, 否则会从顶部再滑下来
+  it('跨页跳年滚到该年第一篇文章, 而不是页首', async () => {
+    api.getArchiveYears.mockResolvedValue({
+      code: 0,
+      data: [
+        { year: '2026', count: 40, page_num: 1 },
+        { year: '2025', count: 20, page_num: 2 },
+      ],
+    })
+    api.getArchives
+      .mockResolvedValueOnce({ code: 0, data: { ...page1 } })
+      .mockResolvedValue({
+        code: 0,
+        data: {
+          page_data: [
+            { id: 3, title: '2026 尾巴', created_at: '2026-01-05T00:00:00Z' },
+            { id: 4, title: '2025 开头', created_at: '2025-12-30T00:00:00Z' },
+          ],
+          total: 60,
+        },
+      })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.years).toHaveLength(2))
+
+    const scrollIntoView = Element.prototype.scrollIntoView
+    scrollIntoView.mockClear()
+    const scrollTo = vi.fn()
+    window.scrollTo = scrollTo
+    const chips = wrapper.findAll('button').filter(b => b.text().includes('年'))
+    await chips[1].trigger('click')
+
+    await vi.waitFor(() => expect(wrapper.vm.archiveList).toHaveLength(2))
+    await vi.waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' }))
+    expect(wrapper.vm.activeYear).toBe('2025')
+    expect(scrollTo).not.toHaveBeenCalled()
+  })
+
+  // 小站一年的文章不满一页: 两年都在第 1 页, 点 2025 不能回到页首
+  it('同页跳年滚到那一年, 高亮跟着变', async () => {
+    api.getArchiveYears.mockResolvedValue({
+      code: 0,
+      data: [
+        { year: '2026', count: 1, page_num: 1 },
+        { year: '2025', count: 1, page_num: 1 },
+      ],
+    })
+    api.getArchives.mockResolvedValue({
+      code: 0,
+      data: {
+        page_data: [
+          { id: 1, title: '2026 的文章', created_at: '2026-09-01T00:00:00Z' },
+          { id: 2, title: '2025 的文章', created_at: '2025-12-30T00:00:00Z' },
+        ],
+        total: 2,
+      },
+    })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.archiveList).toHaveLength(2))
+    await vi.waitFor(() => expect(wrapper.vm.years).toHaveLength(2))
+
+    const scrollIntoView = Element.prototype.scrollIntoView
+    scrollIntoView.mockClear()
+    const chips = wrapper.findAll('button').filter(b => b.text().includes('年'))
+    await chips[1].trigger('click')
+
+    expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' })
+    expect(wrapper.vm.activeYear).toBe('2025')
   })
 
   // 年份只是辅助入口, 接口挂了不能影响归档本身
