@@ -7,6 +7,7 @@ import { DEFAULT_STYLE, isThemeStyle, syncThemeColor, withThemeTransition } from
 const THEME_KEY = 'blog-theme'
 const STYLE_KEY = 'blog-style'
 const FONT_SIZE_KEY = 'blog-font-size'
+const EFFECTS_KEY = 'blog-effects'
 const FONT_SIZES = ['s', 'm', 'l']
 
 function systemTheme() {
@@ -50,6 +51,11 @@ function watchSystemTheme(store) {
   }
 }
 
+// 氛围特效: 默认开, 用户关过就记住; 减少动效偏好由 CSS 兜底降级
+function initialEffects() {
+  return safeStorage.getItem(EFFECTS_KEY) !== 'off'
+}
+
 function initialFontSize() {
   const saved = safeStorage.getItem(FONT_SIZE_KEY)
   return FONT_SIZES.includes(saved) ? saved : 'm'
@@ -67,6 +73,7 @@ export const useAppStore = defineStore('app', {
     style: DEFAULT_STYLE, // 主题风格, 见 utils/theme.js 的 THEME_STYLES
     themePanelFlag: false, // 主题面板是否打开
     fontSize: 'm', // s | m | l, 只影响文章正文
+    effects: true, // 氛围光等装饰特效, 关闭后只保留静态样式
     // 刚注册完带过去给登录框填的用户名: 只在本次会话有效, 刷新就没了
     prefillUsername: '',
 
@@ -154,6 +161,23 @@ export const useAppStore = defineStore('app', {
         syncThemeColor()
       }
       animate ? withThemeTransition(apply) : apply()
+    },
+
+    // 氛围特效开关: 持久化 + 同步到 <html data-effects>, CSS 据此隐藏特效层
+    initEffects() {
+      this.effects = initialEffects()
+      this.applyEffects()
+    },
+    applyEffects() {
+      document.documentElement.dataset.effects = this.effects ? 'on' : 'off'
+    },
+    setEffects(on) {
+      this.effects = !!on
+      safeStorage.setItem(EFFECTS_KEY, this.effects ? 'on' : 'off')
+      this.applyEffects()
+    },
+    toggleEffects() {
+      this.setEffects(!this.effects)
     },
 
     // 阅读字号: 入口处对齐一次, 点击工具条循环切换

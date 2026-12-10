@@ -1,0 +1,103 @@
+/*
+氛围光: 清爽高级路线的第一层装饰。
+颜色全部来自主题 token, 换风格时自动跟着变; 后续新增风格只需要在这里补覆盖规则。
+
+层级: 固定层 z-index 0, App 的内容容器拿到 z-10, 保证文字和卡片始终在光上面。
+[data-effects='off'] 时整层不渲染(display:none), 省掉合成开销。
+*/
+
+.ambient-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+}
+
+:root[data-effects='off'] .ambient-layer {
+  display: none;
+}
+
+.ambient-blob {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(72px);
+  opacity: 0.3;
+  will-change: transform;
+  animation: ambient-drift 72s ease-in-out infinite alternate;
+}
+
+.ambient-blob-a {
+  left: -10vw;
+  top: -12vh;
+  width: 46vw;
+  height: 46vw;
+  background: radial-gradient(circle, rgb(var(--c-primary) / 0.55), transparent 66%);
+}
+
+.ambient-blob-b {
+  right: -8vw;
+  top: 10vh;
+  width: 40vw;
+  height: 40vw;
+  background: radial-gradient(circle, rgb(var(--c-accent) / 0.4), transparent 66%);
+  animation-duration: 96s;
+  animation-delay: -24s;
+}
+
+/* 跟随指针的柔光: 位置由 CSS 变量驱动, 默认停在页面上方中间 */
+.ambient-spot {
+  position: absolute;
+  left: var(--spot-x, 50%);
+  top: var(--spot-y, 30%);
+  width: 58vw;
+  height: 58vw;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(var(--c-primary) / 0.12), transparent 62%);
+  filter: blur(54px);
+  opacity: 0.9;
+  transform: translate(-50%, -50%);
+  transition: opacity 0.4s ease;
+}
+
+:root.dark .ambient-blob {
+  opacity: 0.18;
+}
+
+:root.dark .ambient-spot {
+  opacity: 0.55;
+}
+
+@keyframes ambient-drift {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+
+  to {
+    transform: translate3d(5vw, 4vh, 0) scale(1.08);
+  }
+}
+
+/* 减少动效: 保留静态柔光, 停掉漂移和指针跟随 */
+@media (prefers-reduced-motion: reduce) {
+  .ambient-blob {
+    animation: none;
+  }
+
+  .ambient-spot {
+    display: none;
+  }
+}
+
+/* 窄屏不做大面积模糊, 省电也省帧 */
+@media (max-width: 767px) {
+  .ambient-blob {
+    filter: blur(46px);
+    opacity: 0.2;
+  }
+
+  .ambient-spot {
+    display: none;
+  }
+}

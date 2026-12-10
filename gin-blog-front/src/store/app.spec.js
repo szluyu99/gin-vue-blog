@@ -18,12 +18,32 @@ describe('useAppStore', () => {
     localStorage.clear()
     document.documentElement.classList.remove('dark')
     delete document.documentElement.dataset.style
+    delete document.documentElement.dataset.effects
   })
 
   afterEach(() => {
     // 「localStorage 不可用」用例会替换 Storage.prototype, 不能漏到后面的用例
     vi.restoreAllMocks()
     vi.unstubAllGlobals()
+  })
+
+  // 氛围特效: 默认开, 关掉后要持久化并同步到 <html>, CSS 据此隐藏特效层
+  it('氛围特效开关会持久化并同步到根元素', () => {
+    const store = useAppStore()
+    store.initEffects()
+    expect(store.effects).toBe(true)
+    expect(document.documentElement.dataset.effects).toBe('on')
+
+    store.setEffects(false)
+    expect(store.effects).toBe(false)
+    expect(localStorage.getItem('blog-effects')).toBe('off')
+    expect(document.documentElement.dataset.effects).toBe('off')
+
+    // 新会话按存过的偏好恢复
+    setActivePinia(createPinia())
+    const next = useAppStore()
+    next.initEffects()
+    expect(next.effects).toBe(false)
   })
 
   it('弹框开关只改对应字段', () => {
