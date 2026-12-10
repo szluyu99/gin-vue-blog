@@ -58,6 +58,19 @@ describe('installImageFallback', () => {
     expect(script.dataset.fallbackApplied).toBeUndefined()
   })
 
+  // 带 srcset 的图(首页封面故事)失败时, 只改 src 不生效, 浏览器仍按候选找
+  it('srcset 图片失败时先摘掉候选再换占位图', () => {
+    cleanup = installImageFallback(document)
+    document.body.innerHTML = '<img src="/api/thumb?name=a.png&w=1280" srcset="/api/thumb?name=a.png&w=640 640w, /api/thumb?name=a.png&w=1280 1280w" sizes="100vw">'
+    const img = document.querySelector('img')
+
+    img.dispatchEvent(new Event('error'))
+
+    expect(img.src).toBe(IMG_PLACEHOLDER)
+    expect(img.hasAttribute('srcset')).toBe(false)
+    expect(img.hasAttribute('sizes')).toBe(false)
+  })
+
   // 正文图片换成占位图后, 再点开放大只会看到同一张占位图
   it('正文占位图不再保留放大入口', () => {
     cleanup = installImageFallback(document)
