@@ -175,6 +175,39 @@ describe('相册页', () => {
     expect(wrapper.vm.viewerIndex).toBe(-1)
   })
 
+  // 触屏向下拖动关闭大图; 小幅拖动跟手移动后弹回
+  it('触屏向下拖动关闭大图', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.photos).toHaveLength(2))
+    await wrapper.findAll('button')[0].trigger('click')
+
+    const dialog = document.querySelector('[role="dialog"]')
+    const img = dialog.querySelector('img')
+    const pointer = (type, clientX, clientY) => {
+      const event = new MouseEvent(type, { bubbles: true, clientX, clientY })
+      Object.defineProperty(event, 'pointerType', { value: 'touch' })
+      dialog.dispatchEvent(event)
+    }
+
+    // 小幅拖动: 图片跟手, 松手弹回, 不关闭
+    pointer('pointerdown', 100, 100)
+    pointer('pointermove', 100, 160)
+    await wrapper.vm.$nextTick()
+    expect(img.style.transform).toContain('translateY(60px)')
+    pointer('pointerup', 100, 160)
+    await wrapper.vm.$nextTick()
+    expect(wrapper.vm.viewerIndex).toBe(0)
+    expect(img.style.transform).toBe('')
+
+    // 向下拖过 110px 关闭
+    pointer('pointerdown', 100, 100)
+    pointer('pointermove', 100, 200)
+    pointer('pointermove', 100, 260)
+    pointer('pointerup', 100, 260)
+    await wrapper.vm.$nextTick()
+    expect(wrapper.vm.viewerIndex).toBe(-1)
+  })
+
   // 回归: 打开大图后焦点还在背后页面的缩略图上, 键盘用户看不到弹层,
   // Tab 也只会继续走背后的链接
   it('打开大图时焦点进入弹层, Tab 循环, 关闭后还给缩略图', async () => {
