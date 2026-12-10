@@ -165,6 +165,26 @@ describe('getOneSentence', () => {
     expect(FALLBACK_SENTENCES).toContain(await getOneSentence())
   })
 
+  // 网络挂起时 fetch 可能一直不返回, 首页一言不能永远空白
+  it('接口挂起时超时中止并走内置文案', async () => {
+    vi.useFakeTimers()
+    try {
+      globalThis.fetch = vi.fn((url, options) => new Promise((resolve, reject) => {
+        options.signal.addEventListener('abort', () => reject(new Error('aborted')))
+      }))
+      const { getOneSentence, FALLBACK_SENTENCES } = await import('@/utils')
+
+      const pending = getOneSentence()
+      await vi.advanceTimersByTimeAsync(3100)
+
+      expect(FALLBACK_SENTENCES).toContain(await pending)
+      expect(globalThis.fetch.mock.calls[0][1].signal.aborted).toBe(true)
+    }
+    finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('一次页面加载只请求一次', async () => {
     const fetchSpy = vi.fn().mockResolvedValue({ json: () => Promise.resolve({ hitokoto: '只请求一次' }) })
     globalThis.fetch = fetchSpy
