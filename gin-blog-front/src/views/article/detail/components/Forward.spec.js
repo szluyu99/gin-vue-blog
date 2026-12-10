@@ -49,6 +49,28 @@ describe('文章分享', () => {
     expect(window.$message.success).toHaveBeenCalled()
   })
 
+  // 手机浏览器有系统分享面板时多一个入口, 桌面不支持就不渲染
+  it('支持系统分享时多一个按钮, 调用 navigator.share', async () => {
+    const share = vi.fn().mockResolvedValue()
+    Object.defineProperty(navigator, 'share', { configurable: true, value: share })
+    try {
+      const wrapper = mountForward()
+      const button = wrapper.find('button[aria-label="系统分享"]')
+      expect(button.exists()).toBe(true)
+
+      await button.trigger('click')
+      expect(share).toHaveBeenCalledWith({ title: document.title, url: window.location.href })
+    }
+    finally {
+      delete navigator.share
+    }
+  })
+
+  it('不支持系统分享时不显示按钮', () => {
+    const wrapper = mountForward()
+    expect(wrapper.find('button[aria-label="系统分享"]').exists()).toBe(false)
+  })
+
   it('复制失败时退回提示, 不抛未捕获异常', async () => {
     navigator.clipboard.writeText.mockRejectedValue(new Error('denied'))
     const wrapper = mountForward()
