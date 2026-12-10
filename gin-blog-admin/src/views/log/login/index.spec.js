@@ -1,8 +1,10 @@
 import { mount } from '@vue/test-utils'
+import { NDatePicker } from 'naive-ui'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import api from '@/api'
+import CrudTable from '@/components/crud/CrudTable.vue'
 import LoginLogPage from './index.vue'
 
 vi.mock('@/api', () => ({
@@ -80,5 +82,23 @@ describe('登录日志', () => {
 
     expect(api.deleteLoginLogs).not.toHaveBeenCalled()
     expect(window.$message.info).toHaveBeenCalled()
+  })
+
+  // 登录日期区间: 起止写进请求参数
+  it('登录日期区间传给列表接口', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getLoginLogs).toHaveBeenCalled())
+    // 查询栏里真的渲染出起止两个日期框, 不是只有字段没有入口
+    expect(wrapper.findAllComponents(NDatePicker)).toHaveLength(2)
+    expect(wrapper.vm.queryItems.date_from).toBeNull()
+
+    wrapper.vm.queryItems.date_from = '2026-03-01'
+    wrapper.vm.queryItems.date_to = '2026-03-10'
+    wrapper.findComponent(CrudTable).vm.handleSearch()
+
+    await vi.waitFor(() => expect(api.getLoginLogs).toHaveBeenLastCalledWith(expect.objectContaining({
+      date_from: '2026-03-01',
+      date_to: '2026-03-10',
+    })))
   })
 })

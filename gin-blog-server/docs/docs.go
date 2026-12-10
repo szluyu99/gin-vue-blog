@@ -2551,6 +2551,18 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
+                        "type": "string",
+                        "description": "登录起始日期, 格式 2006-01-02",
+                        "name": "date_from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "登录截止日期, 格式 2006-01-02",
+                        "name": "date_to",
+                        "in": "query"
+                    },
+                    {
                         "type": "integer",
                         "description": "页码",
                         "name": "page_num",
@@ -2961,6 +2973,18 @@ const docTemplate = `{
                         "type": "string",
                         "description": "关键字",
                         "name": "keyword",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "操作起始日期, 格式 2006-01-02",
+                        "name": "date_from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "操作截止日期, 格式 2006-01-02",
+                        "name": "date_to",
                         "in": "query"
                     },
                     {

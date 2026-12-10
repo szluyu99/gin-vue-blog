@@ -4290,6 +4290,14 @@ paths:
         in: query
         name: keyword
         type: string
+      - description: 登录起始日期, 格式 2006-01-02
+        in: query
+        name: date_from
+        type: string
+      - description: 登录截止日期, 格式 2006-01-02
+        in: query
+        name: date_to
+        type: string
       - description: 页码
         in: query
         name: page_num
@@ -4545,6 +4553,14 @@ paths:
       - description: 关键字
         in: query
         name: keyword
+        type: string
+      - description: 操作起始日期, 格式 2006-01-02
+        in: query
+        name: date_from
+        type: string
+      - description: 操作截止日期, 格式 2006-01-02
+        in: query
+        name: date_to
         type: string
       - description: 页码
         in: query
