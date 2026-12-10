@@ -368,8 +368,9 @@ func GetArticleList(db *gorm.DB, page, size int, title string, isDelete *bool, s
 	return list, total, result.Error
 }
 
-// 查询 n 篇推荐文章 (根据标签)
-func GetRecommendList(db *gorm.DB, id, n int) (list []RecommendArticleVO, err error) {
+// 查询 n 篇推荐文章: 先按共有标签排, 不够时用同分类的最新公开文章补足,
+// 没有标签的文章也不会一篇推荐都没有
+func GetRecommendList(db *gorm.DB, id, categoryId, n int) (list []RecommendArticleVO, err error) {
 	// sub1: 查出标签id列表
 	// SELECT tag_id FROM `article_tag` WHERE `article_id` = ?
 	sub1 := db.Table("article_tag").
@@ -397,7 +398,33 @@ func GetRecommendList(db *gorm.DB, id, n int) (list []RecommendArticleVO, err er
 		Order("t2.shared DESC, a.created_at DESC, a.id DESC").
 		Limit(n).
 		Find(&list)
-	return list, result.Error
+	if result.Error != nil {
+		return list, result.Error
+	}
+	return fillRecommendFromCategory(db, id, categoryId, n, list)
+}
+
+// 标签命中的不够 n 篇时, 用同分类的最新公开文章补足; 已推荐的和当前文章不重复
+func fillRecommendFromCategory(db *gorm.DB, id, categoryId, n int, list []RecommendArticleVO) ([]RecommendArticleVO, error) {
+	if len(list) >= n || categoryId == 0 {
+		return list, nil
+	}
+	exclude := make([]int, 0, len(list)+1)
+	exclude = append(exclude, id)
+	for _, item := range list {
+		exclude = append(exclude, item.ID)
+	}
+	extra := make([]RecommendArticleVO, 0, n-len(list))
+	err := db.Model(&Article{}).
+		Select("id", "title", "img", "created_at").
+		Where("is_delete = 0 AND status = ? AND category_id = ? AND id NOT IN ?", STATUS_PUBLIC, categoryId, exclude).
+		Order("created_at DESC, id DESC").
+		Limit(n - len(list)).
+		Find(&extra).Error
+	if err != nil {
+		return list, err
+	}
+	return append(list, extra...), nil
 }
 
 // 上一篇 / 下一篇按发布时间 (created_at, id) 相邻, 和前台列表、归档的顺序一致。

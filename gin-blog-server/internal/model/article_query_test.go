@@ -334,7 +334,7 @@ func TestArticleNavigationAndRecommend(t *testing.T) {
 	assert.Len(t, newest, 2)
 
 	// 同标签的其他文章
-	recommend, err := GetRecommendList(db, a1.ID, 5)
+	recommend, err := GetRecommendList(db, a1.ID, 0, 5)
 	assert.Nil(t, err)
 	assert.Len(t, recommend, 2)
 	for _, r := range recommend {
@@ -357,7 +357,7 @@ func TestRecommendOrderedBySharedTags(t *testing.T) {
 	oneNew := seedArticle(t, db, Article{Title: "一个相同(新)", Status: STATUS_PUBLIC, Tags: []*Tag{cacheTag}})
 	seedArticle(t, db, Article{Title: "无关", Status: STATUS_PUBLIC, Tags: []*Tag{other}})
 
-	recommend, err := GetRecommendList(db, cur.ID, 10)
+	recommend, err := GetRecommendList(db, cur.ID, 0, 10)
 	assert.Nil(t, err)
 	ids := make([]int, 0, len(recommend))
 	for _, r := range recommend {
@@ -366,7 +366,7 @@ func TestRecommendOrderedBySharedTags(t *testing.T) {
 	assert.Equal(t, []int{three.ID, two.ID, oneNew.ID, oneOld.ID}, ids)
 
 	// 条数限制在排序之后生效: 只要 2 篇时拿到最相关的两篇
-	top2, err := GetRecommendList(db, cur.ID, 2)
+	top2, err := GetRecommendList(db, cur.ID, 0, 2)
 	assert.Nil(t, err)
 	assert.Len(t, top2, 2)
 	assert.Equal(t, three.ID, top2[0].ID)
@@ -386,11 +386,57 @@ func TestRecommendTieBreakByPublishTime(t *testing.T) {
 	assert.Nil(t, db.Model(&Article{}).Where("id = ?", newer.ID).UpdateColumn("created_at", now).Error)
 	assert.Nil(t, db.Model(&Article{}).Where("id = ?", imported.ID).UpdateColumn("created_at", now.AddDate(-2, 0, 0)).Error)
 
-	recommend, err := GetRecommendList(db, cur.ID, 10)
+	recommend, err := GetRecommendList(db, cur.ID, 0, 10)
 	assert.Nil(t, err)
 	assert.Len(t, recommend, 2)
 	assert.Equal(t, newer.ID, recommend[0].ID, "同样相关时按发布时间, 不是 id")
 	assert.Equal(t, imported.ID, recommend[1].ID)
+}
+
+// 标签命中的不够时用同分类的最新公开文章补足; 没有标签的文章也能有推荐
+func TestRecommendFallsBackToCategory(t *testing.T) {
+	db := newModelDB(t)
+	tag, _ := SaveOrUpdateTag(db, 0, "Go")
+	cat, _ := SaveOrUpdateCategory(db, 0, "后端")
+	otherCat, _ := SaveOrUpdateCategory(db, 0, "前端")
+
+	cur := seedArticle(t, db, Article{Title: "当前", Status: STATUS_PUBLIC, CategoryId: cat.ID, Tags: []*Tag{tag}})
+	byTag := seedArticle(t, db, Article{Title: "标签命中", Status: STATUS_PUBLIC, CategoryId: cat.ID, Tags: []*Tag{tag}})
+	catNew := seedArticle(t, db, Article{Title: "同分类新", Status: STATUS_PUBLIC, CategoryId: cat.ID})
+	catOld := seedArticle(t, db, Article{Title: "同分类旧", Status: STATUS_PUBLIC, CategoryId: cat.ID})
+	seedArticle(t, db, Article{Title: "别的分类", Status: STATUS_PUBLIC, CategoryId: otherCat.ID})
+	seedArticle(t, db, Article{Title: "同分类草稿", Status: STATUS_DRAFT, CategoryId: cat.ID})
+	seedArticle(t, db, Article{Title: "同分类私密", Status: STATUS_SECRET, CategoryId: cat.ID})
+	seedArticle(t, db, Article{Title: "同分类回收站", Status: STATUS_PUBLIC, CategoryId: cat.ID, IsDelete: true})
+
+	now := time.Now()
+	assert.Nil(t, db.Model(catNew).UpdateColumn("created_at", now).Error)
+	assert.Nil(t, db.Model(catOld).UpdateColumn("created_at", now.AddDate(0, -1, 0)).Error)
+
+	ids := func(list []RecommendArticleVO) []int {
+		out := make([]int, 0, len(list))
+		for _, item := range list {
+			out = append(out, item.ID)
+		}
+		return out
+	}
+
+	// 标签命中的排前面, 其余用同分类的公开文章补足
+	recommend, err := GetRecommendList(db, cur.ID, cat.ID, 3)
+	assert.Nil(t, err)
+	assert.Equal(t, []int{byTag.ID, catNew.ID, catOld.ID}, ids(recommend))
+
+	// 不传分类时保持只按标签, 不补分类文章
+	onlyTag, err := GetRecommendList(db, cur.ID, 0, 3)
+	assert.Nil(t, err)
+	assert.Equal(t, []int{byTag.ID}, ids(onlyTag))
+
+	// 一篇文章没有任何标签: 推荐全部来自同分类
+	noTag := seedArticle(t, db, Article{Title: "无标签", Status: STATUS_PUBLIC, CategoryId: cat.ID})
+	// catNew 是刚设成最新的; 其余同分类文章按发布时间, catOld 是一个月前的被截掉
+	fromCategory, err := GetRecommendList(db, noTag.ID, cat.ID, 2)
+	assert.Nil(t, err)
+	assert.Equal(t, []int{catNew.ID, byTag.ID}, ids(fromCategory))
 }
 
 // 草稿 / 私密文章不能出现在推荐和上下篇里: 它们会露出标题和封面
@@ -415,7 +461,7 @@ func TestHiddenArticlesNotInPublicNavigation(t *testing.T) {
 	assert.Equal(t, pub3.ID, next.ID)
 
 	// 推荐里不能出现草稿或私密文章
-	recommend, err := GetRecommendList(db, pub1.ID, 10)
+	recommend, err := GetRecommendList(db, pub1.ID, 0, 10)
 	assert.Nil(t, err)
 	for _, r := range recommend {
 		assert.NotEqual(t, draft.ID, r.ID)

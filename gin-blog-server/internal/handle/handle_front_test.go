@@ -387,6 +387,30 @@ func TestListExcerpt(t *testing.T) {
 	assert.Equal(t, "a   b", listExcerpt("a ```x``` b"))
 }
 
+// 文章详情: 同标签推荐不够时, 用同分类的公开文章补足
+func TestFrontGetArticleInfoRecommendFallback(t *testing.T) {
+	env := newTestEnv(t)
+	env.engine.GET("/front/article/:id", (&Front{}).GetArticleInfo)
+
+	cat := model.Category{Name: "后端"}
+	assert.Nil(t, env.db.Create(&cat).Error)
+	tag := model.Tag{Name: "Go"}
+	assert.Nil(t, env.db.Create(&tag).Error)
+
+	cur := model.Article{Title: "当前", Status: model.STATUS_PUBLIC, CategoryId: cat.ID, Tags: []*model.Tag{&tag}}
+	tagged := model.Article{Title: "同标签", Status: model.STATUS_PUBLIC, CategoryId: cat.ID, Tags: []*model.Tag{&tag}}
+	catOnly := model.Article{Title: "同分类", Status: model.STATUS_PUBLIC, CategoryId: cat.ID}
+	for _, a := range []*model.Article{&cur, &tagged, &catOnly} {
+		assert.Nil(t, env.db.Create(a).Error)
+	}
+
+	var data model.BlogArticleVO
+	decodeData(t, env.do(t, http.MethodGet, "/front/article/"+itoa(cur.ID), nil).Data, &data)
+	assert.Len(t, data.RecommendArticles, 2)
+	assert.Equal(t, tagged.ID, data.RecommendArticles[0].ID, "同标签的排前面")
+	assert.Equal(t, catOnly.ID, data.RecommendArticles[1].ID, "不够的用同分类补足")
+}
+
 // 文章详情: 附带上下篇/推荐/最新, 且浏览量 +1
 func TestFrontGetArticleInfo(t *testing.T) {
 	env := newTestEnv(t)

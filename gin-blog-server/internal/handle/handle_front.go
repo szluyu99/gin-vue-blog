@@ -882,7 +882,7 @@ func (*Front) GetArticleInfo(c *gin.Context) {
 	article := model.BlogArticleVO{Article: *val}
 
 	// 推荐文章（6篇）
-	article.RecommendArticles, err = model.GetRecommendList(db, id, 6)
+	article.RecommendArticles, err = model.GetRecommendList(db, id, val.CategoryId, 6)
 	if err != nil {
 		ReturnError(c, g.ErrDbOp, err)
 		return
