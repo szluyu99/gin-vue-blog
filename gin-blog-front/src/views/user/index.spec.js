@@ -37,7 +37,12 @@ const userData = {
 
 function mountPage() {
   return mount(UserPage, {
-    global: { stubs: { BannerPage: { template: '<div><slot /></div>' } } },
+    global: {
+      stubs: {
+        BannerPage: { template: '<div><slot /></div>' },
+        RouterLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
+      },
+    },
   })
 }
 
@@ -415,6 +420,8 @@ describe('个人中心', () => {
     await vi.waitFor(() => expect(api.getFavorites).toHaveBeenCalled())
 
     expect(wrapper.text()).toContain('我的收藏')
+    // 收藏区有「我的评论」入口
+    expect(wrapper.findAll('a').some(a => a.text().includes('我的评论'))).toBe(true)
     expect(wrapper.text()).toContain('收藏的文章')
     // 显示的是收藏时间, 不是文章发布时间
     expect(wrapper.text()).toContain('2026-02-01')

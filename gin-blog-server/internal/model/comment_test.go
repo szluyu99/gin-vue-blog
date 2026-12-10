@@ -388,3 +388,56 @@ func TestLocateComment(t *testing.T) {
 	assert.Nil(t, err)
 	assert.Empty(t, hiddenReplies)
 }
+
+// 我的评论: 只取自己的文章评论, 排除私密 / 回收站文章、待审评论和别人的评论
+func TestGetMyArticleCommentList(t *testing.T) {
+	db := newModelDB(t)
+
+	me := UserAuth{Username: "me", Password: "123456", UserInfo: &UserInfo{Nickname: "我"}}
+	other := UserAuth{Username: "other", Password: "123456", UserInfo: &UserInfo{Nickname: "别人"}}
+	assert.Nil(t, db.Create(&me).Error)
+	assert.Nil(t, db.Create(&other).Error)
+
+	pub := Article{Title: "公开文章", Status: STATUS_PUBLIC}
+	secret := Article{Title: "私密文章", Status: STATUS_SECRET}
+	deleted := Article{Title: "回收站文章", Status: STATUS_PUBLIC, IsDelete: true}
+	assert.Nil(t, db.Create(&pub).Error)
+	assert.Nil(t, db.Create(&secret).Error)
+	assert.Nil(t, db.Create(&deleted).Error)
+
+	first, err := AddComment(db, me.ID, TYPE_ARTICLE, pub.ID, "第一条", true)
+	assert.Nil(t, err)
+	reply, err := ReplyComment(db, me.ID, me.ID, first.ID, "我的回复", true)
+	assert.Nil(t, err)
+	_, err = AddComment(db, me.ID, TYPE_ARTICLE, pub.ID, "待审核的", false)
+	assert.Nil(t, err)
+	_, err = AddComment(db, me.ID, TYPE_ARTICLE, secret.ID, "私密文章下", true)
+	assert.Nil(t, err)
+	_, err = AddComment(db, me.ID, TYPE_ARTICLE, deleted.ID, "回收站下", true)
+	assert.Nil(t, err)
+	_, err = AddComment(db, other.ID, TYPE_ARTICLE, pub.ID, "别人的", true)
+	assert.Nil(t, err)
+
+	list, total, err := GetMyArticleCommentList(db, me.ID, 1, 10)
+	assert.Nil(t, err)
+	assert.Equal(t, int64(2), total, "只算自己的、公开文章下审核通过的评论和回复")
+	assert.Len(t, list, 2)
+	// id 倒序: 回复在后
+	assert.Equal(t, reply.ID, list[0].ID)
+	assert.Equal(t, first.ID, list[1].ID)
+	assert.Equal(t, "公开文章", list[0].ArticleTitle)
+	assert.Equal(t, first.ID, list[0].ParentId)
+	assert.Equal(t, 0, list[1].ParentId)
+
+	// 分页: 每页 1 条, 第 2 页是更早的顶级评论
+	page2, total, err := GetMyArticleCommentList(db, me.ID, 2, 1)
+	assert.Nil(t, err)
+	assert.Equal(t, int64(2), total)
+	assert.Len(t, page2, 1)
+	assert.Equal(t, first.ID, page2[0].ID)
+
+	empty, total, err := GetMyArticleCommentList(db, other.ID, 1, 10)
+	assert.Nil(t, err)
+	assert.Equal(t, int64(1), total)
+	assert.Len(t, empty, 1)
+}

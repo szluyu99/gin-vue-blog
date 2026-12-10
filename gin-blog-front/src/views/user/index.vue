@@ -413,8 +413,12 @@ async function updatePassword() {
 
       <!-- 我的收藏 -->
       <div class="mt-12 max-w-[760px]">
-        <h2 class="mb-6 text-xl font-bold">
+        <h2 class="mb-6 flex flex-wrap items-center justify-between gap-2 text-xl font-bold">
           我的收藏
+          <!-- 评论列表单独一页, 收藏区给个入口, 不用再翻通知找自己评论过的文章 -->
+          <RouterLink to="/my/comments" class="text-sm text-primary font-normal hover:underline">
+            我的评论
+          </RouterLink>
         </h2>
         <p v-if="favLoading" class="text-sm color-muted">
           加载中…
