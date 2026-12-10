@@ -39,6 +39,23 @@ describe('文章分享', () => {
     expect(window.open).toHaveBeenCalledWith(link, '_blank', 'noopener,noreferrer')
   })
 
+  // 桌面没有系统分享面板, 给一个通用的复制入口
+  it('点复制链接把当前地址写进剪贴板', async () => {
+    const wrapper = mountForward()
+    await wrapper.find('button[aria-label="复制文章链接"]').trigger('click')
+
+    await vi.waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledWith(window.location.href))
+    expect(window.$message.success).toHaveBeenCalledWith('链接已复制')
+  })
+
+  it('剪贴板不可用时提示手动复制', async () => {
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined })
+    const wrapper = mountForward()
+    await wrapper.find('button[aria-label="复制文章链接"]').trigger('click')
+
+    await vi.waitFor(() => expect(window.$message.info).toHaveBeenCalledWith('请复制浏览器地址栏的链接'))
+  })
+
   it('微信没有网页入口, 复制链接并提示', async () => {
     const wrapper = mountForward()
 
