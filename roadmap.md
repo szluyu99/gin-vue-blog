@@ -362,8 +362,9 @@ ReturnSuccess(c, list)
 **测试**：后端 10 个包；前台 101 个文件 1008 条；后台 57 个文件 525 条；
 e2e 14 条在 compose 起的整站上跑（首页/详情、JSON-LD、登录 cookie、点赞 POST、
 后台导出、后台登录、移动端顶栏与目录、安全响应头、sitemap/RSS/robots）。
-`pnpm audit --prod` 前台清零；后台剩 exceljs 的 `uuid` / `glob` 两条 moderate
-（不在调用路径上，强升会破坏 archiver）；`govulncheck` 模块级也清零。
+`pnpm audit --prod` 前台剩 gh-pages→globby→glob 一条 moderate；后台剩 exceljs 的
+`uuid` / `glob` 两条 moderate（都不在调用路径上，强升会破坏 archiver）；
+`govulncheck` 模块级清零。
 
 **v1.0.0 之后发布的**：WordPress WXR 导入（含特色图像，closes #26）、
 文章 JSON-LD（BlogPosting + BreadcrumbList）、sitemap 收录分类/标签页、

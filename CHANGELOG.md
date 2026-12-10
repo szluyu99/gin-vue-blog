@@ -666,6 +666,7 @@
 
 ### 安全
 
+- 依赖审计收紧：前台 `pixi-live2d-display` 误把构建工具 `gh-pages` 列进了 dependencies，4.0.0 有原型污染公告，锁到 5.0.0；后台 `exceljs` 的 `unzipper` 锁到 0.12.4（Zip Slip 公告）。`pnpm audit --prod` 前台从 1 critical + 1 moderate 降到 1 moderate，后台从 1 high + 2 moderate 降到 2 moderate；剩余 `glob` / `uuid` 都不在本项目的调用路径上
 - 注册用户改用独立的 `user` 角色，不再继承 guest 的后台只读权限；旧数据启动时自动迁移
 - 空库随机生成初始管理员密码；release 启动时重置或禁用示例账号；MySQL 示例数据移除可用的 superadmin
 - JWT 带 `token_version`，改密/退出后旧 token 立即失效；写接口按 IP 限流
