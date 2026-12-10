@@ -1,11 +1,10 @@
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { defineAsyncComponent, onBeforeUnmount, onMounted, ref } from 'vue'
 
 import AmbientLight from '@/components/effects/AmbientLight.vue'
 import AppHeader from '@/components/layout/AppHeader.vue'
 import MobileBottomNav from '@/components/layout/MobileBottomNav.vue'
 import GlobalModal from '@/components/modal/index.vue'
-import DeskPet from '@/components/pet/DeskPet.vue'
 import SideTools from '@/components/SideTools.vue'
 import UToast from '@/components/ui/UToast.vue'
 
@@ -15,6 +14,13 @@ import { reportVisit } from '@/utils/visit-report'
 
 const appStore = useAppStore()
 const userStore = useUserStore()
+
+/*
+桌宠是纯装饰, 首屏不需要它: 拆成异步 chunk 后再加载, 入口少解析三个皮肤组件
+(猫 / 女孩 / Live2D 壳)。晚到几十毫秒只是宠物晚一点出现, 不挡内容;
+挂在入口里则每次打开首页都要先下载解析一份。
+*/
+const DeskPet = defineAsyncComponent(() => import('@/components/pet/DeskPet.vue'))
 
 const messageRef = ref(null)
 const notifyRef = ref(null)
