@@ -30,8 +30,11 @@ const loadError = ref(false)
 const pageCount = computed(() => Math.ceil(total.value / PAGE_SIZE))
 // 快速翻页 / 换账号时只认最新一次请求
 const latest = latestOnly()
-// 首屏带着哪个账号拉的: 强刷时资料晚一步回来, 同一个账号不重复拉
+// 首屏带着哪个账号拉的: 强刷时资料晚一步回来, 同一个账号不重复拉。
+// 登录代际用来区分「资料晚到」和「换了账号」, 旧 cookie 失效重新登录后必须补拉
 let loadedUserId = null
+let loadedEpoch = null
+let loadedOk = false
 
 async function getLiked() {
   const isLatest = latest()
@@ -44,12 +47,15 @@ async function getLiked() {
   }
   loading.value = true
   loadedUserId = userStore.userId
+  loadedEpoch = userStore.authEpoch
+  loadedOk = false
   try {
     const resp = await api.getLikedArticles({ page_num: current.value, page_size: PAGE_SIZE })
     if (!isLatest()) {
       return
     }
     loadError.value = false
+    loadedOk = true
     list.value = resp.data?.page_data ?? []
     total.value = resp.data?.total ?? 0
     // 文章被转私密 / 删掉后总数变少, 当前页越界时回到最后一页
@@ -79,8 +85,13 @@ watch(current, () => {
 })
 
 // 登录 / 换账号 / 退出: 列表属于具体账号, 不能把上一个账号的留给下一个
-watch(() => userStore.userId, (id) => {
+watch(() => userStore.userId, (id, prevId) => {
   if (id === loadedUserId) {
+    return
+  }
+  // 强刷时资料才加载出来 ('' → 真实 id), 不是换账号:
+  // 首屏已经带着同一代际的登录态在拉或拉成功, 保持这一页, 不重复请求
+  if (!prevId && id && loadedEpoch === userStore.authEpoch && (loading.value || loadedOk)) {
     return
   }
   latest()

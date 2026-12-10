@@ -95,6 +95,19 @@ describe('我赞过的文章页', () => {
     expect(wrapper.vm.loadError).toBe(false)
   })
 
+  // 强刷时 loggedIn 先恢复、资料晚一步回来 ('' → 真实 id), 不是换账号
+  it('资料晚到不重复请求第一页', async () => {
+    const userStore = useUserStore()
+    userStore.loggedIn = true
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getLikedArticles).toHaveBeenCalledTimes(1))
+
+    login(1)
+    await wrapper.vm.$nextTick()
+    expect(api.getLikedArticles).toHaveBeenCalledTimes(1)
+    expect(wrapper.vm.list).toHaveLength(2)
+  })
+
   it('换账号后清空上一个账号的列表并重拉', async () => {
     login(1)
     const wrapper = mountPage()
