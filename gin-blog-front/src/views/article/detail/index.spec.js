@@ -1,6 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
 
 import api from '@/api'
 import { useUserStore } from '@/store'
@@ -110,6 +111,23 @@ describe('文章详情', () => {
 
     await button.trigger('click')
     expect(wrapper.vm.tocOpen).toBe(true)
+  })
+
+  // 正文回来前卡片是空的, 数据一到点赞 / 收藏 / 上下篇一起长出来, 页面会跳
+  it('正文加载时显示骨架, 数据回来后移除', async () => {
+    let resolveArticle
+    api.getArticleDetail.mockReset().mockReturnValue(new Promise((resolve) => {
+      resolveArticle = resolve
+    }))
+    const wrapper = mountPage()
+    await nextTick()
+
+    expect(wrapper.find('[data-article-skeleton]').exists()).toBe(true)
+
+    resolveArticle({ code: 0, data: article })
+    await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
+    await nextTick()
+    expect(wrapper.find('[data-article-skeleton]').exists()).toBe(false)
   })
 
   it('封面走 convertImgUrl, 没有封面时用主题色渐变', async () => {
