@@ -292,6 +292,7 @@ onMounted(() => {
             :src="thumbUrl(item.url)"
             :preview-src="convertImgUrl(item.url)"
             :fallback-src="IMG_PLACEHOLDER"
+            lazy
             :img-props="{ style: { width: '100%', height: '140px', objectFit: 'cover', borderRadius: '3px' } }"
           />
           <div class="mt-2 truncate text-xs text-gray-500" :title="item.name">

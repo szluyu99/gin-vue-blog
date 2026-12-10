@@ -1,4 +1,5 @@
 import { mount } from '@vue/test-utils'
+import { NImage } from 'naive-ui'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import api from '@/api'
@@ -72,6 +73,16 @@ describe('相册管理', () => {
   })
 
   // 说明改完保存: 调用接口并更新本地基准, 空说明也能保存 (前台退回文件名)
+  // 相册一次最多 100 张, 屏幕外的等滚到再加载
+  it('照片网格懒加载并走缩略图', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(2))
+
+    const img = wrapper.findComponent(NImage)
+    expect(img.props('lazy')).toBe(true)
+    expect(img.props('src')).toContain('/api/thumb')
+  })
+
   it('修改说明后保存', async () => {
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(2))

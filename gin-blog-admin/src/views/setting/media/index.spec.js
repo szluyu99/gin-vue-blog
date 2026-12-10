@@ -1,4 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils'
+import { NImage } from 'naive-ui'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import api from '@/api'
@@ -54,6 +55,16 @@ describe('媒体库', () => {
       page_size: 12,
     }))
     expect(wrapper.vm.total).toBe(1)
+  })
+
+  // 一页十几张, 屏幕外的等滚到再加载; 缩略图地址避免下原图
+  it('网格图片懒加载并走缩略图', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(1))
+
+    const img = wrapper.findComponent(NImage)
+    expect(img.props('lazy')).toBe(true)
+    expect(img.props('src')).toContain('/api/thumb')
   })
 
   // 回归: 库里存的是不带前导斜杠的相对路径, 原样复制出去会被当成
