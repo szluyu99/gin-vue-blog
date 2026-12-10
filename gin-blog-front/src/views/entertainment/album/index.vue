@@ -8,6 +8,7 @@ import UEmpty from '@/components/ui/UEmpty.vue'
 import UPagination from '@/components/ui/UPagination.vue'
 import { clampPage, usePageQuery } from '@/composables/usePageQuery'
 import { imageUrl } from '@/utils'
+import { focusFirstWithin, trapTabKey } from '@/utils/focus-trap'
 import { latestOnly } from '@/utils/latest'
 import { scrollBehavior } from '@/utils/motion'
 
@@ -82,7 +83,6 @@ const viewerPhoto = computed(() => photos.value[viewerIndex.value] ?? null)
 // 打开大图时把焦点移进弹层, 关闭后还给原来那张缩略图:
 // 否则键盘用户打开后按 Tab, 焦点还在背后页面的链接上走, 完全看不到
 const viewerRef = ref(null)
-const closeBtnRef = ref(null)
 let lastFocused = null
 
 function lockScroll() {
@@ -97,7 +97,8 @@ function openViewer(index) {
   viewerIndex.value = index
   lastFocused = document.activeElement
   lockScroll()
-  nextTick(() => closeBtnRef.value?.focus())
+  // 和正文图片放大层共用焦点工具: 焦点放到弹层里第一个可聚焦元素(关闭按钮)
+  nextTick(() => focusFirstWithin(viewerRef.value))
 }
 
 function closeViewer() {
@@ -108,21 +109,6 @@ function closeViewer() {
     lastFocused.focus()
   }
   lastFocused = null
-}
-
-// 大图是模态弹层: Tab 只在「上一张 / 下一张 / 关闭」之间循环,
-// 不能跑到背后看不见的页面上
-function trapFocus(event) {
-  const buttons = [...(viewerRef.value?.querySelectorAll('button') ?? [])]
-  if (!buttons.length) {
-    return
-  }
-  event.preventDefault()
-  const current = buttons.indexOf(document.activeElement)
-  const next = event.shiftKey
-    ? buttons[current <= 0 ? buttons.length - 1 : current - 1]
-    : buttons[current === -1 || current === buttons.length - 1 ? 0 : current + 1]
-  next.focus()
 }
 
 function step(delta) {
@@ -138,7 +124,8 @@ function onKeydown(event) {
     return
   }
   if (event.key === 'Tab') {
-    trapFocus(event)
+    // 大图是模态弹层: Tab 只在层内循环, 不能跑到背后看不见的页面上
+    trapTabKey(event, viewerRef.value)
     return
   }
   if (event.key === 'Escape') {
@@ -219,6 +206,15 @@ function onKeydown(event) {
         aria-label="查看大图"
         @click.self="closeViewer"
       >
+        <!-- 关闭按钮放在最前面: 打开大图时焦点落在它上面 -->
+        <button
+          type="button"
+          class="viewer-btn absolute right-4 top-4"
+          aria-label="关闭"
+          @click="closeViewer"
+        >
+          <span class="i-mdi:close text-2xl" />
+        </button>
         <img
           :src="imageUrl(viewerPhoto.url, 1600)"
           :alt="viewerPhoto.caption || '相册照片'"
@@ -238,15 +234,6 @@ function onKeydown(event) {
             <span class="i-mdi:chevron-right text-2xl" />
           </button>
         </div>
-        <button
-          ref="closeBtnRef"
-          type="button"
-          class="viewer-btn absolute right-4 top-4"
-          aria-label="关闭"
-          @click="closeViewer"
-        >
-          <span class="i-mdi:close text-2xl" />
-        </button>
       </div>
     </Teleport>
   </BannerPage>
