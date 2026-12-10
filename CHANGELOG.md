@@ -312,6 +312,7 @@
 
 ### 改进
 
+- 后台主题的「跟随系统」不再依赖整个 vueuse：`usePreferredDark` 换成一个几行的 `matchMedia` 监听，`@vueuse/core` 不再跟着入口 chunk 进登录页；入口 332KB → 323KB（gzip 101.7 → 98.2）
 - 省流量模式下跳过预取：浏览器开启 `saveData` 或当前是 2G / slow-2G 时，不再为悬停链接预取页面代码、也不预取相册相邻原图；正常网络行为不变，不支持 Network Information API 的浏览器按正常处理
 - 后台图标渲染拆成按需模块：`renderIcon` 从 `utils/index` 移到 `utils/icon`，`@iconify/vue` 不再跟着入口 chunk 进登录页，只在加载布局 / 图标选择器时才下载；入口 351KB → 332KB（gzip 108.8 → 101.7）
 - 后台布局改为按需加载：登录页不需要侧栏 / 顶栏，原来 permission store 静态 import 了 layout，把整个布局和伴随的 naive-ui 组件塞进入口 chunk；现在布局单独成 chunk，入口从 391KB 降到 351KB（gzip 111 → 108.8），构建里的「无效动态导入」告警也一并消失

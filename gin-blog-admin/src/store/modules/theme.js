@@ -1,10 +1,31 @@
-import { usePreferredDark } from '@vueuse/core'
 import { defineStore } from 'pinia'
+import { ref } from 'vue'
 
 import { safeLocalStorage } from '@/utils/safe-storage'
 import { buildThemeOverrides, DEFAULT_PRESET, isPreset } from '@/utils/theme'
 
-// 系统偏好, 「跟随系统」时用; 模块级只建一次监听
+// 系统偏好, 「跟随系统」时用; 模块级只建一次监听。
+// 不用 vueuse 的 usePreferredDark: 它会把整个 @vueuse/core 带进入口 chunk,
+// 而这里只需要一个 matchMedia 监听。
+function usePreferredDark() {
+  const dark = ref(false)
+  const query = typeof window !== 'undefined' && window.matchMedia
+    ? window.matchMedia('(prefers-color-scheme: dark)')
+    : null
+  if (!query) {
+    return dark
+  }
+  dark.value = query.matches
+  const onChange = event => (dark.value = event.matches)
+  if (query.addEventListener) {
+    query.addEventListener('change', onChange)
+  }
+  else {
+    query.addListener(onChange)
+  }
+  return dark
+}
+
 const preferredDark = usePreferredDark()
 
 // 旧版本用 vueuse 的 useDark, 选择存在 vueuse-color-scheme 里, 升级后沿用
