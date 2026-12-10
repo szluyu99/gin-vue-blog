@@ -94,6 +94,60 @@ func TestDeployNginxPrerendersTalkPages(t *testing.T) {
 
 // nginxLocationBlock 取出 `location = <endpoint> { ... }` 的整段文本。
 // 模板里这些块都是最内层的一级块, 按缩进找同级的右花括号即可。
+// 上传文件名带纳秒时间戳, 内容不会原地变化, 前端 / 后台四个模板都给上传目录
+// 一年长缓存。这里锁住这个策略, 以后有人顺手改回 7d 会直接变红。
+//
+// 另外 location 里不要用 add_header: 一旦出现, server 级的 nosniff / CSP 等
+// 安全响应头就不再继承, 上传的静态文件会少一层防护。expires 只设置缓存头,
+// 不影响继承。
+func TestDeployNginxLongCachesUploads(t *testing.T) {
+	templates := []string{
+		"../../deploy/build/web/default.conf.template",
+		"../../deploy/build/web/default.conf.ssl.template",
+		"../../deploy/build/web/admin.conf.template",
+		"../../deploy/build/web/admin.conf.ssl.template",
+	}
+
+	for _, path := range templates {
+		path := path
+		t.Run(strings.ReplaceAll(path, "/", "_"), func(t *testing.T) {
+			raw, err := os.ReadFile(path)
+			require.NoError(t, err)
+
+			for _, endpoint := range []string{"/public/uploaded", "/admin/public/uploaded"} {
+				block, ok := nginxPrefixLocationBlock(string(raw), endpoint)
+				require.Truef(t, ok, "%s: 找不到 location %s 块", path, endpoint)
+				assert.Containsf(t, block, "expires 1y;", "%s %s 没有一年缓存", path, endpoint)
+				// 注释里提到 add_header 没关系, 只挡真正的指令行
+				assert.NotRegexpf(t, `(?m)^\s*add_header\s`, block, "%s %s 不要用 add_header, 会切断安全响应头继承", path, endpoint)
+			}
+		})
+	}
+}
+
+func nginxPrefixLocationBlock(content, endpoint string) (string, bool) {
+	lines := strings.Split(content, "\n")
+	prefix := "location " + endpoint + " {"
+	for i, line := range lines {
+		if !strings.HasPrefix(strings.TrimSpace(line), prefix) {
+			continue
+		}
+		indent := line[:len(line)-len(strings.TrimLeft(line, " \t"))]
+		var b strings.Builder
+		b.WriteString(line)
+		b.WriteString("\n")
+		for _, inner := range lines[i+1:] {
+			b.WriteString(inner)
+			b.WriteString("\n")
+			if strings.TrimSpace(inner) == "}" && strings.HasPrefix(inner, indent) {
+				return b.String(), true
+			}
+		}
+		return b.String(), true
+	}
+	return "", false
+}
+
 func nginxLocationBlock(content, endpoint string) (string, bool) {
 	lines := strings.Split(content, "\n")
 	for i, line := range lines {
