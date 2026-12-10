@@ -3144,6 +3144,14 @@ paths:
         in: query
         name: article_title
         type: string
+      - description: 评论起始日期, 格式 2006-01-02, 含当天
+        in: query
+        name: date_from
+        type: string
+      - description: 评论截止日期, 格式 2006-01-02, 含当天
+        in: query
+        name: date_to
+        type: string
       - description: 审核状态
         in: query
         name: is_review
@@ -4447,6 +4455,14 @@ paths:
       - description: 内容关键字
         in: query
         name: content
+        type: string
+      - description: 留言起始日期, 格式 2006-01-02, 含当天
+        in: query
+        name: date_from
+        type: string
+      - description: 留言截止日期, 格式 2006-01-02, 含当天
+        in: query
+        name: date_to
         type: string
       - description: 审核状态
         in: query

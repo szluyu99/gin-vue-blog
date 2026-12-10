@@ -741,6 +741,18 @@
                         "in": "query"
                     },
                     {
+                        "type": "string",
+                        "description": "评论起始日期, 格式 2006-01-02, 含当天",
+                        "name": "date_from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "评论截止日期, 格式 2006-01-02, 含当天",
+                        "name": "date_to",
+                        "in": "query"
+                    },
+                    {
                         "type": "boolean",
                         "description": "审核状态",
                         "name": "is_review",
@@ -2798,6 +2810,18 @@
                         "type": "string",
                         "description": "内容关键字",
                         "name": "content",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "留言起始日期, 格式 2006-01-02, 含当天",
+                        "name": "date_from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "留言截止日期, 格式 2006-01-02, 含当天",
+                        "name": "date_to",
                         "in": "query"
                     },
                     {

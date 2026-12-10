@@ -15,6 +15,9 @@ type CommentQuery struct {
 	Type     int    `form:"type"`
 	// 按所属文章标题找评论, 只匹配文章评论
 	ArticleTitle string `form:"article_title"`
+	// 评论时间范围, 格式 2006-01-02, 起止都含当天
+	DateFrom string `form:"date_from"`
+	DateTo   string `form:"date_to"`
 }
 
 type Comment struct{}
@@ -103,6 +106,8 @@ func (*Comment) UpdateReview(c *gin.Context) {
 // @Produce json
 // @Param nickname query string false "昵称"
 // @Param article_title query string false "所属文章标题关键字, 只匹配文章评论"
+// @Param date_from query string false "评论起始日期, 格式 2006-01-02, 含当天"
+// @Param date_to query string false "评论截止日期, 格式 2006-01-02, 含当天"
 // @Param is_review query bool false "审核状态"
 // @Param type query int false "评论类型(1-文章 2-友链 3-说说)"
 // @Param page_num query int false "页码"
@@ -120,7 +125,12 @@ func (*Comment) GetList(c *gin.Context) {
 	if !checkFilterKeyword(c, query.Nickname) || !checkFilterKeyword(c, query.ArticleTitle) {
 		return
 	}
-	list, total, err := model.GetCommentList(GetDB(c), query.Page, query.Size, query.Type, query.IsReview, query.Nickname, query.ArticleTitle)
+	dateFrom, dateTo, err := parseDateRange(query.DateFrom, query.DateTo)
+	if err != nil {
+		ReturnError(c, g.ErrRequest, err)
+		return
+	}
+	list, total, err := model.GetCommentList(GetDB(c), query.Page, query.Size, query.Type, query.IsReview, query.Nickname, query.ArticleTitle, dateFrom, dateTo)
 	if err != nil {
 		ReturnError(c, g.ErrDbOp, err)
 		return

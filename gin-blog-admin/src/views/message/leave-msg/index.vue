@@ -1,5 +1,5 @@
 <script setup>
-import { NButton, NImage, NInput, NPopconfirm, NTabPane, NTabs, NTag } from 'naive-ui'
+import { NButton, NDatePicker, NImage, NInput, NPopconfirm, NTabPane, NTabs, NTag } from 'naive-ui'
 import { h, onActivated, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -61,6 +61,8 @@ onActivated(() => {
 const queryItems = ref({
   nickname: '',
   content: '',
+  date_from: null,
+  date_to: null,
 })
 const extraParams = ref({
   is_review: null, // 评论状态: 审核中 | 通过
@@ -357,6 +359,26 @@ function handleTabChange(value) {
             type="text"
             placeholder="请输入留言内容"
             @keydown.enter="$table?.handleSearch($event)"
+          />
+        </QueryItem>
+        <QueryItem label="留言于" :label-width="56" :content-width="150">
+          <NDatePicker
+            v-model:formatted-value="queryItems.date_from"
+            value-format="yyyy-MM-dd"
+            type="date"
+            clearable
+            placeholder="起始日期"
+            @update:formatted-value="$table?.handleSearch()"
+          />
+        </QueryItem>
+        <QueryItem label="至" :label-width="40" :content-width="150">
+          <NDatePicker
+            v-model:formatted-value="queryItems.date_to"
+            value-format="yyyy-MM-dd"
+            type="date"
+            clearable
+            placeholder="截止日期"
+            @update:formatted-value="$table?.handleSearch()"
           />
         </QueryItem>
       </template>

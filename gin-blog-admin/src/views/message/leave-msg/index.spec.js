@@ -81,6 +81,22 @@ describe('留言管理', () => {
     expect(api.updateMessageReview).toHaveBeenCalledWith([1, 2], false)
   })
 
+  // 留言时间区间: 起止写进请求参数
+  it('留言日期区间传给列表接口', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getMessages).toHaveBeenCalled())
+    expect(wrapper.vm.queryItems.date_from).toBeNull()
+
+    wrapper.vm.queryItems.date_from = '2026-03-01'
+    wrapper.vm.queryItems.date_to = '2026-03-10'
+    wrapper.findComponent(CrudTable).vm.handleSearch()
+
+    await vi.waitFor(() => expect(api.getMessages).toHaveBeenLastCalledWith(expect.objectContaining({
+      date_from: '2026-03-01',
+      date_to: '2026-03-10',
+    })))
+  })
+
   it('头像列把相对路径转成根相对路径', () => {
     const wrapper = mountPage()
     const column = wrapper.vm.columns.find(e => e.key === 'avatar')

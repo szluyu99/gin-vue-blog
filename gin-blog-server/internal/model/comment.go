@@ -278,7 +278,7 @@ func ReviewComments(db *gorm.DB, ids []int, isReview bool) (rows int64, approved
 }
 
 // 获取后台评论列表
-func GetCommentList(db *gorm.DB, page, size, typ int, isReview *bool, nickname, articleTitle string) (data []Comment, total int64, err error) {
+func GetCommentList(db *gorm.DB, page, size, typ int, isReview *bool, nickname, articleTitle string, dateFrom, dateTo time.Time) (data []Comment, total int64, err error) {
 
 	// 按昵称模糊查评论: 一个昵称可能对应多个账号, 必须用子查询
 	// 原来 Pluck 到单个 int 只会留下最后一个 id, 同名用户只查到一个人的评论;
@@ -307,6 +307,13 @@ func GetCommentList(db *gorm.DB, page, size, typ int, isReview *bool, nickname, 
 	}
 	if isReview != nil {
 		db = db.Where("is_review = ?", *isReview)
+	}
+	// 留言时间范围, dateTo 是调用方算好的次日零点 (开区间)
+	if !dateFrom.IsZero() {
+		db = db.Where("created_at >= ?", dateFrom)
+	}
+	if !dateTo.IsZero() {
+		db = db.Where("created_at < ?", dateTo)
 	}
 
 	result := db.Model(&Comment{}).

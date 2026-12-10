@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -91,6 +92,52 @@ func TestCommentAPI(t *testing.T) {
 
 // 删除评论要连带删掉它的回复, 并清掉 Redis 里的点赞数据,
 // 否则回复变成查得到的孤儿数据, 新评论复用 id 还会继承旧计数
+// 后台评论 / 留言按日期过滤: 起止都含当天, 非法格式报参数错误
+func TestAdminReviewDateRange(t *testing.T) {
+	env := newTestEnv(t)
+	commentAPI, messageAPI := Comment{}, Message{}
+	env.engine.GET("/comment/list", commentAPI.GetList)
+	env.engine.GET("/message/list", messageAPI.GetList)
+
+	at := func(day int) time.Time { return time.Date(2026, 3, day, 12, 0, 0, 0, time.Local) }
+	user := model.UserInfo{Nickname: "张三"}
+	assert.Nil(t, env.db.Create(&user).Error)
+	article := model.Article{Title: "文章", Status: model.STATUS_PUBLIC}
+	assert.Nil(t, env.db.Create(&article).Error)
+	for _, day := range []int{1, 5, 10} {
+		c := model.Comment{UserId: user.ID, TopicId: article.ID, Content: "评论", Type: model.TYPE_ARTICLE, IsReview: true}
+		assert.Nil(t, env.db.Create(&c).Error)
+		assert.Nil(t, env.db.Model(&c).UpdateColumn("created_at", at(day)).Error)
+		m := model.Message{Nickname: "张三", Content: "留言", IsReview: true}
+		assert.Nil(t, env.db.Create(&m).Error)
+		assert.Nil(t, env.db.Model(&m).UpdateColumn("created_at", at(day)).Error)
+	}
+
+	var commentPage PageResult[model.Comment]
+	resp := env.do(t, http.MethodGet, "/comment/list?date_from=2026-03-01&date_to=2026-03-10", nil)
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	decodeData(t, resp.Data, &commentPage)
+	assert.Equal(t, int64(3), commentPage.Total)
+
+	resp = env.do(t, http.MethodGet, "/comment/list?date_from=2026-03-06", nil)
+	decodeData(t, resp.Data, &commentPage)
+	assert.Equal(t, int64(1), commentPage.Total)
+
+	var messagePage PageResult[model.Message]
+	resp = env.do(t, http.MethodGet, "/message/list?date_to=2026-03-05", nil)
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	decodeData(t, resp.Data, &messagePage)
+	assert.Equal(t, int64(2), messagePage.Total)
+
+	for _, path := range []string{
+		"/comment/list?date_from=2026-3-1",
+		"/comment/list?date_from=2026-03-10&date_to=2026-03-09",
+		"/message/list?date_to=not-a-date",
+	} {
+		assert.Equal(t, g.ErrRequest.Code(), env.do(t, http.MethodGet, path, nil).Code, path)
+	}
+}
+
 func TestCommentDeleteCleansRepliesAndRedis(t *testing.T) {
 	env := newTestEnv(t)
 	env.engine.DELETE("/comment", (&Comment{}).Delete)
