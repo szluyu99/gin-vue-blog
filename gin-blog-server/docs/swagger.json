@@ -1733,6 +1733,45 @@
                 }
             }
         },
+        "/front/article/liked": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "从登录用户的点赞集合取文章 id, 只返回公开且未删除的, 按发布时间倒序",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Front"
+                ],
+                "summary": "我赞过的文章",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "页码",
+                        "name": "page_num",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "每页数量",
+                        "name": "page_size",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "0": {
+                        "description": "",
+                        "schema": {
+                            "$ref": "#/definitions/handle.Response-handle_PageResult-model_Article"
+                        }
+                    }
+                }
+            }
+        },
         "/front/article/list": {
             "get": {
                 "description": "只返回公开且不在回收站的文章; content 是去掉代码块后截断的开头部分, 只够做摘要",

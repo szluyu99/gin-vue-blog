@@ -253,6 +253,16 @@ const handlers = [
     return ok(null)
   }],
 
+  // 我赞过的文章: 和后端一致, 只返回公开且未删除的, 按发布时间倒序
+  ['GET', /^\/front\/article\/liked$/, (params) => {
+    const list = state.user.article_like_set
+      .map(id => state.articles.find(e => e.id === id))
+      .filter(e => e && !e.is_delete && e.status === 1)
+      .sort((a, b) => new Date(b.created_at) - new Date(a.created_at) || b.id - a.id)
+      .map(e => toListItem(e))
+    return ok(paginate(list, params))
+  }],
+
   ['GET', /^\/front\/article\/(\d+)$/, (params, body, [id]) => {
     const idx = state.articles.findIndex(e => e.id === Number(id))
     if (idx === -1) {

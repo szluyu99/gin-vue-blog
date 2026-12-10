@@ -402,6 +402,8 @@ func registerBlogHandler(r *gin.Engine) {
 		// 点赞会改状态, 用 POST; GET 在浏览器里能被跨站图片/链接触发
 		base.POST("/comment/like/:comment_id", middleware.RateLimit("like", 60, time.Minute), frontAPI.LikeComment) // 前台点赞评论
 		base.POST("/article/like/:article_id", middleware.RateLimit("like", 60, time.Minute), frontAPI.LikeArticle) // 前台点赞文章
+		// 我赞过的文章: 只读, 从点赞集合按公开文章过滤
+		base.GET("/article/liked", frontAPI.GetLikedArticleList)
 
 		// 文章收藏 (稍后读): 增删都幂等, 每人每分钟 60 次够用
 		base.POST("/article/:id/favorite", middleware.RateLimit("favorite", 60, time.Minute), frontAPI.FavoriteArticle)     // 收藏文章

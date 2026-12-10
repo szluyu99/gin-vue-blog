@@ -380,6 +380,36 @@ func GetArticleList(db *gorm.DB, page, size int, title string, isDelete *bool, s
 	return list, total, result.Error
 }
 
+// 我赞过的文章: id 来自 Redis 里的点赞集合。
+// 只返回公开且未删除的, 作者转私密 / 删掉之后点赞关系保留, 以后恢复公开还能看到。
+// 集合本身没有时间信息, 不假装按点赞时间排, 按发布时间倒序 (稳定, 翻页不会跳)。
+func GetLikedArticleList(db *gorm.DB, ids []int, pageNum, pageSize int) (list []Article, total int64, err error) {
+	// 零行时 gorm 会把 list 留成 nil, 调用方容易把"查不到"误判成出错, 这里统一给空切片
+	list = make([]Article, 0)
+	if len(ids) == 0 {
+		return list, 0, nil
+	}
+
+	base := db.Model(Article{}).
+		Where("id IN ?", ids).
+		Where("status = ? AND is_delete = ?", STATUS_PUBLIC, false)
+
+	if err = base.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+
+	pageNum = NormalizePage(pageNum)
+	pageSize = NormalizeSize(pageSize)
+	err = base.Preload("Category").
+		// 列表只需要元信息, 不带正文
+		Omit("content").
+		Order("created_at DESC, id DESC").
+		Offset(PageOffset(pageNum, pageSize)).
+		Limit(pageSize).
+		Find(&list).Error
+	return list, total, err
+}
+
 // 查询 n 篇推荐文章: 先按共有标签排, 不够时用同分类的最新公开文章补足,
 // 没有标签的文章也不会一篇推荐都没有
 func GetRecommendList(db *gorm.DB, id, categoryId, n int) (list []RecommendArticleVO, err error) {
