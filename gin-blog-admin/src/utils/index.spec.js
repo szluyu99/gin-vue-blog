@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { apiUrl, convertImgUrl, formatDate, formatJson, IMG_PLACEHOLDER, parseJson, setupThemeVars } from '@/utils'
+import { apiUrl, convertImgUrl, formatDate, formatJson, IMG_PLACEHOLDER, parseJson, setupThemeVars, thumbUrl } from '@/utils'
 
 describe('apiUrl', () => {
   afterEach(() => vi.unstubAllEnvs())
@@ -31,6 +31,20 @@ describe('convertImgUrl', () => {
     // 返回根相对路径, 由 dev proxy / nginx 转发, 不拼 VITE_SERVER_URL:
     // 拼上 localhost 后从别的机器访问页面时图片会裂
     expect(convertImgUrl('article/a.png')).toBe('/article/a.png')
+  })
+})
+
+describe('thumbUrl', () => {
+  // 相册 / 媒体库网格只有 140px 高, 本地图片走后端缩略图, 不下原图
+  it('本地图片走缩略图接口', () => {
+    expect(thumbUrl('public/uploaded/a.png')).toBe('/api/thumb?name=a.png&w=480')
+    expect(thumbUrl('/public/uploaded/a b.png', 960)).toBe('/api/thumb?name=a%20b.png&w=960')
+  })
+
+  it('外链和非上传路径保持原样', () => {
+    expect(thumbUrl('https://cdn.test/a.png')).toBe('https://cdn.test/a.png')
+    expect(thumbUrl('article/a.png')).toBe('/article/a.png')
+    expect(thumbUrl('')).toBe(IMG_PLACEHOLDER)
   })
 })
 

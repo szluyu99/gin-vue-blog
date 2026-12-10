@@ -3,6 +3,9 @@ import dayjs from 'dayjs'
 import { NIcon } from 'naive-ui'
 import { h } from 'vue'
 
+// thumbUrl 内部要用; export * 只做转发, 不会带来本地绑定
+import { apiUrl } from './api-base'
+
 export * from './api-base'
 export * from './error-report'
 export * from './http'
@@ -50,6 +53,27 @@ export function convertImgUrl(imgUrl) {
     return imgUrl
   }
   return `/${imgUrl.replace(/^\/+/, '')}`
+}
+
+/**
+ * 列表里的缩略图地址: 相册 / 媒体库每格只有 140px 高, 没必要下载整张原图。
+ *
+ * 只改写形如 .../uploaded/<文件名> 的本地地址, 交给后端按宽度生成并缓存;
+ * 七牛云和外链有自己的图片处理, 原样返回。后端缩略图生成失败会退回原图,
+ * 不会让网格里出现裂图。
+ * @param {string} imgUrl
+ * @param {number} width 目标宽度, 后端会向上取整到固定档位
+ */
+export function thumbUrl(imgUrl, width = 480) {
+  const url = convertImgUrl(imgUrl)
+  if (/^(?:https?:)?\/\//i.test(url)) {
+    return url
+  }
+  const match = /\/uploaded\/([^/?#]+)$/.exec(url)
+  if (!match) {
+    return url
+  }
+  return `${apiUrl('/thumb')}?name=${encodeURIComponent(match[1])}&w=${width}`
 }
 
 /**

@@ -5,7 +5,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 
 import api from '@/api'
 import CommonPage from '@/components/common/CommonPage.vue'
-import { convertImgUrl, formatDate, IMG_PLACEHOLDER } from '@/utils'
+import { convertImgUrl, formatDate, IMG_PLACEHOLDER, thumbUrl } from '@/utils'
 import { isImeComposing } from '@/utils/ime'
 import { latestOnly } from '@/utils/latest'
 
@@ -297,7 +297,8 @@ onMounted(() => {
           </NTag>
         </div>
         <NImage
-          :src="convertImgUrl(item.url)"
+          :src="thumbUrl(item.url)"
+          :preview-src="convertImgUrl(item.url)"
           :fallback-src="IMG_PLACEHOLDER"
           :img-props="{ style: { width: '100%', height: '140px', objectFit: 'cover', borderRadius: '3px' } }"
         />
