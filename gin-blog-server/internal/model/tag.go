@@ -85,6 +85,13 @@ func GetTagOption(db *gorm.DB) ([]OptionVO, error) {
 	return list, result.Error
 }
 
+// 按 id 查标签, 不存在时返回 gorm.ErrRecordNotFound
+func GetTagById(db *gorm.DB, id int) (*Tag, error) {
+	tag := &Tag{}
+	err := db.First(tag, id).Error
+	return tag, err
+}
+
 // 根据 [文章id] 获取 [标签名称列表]
 func GetTagNamesByArticleId(db *gorm.DB, id int) ([]string, error) {
 	list := make([]string, 0)

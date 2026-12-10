@@ -197,22 +197,61 @@ func (*SEO) Sitemap(c *gin.Context) {
 }
 
 // @Summary RSS 订阅
-// @Description 最新 20 篇公开文章的 RSS 2.0 订阅源; 传 series 时只输出该专栏的文章
+// @Description 最新 20 篇公开文章的 RSS 2.0 订阅源; 传 series / tag_id / category_id 时只输出对应范围的文章
 // @Tags SEO
 // @Produce application/rss+xml
 // @Param series query string false "专栏名称"
+// @Param tag_id query int false "标签 ID"
+// @Param category_id query int false "分类 ID"
 // @Success 200 {string} string "rss.xml"
 // @Router /rss.xml [get]
 func (*SEO) RSS(c *gin.Context) {
 	base := siteBaseURL(c)
 	db := GetDB(c)
 	series := strings.TrimSpace(c.Query("series"))
+	tagId, _ := strconv.Atoi(c.Query("tag_id"))
+	categoryId, _ := strconv.Atoi(c.Query("category_id"))
+	if tagId < 0 {
+		tagId = 0
+	}
+	if categoryId < 0 {
+		categoryId = 0
+	}
+
+	// 三种范围同时传时按 series > tag > category 取第一个, 不叠成「与」条件:
+	// 订阅地址只该有一个语义, 叠起来查不到东西时用户会以为订阅坏了
+	var tagName, categoryName string
 	var articles []model.SitemapArticle
 	var err error
-	if series == "" {
-		articles, err = model.GetPublicArticlesForRSS(db, 20)
-	} else {
+	switch {
+	case series != "":
 		articles, err = model.GetPublicArticlesForRSSBySeries(db, series, 20)
+	case tagId > 0:
+		tag, tagErr := model.GetTagById(db, tagId)
+		if tagErr != nil {
+			if errors.Is(tagErr, gorm.ErrRecordNotFound) {
+				ReturnError(c, g.ErrRequest, userErr("标签不存在"))
+				return
+			}
+			ReturnError(c, g.ErrDbOp, tagErr)
+			return
+		}
+		tagName = tag.Name
+		articles, err = model.GetPublicArticlesForRSSByTag(db, tagId, 20)
+	case categoryId > 0:
+		category, categoryErr := model.GetCategoryById(db, categoryId)
+		if categoryErr != nil {
+			if errors.Is(categoryErr, gorm.ErrRecordNotFound) {
+				ReturnError(c, g.ErrRequest, userErr("分类不存在"))
+				return
+			}
+			ReturnError(c, g.ErrDbOp, categoryErr)
+			return
+		}
+		categoryName = category.Name
+		articles, err = model.GetPublicArticlesForRSSByCategory(db, categoryId, 20)
+	default:
+		articles, err = model.GetPublicArticlesForRSS(db, 20)
 	}
 	if err != nil {
 		ReturnError(c, g.ErrDbOp, err)
@@ -247,18 +286,25 @@ func (*SEO) RSS(c *gin.Context) {
 	// 单专栏订阅要带上 series, 否则阅读器刷新时会把订阅退回成全站
 	feedURL := base + "/rss.xml"
 	feedTitle := siteName
-	if series != "" {
+	channelLink := base
+	switch {
+	case series != "":
 		feedURL += "?series=" + url.QueryEscape(series)
 		feedTitle = series + " - " + siteName
+		channelLink = base + "/series?name=" + url.QueryEscape(series)
+	case tagId > 0:
+		feedURL += "?tag_id=" + strconv.Itoa(tagId)
+		feedTitle = tagName + " - " + siteName
+		channelLink = base + "/tags/" + strconv.Itoa(tagId)
+	case categoryId > 0:
+		feedURL += "?category_id=" + strconv.Itoa(categoryId)
+		feedTitle = categoryName + " - " + siteName
+		channelLink = base + "/categories/" + strconv.Itoa(categoryId)
 	}
 	b.WriteString("<atom:link href=\"")
 	b.WriteString(html.EscapeString(feedURL))
 	b.WriteString("\" rel=\"self\" type=\"application/rss+xml\" />\n")
 	writeXMLTag(&b, "title", feedTitle)
-	channelLink := base
-	if series != "" {
-		channelLink = base + "/series?name=" + url.QueryEscape(series)
-	}
 	writeXMLTag(&b, "link", channelLink)
 	writeXMLTag(&b, "description", siteIntro)
 	writeXMLTag(&b, "language", "zh-CN")
