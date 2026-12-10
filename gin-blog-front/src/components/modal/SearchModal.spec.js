@@ -10,6 +10,7 @@ import SearchModal from './SearchModal.vue'
 vi.mock('@/api', () => ({
   default: {
     searchArticles: vi.fn(),
+    getTags: vi.fn(),
   },
 }))
 
@@ -60,6 +61,31 @@ describe('搜索弹窗', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     api.searchArticles.mockReset()
+    api.getTags.mockReset().mockResolvedValue({ code: 0, data: [] })
+  })
+
+  // 第一次打开、没有历史的新访客也能有个起点
+  it('空闲时列出热门标签, 点击进入对应标签页并关闭弹窗', async () => {
+    api.getTags.mockResolvedValue({
+      code: 0,
+      data: [
+        { id: 1, name: 'Go', article_count: 3 },
+        { id: 2, name: 'Vue', article_count: 9 },
+        { id: 3, name: '空标签', article_count: 0 },
+      ],
+    })
+    const { wrapper, router } = await mountModal()
+    await vi.waitFor(() => expect(wrapper.find('[data-modal-popular-tags]').exists()).toBe(true))
+
+    const chips = wrapper.findAll('[data-modal-popular-tags] button')
+    expect(chips).toHaveLength(2)
+    expect(chips[0].text()).toContain('Vue')
+    expect(chips[1].text()).toContain('Go')
+
+    await chips[0].trigger('click')
+    await flushPromises()
+    expect(useAppStore().searchFlag).toBe(false)
+    expect(router.currentRoute.value.path).toContain('/tags/2')
   })
 
   // 失败时不能把上一次的结果留在新关键词下面, 也不能显示成「找不到」

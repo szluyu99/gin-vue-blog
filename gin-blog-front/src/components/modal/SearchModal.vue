@@ -7,6 +7,7 @@ import api from '@/api'
 import UEmpty from '@/components/ui/UEmpty.vue'
 import UModal from '@/components/ui/UModal.vue'
 import { useAppStore } from '@/store'
+import { tagArticlesPath } from '@/utils'
 import { FIELD_LIMITS } from '@/utils/limits'
 import { sanitizeHtml } from '@/utils/sanitize'
 import { addHistory, clearHistory, loadHistory } from '@/utils/searchHistory'
@@ -43,6 +44,35 @@ const resultList = ref(null)
 // 最近搜过的词: 输入框为空时显示, 点一下就填回去
 const history = ref(loadHistory())
 
+/*
+热门标签: 第一次打开、没有历史的新访客也能有个起点。
+同一个弹窗实例只拉一次; 失败下次打开再试, 不影响搜索。
+*/
+const popularTags = ref([])
+let popularLoaded = false
+async function loadPopularTags() {
+  if (popularLoaded) {
+    return
+  }
+  popularLoaded = true
+  try {
+    const resp = await api.getTags()
+    popularTags.value = (resp.data ?? [])
+      .filter(tag => (tag.article_count ?? 0) > 0)
+      .sort((a, b) => b.article_count - a.article_count)
+      .slice(0, 8)
+  }
+  catch (err) {
+    console.error(err)
+    popularTags.value = []
+    popularLoaded = false
+  }
+}
+function pickTag(tag) {
+  appStore.setSearchFlag(false)
+  router.push(tagArticlesPath(tag))
+}
+
 // 请求序号: 慢的旧请求回来时不能覆盖新结果
 let searchSeq = 0
 /*
@@ -63,6 +93,8 @@ watch(searchFlag, (open) => {
   searchSeq++
   searching.value = false
   searchError.value = false
+  // 空闲时给一个入口; 只拉一次, 之后打开都直接用
+  loadPopularTags()
 })
 function useHistory(word) {
   keyword.value = word
@@ -300,6 +332,24 @@ function handleKeydown(e) {
             description="↑ ↓ 选择结果 · Enter 打开 · Esc 关闭"
             fill
           />
+          <!-- 没输关键字时列出有文章的热门标签, 点进去直接看该标签下的文章 -->
+          <div v-if="!trimmedKeyword && popularTags.length" class="mt-4 space-y-2" data-modal-popular-tags>
+            <div class="text-xs color-muted">
+              热门标签
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button
+                v-for="tag in popularTags"
+                :key="tag.id"
+                type="button"
+                class="max-w-full truncate rounded-full bg-surface-soft px-3 py-1 text-sm transition-colors hover:bg-primary/12 hover:text-primary"
+                @click="pickTag(tag)"
+              >
+                {{ tag.name }}
+                <span class="text-xs color-muted">{{ tag.article_count }}</span>
+              </button>
+            </div>
+          </div>
         </div>
         <!-- 弹窗最多显示 20 条, 长尾结果去独立搜索页翻页 -->
         <RouterLink
