@@ -90,6 +90,7 @@ watch(name, load)
             <span class="w-8 shrink-0 text-center text-lg text-primary tabular-nums">{{ index + 1 }}</span>
             <img
               v-if="item.img"
+              v-fade-image
               :src="imageUrl(item.img, 240)"
               :alt="item.title"
               loading="lazy"
@@ -120,6 +121,7 @@ watch(name, load)
           >
             <img
               v-if="item.cover"
+              v-fade-image
               :src="imageUrl(item.cover, 240)"
               :alt="item.name"
               loading="lazy"

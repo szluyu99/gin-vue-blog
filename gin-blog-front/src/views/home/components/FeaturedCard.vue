@@ -23,6 +23,7 @@ const date = computed(() => dayjs(props.article.created_at))
   <article class="theme-card theme-card-hover card-enter group overflow-hidden" :style="{ '--i': idx }">
     <RouterLink :to="`/article/${article.id}`" class="block overflow-hidden bg-surface-soft">
       <img
+        v-fade-image
         class="aspect-16/10 w-full object-cover transition-700 group-hover:scale-105"
         :src="imageUrl(article.img, 640)" :alt="article.title" loading="lazy"
       >
