@@ -31,6 +31,17 @@ describe('首页封面', () => {
     vi.unstubAllGlobals()
   })
 
+  // 请求还没回来就切走页面: 不能在卸载后启动定时器继续写已销毁的组件
+  it('一言未返回时卸载, 不再启动打字定时器', async () => {
+    const spy = vi.spyOn(globalThis, 'setInterval')
+    const wrapper = mountBanner()
+    wrapper.unmount()
+    await flushPromises()
+
+    expect(spy).not.toHaveBeenCalled()
+    spy.mockRestore()
+  })
+
   // 关闭页面动效 / 系统减少动效时不要再逐字打, 直接显示完整一言
   it('关闭页面动效时一言一次显示完', async () => {
     const wrapper = mountBanner()
