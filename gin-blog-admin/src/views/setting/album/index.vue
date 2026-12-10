@@ -23,6 +23,12 @@ const saving = reactive(new Set())
 const moving = reactive(new Set())
 const removing = reactive(new Set())
 
+// 输入框里的值去掉首尾空白后和已保存的说明不一样才算有改动:
+// 只多打了空格时保存按钮不该亮, 点了也不该假装保存了一次
+function isDirty(item) {
+  return (item.draft ?? '').trim() !== (item.caption ?? '')
+}
+
 async function fetchList() {
   const isLatest = latest()
   loading.value = true
@@ -32,8 +38,16 @@ async function fetchList() {
       return
     }
     loadError.value = false
+    // 上移 / 下移 / 移出后都会重新拉取, 不能把正在编辑、还没保存的说明草稿
+    // 用服务端的旧值盖掉 —— 在别的照片上点一下排序, 当前输入的内容就没了
+    const unsaved = new Map(
+      list.value.filter(isDirty).map(e => [e.id, e.draft]),
+    )
     // draft 是输入框里的值, 和已保存的 caption 比较决定保存按钮是否可用
-    list.value = (resp.data?.page_data ?? []).map(e => ({ ...e, draft: e.caption ?? '' }))
+    list.value = (resp.data?.page_data ?? []).map(e => ({
+      ...e,
+      draft: unsaved.has(e.id) ? unsaved.get(e.id) : (e.caption ?? ''),
+    }))
     total.value = resp.data?.total ?? 0
   }
   catch (err) {
@@ -58,6 +72,8 @@ async function saveCaption(item) {
   }
   const caption = item.draft?.trim() ?? ''
   if (caption === (item.caption ?? '')) {
+    // 只多了首尾空白: 归一化输入框, 不把「没改动」当成一次保存
+    item.draft = caption
     return
   }
   saving.add(item.id)
@@ -177,7 +193,7 @@ onMounted(fetchList)
               type="primary"
               secondary
               :loading="saving.has(item.id)"
-              :disabled="saving.has(item.id) || item.draft === item.caption"
+              :disabled="saving.has(item.id) || !isDirty(item)"
               @click="saveCaption(item)"
             >
               保存
@@ -187,7 +203,7 @@ onMounted(fetchList)
             <NButton
               size="small"
               :loading="moving.has(item.id)"
-              :disabled="moving.has(item.id) || index === 0"
+              :disabled="moving.has(item.id) || saving.has(item.id) || index === 0"
               @click="move(item, 'up')"
             >
               上移
@@ -195,7 +211,7 @@ onMounted(fetchList)
             <NButton
               size="small"
               :loading="moving.has(item.id)"
-              :disabled="moving.has(item.id) || index === list.length - 1"
+              :disabled="moving.has(item.id) || saving.has(item.id) || index === list.length - 1"
               @click="move(item, 'down')"
             >
               下移
@@ -207,7 +223,7 @@ onMounted(fetchList)
                   type="error"
                   ghost
                   :loading="removing.has(item.id)"
-                  :disabled="removing.has(item.id)"
+                  :disabled="removing.has(item.id) || saving.has(item.id)"
                 >
                   移出相册
                 </NButton>
