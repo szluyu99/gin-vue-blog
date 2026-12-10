@@ -24,6 +24,8 @@ type Config struct {
 		TrustedProxies []string `mapstructure:"trusted-proxies"`
 		// 允许跨域的前端来源, 如 https://blog.example.com。留空时只放行本机与内网, 见 AllowedOrigins()
 		AllowedOrigins []string `mapstructure:"allowed-origins"`
+		// Prometheus 指标端点的 Bearer token。留空时不开放 /api/metrics (返回 404)
+		MetricsToken string `mapstructure:"metrics-token"`
 	}
 	Log struct {
 		Level     string // debug | info | warn | error
@@ -247,6 +249,14 @@ func (*Config) AllowedOrigins() []string {
 		return nil
 	}
 	return Conf.Server.AllowedOrigins
+}
+
+// Prometheus 指标端点的访问 token; 留空表示不开放指标端点
+func (*Config) MetricsToken() string {
+	if Conf == nil {
+		return ""
+	}
+	return Conf.Server.MetricsToken
 }
 
 // session cookie 是否只走 https
