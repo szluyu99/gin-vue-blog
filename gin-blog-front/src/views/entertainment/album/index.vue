@@ -192,13 +192,42 @@ let swipeStartX = null
 let swipeStartY = null
 let swipeMoved = false
 
+// 向下拖动关闭: 和正文图片放大层同一套手势, 拖动时图片跟手并变淡
+const dragY = ref(0)
+let verticalDrag = false
+
+const viewerImgStyle = computed(() => dragY.value
+  ? {
+      opacity: String(Math.max(0.4, 1 - dragY.value / 400)),
+      transform: `translateY(${dragY.value}px)`,
+    }
+  : null)
+
 function onViewerPointerDown(event) {
   swipeMoved = false
+  dragY.value = 0
+  verticalDrag = false
   if (event.pointerType !== 'touch') {
     return
   }
   swipeStartX = event.clientX
   swipeStartY = event.clientY
+}
+
+function onViewerPointerMove(event) {
+  if (swipeStartY === null) {
+    return
+  }
+  const dx = event.clientX - swipeStartX
+  const dy = event.clientY - swipeStartY
+  // 先等纵向位移明确大于横向才进入向下拖动, 否则交给左右切图
+  if (!verticalDrag) {
+    if (Math.abs(dy) < 10 || Math.abs(dy) <= Math.abs(dx)) {
+      return
+    }
+    verticalDrag = true
+  }
+  dragY.value = Math.max(0, dy)
 }
 
 function onViewerPointerUp(event) {
@@ -209,6 +238,19 @@ function onViewerPointerUp(event) {
   const dy = event.clientY - swipeStartY
   swipeStartX = null
   swipeStartY = null
+
+  if (verticalDrag) {
+    verticalDrag = false
+    swipeMoved = true
+    const distance = dragY.value
+    dragY.value = 0
+    // 向下拖过 110px 关闭, 否则弹回
+    if (distance > 110) {
+      closeViewer()
+    }
+    return
+  }
+
   if (Math.abs(dx) < 50 || Math.abs(dx) <= Math.abs(dy)) {
     return
   }
@@ -220,6 +262,8 @@ function onViewerPointerUp(event) {
 function resetSwipe() {
   swipeStartX = null
   swipeStartY = null
+  verticalDrag = false
+  dragY.value = 0
 }
 
 function onBackdropClick(event) {
@@ -380,6 +424,7 @@ function onKeydown(event) {
         aria-modal="true"
         aria-label="查看大图"
         @pointerdown="onViewerPointerDown"
+        @pointermove="onViewerPointerMove"
         @pointerup="onViewerPointerUp"
         @pointercancel="resetSwipe"
         @click="onBackdropClick"
@@ -397,6 +442,8 @@ function onKeydown(event) {
           :src="imageUrl(viewerPhoto.url, 1600)"
           :alt="viewerPhoto.caption || '相册照片'"
           class="max-h-[78vh] max-w-[92vw] rounded-lg object-contain shadow-2xl"
+          :style="viewerImgStyle"
+          draggable="false"
         >
         <p v-if="viewerPhoto.caption" class="max-w-[92vw] truncate text-center text-white/90">
           {{ viewerPhoto.caption }}
