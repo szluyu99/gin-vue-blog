@@ -1,8 +1,9 @@
 // vue
 import { createApp } from 'vue'
 import App from './App.vue'
-import { router } from './router'
+import { vTilt } from './directives/tilt'
 
+import { router } from './router'
 import { pinia } from './store'
 import { useAppStore } from './store/app'
 import { installImageFallback } from './utils'
@@ -31,6 +32,7 @@ async function bootstrap() {
   installImageFallback() // 图片失效时换成占位图, 正文里的图片也能覆盖到
 
   const app = createApp(App)
+  app.directive('tilt', vTilt)
   app.use(router)
   app.use(pinia)
   const appStore = useAppStore(pinia)

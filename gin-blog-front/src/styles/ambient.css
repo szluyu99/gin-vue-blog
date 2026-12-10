@@ -101,3 +101,61 @@
     display: none;
   }
 }
+
+/*
+卡片倾斜: 指针在卡片内移动时由 v-tilt 指令写入 --tilt-x / --tilt-y / --glare-*。
+只在精确指针设备上启用, 触屏不触发 hover transform; 关闭特效或减少动效时完全静态。
+*/
+.tilt-card {
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 0.3s ease-out;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .tilt-card:hover {
+    transform: perspective(900px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+  }
+}
+
+/* 跟随指针的一层很淡的高光, 让倾斜看起来像被光照到, 而不是整块在晃 */
+.tilt-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    220px circle at var(--glare-x, 50%) var(--glare-y, 50%),
+    rgb(255 255 255 / 0.14),
+    transparent 60%
+  );
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+
+.tilt-card:hover::after {
+  opacity: 1;
+}
+
+:root[data-effects='off'] .tilt-card:hover {
+  transform: none;
+}
+
+:root[data-effects='off'] .tilt-card::after {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tilt-card {
+    transition: none;
+  }
+
+  .tilt-card:hover {
+    transform: none;
+  }
+
+  .tilt-card::after {
+    display: none;
+  }
+}

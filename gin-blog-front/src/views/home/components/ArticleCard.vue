@@ -24,6 +24,7 @@ const enterIndex = computed(() => props.idx % PAGE_SIZE)
   <!-- 首篇: 大图 + 大字标题, 像刊物封面故事; 宽屏改成左图右文, 不再一直往下堆 -->
   <article
     v-if="hero"
+    v-tilt
     class="theme-card theme-card-hover card-enter group grid overflow-hidden lg:grid-cols-[1.15fr_1fr]"
     :style="{ '--i': enterIndex }"
     data-hero="true"
@@ -82,6 +83,7 @@ const enterIndex = computed(() => props.idx % PAGE_SIZE)
        直接铺在页面背景上的列表行, 文字又用次级色, 整块看起来像没加载完的半透明区域 -->
   <article
     v-else
+    v-tilt
     class="theme-card theme-card-hover group flex items-center gap-4 p-4 md:gap-6 md:p-5"
     :style="{ '--i': enterIndex }"
   >
