@@ -7,12 +7,32 @@
 只在「有精确指针 + 没开减少动效 + 用户没关特效」时生效; 触屏和窄屏完全不挂开销。
 */
 
+// 媒体查询只建一次: 指针在卡片上移动时每张卡片都会走到这里, 每次新建
+// MediaQueryList 是白开销。查询结果会随系统设置变化, matches 每次现读即可。
+const mediaQueries = {}
+function mediaMatches(query) {
+  if (!window.matchMedia) {
+    return false
+  }
+  if (!mediaQueries[query]) {
+    mediaQueries[query] = window.matchMedia(query)
+  }
+  return mediaQueries[query].matches
+}
+
 function enabled() {
   if (document.documentElement.dataset.effects === 'off') {
     return false
   }
-  return !!window.matchMedia?.('(hover: hover) and (pointer: fine)').matches
-    && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  return mediaMatches('(hover: hover) and (pointer: fine)')
+    && !mediaMatches('(prefers-reduced-motion: reduce)')
+}
+
+/** 测试用: 清掉缓存的 MediaQueryList */
+export function resetTiltMediaQueries() {
+  for (const key of Object.keys(mediaQueries)) {
+    delete mediaQueries[key]
+  }
 }
 
 // 角度很小: 高级感来自「有反馈」, 不是把卡片翻过来
@@ -42,13 +62,23 @@ function reset(el) {
   }
 }
 
+// 每张卡片各自的离开处理: 卸载时要按同一个函数引用移除, 不能现写一个箭头函数
+const leaveHandlers = new WeakMap()
+
 export const vTilt = {
   mounted(el) {
     el.classList.add('tilt-card')
+    const onLeave = () => reset(el)
+    leaveHandlers.set(el, onLeave)
     el.addEventListener('pointermove', onPointerMove, { passive: true })
-    el.addEventListener('pointerleave', () => reset(el), { passive: true })
+    el.addEventListener('pointerleave', onLeave, { passive: true })
   },
   unmounted(el) {
     el.removeEventListener('pointermove', onPointerMove)
+    const onLeave = leaveHandlers.get(el)
+    if (onLeave) {
+      el.removeEventListener('pointerleave', onLeave)
+      leaveHandlers.delete(el)
+    }
   },
 }
