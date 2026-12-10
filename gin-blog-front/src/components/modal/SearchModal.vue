@@ -6,6 +6,7 @@ import { useRouter } from 'vue-router'
 import api from '@/api'
 import UEmpty from '@/components/ui/UEmpty.vue'
 import UModal from '@/components/ui/UModal.vue'
+import { usePopularTags } from '@/composables/usePopularTags'
 import { useAppStore } from '@/store'
 import { tagArticlesPath } from '@/utils'
 import { FIELD_LIMITS } from '@/utils/limits'
@@ -44,30 +45,8 @@ const resultList = ref(null)
 // 最近搜过的词: 输入框为空时显示, 点一下就填回去
 const history = ref(loadHistory())
 
-/*
-热门标签: 第一次打开、没有历史的新访客也能有个起点。
-同一个弹窗实例只拉一次; 失败下次打开再试, 不影响搜索。
-*/
-const popularTags = ref([])
-let popularLoaded = false
-async function loadPopularTags() {
-  if (popularLoaded) {
-    return
-  }
-  popularLoaded = true
-  try {
-    const resp = await api.getTags()
-    popularTags.value = (resp.data ?? [])
-      .filter(tag => (tag.article_count ?? 0) > 0)
-      .sort((a, b) => b.article_count - a.article_count)
-      .slice(0, 8)
-  }
-  catch (err) {
-    console.error(err)
-    popularTags.value = []
-    popularLoaded = false
-  }
-}
+// 热门标签: 和搜索页共用缓存, 先打开的页面拉一次; 这里只取前 8 个
+const { tags: popularTags, load: loadPopularTags } = usePopularTags(8)
 function pickTag(tag) {
   appStore.setSearchFlag(false)
   router.push(tagArticlesPath(tag))
