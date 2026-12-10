@@ -164,6 +164,8 @@ describe('文章详情', () => {
 
     expect(wrapper.find('.article-sidebar').exists()).toBe(true)
     expect(document.documentElement.classList.contains('reading-mode')).toBe(false)
+    // 普通模式下目录入口只在窄屏出现
+    expect(wrapper.find('.article-toc-trigger').classes()).toContain('lg:hidden')
 
     await wrapper.findAll('button').find(b => b.text().includes('专注阅读')).trigger('click')
 
@@ -172,6 +174,8 @@ describe('文章详情', () => {
     expect(localStorage.getItem('gvb_reading_mode')).toBe('1')
     // 侧栏里的目录和热门文章整列收起 (手机抽屉里的目录不受影响)
     expect(wrapper.find('.article-sidebar').exists()).toBe(false)
+    // 专注阅读时宽屏也保留目录入口, 长文仍能跳转
+    expect(wrapper.find('.article-toc-trigger').classes()).not.toContain('lg:hidden')
     expect(wrapper.text()).toContain('退出专注')
     expect(wrapper.find('.card-view').classes()).toContain('lg:max-w-[860px]')
     // 工具条收起了, 字号仍能在右上角调整

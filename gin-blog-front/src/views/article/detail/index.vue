@@ -558,10 +558,11 @@ const styleVal = computed(() => ({ '--banner-fallback': bannerGradient }))
     </button>
   </div>
 
-  <!-- 窄屏目录: 侧边栏在手机上不显示, 长文章只能靠抽屉里的目录跳转 -->
+  <!-- 目录抽屉: 手机上侧边栏本来就不显示; 专注阅读时宽屏侧栏也收起, 同样给一个入口 -->
   <button
     v-if="!loading"
-    class="article-toc-trigger fixed bottom-44 left-4 z-30 btn-primary px-4 py-2 text-sm shadow-lg lg:hidden"
+    class="article-toc-trigger fixed bottom-44 left-4 z-30 btn-primary px-4 py-2 text-sm shadow-lg"
+    :class="readingMode ? '' : 'lg:hidden'"
     aria-haspopup="dialog"
     aria-controls="article-toc"
     @click="tocOpen = true"
