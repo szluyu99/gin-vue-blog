@@ -642,9 +642,12 @@ func UpdateArticleStatus(db *gorm.DB, ids []int, status int) (int64, error) {
 
 // 把到点的定时文章转成公开: created_at 用 publish_at 覆盖, 前台按发布日期
 // 排序时它就排在"刚发布"的位置; publish_at 清空, 之后不会被重复命中。
+// 回收站里的不处理: 软删除只改 is_delete, status 仍是定时, 不排除的话
+// 被删掉的文章会在回收站里悄悄变成公开, 恢复出来时直接上线, 违背原来的排期。
 func PublishScheduledArticles(db *gorm.DB, now time.Time) (int64, error) {
 	result := db.Model(&Article{}).
-		Where("status = ? AND publish_at IS NOT NULL AND publish_at <= ?", STATUS_SCHEDULED, now).
+		Where("status = ? AND is_delete = ? AND publish_at IS NOT NULL AND publish_at <= ?",
+			STATUS_SCHEDULED, false, now).
 		Updates(map[string]any{
 			"status":     STATUS_PUBLIC,
 			"created_at": gorm.Expr("publish_at"),
