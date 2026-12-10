@@ -222,6 +222,29 @@ describe('搜索页', () => {
     expect(pushed.query.date_from).toBeUndefined()
   })
 
+  // 没有结果时给几个之前搜过的词, 点击只带关键字 (不带当前筛选)
+  it('没有结果时列出最近搜过的词', async () => {
+    localStorage.setItem(SEARCH_HISTORY_KEY, JSON.stringify(['Gin 路由']))
+    routeState.query = { keyword: '并发', date_from: '2026-03-01' }
+    api.searchArticlesPage.mockResolvedValue({
+      code: 0,
+      data: { page_data: [], total: 0, page_num: 1, page_size: 10 },
+    })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.text()).toContain('没有找到相关文章'))
+
+    const suggestions = wrapper.find('[data-search-suggestions]')
+    expect(suggestions.exists()).toBe(true)
+    // 当前词本身不出现, 历史里的其它词出现
+    expect(suggestions.text()).not.toContain('并发')
+    const word = suggestions.findAll('button').find(b => b.text() === 'Gin 路由')
+    expect(word).toBeTruthy()
+
+    await word.trigger('click')
+    const pushed = routerMock.push.mock.calls.at(-1)[0]
+    expect(pushed.query).toEqual({ keyword: 'Gin 路由' })
+  })
+
   // 筛选列表没拉回来时, 地址里带的筛选也要能清掉, 否则只能手改 URL
   it('筛选列表加载失败时仍能清除地址里的筛选', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
