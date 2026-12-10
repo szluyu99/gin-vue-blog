@@ -164,6 +164,23 @@ describe('文章列表', () => {
     })))
   })
 
+  // 定时页签默认按发布时间升序看排期, 切走恢复默认
+  it('定时页签默认按发布时间排序', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getArticles).toHaveBeenCalled())
+
+    wrapper.vm.handleTabChange('scheduled')
+    await vi.waitFor(() => expect(api.getArticles).toHaveBeenLastCalledWith(expect.objectContaining({
+      status: 4,
+      sort: 'publish',
+    })))
+    expect(wrapper.vm.sortOptions.map(option => option.value)).toContain('publish')
+
+    wrapper.vm.handleTabChange('all')
+    await vi.waitFor(() => expect(wrapper.vm.queryItems.sort).toBeNull())
+    expect(wrapper.vm.sortOptions.map(option => option.value)).not.toContain('publish')
+  })
+
   // 创建日期筛选: 起止写进请求参数, 清掉后不再传
   it('创建日期区间传给列表接口', async () => {
     const wrapper = mountPage()

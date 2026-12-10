@@ -785,6 +785,24 @@ func TestSearchArticleMultipleTerms(t *testing.T) {
 	assert.Equal(t, []int{bothInTitle, oneInTitle, bothInBody}, ids(page))
 }
 
+// 定时发布列表按发布时间升序: 最近要上线的排最前
+func TestGetArticleListScheduledByPublishTime(t *testing.T) {
+	db := newModelDB(t)
+	now := time.Now()
+	mk := func(title string, publishAt time.Time) int {
+		a := Article{Title: title, Content: "正文", Status: STATUS_SCHEDULED, PublishAt: &publishAt}
+		assert.Nil(t, db.Create(&a).Error)
+		return a.ID
+	}
+	later := mk("后发", now.Add(48*time.Hour))
+	sooner := mk("先发", now.Add(24*time.Hour))
+
+	list, total, err := GetArticleList(db, 1, 10, "", nil, STATUS_SCHEDULED, 0, 0, 0, "", "publish", time.Time{}, time.Time{})
+	assert.Nil(t, err)
+	assert.Equal(t, int64(2), total)
+	assert.Equal(t, []int{sooner, later}, []int{list[0].ID, list[1].ID})
+}
+
 // 搜索按发布日期过滤: dateFrom 含当天, dateTo 是次日零点开区间, 起止都能单独用
 func TestSearchArticleDateRange(t *testing.T) {
 	db := newModelDB(t)

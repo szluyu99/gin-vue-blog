@@ -320,6 +320,9 @@ func articleListOrder(sort string) string {
 		return "is_top DESC, article.created_at DESC, article.id DESC"
 	case "updated":
 		return "is_top DESC, article.updated_at DESC, article.id DESC"
+	case "publish":
+		// 定时发布页签用: 最近要上线的排最前, 置顶不参与 (这一页看的是排期)
+		return "article.publish_at ASC, article.id ASC"
 	default:
 		return "is_top DESC, article.id DESC"
 	}
