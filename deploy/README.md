@@ -243,6 +243,35 @@ cd deploy
 
 > 恢复是覆盖操作，先确认备份文件对应的是 MySQL 还是 SQLite 模式（`backup.info` 里有 `mode`），不要拿 MySQL 备份往三容器 SQLite 栈上恢复。
 
+## 监控指标（可选）
+
+默认不开放指标端点。在 `config.yml`（或 `config.docker.yml`）的 `Server` 下写一个随机 token：
+
+```yaml
+Server:
+  metrics-token: "换成你自己的随机串"
+```
+
+之后 `GET /api/metrics` 会以 Prometheus 文本格式返回进程、数据库连通性、已公开文章数、待发布定时文章数、评论 / 用户数、内存与 goroutine 等指标，请求需带 `Authorization: Bearer <token>`：
+
+```bash
+curl -H "Authorization: Bearer <token>" http://127.0.0.1:8765/api/metrics
+```
+
+Prometheus 的抓取配置示例：
+
+```yaml
+scrape_configs:
+  - job_name: gin-vue-blog
+    metrics_path: /api/metrics
+    authorization:
+      credentials: <token>
+    static_configs:
+      - targets: ["blog.example.com"]
+```
+
+`metrics-token` 留空时端点返回 404，不会暴露它的存在；数据库不通时 `gvb_db_up` 为 0，端点本身仍可抓取，便于区分「进程挂了」和「数据库挂了」。
+
 ## 修改源码后，进行运行
 
 修改 gin-blog-server 后端源码，不需要额外做什么，因为后端构建镜像时直接依赖 gin-blog-server 中的 Dockerfile

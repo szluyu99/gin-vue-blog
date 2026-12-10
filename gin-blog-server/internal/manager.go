@@ -34,6 +34,7 @@ var (
 	loginLogAPI     handle.LoginLog     // 登录日志
 	errorLogAPI     handle.ErrorLog     // 前端错误日志(上报匿名, 管理需登录)
 	pageAPI         handle.Page         // 页面
+	metricsAPI      handle.Metrics      // Prometheus 指标(可选, 见配置 metrics-token)
 
 	// 博客前台接口
 
@@ -105,6 +106,8 @@ func registerBaseHandler(r *gin.Engine) {
 	base.GET("/config", blogInfoAPI.GetConfigMap)                                             // 获取配置
 	base.GET("/email/verify", userAuthAPI.VerifyCode)
 	base.GET("/healthz", healthz) // 健康检查: 容器 HEALTHCHECK / 编排系统用, 只 ping 数据库
+	// Prometheus 指标: 配置了 server.metrics-token 才开放, 否则 404
+	base.GET("/metrics", metricsAPI.Serve)
 }
 
 // /api/healthz: 数据库可连返回 200, 否则 503。

@@ -11,6 +11,8 @@ Server:
   # 允许跨域的前端来源, 如 ["https://blog.example.com"], 留空只放行本机与内网
   # compose 部署下前端和 /api 同源, 不需要跨域
   allowed-origins: []
+  # Prometheus 指标端点 /api/metrics 的 Bearer token; 留空不开放端点
+  metrics-token: ""
 JWT:
   Secret: "abc123321"
   Expire: 24 # hour

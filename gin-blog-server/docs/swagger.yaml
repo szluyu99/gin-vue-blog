@@ -4644,6 +4644,34 @@ paths:
       summary: 修改留言审核（批量）
       tags:
       - Message
+  /metrics:
+    get:
+      description: '需要 Authorization: Bearer <metrics-token>; 未配置 metrics-token 时返回
+        404'
+      parameters:
+      - description: Bearer <metrics-token>
+        in: header
+        name: Authorization
+        required: true
+        type: string
+      produces:
+      - text/plain
+      responses:
+        "200":
+          description: Prometheus 文本格式
+          schema:
+            type: string
+        "401":
+          description: token 错误
+          schema:
+            type: string
+        "404":
+          description: 未配置 metrics-token
+          schema:
+            type: string
+      summary: Prometheus 指标
+      tags:
+      - Metrics
   /operation/log:
     delete:
       consumes:

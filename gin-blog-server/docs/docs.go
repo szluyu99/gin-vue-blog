@@ -3035,6 +3035,47 @@ const docTemplate = `{
                 }
             }
         },
+        "/metrics": {
+            "get": {
+                "description": "需要 Authorization: Bearer \u003cmetrics-token\u003e; 未配置 metrics-token 时返回 404",
+                "produces": [
+                    "text/plain"
+                ],
+                "tags": [
+                    "Metrics"
+                ],
+                "summary": "Prometheus 指标",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Bearer \u003cmetrics-token\u003e",
+                        "name": "Authorization",
+                        "in": "header",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Prometheus 文本格式",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "401": {
+                        "description": "token 错误",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "404": {
+                        "description": "未配置 metrics-token",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
         "/operation/log": {
             "delete": {
                 "security": [
