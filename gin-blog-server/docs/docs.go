@@ -2734,7 +2734,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "支持按昵称与审核状态过滤",
+                "description": "支持按昵称/内容关键字与审核状态过滤",
                 "produces": [
                     "application/json"
                 ],
@@ -2747,6 +2747,12 @@ const docTemplate = `{
                         "type": "string",
                         "description": "昵称",
                         "name": "nickname",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "内容关键字",
+                        "name": "content",
                         "in": "query"
                     },
                     {

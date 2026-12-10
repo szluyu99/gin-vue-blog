@@ -60,6 +60,7 @@ onActivated(() => {
 })
 const queryItems = ref({
   nickname: '',
+  content: '',
 })
 const extraParams = ref({
   is_review: null, // 评论状态: 审核中 | 通过
@@ -335,6 +336,15 @@ function handleTabChange(value) {
             clearable
             type="text"
             placeholder="请输入用户昵称"
+            @keydown.enter="$table?.handleSearch($event)"
+          />
+        </QueryItem>
+        <QueryItem label="内容" :label-width="40" :content-width="180">
+          <NInput
+            v-model:value="queryItems.content"
+            clearable
+            type="text"
+            placeholder="请输入留言内容"
             @keydown.enter="$table?.handleSearch($event)"
           />
         </QueryItem>

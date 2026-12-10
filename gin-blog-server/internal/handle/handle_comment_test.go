@@ -182,6 +182,16 @@ func TestMessageAPI(t *testing.T) {
 	assert.Equal(t, int64(1), page.Total)
 	assert.Equal(t, "你好", page.List[0].Content)
 
+	// 内容关键字, 可与昵称叠加
+	resp = env.do(t, http.MethodGet, "/message/list?content="+url.QueryEscape("在吗"), nil)
+	decodeData(t, resp.Data, &page)
+	assert.Equal(t, int64(1), page.Total)
+	assert.Equal(t, "李四", page.List[0].Nickname)
+
+	resp = env.do(t, http.MethodGet, "/message/list?nickname="+url.QueryEscape("张三")+"&content="+url.QueryEscape("在吗"), nil)
+	decodeData(t, resp.Data, &page)
+	assert.Equal(t, int64(0), page.Total)
+
 	// 未审核的留言
 	resp = env.do(t, http.MethodGet, "/message/list?is_review=false", nil)
 	decodeData(t, resp.Data, &page)

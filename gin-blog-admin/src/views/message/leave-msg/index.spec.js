@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
 
 import api from '@/api'
+import CrudTable from '@/components/crud/CrudTable.vue'
 import LeaveMsgPage from './index.vue'
 
 vi.mock('@/api', () => ({
@@ -51,6 +52,22 @@ describe('留言管理', () => {
     const labels = wrapper.findAll('.n-tabs-tab__label').map(e => e.text())
 
     expect(labels).toEqual(['全部', '通过', '审核中'])
+  })
+
+  // 留言内容关键字: 参数原样传给列表接口, 可与昵称叠加
+  it('内容关键字筛选传给留言列表接口', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getMessages).toHaveBeenCalled())
+    expect(wrapper.vm.queryItems.content).toBe('')
+
+    wrapper.vm.queryItems.content = '你好'
+    wrapper.vm.queryItems.nickname = '路人'
+    wrapper.findComponent(CrudTable).vm.handleSearch()
+
+    await vi.waitFor(() => expect(api.getMessages).toHaveBeenLastCalledWith(expect.objectContaining({
+      content: '你好',
+      nickname: '路人',
+    })))
   })
 
   it('头像列把相对路径转成根相对路径', () => {

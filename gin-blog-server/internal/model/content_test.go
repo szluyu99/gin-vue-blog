@@ -196,14 +196,23 @@ func TestMessageCRUD(t *testing.T) {
 	assert.Nil(t, err)
 
 	// 昵称模糊查询
-	list, total, err := GetMessageList(db, 1, 10, "张", nil)
+	list, total, err := GetMessageList(db, 1, 10, "张", "", nil)
 	assert.Nil(t, err)
 	assert.Equal(t, int64(1), total)
 	assert.Equal(t, m1.ID, list[0].ID)
 
+	// 内容关键字: 只命中内容里带「言1」的, 和昵称过滤可以叠加
+	list, total, err = GetMessageList(db, 1, 10, "", "言1", nil)
+	assert.Nil(t, err)
+	assert.Equal(t, int64(1), total)
+	assert.Equal(t, m1.ID, list[0].ID)
+	_, total, err = GetMessageList(db, 1, 10, "李四", "言1", nil)
+	assert.Nil(t, err)
+	assert.Equal(t, int64(0), total)
+
 	// 审核状态过滤
 	reviewed := true
-	list, total, err = GetMessageList(db, 1, 10, "", &reviewed)
+	list, total, err = GetMessageList(db, 1, 10, "", "", &reviewed)
 	assert.Nil(t, err)
 	assert.Equal(t, int64(1), total)
 	assert.Equal(t, m2.ID, list[0].ID)
@@ -211,7 +220,7 @@ func TestMessageCRUD(t *testing.T) {
 	rows, err := UpdateMessagesReview(db, []int{m1.ID}, true)
 	assert.Nil(t, err)
 	assert.Equal(t, int64(1), rows)
-	_, total, _ = GetMessageList(db, 1, 10, "", &reviewed)
+	_, total, _ = GetMessageList(db, 1, 10, "", "", &reviewed)
 	assert.Equal(t, int64(2), total)
 
 	rows, err = DeleteMessages(db, []int{m1.ID, m2.ID})

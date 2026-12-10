@@ -46,11 +46,14 @@ func GetPublicMessages(db *gorm.DB, limit int) ([]PublicMessage, error) {
 	return list, err
 }
 
-func GetMessageList(db *gorm.DB, num, size int, nickname string, isReview *bool) (list []Message, total int64, err error) {
+func GetMessageList(db *gorm.DB, num, size int, nickname, content string, isReview *bool) (list []Message, total int64, err error) {
 	db = db.Model(&Message{})
 
 	if nickname != "" {
 		db = db.Where("nickname LIKE ? ESCAPE '!'", containsLike(nickname))
+	}
+	if content != "" {
+		db = db.Where("content LIKE ? ESCAPE '!'", containsLike(content))
 	}
 
 	if isReview != nil {
