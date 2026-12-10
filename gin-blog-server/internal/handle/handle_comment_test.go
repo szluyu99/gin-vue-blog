@@ -351,3 +351,34 @@ func TestFrontLocateCommentAPI(t *testing.T) {
 		assert.Nil(t, resp.Data, "不可见的评论 %d", id)
 	}
 }
+
+// 我的评论接口: 需要登录, 只返回自己审核通过的评论, 带文章标题
+func TestFrontMyCommentsAPI(t *testing.T) {
+	env := newTestEnv(t)
+	env.engine.GET("/api/front/comment/my", (&Front{}).GetMyCommentList)
+
+	me := model.UserAuth{Username: "me", Password: "123456", UserInfo: &model.UserInfo{Nickname: "我"}}
+	assert.Nil(t, env.db.Create(&me).Error)
+	article := model.Article{Title: "公开文章", Status: model.STATUS_PUBLIC}
+	assert.Nil(t, env.db.Create(&article).Error)
+
+	other := model.UserAuth{Username: "other", Password: "123456", UserInfo: &model.UserInfo{Nickname: "别人"}}
+	assert.Nil(t, env.db.Create(&other).Error)
+
+	first, err := model.AddComment(env.db, me.ID, model.TYPE_ARTICLE, article.ID, "第一条", true)
+	assert.Nil(t, err)
+	_, err = model.AddComment(env.db, me.ID, model.TYPE_ARTICLE, article.ID, "待审核", false)
+	assert.Nil(t, err)
+	_, err = model.AddComment(env.db, other.ID, model.TYPE_ARTICLE, article.ID, "别人的", true)
+	assert.Nil(t, err)
+
+	env.loginAs(me.ID, me.Username)
+	resp := env.do(t, http.MethodGet, "/api/front/comment/my?page_num=1&page_size=10", nil)
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	var page PageResult[model.MyCommentVO]
+	decodeData(t, resp.Data, &page)
+	assert.Equal(t, int64(1), page.Total, "待审评论和别人的评论都不能算进来")
+	assert.Len(t, page.List, 1)
+	assert.Equal(t, first.ID, page.List[0].ID)
+	assert.Equal(t, "公开文章", page.List[0].ArticleTitle)
+}

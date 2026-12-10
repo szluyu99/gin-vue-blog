@@ -155,6 +155,16 @@ const basicRoutes = [
     },
   },
   {
+    name: 'MyComments',
+    path: '/my/comments',
+    component: () => import('@/views/user/Comments.vue'),
+    meta: {
+      title: '我的评论',
+      description: '我发表过的文章评论与回复',
+      robots: 'noindex',
+    },
+  },
+  {
     name: 'Notification',
     path: '/notifications',
     component: () => import('@/views/notification/index.vue'),

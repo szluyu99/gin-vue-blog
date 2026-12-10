@@ -55,6 +55,8 @@ export default {
   getCommentReplies: (id, params = {}) => request.get(`/comment/replies/${id}`, { params }),
   /** 通知定位: 回复挂在哪个顶级评论下、在第几页 */
   locateComment: (id, params = {}) => request.get(`/comment/locate/${id}`, { params }),
+  /** 我的评论: 需要登录 */
+  getMyComments: (params = {}) => request.get('/comment/my', { params, needToken: true }),
 
   // ! 需要 Token 的接口
   /** 根据 token 获取当前用户信息 */

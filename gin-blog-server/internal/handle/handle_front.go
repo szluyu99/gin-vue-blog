@@ -671,6 +671,40 @@ func (*Front) GetReplyListByCommentId(c *gin.Context) {
 	ReturnSuccess(c, data)
 }
 
+// @Summary 我的评论
+// @Description 当前用户在公开文章下审核通过的评论和回复, 带上文章标题
+// @Tags Front
+// @Produce json
+// @Param page_num query int false "页码"
+// @Param page_size query int false "每页数量"
+// @Success 0 {object} Response[PageResult[model.MyCommentVO]]
+// @Security ApiKeyAuth
+// @Router /front/comment/my [get]
+func (*Front) GetMyCommentList(c *gin.Context) {
+	auth, ok := MustCurrentUserAuth(c)
+	if !ok {
+		return
+	}
+	var query PageQuery
+	if err := c.ShouldBindQuery(&query); err != nil {
+		ReturnError(c, g.ErrRequest, err)
+		return
+	}
+	query.Normalize()
+
+	list, total, err := model.GetMyArticleCommentList(GetDB(c), auth.ID, query.Page, query.Size)
+	if err != nil {
+		ReturnError(c, g.ErrDbOp, err)
+		return
+	}
+	ReturnSuccess(c, PageResult[model.MyCommentVO]{
+		Size:  query.Size,
+		Page:  query.Page,
+		Total: total,
+		List:  list,
+	})
+}
+
 // @Summary 定位评论所在的页
 // @Description 站内通知需要知道一条评论在顶级评论的第几页、回复挂在哪个顶级评论下; 只返回审核通过的评论
 // @Tags Front

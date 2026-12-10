@@ -2,6 +2,7 @@ package model
 
 import (
 	"errors"
+	"time"
 
 	"gorm.io/gorm"
 )
@@ -431,6 +432,38 @@ func GetCommentVOList(db *gorm.DB, page, size, topic, typ int) (data []CommentVO
 	}
 
 	return data, total, nil
+}
+
+// 个人中心「我的评论」: 只列文章评论, 带上文章标题, 点进去能定位到这条评论
+type MyCommentVO struct {
+	ID           int       `json:"id"`
+	Content      string    `json:"content"`
+	CreatedAt    time.Time `json:"created_at"`
+	ParentId     int       `json:"parent_id"` // 非 0 表示是回复
+	TopicId      int       `json:"topic_id"`
+	ArticleTitle string    `json:"article_title"`
+}
+
+// GetMyArticleCommentList 取用户在公开文章下审核通过的评论和回复, 按 id 倒序。
+// 文章转私密 / 删除后评论不再展示, 点进去也只会 404。
+func GetMyArticleCommentList(db *gorm.DB, userId, page, size int) (list []MyCommentVO, total int64, err error) {
+	list = make([]MyCommentVO, 0)
+	filter := func(d *gorm.DB) *gorm.DB {
+		return d.Where("c.user_id = ? AND c.type = ? AND c.is_review = ? AND a.is_delete = 0 AND a.status = ?",
+			userId, TYPE_ARTICLE, true, STATUS_PUBLIC)
+	}
+	if err = db.Table("comment c").Joins("JOIN article a ON a.id = c.topic_id").
+		Scopes(filter).Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	err = db.Table("comment c").
+		Joins("JOIN article a ON a.id = c.topic_id").
+		Scopes(filter).
+		Select("c.id, c.content, c.created_at, c.parent_id, c.topic_id, a.title AS article_title").
+		Order("c.id DESC").
+		Scopes(Paginate(page, size)).
+		Find(&list).Error
+	return list, total, err
 }
 
 // 站内通知定位用的最小信息: 目标所在的顶级评论页, 以及它挂在哪个顶级评论下、
