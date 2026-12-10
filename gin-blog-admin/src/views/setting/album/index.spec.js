@@ -1,0 +1,115 @@
+import { mount } from '@vue/test-utils'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import api from '@/api'
+
+import AlbumPage from './index.vue'
+
+vi.mock('@/api', () => ({
+  default: {
+    getAlbums: vi.fn(),
+    updateAlbumCaption: vi.fn(),
+    moveAlbumPhoto: vi.fn(),
+    removeAlbumPhotos: vi.fn(),
+  },
+}))
+
+function mountPage() {
+  return mount(AlbumPage, {
+    global: {
+      stubs: {
+        CommonPage: { template: '<div><slot name="action" /><slot /></div>' },
+        RouterLink: { props: ['to'], template: '<a><slot /></a>' },
+      },
+    },
+  })
+}
+
+function photo(id, uploadId, caption = '') {
+  return {
+    id,
+    upload_id: uploadId,
+    url: `public/uploaded/${uploadId}.png`,
+    name: `${uploadId}.png`,
+    caption,
+    sort: 0,
+    created_at: '2026-12-01T10:00:00.000Z',
+  }
+}
+
+const listResp = list => ({ code: 0, data: { page_data: list, total: list.length, page_num: 1, page_size: 100 } })
+
+describe('相册管理', () => {
+  beforeEach(() => {
+    api.getAlbums.mockReset().mockResolvedValue(listResp([photo(1, 11, '第一张'), photo(2, 12)]))
+    api.updateAlbumCaption.mockReset().mockResolvedValue({ code: 0 })
+    api.moveAlbumPhoto.mockReset().mockResolvedValue({ code: 0 })
+    api.removeAlbumPhotos.mockReset().mockResolvedValue({ code: 0 })
+    window.$message = { success: vi.fn(), error: vi.fn() }
+  })
+
+  it('拉取相册并按顺序渲染, 保存按钮在没改动时禁用', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(2))
+
+    expect(api.getAlbums).toHaveBeenCalledWith({ page_num: 1, page_size: 100 })
+    expect(wrapper.vm.list[0].draft).toBe('第一张')
+    const saveButtons = wrapper.findAll('button').filter(b => b.text() === '保存')
+    expect(saveButtons[0].attributes('disabled')).toBeDefined()
+    expect(saveButtons[1].attributes('disabled')).toBeDefined()
+  })
+
+  // 说明改完保存: 调用接口并更新本地基准, 空说明也能保存 (前台退回文件名)
+  it('修改说明后保存', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(2))
+
+    wrapper.vm.list[1].draft = '  第二张  '
+    await wrapper.vm.$nextTick()
+    const saveButtons = wrapper.findAll('button').filter(b => b.text() === '保存')
+    expect(saveButtons[1].attributes('disabled')).toBeUndefined()
+
+    await saveButtons[1].trigger('click')
+    expect(api.updateAlbumCaption).toHaveBeenCalledWith(12, '第二张')
+    expect(wrapper.vm.list[1].caption).toBe('第二张')
+    expect(window.$message.success).toHaveBeenCalledWith('说明已保存')
+  })
+
+  // 顺序调整交给后端, 成功后重新拉取
+  it('上移 / 下移调用接口并刷新, 第一张不能上移', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(2))
+    const callsBefore = api.getAlbums.mock.calls.length
+
+    const upButtons = wrapper.findAll('button').filter(b => b.text() === '上移')
+    expect(upButtons[0].attributes('disabled')).toBeDefined()
+
+    await upButtons[1].trigger('click')
+    expect(api.moveAlbumPhoto).toHaveBeenCalledWith(2, 'up')
+    expect(api.getAlbums.mock.calls.length).toBeGreaterThan(callsBefore)
+  })
+
+  it('移出相册只删关联并刷新', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(2))
+
+    await wrapper.vm.remove(wrapper.vm.list[0])
+    expect(api.removeAlbumPhotos).toHaveBeenCalledWith([11])
+    expect(window.$message.success).toHaveBeenCalledWith('已移出相册')
+    expect(api.getAlbums.mock.calls.length).toBeGreaterThan(1)
+  })
+
+  // 失败时给重试, 不能显示成「相册还是空的」
+  it('加载失败显示重试, 重试成功后恢复', async () => {
+    api.getAlbums.mockRejectedValueOnce(new Error('boom'))
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(true))
+    expect(wrapper.text()).toContain('相册没加载出来')
+    expect(wrapper.text()).not.toContain('相册还是空的')
+
+    api.getAlbums.mockResolvedValue(listResp([photo(3, 13, '第三张')]))
+    await wrapper.vm.fetchList()
+    await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(false))
+    expect(wrapper.vm.list).toHaveLength(1)
+  })
+})

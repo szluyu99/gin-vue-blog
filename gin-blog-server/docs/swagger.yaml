@@ -453,6 +453,20 @@ definitions:
       updated_at:
         type: string
     type: object
+  handle.MoveAlbumPhotoReq:
+    properties:
+      direction:
+        enum:
+        - up
+        - down
+        type: string
+      id:
+        minimum: 1
+        type: integer
+    required:
+    - direction
+    - id
+    type: object
   handle.PageResult-handle_ArticleSearchVO:
     properties:
       page_data:
@@ -476,6 +490,23 @@ definitions:
         description: 分页数据
         items:
           $ref: '#/definitions/handle.ArticleVO'
+        type: array
+      page_num:
+        description: 每页条数
+        type: integer
+      page_size:
+        description: 上次页数
+        type: integer
+      total:
+        description: 总条数
+        type: integer
+    type: object
+  handle.PageResult-model_AlbumAdminVO:
+    properties:
+      page_data:
+        description: 分页数据
+        items:
+          $ref: '#/definitions/model.AlbumAdminVO'
         type: array
       page_num:
         description: 每页条数
@@ -1215,6 +1246,19 @@ definitions:
         description: 响应消息
         type: string
     type: object
+  handle.Response-handle_PageResult-model_AlbumAdminVO:
+    properties:
+      code:
+        description: 业务状态码
+        type: integer
+      data:
+        allOf:
+        - $ref: '#/definitions/handle.PageResult-model_AlbumAdminVO'
+        description: 响应数据
+      message:
+        description: 响应消息
+        type: string
+    type: object
   handle.Response-handle_PageResult-model_AlbumPhotoVO:
     properties:
       code:
@@ -1740,6 +1784,17 @@ definitions:
       label:
         type: string
     type: object
+  handle.UpdateAlbumCaptionReq:
+    properties:
+      caption:
+        maxLength: 255
+        type: string
+      upload_id:
+        minimum: 1
+        type: integer
+    required:
+    - upload_id
+    type: object
   handle.UpdateArticleTopReq:
     properties:
       id:
@@ -1833,6 +1888,24 @@ definitions:
   map_string_string:
     additionalProperties:
       type: string
+    type: object
+  model.AlbumAdminVO:
+    properties:
+      caption:
+        description: 原始说明, 不做文件名回落, 供编辑
+        type: string
+      created_at:
+        type: string
+      id:
+        type: integer
+      name:
+        type: string
+      sort:
+        type: integer
+      upload_id:
+        type: integer
+      url:
+        type: string
     type: object
   model.AlbumPhotoVO:
     properties:
@@ -2849,6 +2922,29 @@ paths:
       summary: 把图片移出相册
       tags:
       - Album
+    patch:
+      consumes:
+      - application/json
+      description: 按上传记录 ID 修改说明; 空说明时前台退回显示文件名
+      parameters:
+      - description: 说明
+        in: body
+        name: form
+        required: true
+        schema:
+          $ref: '#/definitions/handle.UpdateAlbumCaptionReq'
+      produces:
+      - application/json
+      responses:
+        "0":
+          description: ""
+          schema:
+            $ref: '#/definitions/handle.Response-any'
+      security:
+      - ApiKeyAuth: []
+      summary: 修改相册照片说明
+      tags:
+      - Album
     put:
       consumes:
       - application/json
@@ -2870,6 +2966,54 @@ paths:
       security:
       - ApiKeyAuth: []
       summary: 把图片加入相册
+      tags:
+      - Album
+  /album/list:
+    get:
+      description: 按前台同样的顺序分页返回, 带原始说明与文件名, 供后台编辑
+      parameters:
+      - description: 页码
+        in: query
+        name: page_num
+        type: integer
+      - description: 每页数量
+        in: query
+        name: page_size
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "0":
+          description: ""
+          schema:
+            $ref: '#/definitions/handle.Response-handle_PageResult-model_AlbumAdminVO'
+      security:
+      - ApiKeyAuth: []
+      summary: 后台相册列表
+      tags:
+      - Album
+  /album/move:
+    put:
+      consumes:
+      - application/json
+      description: 上移 / 下移一位; 已经在两端时不做改动
+      parameters:
+      - description: 相册照片 ID 与方向
+        in: body
+        name: form
+        required: true
+        schema:
+          $ref: '#/definitions/handle.MoveAlbumPhotoReq'
+      produces:
+      - application/json
+      responses:
+        "0":
+          description: ""
+          schema:
+            $ref: '#/definitions/handle.Response-any'
+      security:
+      - ApiKeyAuth: []
+      summary: 调整相册照片顺序
       tags:
       - Album
   /article:
