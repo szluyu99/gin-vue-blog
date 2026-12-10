@@ -1,7 +1,7 @@
 <script setup>
 import { EditorView } from '@codemirror/view'
 import { config, MdEditor } from 'md-editor-v3'
-import { NAlert, NButton, NDatePicker, NDrawer, NDrawerContent, NDynamicTags, NForm, NFormItem, NInput, NInputNumber, NPopconfirm, NRadio, NRadioGroup, NSelect, NSpace, NSwitch, NTag } from 'naive-ui'
+import { NAlert, NButton, NDatePicker, NDrawer, NDrawerContent, NDynamicTags, NForm, NFormItem, NInput, NInputNumber, NPopconfirm, NRadio, NRadioGroup, NSelect, NSpace, NSwitch, NTabPane, NTabs, NTag } from 'naive-ui'
 import { computed, h, nextTick, onActivated, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import api from '@/api'
@@ -17,6 +17,8 @@ import { formatDate } from '@/utils'
 import { uploadEditorImages } from '@/utils/editor-upload'
 import { latestOnly } from '@/utils/latest'
 import { FIELD_LIMITS } from '@/utils/limits'
+import { diffLines } from '@/utils/line-diff'
+import { clearArticleDraft, readArticleDraft, useArticleDraft } from './useArticleDraft'
 import 'md-editor-v3/lib/style.css'
 
 defineOptions({ name: '发布文章' })
@@ -159,7 +161,6 @@ function markSaved(form = formModel.value) {
 const isDirty = computed(() => savedSnapshot.value !== '' && formSnapshot() !== savedSnapshot.value)
 
 const { confirmLeave } = useUnsavedGuard(isDirty)
-defineExpose({ confirmLeave })
 
 // 编辑已有文章时, 拉详情失败不能留一个空编辑器: 看着像正文被清空, 点保存还会变成新建
 const loadError = ref(false)
@@ -167,6 +168,10 @@ const loadError = ref(false)
 // 新建一篇重复草稿, 刚输入的内容也会被晚到的详情覆盖
 const loadingArticle = ref(false)
 const latestArticle = latestOnly()
+
+// 编辑中自动把表单落到 localStorage, 浏览器崩了 / 刷新了还能找回来
+const { flushDraft } = useArticleDraft({ formModel, isDirty, loading: loadingArticle })
+defineExpose({ confirmLeave, flushDraft })
 
 // 根据路由中的 id 参数获取文章信息
 async function getArticleInfo() {
@@ -180,6 +185,7 @@ async function getArticleInfo() {
     loadingArticle.value = false
     formModel.value = { status: 1, is_top: false, title: '', type: 1, tag_names: [], category_name: '', series: '', series_order: 0 }
     markSaved()
+    offerNewArticleDraft()
     return
   }
 
@@ -200,6 +206,7 @@ async function getArticleInfo() {
     formModel.value.category_name = category?.name ?? ''
     loadError.value = false
     markSaved()
+    offerExistingDraft(resp.data)
     window.$loadingBar?.finish()
   }
   catch (err) {
@@ -215,6 +222,63 @@ async function getArticleInfo() {
       loadingArticle.value = false
     }
   }
+}
+
+// 本地草稿: 和当前表单完全一样就没必要恢复, 直接清掉
+function draftLooksSame(draft) {
+  return formSnapshot({ ...formModel.value, ...draft.form }) === formSnapshot()
+}
+
+function offerLocalDraft(draft) {
+  if (!draft) {
+    return
+  }
+  if (draftLooksSame(draft)) {
+    clearArticleDraft(formModel.value.id)
+    return
+  }
+  window.$dialog?.warning?.({
+    title: '发现未保存的本地草稿',
+    content: `保存于 ${formatDate(draft.savedAt, 'YYYY-MM-DD HH:mm')}，可能是上次编辑时浏览器刷新或意外关闭留下的。要恢复吗？`,
+    positiveText: '恢复',
+    negativeText: '丢弃',
+    onPositiveClick: () => {
+      // 恢复的仍是「未保存」的内容: 基准不动, 离开时照常提醒
+      Object.assign(formModel.value, draft.form)
+      $message?.success('已恢复本地草稿')
+    },
+    onNegativeClick: () => {
+      clearArticleDraft(formModel.value.id)
+    },
+  })
+}
+
+// 新文章: 只有存过实质内容才问, 空表单的残留不打扰
+function offerNewArticleDraft() {
+  const draft = readArticleDraft()
+  if (!draft) {
+    return
+  }
+  const merged = { ...formModel.value, ...draft.form }
+  if (!merged.title?.trim() && !merged.content?.trim()) {
+    clearArticleDraft()
+    return
+  }
+  offerLocalDraft(draft)
+}
+
+// 编辑已有文章: 服务端比本地草稿还新时, 说明草稿已经过时, 直接清掉
+function offerExistingDraft(article) {
+  const draft = readArticleDraft(article?.id)
+  if (!draft) {
+    return
+  }
+  const serverTime = article?.updated_at ? new Date(article.updated_at).getTime() : 0
+  if (serverTime && draft.savedAt <= serverTime) {
+    clearArticleDraft(article.id)
+    return
+  }
+  offerLocalDraft(draft)
 }
 
 // 保存草稿: 不需要分类和标签, 也不校验发布表单
@@ -255,6 +319,9 @@ async function handleDraft() {
       formModel.value.id = savedId
     }
     savedSnapshot.value = snapshot
+    // 已经写进库里, 本地草稿不再需要; 新建那次的 new 键也要清掉
+    clearArticleDraft()
+    clearArticleDraft(savedId)
     // 新建的草稿要换成编辑地址, 否则下一次保存又会新建一篇。
     // 只在用户还停在这个编辑器时跳转/删旧标签
     if (wasNewArticle && savedId && route.path === pathAtSave) {
@@ -283,12 +350,38 @@ const revisionError = ref(false)
 const latestRevisionList = latestOnly()
 const latestRevisionItem = latestOnly()
 
+// 抽屉里两种看法: 只看该版本的正文, 或和编辑器里的当前正文逐行对比。
+// 对比方向是「该版本 -> 当前」: 绿色 + 是当前新增的, 红色 - 是该版本里
+// 有、后来被删掉的。
+const revisionView = ref('content')
+const revisionDiff = computed(() => {
+  if (!selectedRevision.value) {
+    return []
+  }
+  return diffLines(selectedRevision.value.content ?? '', formModel.value.content ?? '')
+})
+
+function diffSign(type) {
+  return type === 'add' ? '+' : type === 'del' ? '-' : ' '
+}
+
+function diffClass(type) {
+  if (type === 'add') {
+    return 'bg-green-50 dark:bg-green-900/20'
+  }
+  if (type === 'del') {
+    return 'bg-red-50 dark:bg-red-900/20'
+  }
+  return ''
+}
+
 async function openRevisions() {
   if (!formModel.value.id) {
     return
   }
   const isLatest = latestRevisionList()
   revisionVisible.value = true
+  revisionView.value = 'content'
   revisionLoading.value = true
   revisions.value = []
   selectedRevision.value = null
@@ -452,6 +545,8 @@ async function handleSave() {
       }
       modalVisible.value = false
       savedSnapshot.value = snapshot
+      clearArticleDraft()
+      clearArticleDraft(savedId)
       $message.success('操作成功!')
       // 关闭当前标签, 并跳转回文章列表。已经离开编辑器时不再动标签栏
       if (route.path === pathAtSave) {
@@ -709,7 +804,30 @@ function renderTag(tag, index) {
               </button>
             </div>
             <div v-if="selectedRevision" class="border-t border-gray-200 pt-3 dark:border-gray-700">
-              <pre class="mb-3 max-h-60 overflow-auto whitespace-pre-wrap break-all rounded bg-gray-50 p-3 text-sm dark:bg-gray-800">{{ selectedRevision.content }}</pre>
+              <NTabs v-model:value="revisionView" type="segment" size="small">
+                <NTabPane name="content" tab="版本内容">
+                  <pre class="mb-3 max-h-60 overflow-auto whitespace-pre-wrap break-all rounded bg-gray-50 p-3 text-sm dark:bg-gray-800">{{ selectedRevision.content }}</pre>
+                </NTabPane>
+                <NTabPane name="diff" tab="与当前对比">
+                  <p class="mb-2 text-xs text-gray-500">
+                    绿色 + 是当前新增的，红色 - 是该版本里被删掉的
+                  </p>
+                  <div class="mb-3 max-h-60 overflow-auto rounded bg-gray-50 py-2 text-sm font-mono dark:bg-gray-800">
+                    <div v-if="!revisionDiff.length" class="px-3 text-gray-500">
+                      内容与当前一致
+                    </div>
+                    <div
+                      v-for="(line, index) in revisionDiff"
+                      :key="index"
+                      class="flex gap-2 px-3 leading-6"
+                      :class="diffClass(line.type)"
+                    >
+                      <span class="w-3 shrink-0 select-none text-center">{{ diffSign(line.type) }}</span>
+                      <span class="whitespace-pre-wrap break-all">{{ line.text || ' ' }}</span>
+                    </div>
+                  </div>
+                </NTabPane>
+              </NTabs>
               <NPopconfirm @positive-click="handleRestore">
                 <template #trigger>
                   <NButton type="warning" :loading="restoring">

@@ -55,6 +55,7 @@ describe('写文章', () => {
     window.$message = { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() }
     window.$loadingBar = { start: vi.fn(), finish: vi.fn(), error: vi.fn() }
     window.$dialog = { warning: vi.fn() }
+    localStorage.clear()
   })
 
   afterEach(() => {
@@ -522,6 +523,66 @@ describe('写文章', () => {
     expect(routerMock.replace).not.toHaveBeenCalled()
   })
 
+  // 浏览器崩溃 / 刷新时, 编辑中的内容也要能找回来
+  it('编辑中的内容会落到本地草稿, 重新打开可以恢复或丢弃', async () => {
+    routeState.params = {}
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getCategoryOption).toHaveBeenCalled())
+
+    wrapper.vm.formModel.title = '写了一半'
+    wrapper.vm.formModel.content = '正文一半'
+    wrapper.vm.flushDraft()
+    expect(JSON.parse(localStorage.getItem('gvb-article-draft:new')).form.title).toBe('写了一半')
+
+    const again = mountPage()
+    await vi.waitFor(() => expect(window.$dialog.warning).toHaveBeenCalledTimes(1))
+    const options = window.$dialog.warning.mock.calls[0][0]
+    expect(options.title).toContain('本地草稿')
+    expect(options.content).toContain('保存于')
+    options.onPositiveClick()
+    await again.vm.$nextTick()
+    expect(again.vm.formModel.title).toBe('写了一半')
+
+    // 丢弃: 存储清掉, 下次不再问
+    localStorage.setItem('gvb-article-draft:new', JSON.stringify({ savedAt: Date.now(), form: { title: '想丢弃的' } }))
+    mountPage()
+    await vi.waitFor(() => expect(window.$dialog.warning).toHaveBeenCalledTimes(2))
+    window.$dialog.warning.mock.calls[1][0].onNegativeClick()
+    expect(localStorage.getItem('gvb-article-draft:new')).toBeNull()
+  })
+
+  // 服务端已经比草稿新 (比如在另一台设备保存过), 旧草稿不该再弹窗
+  it('服务端比本地草稿新时不再提示并清掉草稿', async () => {
+    routeState.params = { id: '4' }
+    localStorage.setItem('gvb-article-draft:4', JSON.stringify({
+      savedAt: Date.parse('2026-12-01T00:00:00Z'),
+      form: { title: '旧草稿' },
+    }))
+    api.getArticleById.mockResolvedValue({
+      code: 0,
+      data: { id: 4, title: '服务端', content: 'x', updated_at: '2026-12-02T00:00:00Z', category: null, tags: [], status: 3 },
+    })
+
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.formModel.title).toBe('服务端'))
+    expect(window.$dialog.warning).not.toHaveBeenCalled()
+    expect(localStorage.getItem('gvb-article-draft:4')).toBeNull()
+  })
+
+  it('保存成功后本地草稿被清掉', async () => {
+    routeState.params = {}
+    localStorage.setItem('gvb-article-draft:new', JSON.stringify({ savedAt: Date.now(), form: { title: '草稿' } }))
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(window.$dialog.warning).toHaveBeenCalled())
+
+    api.saveOrUpdateArticle.mockResolvedValue({ code: 0, data: { id: 5 } })
+    wrapper.vm.formModel.title = '正式标题'
+    await wrapper.vm.handleDraft()
+
+    expect(localStorage.getItem('gvb-article-draft:new')).toBeNull()
+    expect(localStorage.getItem('gvb-article-draft:5')).toBeNull()
+  })
+
   // 历史版本: 列出来、预览正文、回滚后重新拉文章
   it('编辑文章时能查看历史版本并回滚', async () => {
     routeState.params = { id: '4' }
@@ -545,6 +606,41 @@ describe('写文章', () => {
     await wrapper.vm.handleRestore()
     expect(api.restoreArticleRevision).toHaveBeenCalledWith(7)
     expect(window.$message.success).toHaveBeenCalledWith('已恢复到该版本')
+  })
+
+  // 历史版本可以和编辑器里的当前正文逐行对比: 看回滚会带来/丢掉哪些行
+  it('历史版本可以和当前正文逐行对比', async () => {
+    routeState.params = { id: '4' }
+    api.getArticleById.mockResolvedValue({
+      code: 0,
+      data: { id: 4, title: '草稿', content: '一\n二\n三', category: null, tags: [], status: 3 },
+    })
+    api.getArticleRevisions.mockResolvedValue({
+      code: 0,
+      data: [{ id: 7, article_id: 4, title: '旧版', created_at: '2026-12-01T10:00:00.000Z' }],
+    })
+    api.getArticleRevision.mockResolvedValue({ code: 0, data: { id: 7, content: '一\n旧二\n三' } })
+
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.formModel.title).toBe('草稿'))
+
+    await wrapper.vm.openRevisions()
+    expect(wrapper.vm.revisionView).toBe('content')
+
+    wrapper.vm.revisionView = 'diff'
+    await wrapper.vm.$nextTick()
+    expect(wrapper.vm.revisionDiff).toEqual([
+      { type: 'same', text: '一' },
+      { type: 'del', text: '旧二' },
+      { type: 'add', text: '二' },
+      { type: 'same', text: '三' },
+    ])
+    expect(document.body.textContent).toContain('与当前对比')
+
+    // 编辑器里继续改, 对比结果跟着变
+    wrapper.vm.formModel.content = '一\n二\n三\n四'
+    await wrapper.vm.$nextTick()
+    expect(wrapper.vm.revisionDiff.at(-1)).toEqual({ type: 'add', text: '四' })
   })
 
   // 快速点两个版本: 慢回来的旧响应不能把选择改回上一个, 否则回滚错版本
