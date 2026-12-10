@@ -238,6 +238,15 @@ function tryWord(word) {
 */
 const searchInput = ref(null)
 
+// 一键清空: 只清输入框的话地址栏还带着旧关键字, 列表不会变
+function clearInput() {
+  input.value = ''
+  searchInput.value?.focus()
+  if (keyword.value) {
+    router.replace({ path: '/search', query: {} })
+  }
+}
+
 function isTypingTarget(target) {
   if (!(target instanceof HTMLElement)) {
     return false
@@ -273,16 +282,28 @@ function clearAllHistory() {
       搜索文章
     </h1>
     <form class="mb-6 flex gap-2" role="search" @submit.prevent="handleSubmit">
-      <input
-        ref="searchInput"
-        v-model="input"
-        :maxlength="FIELD_LIMITS.searchKeyword"
-        class="block w-full border-0 rounded-full bg-surface px-4 py-2 text-main outline-none ring-1 ring-line ring-inset placeholder:text-muted focus:ring-2 focus:ring-primary/60"
-        placeholder="输入文章标题或内容，多个词用空格分开"
-        aria-label="搜索文章标题或内容"
-        autocomplete="off"
-        enterkeyhint="search"
-      >
+      <div class="relative min-w-0 flex-1">
+        <input
+          ref="searchInput"
+          v-model="input"
+          :maxlength="FIELD_LIMITS.searchKeyword"
+          class="block w-full border-0 rounded-full bg-surface py-2 pl-4 pr-10 text-main outline-none ring-1 ring-line ring-inset placeholder:text-muted focus:ring-2 focus:ring-primary/60"
+          placeholder="输入文章标题或内容，多个词用空格分开"
+          aria-label="搜索文章标题或内容"
+          autocomplete="off"
+          enterkeyhint="search"
+        >
+        <!-- 清空后地址栏也回到 /search, 否则旧关键字还在、列表不会变 -->
+        <button
+          v-if="input"
+          type="button"
+          class="absolute right-3 top-1/2 h-5 w-5 flex items-center justify-center rounded-full text-muted transition-colors -translate-y-1/2 hover:text-main"
+          aria-label="清空搜索词"
+          @click="clearInput"
+        >
+          <span class="i-mdi:close-circle text-lg" aria-hidden="true" />
+        </button>
+      </div>
       <button
         type="submit"
         class="btn-primary shrink-0 px-5 py-2"
