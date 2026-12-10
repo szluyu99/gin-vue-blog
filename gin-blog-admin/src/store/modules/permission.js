@@ -1,10 +1,12 @@
 import { defineStore } from 'pinia'
-import { shallowRef } from 'vue'
 import api from '@/api'
-import Layout from '@/layout/index.vue'
 import { asyncRoutes, basicRoutes, vueModules } from '@/router/routes'
 import { safeLocalStorage } from '@/utils/safe-storage'
 import { sessionEpoch } from '@/utils/session'
+
+// 布局按需加载: 登录页不需要侧栏 / 顶栏。静态 import 会把整个 layout 及
+// 它带的 naive-ui 组件塞进入口 chunk, 也让路由里的动态导入失效
+const Layout = () => import('@/layout/index.vue')
 
 export const usePermissionStore = defineStore('permission', {
   persist: {
@@ -95,7 +97,7 @@ function buildRoutes(routes = []) {
         // 父路由名称不能和子路由相同, 否则 vue-router 会抛出错误
         name: `${e.name}-catalogue`,
         path: '/', // *
-        component: shallowRef(Layout),
+        component: Layout,
         isHidden: e.is_hidden,
         isCatalogue: true,
         redirect: e.redirect,
@@ -121,7 +123,7 @@ function buildRoutes(routes = []) {
       result.push({
         name: `${e.name}Parent`,
         path: e.path,
-        component: shallowRef(Layout),
+        component: Layout,
         isHidden: e.is_hidden,
         redirect: e.redirect,
         meta: {

@@ -91,6 +91,10 @@ describe('permission store', () => {
     expect(routes[0].name).toBe('文章管理Parent')
     expect(routes[0].meta).toMatchObject({ title: '文章管理', order: 2, keepAlive: undefined })
     expect(routes[0].children.map(e => e.name)).toEqual(['文章列表'])
+    // 布局必须懒加载: 静态 import 会把整个 layout 和它的 naive-ui 组件打进
+    // 入口 chunk, 登录页也要先下完这些才出得来
+    expect(typeof routes[0].component).toBe('function')
+    await expect(routes[0].component()).resolves.toMatchObject({ default: { name: 'Layout' } })
     // 目录: 父路由名加 -catalogue 后缀, 避免和子路由同名
     expect(routes[1].name).toBe('首页-catalogue')
     expect(routes[1].isCatalogue).toBe(true)
