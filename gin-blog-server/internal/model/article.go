@@ -150,6 +150,17 @@ func GetSeriesList(db *gorm.DB) (list []SeriesSummaryVO, err error) {
 	return list, err
 }
 
+// GetAllSeriesList 后台文章筛选用: 所有文章出现过的专栏名, 含草稿 / 私密
+func GetAllSeriesList(db *gorm.DB) (list []string, err error) {
+	list = make([]string, 0)
+	err = db.Model(&Article{}).
+		Where("series <> ''").
+		Distinct("series").
+		Order("series ASC").
+		Pluck("series", &list).Error
+	return list, err
+}
+
 // GetSeriesPage 取某个专栏下已发布的文章, 空专栏返回空列表而不是错误
 func GetSeriesPage(db *gorm.DB, name string) (vo SeriesPageVO, err error) {
 	vo = SeriesPageVO{Name: strings.TrimSpace(name), Articles: make([]SeriesArticleVO, 0)}
@@ -274,13 +285,16 @@ func archiveHasNeighborInMonth(db *gorm.DB, at Article, newer bool) (bool, error
 	return len(ids) > 0, nil
 }
 
-func GetArticleList(db *gorm.DB, page, size int, title string, isDelete *bool, status, typ, categoryId, tagId int) (list []Article, total int64, err error) {
+func GetArticleList(db *gorm.DB, page, size int, title string, isDelete *bool, status, typ, categoryId, tagId int, series string) (list []Article, total int64, err error) {
 	// 零行时 gorm 会把 list 留成 nil, 调用方容易把"查不到"误判成出错, 这里统一给空切片
 	list = make([]Article, 0)
 	db = db.Model(Article{})
 
 	if title != "" {
 		db = db.Where("title LIKE ? ESCAPE '!'", containsLike(title))
+	}
+	if series != "" {
+		db = db.Where("series = ?", series)
 	}
 	if isDelete != nil {
 		db = db.Where("is_delete", isDelete)

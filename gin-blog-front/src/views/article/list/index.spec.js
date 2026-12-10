@@ -62,6 +62,18 @@ describe('前台文章列表', () => {
     expect(imgs[0].attributes('src')).toBe('/api/thumb?name=a.png&w=640')
   })
 
+  // 列表里的专栏入口: 点进去看整个系列, 不用先进详情页
+  it('专栏文章显示专栏入口', async () => {
+    api.getArticles.mockResolvedValue({
+      code: 0,
+      data: { page_data: [{ ...articles[0], series: 'Go 进阶' }], total: 1 },
+    })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.articleList).toHaveLength(1))
+
+    expect(wrapper.find('a[href="/series?name=Go%20%E8%BF%9B%E9%98%B6"]').exists()).toBe(true)
+  })
+
   // 列表行原来直接铺在页面背景上、只有分隔线, 配上次级色文字看起来像半透明的
   // 未加载区域; 现在和首页一样放在主题卡片底上
   it('文章行是主题卡片, 不再用分隔线', async () => {

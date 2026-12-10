@@ -30,9 +30,11 @@ const authStore = useAuthStore()
 
 const categoryOptions = ref([])
 const tagOptions = ref([])
+const seriesOptions = ref([])
 // 选项加载失败: 下拉框不能只是空的, 提示里给一个点击重试的入口
 const categoryError = ref(false)
 const tagError = ref(false)
+const seriesError = ref(false)
 
 const $table = ref(null)
 // 批量恢复 / 导出在途: 防止确认后又快速点一次, 重复发同一批请求
@@ -44,6 +46,7 @@ const queryItems = ref({
   type: null, // 类型
   category_id: null, // 分类
   tag_id: null, // 标签
+  series: null, // 专栏
 })
 
 const extraParams = ref({
@@ -86,6 +89,7 @@ watch(() => route.query.tab, (tab) => {
 onMounted(() => {
   loadCategoryOptions()
   loadTagOptions()
+  loadSeriesOptions()
   handleChangeTab(initialTab)
 })
 
@@ -100,6 +104,7 @@ onActivated(() => {
   }
   loadCategoryOptions()
   loadTagOptions()
+  loadSeriesOptions()
   // keep-alive 会把上次看的标签页一起缓存: 从仪表盘点「回收站文章」进来时,
   // 地址里的 tab 变了要跟着切, 否则还停在「全部」
   const wanted = TAB_NAMES.includes(route.query.tab) ? route.query.tab : ''
@@ -133,6 +138,19 @@ async function loadTagOptions() {
   catch (err) {
     console.error(err)
     tagError.value = true
+  }
+}
+
+// 专栏下拉: 和分类 / 标签不同, 专栏名就是筛选值本身
+async function loadSeriesOptions() {
+  try {
+    const res = await api.getArticleSeries()
+    seriesOptions.value = (res.data ?? []).map(name => ({ label: name, value: name }))
+    seriesError.value = false
+  }
+  catch (err) {
+    console.error(err)
+    seriesError.value = true
   }
 }
 
@@ -702,6 +720,17 @@ function afterUploadError({ event }) {
             :placeholder="tagError ? '标签加载失败，点击重试' : '请选择文章标签'"
             :options="tagOptions"
             @focus="tagError && loadTagOptions()"
+            @update:value="$table?.handleSearch()"
+          />
+        </QueryItem>
+        <QueryItem label="专栏" :label-width="40" :content-width="160">
+          <NSelect
+            v-model:value="queryItems.series"
+            clearable
+            filterable
+            :placeholder="seriesError ? '专栏加载失败，点击重试' : '请选择文章专栏'"
+            :options="seriesOptions"
+            @focus="seriesError && loadSeriesOptions()"
             @update:value="$table?.handleSearch()"
           />
         </QueryItem>

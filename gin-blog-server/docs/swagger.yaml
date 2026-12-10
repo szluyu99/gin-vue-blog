@@ -1013,6 +1013,20 @@ definitions:
         description: 响应消息
         type: string
     type: object
+  handle.Response-array_string:
+    properties:
+      code:
+        description: 业务状态码
+        type: integer
+      data:
+        description: 响应数据
+        items:
+          type: string
+        type: array
+      message:
+        description: 响应消息
+        type: string
+    type: object
   handle.Response-handle_ArchivePageVO:
     properties:
       code:
@@ -2758,6 +2772,10 @@ paths:
         in: query
         name: is_delete
         type: boolean
+      - description: 专栏名称
+        in: query
+        name: series
+        type: string
       - description: 页码
         in: query
         name: page_num
@@ -2842,6 +2860,21 @@ paths:
       security:
       - ApiKeyAuth: []
       summary: 恢复到指定修订
+      tags:
+      - Article
+  /article/series/list:
+    get:
+      description: 返回所有文章出现过的专栏名, 含草稿 / 私密
+      produces:
+      - application/json
+      responses:
+        "0":
+          description: ""
+          schema:
+            $ref: '#/definitions/handle.Response-array_string'
+      security:
+      - ApiKeyAuth: []
+      summary: 文章专栏列表(后台筛选用)
       tags:
       - Article
   /article/soft-delete:

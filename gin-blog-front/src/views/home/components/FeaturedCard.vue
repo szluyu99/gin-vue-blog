@@ -2,7 +2,7 @@
 import dayjs from 'dayjs'
 import { computed } from 'vue'
 
-import { categoryArticlesPath, imageUrl, tagArticlesPath } from '@/utils'
+import { categoryArticlesPath, imageUrl, seriesPagePath, tagArticlesPath } from '@/utils'
 
 const props = defineProps({
   article: {
@@ -38,6 +38,13 @@ const date = computed(() => dayjs(props.article.created_at))
           class="mr-2 transition-colors hover:text-primary"
         >
           {{ article.category.name }}
+        </RouterLink>
+        <RouterLink
+          v-if="article.series"
+          :to="seriesPagePath(article.series)"
+          class="mr-2 transition-colors hover:text-primary"
+        >
+          专栏 · {{ article.series }}
         </RouterLink>
         <RouterLink
           v-for="tag in article.tags" :key="tag.id" :to="tagArticlesPath(tag)"

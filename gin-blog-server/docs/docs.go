@@ -226,6 +226,12 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
+                        "type": "string",
+                        "description": "专栏名称",
+                        "name": "series",
+                        "in": "query"
+                    },
+                    {
                         "type": "integer",
                         "description": "页码",
                         "name": "page_num",
@@ -350,6 +356,31 @@ const docTemplate = `{
                         "description": "",
                         "schema": {
                             "$ref": "#/definitions/handle.Response-model_ArticleRevisionDetail"
+                        }
+                    }
+                }
+            }
+        },
+        "/article/series/list": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "返回所有文章出现过的专栏名, 含草稿 / 私密",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Article"
+                ],
+                "summary": "文章专栏列表(后台筛选用)",
+                "responses": {
+                    "0": {
+                        "description": "",
+                        "schema": {
+                            "$ref": "#/definitions/handle.Response-array_string"
                         }
                     }
                 }
@@ -6071,6 +6102,26 @@ const docTemplate = `{
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/model.UserAuth"
+                    }
+                },
+                "message": {
+                    "description": "响应消息",
+                    "type": "string"
+                }
+            }
+        },
+        "handle.Response-array_string": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "description": "业务状态码",
+                    "type": "integer"
+                },
+                "data": {
+                    "description": "响应数据",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
                     }
                 },
                 "message": {

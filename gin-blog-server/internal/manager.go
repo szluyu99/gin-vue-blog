@@ -185,6 +185,7 @@ func registerAdminHandler(r *gin.Engine) {
 	articles := auth.Group("/article")
 	{
 		articles.GET("/list", articleAPI.GetList)                      // 文章列表
+		articles.GET("/series/list", articleAPI.GetSeriesList)         // 文章专栏列表(筛选下拉)
 		articles.POST("", articleAPI.SaveOrUpdate)                     // 新增/编辑文章
 		articles.PUT("/top", articleAPI.UpdateTop)                     // 更新文章置顶
 		articles.GET("/:id", articleAPI.GetDetail)                     // 文章详情

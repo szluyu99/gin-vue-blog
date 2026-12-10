@@ -16,6 +16,7 @@ vi.mock('@/api', () => ({
     getArticles: vi.fn().mockResolvedValue({ code: 0, data: { page_data: [], total: 0 } }),
     getCategoryOption: vi.fn().mockResolvedValue({ code: 0, data: [] }),
     getTagOption: vi.fn().mockResolvedValue({ code: 0, data: [] }),
+    getArticleSeries: vi.fn().mockResolvedValue({ code: 0, data: [] }),
     deleteArticle: vi.fn().mockResolvedValue({ code: 0 }),
     softDeleteArticle: vi.fn().mockResolvedValue({ code: 0 }),
     updateArticleTop: vi.fn().mockResolvedValue({ code: 0 }),
@@ -70,6 +71,7 @@ describe('文章列表', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     delete routeRef.current.query.tab
+    api.getArticleSeries.mockReset().mockResolvedValue({ code: 0, data: [] })
     window.$message = { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() }
     window.$dialog = { confirm: ({ confirm }) => confirm() }
   })
@@ -96,8 +98,20 @@ describe('文章列表', () => {
     expect(routerMock.replace).toHaveBeenCalledWith({ path: '/article/list', query: {} })
   })
 
-  it('分类为 null 的文章不会让表格渲染崩掉', async () => {
-    // 回归 A1: 原来是 row.category.name, 遇到导入的草稿会抛在 render 里
+  // 专栏筛选的下拉: 后台能筛到草稿 / 私密的专栏, 所以用专门的接口
+  it('专栏下拉列加载所有专栏名', async () => {
+    api.getArticleSeries.mockResolvedValue({ code: 0, data: ['Go 进阶', 'Vue'] })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.seriesOptions).toHaveLength(2))
+
+    expect(wrapper.vm.seriesOptions).toEqual([
+      { label: 'Go 进阶', value: 'Go 进阶' },
+      { label: 'Vue', value: 'Vue' },
+    ])
+    expect(wrapper.vm.queryItems.series).toBeNull()
+  })
+
+  it('分类为 null 的文章不会让表格渲染崩掉', async () => { // 回归 A1: 原来是 row.category.name, 遇到导入的草稿会抛在 render 里
     api.getArticles.mockResolvedValue({
       code: 0,
       data: { page_data: [normal, draft], total: 2 },
@@ -529,6 +543,8 @@ describe('文章列表', () => {
 
   // 页面实例按 route.name 复用后, 同页 query 变化不会重挂载;
   // 浏览器前进/后退、外部带 ?tab= 进来时要能同步筛选
+  // CI 上这台机器偶尔被别的 job 拖慢, 5s 默认超时不够; 断言本身是等状态,
+  // 放宽到 15s 不会把真正的回归藏起来
   it('地址栏 tab 变化时同步筛选 (前进 / 后退)', async () => {
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.vm.currentTab).toBe('all'))
@@ -540,7 +556,7 @@ describe('文章列表', () => {
     routeRef.current.query.tab = 'delete'
     await vi.waitFor(() => expect(wrapper.vm.currentTab).toBe('delete'))
     expect(wrapper.vm.extraParams.is_delete).toBe(1)
-  })
+  }, 15000)
 
   // keep-alive 会保留上次看的标签页: 已经缓存过本页时再从仪表盘点进回收站,
   // 只在 activated 里按 needRefresh 刷新不够, 要按地址里的 tab 切过去

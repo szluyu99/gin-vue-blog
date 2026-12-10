@@ -9,7 +9,7 @@ import LoadFailed from '@/components/ui/LoadFailed.vue'
 import UEmpty from '@/components/ui/UEmpty.vue'
 import UPagination from '@/components/ui/UPagination.vue'
 import { clampPage, usePageQuery } from '@/composables/usePageQuery'
-import { categoryArticlesPath, imageUrl, stripMarkdown, tagArticlesPath } from '@/utils'
+import { categoryArticlesPath, imageUrl, seriesPagePath, stripMarkdown, tagArticlesPath } from '@/utils'
 import { latestOnly } from '@/utils/latest'
 import { setPageMeta } from '@/utils/meta'
 import { scrollBehavior } from '@/utils/motion'
@@ -170,6 +170,9 @@ onMounted(() => {
             <span class="mr-2 tabular-nums md:hidden">{{ dayjs(article.created_at).format('YYYY-MM-DD') }}</span>
             <RouterLink v-if="article.category?.name" :to="categoryArticlesPath({ id: article.category_id, name: article.category.name })" class="mr-2 transition-colors hover:text-primary">
               {{ article.category.name }}
+            </RouterLink>
+            <RouterLink v-if="article.series" :to="seriesPagePath(article.series)" class="mr-2 transition-colors hover:text-primary">
+              专栏 · {{ article.series }}
             </RouterLink>
             <RouterLink v-for="tag of article.tags" :key="tag.id" :to="tagArticlesPath(tag)" class="mr-2 transition-colors hover:text-primary">
               #{{ tag.name }}
