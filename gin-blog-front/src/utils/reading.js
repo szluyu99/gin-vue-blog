@@ -8,3 +8,12 @@ export function readingMinutes(content) {
     .replace(/\s+/g, '')
   return Math.max(1, Math.ceil(text.length / 400))
 }
+
+/**
+ * 列表卡片用的阅读时长: 后端会按完整正文算好 reading_minutes,
+ * 列表里的 content 只有开头摘要, 不能直接拿它算。旧接口没有该字段时退回本地计算。
+ * @param {{content?: string, reading_minutes?: number}} article
+ */
+export function articleReadingMinutes(article) {
+  return article?.reading_minutes || readingMinutes(article?.content)
+}

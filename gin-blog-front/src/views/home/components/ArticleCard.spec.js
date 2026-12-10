@@ -42,6 +42,12 @@ describe('首页文章卡片', () => {
     }
   })
 
+  // 列表接口的 content 只有摘要, 优先用后端算好的时长
+  it('优先使用后端算好的阅读时长', () => {
+    const wrapper = mountCard({ article: { ...article, content: '只有摘要', reading_minutes: 9 } })
+    expect(wrapper.text()).toContain('约 9 分钟')
+  })
+
   // hero 图是首屏 LCP: 本地上传的图给出多档宽度, 外链图不拼 srcset
   it('hero 图按视口给出多档宽度', () => {
     const local = mountCard({ idx: 0 }).find('img')

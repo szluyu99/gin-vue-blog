@@ -380,6 +380,11 @@ func TestFrontGetArticleListExcerpt(t *testing.T) {
 	assert.Equal(t, listExcerptRunes, utf8.RuneCountInString(got))
 	assert.NotContains(t, got, "func main")
 	assert.True(t, utf8.ValidString(got))
+
+	// 阅读时长按完整正文算: 摘要只有 400 字, 拿摘要算每篇都是 1 分钟
+	want := (utf8.RuneCountInString(strings.Join(strings.Fields(long), "")) + 399) / 400
+	assert.Equal(t, want, page.List[0].ReadingMinutes)
+	assert.Greater(t, page.List[0].ReadingMinutes, 1)
 }
 
 func TestListExcerpt(t *testing.T) {
