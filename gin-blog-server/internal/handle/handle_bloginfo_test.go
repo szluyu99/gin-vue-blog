@@ -16,6 +16,7 @@ func TestBlogInfoGetHomeInfo(t *testing.T) {
 
 	assert.Nil(t, env.db.Create(&model.Article{Title: "公开", Status: model.STATUS_PUBLIC}).Error)
 	assert.Nil(t, env.db.Create(&model.Article{Title: "草稿", Status: model.STATUS_DRAFT}).Error)
+	assert.Nil(t, env.db.Create(&model.Article{Title: "定时", Status: model.STATUS_SCHEDULED}).Error)
 	assert.Nil(t, env.db.Create(&model.Article{Title: "回收站", Status: model.STATUS_PUBLIC, IsDelete: true}).Error)
 	assert.Nil(t, env.db.Create(&model.UserInfo{Nickname: "u1"}).Error)
 	_, err := model.SaveMessage(env.db, "张三", "", "留言", "", "", 10, true)
@@ -28,6 +29,8 @@ func TestBlogInfoGetHomeInfo(t *testing.T) {
 	var data BlogHomeVO
 	decodeData(t, resp.Data, &data)
 	assert.Equal(t, 1, data.ArticleCount)
+	// 定时文章不算文章量, 单独计数
+	assert.Equal(t, 1, data.ScheduledCount)
 	assert.Equal(t, 1, data.UserCount)
 	assert.Equal(t, 1, data.MessageCount)
 	assert.Zero(t, data.ViewCount)

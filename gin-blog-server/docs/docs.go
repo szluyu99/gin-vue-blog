@@ -5413,6 +5413,10 @@ const docTemplate = `{
                     "description": "留言数量",
                     "type": "integer"
                 },
+                "scheduled_count": {
+                    "description": "等待到点发布的定时文章数",
+                    "type": "integer"
+                },
                 "user_count": {
                     "description": "用户数量",
                     "type": "integer"
