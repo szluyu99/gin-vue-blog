@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import api from '@/api'
 import { useAuthStore } from '@/store'
-import { convertImgUrl } from '@/utils'
+import { avatarUrl } from '@/utils'
 import { sessionEpoch } from '@/utils/session'
 
 // 用户全局变量
@@ -21,7 +21,8 @@ export const useUserStore = defineStore('user', {
     nickname: state => state.userInfo.nickname,
     intro: state => state.userInfo.intro,
     website: state => state.userInfo.website,
-    avatar: state => convertImgUrl(state.userInfo.avatar),
+    // 顶栏和首页头像只有 32~64px, 本地头像走缩略图; GIF 由 avatarUrl 保留原图
+    avatar: state => avatarUrl(state.userInfo.avatar, 160),
     // roles: state => state.userInfo.roles,
   },
   actions: {

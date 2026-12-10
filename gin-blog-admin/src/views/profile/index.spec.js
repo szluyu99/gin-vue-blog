@@ -127,7 +127,7 @@ describe('个人中心', () => {
     await vi.waitFor(() => expect(wrapper.vm.infoForm.nickname).toBe('管理员'))
 
     const store = useUserStore()
-    expect(store.avatar).toBe('/public/uploaded/a.png') // getter 转换过
+    expect(store.avatar).toBe('/api/thumb?name=a.png&w=160') // getter 转成缩略图
     expect(wrapper.vm.infoForm.avatar).toBe('public/uploaded/a.png') // 表单里是原始值
   })
 
