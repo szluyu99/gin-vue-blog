@@ -85,6 +85,15 @@ fi
 tar -czf "$ARCHIVE" -C "$WORK_DIR" . || exit 1
 chmod 600 "$ARCHIVE"
 
+# 校验和与备份放一起: restore.sh 解压前先比对, 传输中断 / 磁盘损坏的包能提前发现
+if command -v sha256sum > /dev/null 2>&1; then
+  sha256sum "$ARCHIVE" | awk '{print $1}' > "$ARCHIVE.sha256"
+elif command -v shasum > /dev/null 2>&1; then
+  shasum -a 256 "$ARCHIVE" | awk '{print $1}' > "$ARCHIVE.sha256"
+else
+  echo "[警告] 没有 sha256sum / shasum, 本次备份不带校验和" >&2
+fi
+
 echo "备份完成: $ARCHIVE"
 
 # 定时备份会一直堆文件, 默认只留最近 10 份; KEEP_BACKUPS=0 表示不清理。
@@ -101,7 +110,7 @@ case "$KEEP_BACKUPS" in
         | tail -n +$((KEEP_BACKUPS + 1)) \
         | while IFS= read -r old; do
             echo "清理旧备份: $old"
-            rm -f "$old"
+            rm -f "$old" "$old.sha256"
           done
     fi
     ;;

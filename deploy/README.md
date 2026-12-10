@@ -235,7 +235,7 @@ cd deploy
 ./restore.sh <archive> -y   # 跳过确认, CI / 脚本里用
 ```
 
-备份里同时包含数据库和 `file/uploaded` 上传文件。MySQL 用 `mysqldump`，SQLite 有 `sqlite3` 时用 `.backup`，没有就复制 db + WAL（建议低峰期跑）。恢复会先停 `gvb-server`，替换数据后启动整站；旧的 `uploaded` 目录会改名成 `uploaded.bak-<时间>` 留档，默认只留最近 3 份（`UPLOADED_KEEP_BACKUPS` 可调，0 关闭清理）。
+备份里同时包含数据库和 `file/uploaded` 上传文件。MySQL 用 `mysqldump`，SQLite 有 `sqlite3` 时用 `.backup`，没有就复制 db + WAL（建议低峰期跑）。备份完成后会在旁边写一个 `.sha256`，`restore.sh` 解压前先校验，传输中断或磁盘损坏的包会直接拦下。恢复会先停 `gvb-server`，替换数据后启动整站；旧的 `uploaded` 目录会改名成 `uploaded.bak-<时间>` 留档，默认只留最近 3 份（`UPLOADED_KEEP_BACKUPS` 可调，0 关闭清理）。
 
 恢复前会先用 `backup.sh` 把当前数据再备份到 `deploy/backups/pre-restore/`，拿错备份文件时还能退回来；全新空库恢复时这步会失败，只告警，不影响恢复。`deploy/backups/` 已在 `.gitignore` 里，不要提交。
 
