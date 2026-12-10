@@ -188,9 +188,11 @@ type ArchiveYearVO struct {
 }
 
 type ArticleSearchVO struct {
-	ID      int    `json:"id"`
-	Title   string `json:"title"`
-	Content string `json:"content"`
+	ID        int             `json:"id"`
+	Title     string          `json:"title"`
+	Content   string          `json:"content"`
+	CreatedAt time.Time       `json:"created_at"`
+	Category  *model.Category `json:"category,omitempty"`
 }
 
 // @Summary 前台首页信息
@@ -1252,9 +1254,11 @@ func buildArticleSearchVO(articleList []model.Article, keyword string) []Article
 	for _, article := range articleList {
 		content := searchSnippet(article.Content, keyword)
 		result = append(result, ArticleSearchVO{
-			ID:      article.ID,
-			Title:   highlightKeyword(article.Title, keyword),
-			Content: highlightKeyword(content, keyword),
+			ID:        article.ID,
+			Title:     highlightKeyword(article.Title, keyword),
+			Content:   highlightKeyword(content, keyword),
+			CreatedAt: article.CreatedAt,
+			Category:  article.Category,
 		})
 	}
 	return result

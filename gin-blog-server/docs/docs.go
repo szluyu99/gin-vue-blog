@@ -5184,7 +5184,13 @@ const docTemplate = `{
         "handle.ArticleSearchVO": {
             "type": "object",
             "properties": {
+                "category": {
+                    "$ref": "#/definitions/model.Category"
+                },
                 "content": {
+                    "type": "string"
+                },
+                "created_at": {
                     "type": "string"
                 },
                 "id": {

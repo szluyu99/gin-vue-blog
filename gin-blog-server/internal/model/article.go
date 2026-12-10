@@ -541,7 +541,10 @@ func SearchArticlePage(db *gorm.DB, keyword string, categoryID, tagID int, sort 
 	if err := query.Count(&total).Error; err != nil {
 		return nil, 0, err
 	}
-	query = query.Select("id", "title", "content")
+	// 搜索结果也要带发布日期与分类: 结果列表里只有标题和摘要时
+	// 分不清新旧, 也看不出属于哪个分类
+	query = query.Select("id", "title", "content", "created_at", "category_id").
+		Preload("Category")
 	if sort == "new" {
 		query = query.Order("created_at DESC, id DESC")
 	} else {
