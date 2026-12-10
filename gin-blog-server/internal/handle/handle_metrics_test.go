@@ -108,6 +108,10 @@ func TestMetricsContent(t *testing.T) {
 	assert.Nil(t, env.db.Create(&model.Article{
 		Title: "过点未发", Status: model.STATUS_SCHEDULED, PublishAt: &overdue,
 	}).Error)
+	// 回收站里的定时文章永远不会被转公开, 不能算进待发布 / 过点未发
+	assert.Nil(t, env.db.Create(&model.Article{
+		Title: "回收站的定时", Status: model.STATUS_SCHEDULED, PublishAt: &overdue, IsDelete: true,
+	}).Error)
 
 	w := scrapeMetrics(env, "Bearer s3cret-token")
 	assert.Equal(t, http.StatusOK, w.Code)

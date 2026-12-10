@@ -21,7 +21,9 @@ func TestPublishScheduledArticles(t *testing.T) {
 	secretAt := now.Add(-time.Hour)
 	secret := Article{Title: "私密", Status: STATUS_SECRET, PublishAt: &secretAt}
 	public := Article{Title: "已公开", Status: STATUS_PUBLIC}
-	for _, article := range []*Article{&due, &future, &secret, &public} {
+	// 回收站里的定时文章不能被悄悄转公开: 恢复出来时会直接上线, 违背排期
+	deleted := Article{Title: "回收站", Status: STATUS_SCHEDULED, PublishAt: &dueAt, IsDelete: true}
+	for _, article := range []*Article{&due, &future, &secret, &public, &deleted} {
 		assert.Nil(t, db.Create(article).Error)
 	}
 
@@ -49,6 +51,11 @@ func TestPublishScheduledArticles(t *testing.T) {
 	gotSecret := load(secret.ID)
 	assert.Equal(t, STATUS_SECRET, gotSecret.Status)
 	assert.NotNil(t, gotSecret.PublishAt)
+
+	// 回收站里的保持定时状态与排期, 恢复后按原计划处理
+	gotDeleted := load(deleted.ID)
+	assert.Equal(t, STATUS_SCHEDULED, gotDeleted.Status)
+	assert.NotNil(t, gotDeleted.PublishAt)
 
 	// 再跑一次不会重复处理
 	rows, err = PublishScheduledArticles(db, now)
