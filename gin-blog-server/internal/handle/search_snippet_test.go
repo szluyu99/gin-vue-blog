@@ -83,6 +83,32 @@ func TestFrontSearchArticleTitleOnlyMatchIsTruncated(t *testing.T) {
 	assert.Equal(t, snippetFallback, utf8.RuneCountInString(result[0].Content))
 }
 
+// 全角关键字折成半角: 中文输入法下打的 "ｇｉｎ" 也能搜到 "Gin"
+func TestNormalizeSearchKeywordFullWidth(t *testing.T) {
+	got, err := normalizeSearchKeyword("　ｇｉｎ　路由　")
+	assert.Nil(t, err)
+	assert.Equal(t, "gin 路由", got)
+
+	// 折完再算长度
+	_, err = normalizeSearchKeyword(strings.Repeat("字", searchKeywordMaxRunes+1))
+	assert.NotNil(t, err)
+}
+
+// 接口层: 全角关键字也能搜到半角标题, 高亮保留原文大小写
+func TestFrontSearchArticleFullWidthKeyword(t *testing.T) {
+	env := newTestEnv(t)
+	env.engine.GET("/front/article/search", (&Front{}).SearchArticle)
+	assert.Nil(t, env.db.Create(&model.Article{
+		Title: "Gin 入门", Content: "路由", Status: model.STATUS_PUBLIC,
+	}).Error)
+
+	var result []ArticleSearchVO
+	path := "/front/article/search?keyword=" + url.QueryEscape("ｇｉｎ")
+	decodeData(t, env.do(t, http.MethodGet, path, nil).Data, &result)
+	assert.Len(t, result, 1)
+	assert.Equal(t, "<mark>Gin</mark> 入门", result[0].Title)
+}
+
 // 接口层: 多个关键字用空格分开, 每个词都要命中; 标题和正文分别命中也能搜到
 func TestFrontSearchArticleMultipleKeywords(t *testing.T) {
 	env := newTestEnv(t)
