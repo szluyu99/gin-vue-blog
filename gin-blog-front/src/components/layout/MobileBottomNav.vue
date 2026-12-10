@@ -1,0 +1,52 @@
+<script setup>
+import { computed } from 'vue'
+import { useRoute } from 'vue-router'
+
+/*
+手机底部导航
+
+手机上原来只有顶部汉堡菜单, 常看的归档 / 说说 / 相册 / 个人中心都要先展开抽屉。
+这里放一条常驻底栏, 五个入口一眼能看到; 桌面端隐藏, 顶部导航保持不变。
+*/
+const route = useRoute()
+
+const items = [
+  { text: '首页', icon: 'i-mdi:home-variant-outline', path: '/', match: ['Home', 'Article', 'CategoryArticles', 'TagArticles'] },
+  { text: '归档', icon: 'i-mdi:archive-outline', path: '/archives', match: ['Archive', 'Category', 'Tag', 'Series'] },
+  { text: '说说', icon: 'i-mdi:message-text-outline', path: '/talks', match: ['Talk', 'TalkDetail'] },
+  { text: '相册', icon: 'i-mdi:image-multiple-outline', path: '/albums', match: ['Album'] },
+  { text: '我的', icon: 'i-mdi:account-outline', path: '/user', match: ['User', 'MyComments', 'Notification', 'ResetPassword'] },
+]
+
+// 文章详情 / 说说详情这类子页面也把对应的一级入口点亮
+const activePath = computed(() => {
+  const active = items.find(item => item.match.includes(route.name))
+  return active?.path ?? ''
+})
+</script>
+
+<template>
+  <nav
+    aria-label="底部导航"
+    class="mobile-bottom-nav fixed inset-x-0 bottom-0 z-12 flex border-t border-color-divider bg-surface/95 backdrop-blur-md lg:hidden"
+  >
+    <RouterLink
+      v-for="item of items"
+      :key="item.path"
+      :to="item.path"
+      class="flex flex-1 flex-col items-center justify-center gap-0.5 py-1.5 text-xs transition-colors"
+      :class="activePath === item.path ? 'text-primary font-bold' : 'color-muted hover:text-main'"
+      :aria-current="activePath === item.path ? 'page' : undefined"
+    >
+      <span :class="item.icon" class="text-xl" aria-hidden="true" />
+      <span>{{ item.text }}</span>
+    </RouterLink>
+  </nav>
+</template>
+
+<style scoped>
+/* 给 iPhone 底部手势条留出安全区, 不然最后一行文字会被盖住 */
+.mobile-bottom-nav {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+</style>

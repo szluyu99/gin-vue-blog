@@ -55,7 +55,7 @@ const options = computed(() => [
 </script>
 
 <template>
-  <div class="fixed bottom-20 z-4 opacity-0 transition-600 -right-12 space-y-2" :style="styleVal">
+  <div class="side-tools fixed z-4 opacity-0 transition-600 -right-12 space-y-2" :style="styleVal">
     <button
       v-for="item of options" :key="item.label"
       type="button"
@@ -75,6 +75,17 @@ const options = computed(() => [
 </template>
 
 <style scoped>
+/* 手机底部有常驻导航, 工具条往上让开; 桌面端保持原来的高度 */
+.side-tools {
+  bottom: calc(5rem + env(safe-area-inset-bottom));
+}
+
+@media (min-width: 1024px) {
+  .side-tools {
+    bottom: 5rem;
+  }
+}
+
 .side-tool {
   color: var(--c-on-primary);
   background: rgb(var(--c-primary) / 0.92);
