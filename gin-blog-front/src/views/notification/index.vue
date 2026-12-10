@@ -26,9 +26,25 @@ const loading = ref(true)
 const loadError = ref(false)
 const list = ref([])
 const total = ref(0)
+// 只看未读: 后端列表接口本来就有 is_read 过滤, 前台一直没暴露;
+// 通知多的时候找没看过的要靠一条条扫
+const unreadOnly = ref(false)
 // 页码写进地址栏: 从通知点进文章再后退, 回到原来那一页, 而不是从头翻
 const current = usePageQuery()
 const pageCount = computed(() => Math.ceil(total.value / PAGE_SIZE))
+
+function setUnread(value) {
+  if (value === unreadOnly.value) {
+    return
+  }
+  unreadOnly.value = value
+  // 换筛选条件回到第 1 页; 本来就在第 1 页时 watch(current) 不会触发
+  const wasFirst = current.value === 1
+  current.value = 1
+  if (wasFirst) {
+    getNotifications()
+  }
+}
 
 watch(current, () => {
   getNotifications()
@@ -59,7 +75,12 @@ async function getNotifications() {
   // loadError 只在成功时清: 失败后点「重新加载」时继续显示失败提示和
   // 按钮加载态, 不让旧一页内容顶着新页码出现
   try {
-    const resp = await api.getNotifications({ page_num: current.value, page_size: PAGE_SIZE })
+    // is_read 不传表示全部; 传 false 才是只看未读
+    const params = { page_num: current.value, page_size: PAGE_SIZE }
+    if (unreadOnly.value) {
+      params.is_read = false
+    }
+    const resp = await api.getNotifications(params)
     if (!isLatest()) {
       return
     }
@@ -130,6 +151,10 @@ const deleting = reactive(new Set())
 watch(() => notificationStore.readAllVersion, () => {
   for (const item of list.value) {
     item.is_read = true
+  }
+  // 只看未读时这些通知已经不属于当前筛选, 重新拉一次让它们从列表里消失
+  if (unreadOnly.value) {
+    getNotifications()
   }
 })
 
@@ -225,6 +250,28 @@ watch(() => userStore.userId, (id, prevId) => {
       </div>
     </template>
     <template v-else>
+      <!-- 全部 / 未读: 通知多的时候不用一条条找没看过的 -->
+      <div class="mb-4 flex items-center gap-2" role="group" aria-label="通知筛选">
+        <button
+          type="button"
+          class="rounded-full px-3 py-1 text-sm transition-colors"
+          :class="!unreadOnly ? 'bg-primary text-on-primary' : 'bg-surface-soft color-muted hover:text-main'"
+          :aria-pressed="!unreadOnly"
+          @click="setUnread(false)"
+        >
+          全部
+        </button>
+        <button
+          type="button"
+          class="rounded-full px-3 py-1 text-sm transition-colors"
+          :class="unreadOnly ? 'bg-primary text-on-primary' : 'bg-surface-soft color-muted hover:text-main'"
+          :aria-pressed="unreadOnly"
+          @click="setUnread(true)"
+        >
+          未读
+          <span v-if="notificationStore.unreadCount" class="ml-1 tabular-nums">{{ notificationStore.unreadCount }}</span>
+        </button>
+      </div>
       <!-- 0 条时下面已经是「还没有通知」, 上面再写「共 0 条通知」是重复 -->
       <div v-if="!loadError && total > 0" class="flex items-center justify-between pb-4">
         <p class="text-lg">

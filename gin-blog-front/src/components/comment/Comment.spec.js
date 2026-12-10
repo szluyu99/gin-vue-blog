@@ -20,10 +20,13 @@ vi.mock('@/api', () => ({
 
 // 路由可变且响应式: 站内通知点进来时 url 上会带 ?comment=xxx,
 // 已经在这篇文章上时只有 query 会变, 组件不会重建
-const route = reactive({ params: { id: '7' }, query: {} })
+const route = reactive({ path: '/article/7', params: { id: '7' }, query: {} })
 vi.mock('vue-router', async importOriginal => ({
   ...await importOriginal(),
   useRoute: () => route,
+  useRouter: () => ({
+    resolve: ({ path, query }) => ({ href: `#${path}?comment=${query.comment}` }),
+  }),
 }))
 
 function makeComment(id, replyCount = 0) {
@@ -75,6 +78,22 @@ describe('前台评论列表', () => {
     const wrapper = await mountComment([makeComment(1), makeComment(2)])
 
     expect(wrapper.emitted('countChange')?.at(-1)).toEqual([2])
+  })
+
+  // 通知里的 ?comment= 定位已经支持, 评论本身也给一个入口复制这条永久链接
+  it('复制评论永久链接', async () => {
+    const writeText = vi.fn().mockResolvedValue()
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
+    const wrapper = await mountComment([makeComment(1), makeComment(2)])
+
+    await wrapper.findAll('button').find(b => b.text() === '复制链接').trigger('click')
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(writeText).toHaveBeenCalledTimes(1)
+    const copied = writeText.mock.calls[0][0]
+    expect(copied).toContain('#/article/7?comment=1')
+    expect(copied.startsWith('http')).toBe(true)
+    expect(window.$message.success).toHaveBeenCalledWith('评论链接已复制')
   })
 
   // 回归: 原来按 v-for 下标取模板 ref 数组, Vue 不保证顺序与源数组一致,

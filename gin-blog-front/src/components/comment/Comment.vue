@@ -1,7 +1,7 @@
 <script setup>
 import dayjs from 'dayjs'
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 
 import api from '@/api'
 
@@ -32,6 +32,7 @@ const emit = defineEmits(['countChange'])
 const [userStore, appStore] = [useUserStore(), useAppStore()]
 
 const route = useRoute()
+const router = useRouter()
 
 // url 中存在 id 参数则为 topic_id, 否则为 0
 const topicId = +(route.params.id ?? 0)
@@ -248,6 +249,29 @@ watch(() => route.query.comment, (val) => {
     locateComment(id)
   }
 })
+
+// 评论的永久链接: 地址上带 ?comment=id, 打开后评论组件会翻到那条并高亮
+function commentLink(id) {
+  // 走 router.resolve: 演示站的 hash 路由和子路径部署都能拼出可用地址
+  const href = router.resolve({
+    path: route.path,
+    query: { ...route.query, comment: String(id) },
+    hash: route.hash,
+  }).href
+  return new URL(href, window.location.href).toString()
+}
+
+async function copyCommentLink(id) {
+  try {
+    await navigator.clipboard.writeText(commentLink(id))
+    window.$message?.success('评论链接已复制')
+  }
+  catch (err) {
+    console.error(err)
+    // 非 https 或没给剪贴板权限时 clipboard 不可用, 提示手动复制
+    window.$message?.info('请复制浏览器地址栏的链接')
+  }
+}
 
 // 回复相关的状态一律按评论 id 记, 不再按 v-for 下标访问模板 ref:
 // Vue 不保证模板 ref 数组的顺序与源数组一致, 新增评论后刷新列表就会点到别人的回复框
@@ -582,9 +606,14 @@ const isLike = computed(() => id => userStore.commentLikeSet.includes(id))
               />
               <span v-show="comment.like_count"> {{ comment.like_count }} </span>
             </div>
-            <button class="text-primary transition-opacity hover:opacity-80" data-action="reply" @click="replyComment(comment, comment)">
-              回复
-            </button>
+            <div class="flex items-center gap-3">
+              <button type="button" class="text-sm color-muted transition-opacity hover:text-main hover:opacity-80" @click="copyCommentLink(comment.id)">
+                复制链接
+              </button>
+              <button class="text-primary transition-opacity hover:opacity-80" data-action="reply" @click="replyComment(comment, comment)">
+                回复
+              </button>
+            </div>
           </div>
           <!-- 评论内容 -->
           <div class="my-1" v-html="sanitizeHtml(comment.content)" />
@@ -626,9 +655,14 @@ const isLike = computed(() => id => userStore.commentLikeSet.includes(id))
                   />
                   <span v-show="reply.like_count"> {{ reply.like_count }} </span>
                 </div>
-                <button class="text-primary transition-opacity hover:opacity-80" data-action="reply" @click="replyComment(comment, reply)">
-                  回复
-                </button>
+                <div class="flex items-center gap-3">
+                  <button type="button" class="text-sm color-muted transition-opacity hover:text-main hover:opacity-80" @click="copyCommentLink(reply.id)">
+                    复制链接
+                  </button>
+                  <button class="text-primary transition-opacity hover:opacity-80" data-action="reply" @click="replyComment(comment, reply)">
+                    回复
+                  </button>
+                </div>
               </div>
               <!-- 回复内容 -->
               <div>
