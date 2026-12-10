@@ -244,28 +244,32 @@ async function getOneSentence() {
         </div>
       </div>
 
-      <!-- 总量统计: 图标色改用语义色 token, 原来是四个硬编码 hex -->
+      <!-- 总量统计: 图标色改用语义色 token, 原来是四个硬编码 hex。
+           有对应列表页的数字做成链接, 中键新开 / 复制地址都可用 -->
       <NGrid class="mt-4" x-gap="12" y-gap="12" cols="2 s:6" responsive="screen">
         <NGi
           v-for="item of [
             { icon: 'i-fa6-solid:users', color: 'text-primary', bg: 'stat-primary', label: '访问量', key: 'view_count' },
-            { icon: 'i-heroicons:users-solid', color: 'text-success', bg: 'stat-success', label: '用户量', key: 'user_count' },
-            { icon: 'i-material-symbols:article', color: 'text-info', bg: 'stat-info', label: '文章量', key: 'article_count' },
-            { icon: 'i-mdi:calendar-clock', color: 'text-info', bg: 'stat-info', label: '待发布', key: 'scheduled_count' },
-            { icon: 'i-bxs:comment-dots', color: 'text-warning', bg: 'stat-warning', label: '留言量', key: 'message_count' },
+            { icon: 'i-heroicons:users-solid', color: 'text-success', bg: 'stat-success', label: '用户量', key: 'user_count', to: '/user/list' },
+            { icon: 'i-material-symbols:article', color: 'text-info', bg: 'stat-info', label: '文章量', key: 'article_count', to: '/article/list?tab=public' },
+            { icon: 'i-mdi:calendar-clock', color: 'text-info', bg: 'stat-info', label: '待发布', key: 'scheduled_count', to: '/article/list?tab=scheduled' },
+            { icon: 'i-bxs:comment-dots', color: 'text-warning', bg: 'stat-warning', label: '留言量', key: 'message_count', to: '/message/leave-msg' },
             { icon: 'i-mdi:bookmark', color: 'text-danger', bg: 'stat-danger', label: '收藏量', key: 'favorite_count' },
           ]" :key="item.key"
         >
-          <NCard class="theme-card-hover">
-            <div class="flex items-center justify-between">
-              <NStatistic :label="item.label">
-                {{ homeInfo[item.key] ?? '-' }}
-              </NStatistic>
-              <span class="h-[52px] w-[52px] flex items-center justify-center rounded-2xl lt-sm:hidden" :class="item.bg">
-                <span class="text-[26px]" :class="[item.icon, item.color]" />
-              </span>
-            </div>
-          </NCard>
+          <!-- div 带上 undefined 的 to 不会渲染出属性, 不需要再拆一份卡片 -->
+          <component :is="item.to ? RouterLink : 'div'" :to="item.to" class="block">
+            <NCard class="theme-card-hover">
+              <div class="flex items-center justify-between">
+                <NStatistic :label="item.label">
+                  {{ homeInfo[item.key] ?? '-' }}
+                </NStatistic>
+                <span class="h-[52px] w-[52px] flex items-center justify-center rounded-2xl lt-sm:hidden" :class="item.bg">
+                  <span class="text-[26px]" :class="[item.icon, item.color]" />
+                </span>
+              </div>
+            </NCard>
+          </component>
         </NGi>
       </NGrid>
 
