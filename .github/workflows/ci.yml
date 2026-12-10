@@ -117,6 +117,50 @@ jobs:
           path: ${{ matrix.project }}/dist
           retention-days: 1
 
+  # 前台性能预算: mock 构建后在本地起静态服务, 用 Lighthouse 移动端跑首页和文章详情。
+  # 只拦明显回退 (阈值见脚本), 不做逐次精确对比, 避免 CI 机器波动导致误报
+  lighthouse:
+    name: Lighthouse (front)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 11
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: gin-blog-front/pnpm-lock.yaml
+
+      - name: Install
+        working-directory: gin-blog-front
+        run: pnpm install --frozen-lockfile --prefer-offline
+
+      - name: Build (mock)
+        working-directory: gin-blog-front
+        run: VITE_USE_MOCK=true pnpm build
+
+      - name: Serve
+        working-directory: gin-blog-front
+        run: |
+          npx -y serve@14 -s dist -l 4173 > /tmp/serve.log 2>&1 &
+          npx -y wait-on@8 http://localhost:4173
+
+      - name: Lighthouse
+        run: |
+          npx -y lighthouse@12 http://localhost:4173/ \
+            --only-categories=performance --quiet \
+            --chrome-flags="--headless --no-sandbox" \
+            --output=json --output-path=/tmp/lh-home.json
+          npx -y lighthouse@12 http://localhost:4173/article/1 \
+            --only-categories=performance --quiet \
+            --chrome-flags="--headless --no-sandbox" \
+            --output=json --output-path=/tmp/lh-article.json
+          node .github/scripts/lighthouse-budget.mjs /tmp/lh-home.json /tmp/lh-article.json
+
   # 镜像构建依赖网络与基础镜像, 只在 CI 里验证能否构建并正常启动
   #
   # web 镜像用 frontend job 的产物 + deploy/build/web/Dockerfile 构建:
