@@ -45,13 +45,13 @@ function scrollDown() {
 // 窄屏用缩略图, 见 utils coverUrl
 const narrow = useMediaQuery('(max-width: 767px)')
 
-// 根据后端配置动态获取封面。图片请求失败时露出下面的渐变底色, 不是一个黑块/白块
+// 封面图放到伪元素上, 由 CSS 做滚动视差; 这里只把地址和兜底渐变交给样式
 const coverStyle = computed(() => {
   const page = pageList.value.find(e => e.label === 'home')
-  const gradient = 'linear-gradient(135deg, rgb(var(--c-primary)), rgb(var(--c-accent))) center center / cover no-repeat'
-  return page?.cover
-    ? `background: url('${coverUrl(page.cover, narrow.value)}') center center / cover no-repeat, ${gradient};`
-    : `background: ${gradient};`
+  return {
+    '--banner-cover': page?.cover ? `url('${coverUrl(page.cover, narrow.value)}')` : 'none',
+    '--banner-fallback': 'linear-gradient(135deg, rgb(var(--c-primary)), rgb(var(--c-accent)))',
+  }
 })
 </script>
 
@@ -59,7 +59,7 @@ const coverStyle = computed(() => {
   <!-- 贴顶 + hero-height(100svh): 以前是 bottom-0 + h-screen(100vh), 手机浏览器有工具栏时
        bottom-0 按「工具栏展开」的小视口算、100vh 按「工具栏收起」的大视口算, 封面被顶上去一截,
        和下面按 100vh 排的内容之间空出一条工具栏高的白带 -->
-  <div ref="bannerRef" class="hero-height banner-overlay banner-fade-down absolute left-0 right-0 top-0 text-center text-white" :style="coverStyle">
+  <div ref="bannerRef" class="hero-height banner-overlay banner-fade-down banner-scene absolute left-0 right-0 top-0 text-center text-white" :style="coverStyle">
     <div class="absolute inset-x-0 mt-[40vh] px-4 text-center space-y-4">
       <h1 class="banner-title animate-zoom-in text-4xl font-bold tracking-wide lg:text-6xl">
         {{ blogConfig.website_name }}

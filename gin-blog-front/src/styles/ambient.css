@@ -251,3 +251,42 @@
     transition: none;
   }
 }
+
+/*
+首页 / 详情页封面视差: 封面图放在 ::after 上单独做滚动驱动位移,
+不碰外层的入场动画, 也不影响标题等内容所在的正常流。
+::before 已经被 banner-overlay 的蒙层占用, 所以用蒙层下一层的 ::after(z-index:-2)。
+*/
+.banner-scene {
+  overflow: hidden;
+}
+
+.banner-scene::after {
+  content: '';
+  position: absolute;
+  inset: -8% 0;
+  z-index: -2;
+  background: var(--banner-cover, none) center center / cover no-repeat, var(--banner-fallback);
+  pointer-events: none;
+}
+
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    :root[data-effects='on'] .banner-scene::after {
+      animation: banner-parallax linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 100vh;
+      will-change: transform;
+    }
+
+    @keyframes banner-parallax {
+      from {
+        transform: translate3d(0, 0, 0) scale(1);
+      }
+
+      to {
+        transform: translate3d(0, 12%, 0) scale(1.06);
+      }
+    }
+  }
+}

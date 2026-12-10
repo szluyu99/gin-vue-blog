@@ -343,13 +343,13 @@ const staleDays = computed(() => {
 
 // 窄屏用缩略图, 见 utils coverUrl
 const narrow = useMediaQuery('(max-width: 767px)')
-// 封面图请求失败时露出下面的渐变底色, 不会只剩一块黑底
-const bannerGradient = 'linear-gradient(135deg, rgb(var(--c-primary)), rgb(var(--c-accent))) center center / cover no-repeat'
-const styleVal = computed(() =>
-  data.value.img
-    ? `background: url('${coverUrl(data.value.img, narrow.value)}') center center / cover no-repeat, ${bannerGradient};`
-    : `background: ${bannerGradient};`,
-)
+// 封面图放在 .banner-scene::after 上, 和首页一样由 CSS 做滚动视差;
+// 请求失败时第二层是渐变底色, 不会只剩一块黑底
+const bannerGradient = 'linear-gradient(135deg, rgb(var(--c-primary)), rgb(var(--c-accent)))'
+const styleVal = computed(() => ({
+  '--banner-cover': data.value.img ? `url('${coverUrl(data.value.img, narrow.value)}')` : 'none',
+  '--banner-fallback': bannerGradient,
+}))
 </script>
 
 <template>
@@ -359,7 +359,7 @@ const styleVal = computed(() =>
     :style="{ width: `${readProgress}%`, transition: 'width .1s linear' }"
   />
   <!-- 头部 -->
-  <div :style="styleVal" class="banner-overlay banner-fade-down absolute inset-x-0 top-0 h-[360px] f-c-c lg:h-[400px]">
+  <div :style="styleVal" class="banner-scene banner-overlay banner-fade-down absolute inset-x-0 top-0 h-[360px] f-c-c lg:h-[400px]">
     <BannerInfo v-if="!loading && !loadError" :article="data" />
   </div>
   <!-- 主体内容: 地标 role 由 App.vue 外层统一提供, 这里不能再套 <main> -->
