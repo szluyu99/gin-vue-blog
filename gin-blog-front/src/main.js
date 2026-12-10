@@ -1,6 +1,7 @@
 // vue
 import { createApp } from 'vue'
 import App from './App.vue'
+import { vFadeImage } from './directives/fade-image'
 import { vTilt } from './directives/tilt'
 
 import { router } from './router'
@@ -34,6 +35,7 @@ async function bootstrap() {
 
   const app = createApp(App)
   app.directive('tilt', vTilt)
+  app.directive('fade-image', vFadeImage)
   app.use(router)
   app.use(pinia)
   // 页面切换转场: 不支持 / 关闭特效 / 减少动效时自动跳过

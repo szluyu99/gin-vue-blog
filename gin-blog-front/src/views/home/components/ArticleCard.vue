@@ -31,6 +31,7 @@ const enterIndex = computed(() => props.idx % PAGE_SIZE)
   >
     <RouterLink :to="`/article/${article.id}`" class="block overflow-hidden bg-surface-soft lg:h-full">
       <img
+        v-fade-image
         class="aspect-21/9 w-full object-cover transition-700 lg:aspect-auto lg:h-full group-hover:scale-105"
         :src="imageUrl(article.img, 1280)" :alt="article.title"
         loading="eager" fetchpriority="high"

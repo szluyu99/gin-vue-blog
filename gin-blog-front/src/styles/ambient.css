@@ -230,3 +230,24 @@
     animation: none;
   }
 }
+
+/* 图片加载淡入: 由 v-fade-image 在 load / error 后加 is-loaded */
+.img-fade {
+  opacity: 0;
+  transition: opacity 0.45s ease;
+}
+
+.img-fade-loaded {
+  opacity: 1;
+}
+
+:root[data-effects='off'] .img-fade {
+  opacity: 1;
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .img-fade {
+    transition: none;
+  }
+}
