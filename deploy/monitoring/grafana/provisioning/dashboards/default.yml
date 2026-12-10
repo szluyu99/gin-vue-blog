@@ -1,0 +1,12 @@
+apiVersion: 1
+
+# 把 dashboard.json 自动挂进 Grafana: 起来就能在「gin-vue-blog」文件夹里看到
+providers:
+  - name: gin-vue-blog
+    orgId: 1
+    folder: gin-vue-blog
+    type: file
+    disableDeletion: true
+    updateIntervalSeconds: 30
+    options:
+      path: /var/lib/grafana/dashboards

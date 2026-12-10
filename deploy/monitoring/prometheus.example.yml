@@ -1,0 +1,30 @@
+# Prometheus 抓取配置示例
+#
+# 复制成 prometheus.yml 再按实际部署改:
+#   cp prometheus.example.yml prometheus.yml
+# prometheus.yml 里有 metrics-token, 不要提交到仓库 (docker-compose.yml 只挂载
+# 这个文件名, 示例文件留在仓库里供参考)。
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+# 告警规则: 由 docker-compose.yml 把 alerts.yml 挂到 /etc/prometheus/alerts.yml
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
+
+scrape_configs:
+  - job_name: gin-vue-blog
+    metrics_path: /api/metrics
+    authorization:
+      # 与 config.yml 里的 Server.metrics-token 保持一致
+      credentials: <metrics-token>
+    static_configs:
+      # 默认按 nginx 反代后的域名抓 https; 直接连后端容器时改成
+      # targets: ["gvb-server:8765"] 并把下面两行注释掉
+      - targets: ["blog.example.com"]
+    scheme: https
