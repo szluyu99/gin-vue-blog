@@ -488,7 +488,11 @@ const handlers = [
     state.albumCollections
       .slice()
       .sort((a, b) => a.sort - b.sort || a.id - b.id)
-      .map(c => ({ ...c, count: state.album.filter(p => p.collection_id === c.id).length })),
+      .map(c => ({
+        ...c,
+        count: state.album.filter(p => p.collection_id === c.id).length,
+        cover_url: state.album.find(p => p.collection_id === c.id)?.url ?? '',
+      })),
   )],
   ['POST', /^\/album\/collection$/, (params, body) => {
     const name = (body.name ?? '').trim()

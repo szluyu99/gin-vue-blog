@@ -41,10 +41,11 @@ type AlbumCollection struct {
 
 // 后台 / 前台共用的合集条目: count 是该合集里的照片数
 type AlbumCollectionVO struct {
-	Id    int    `json:"id"`
-	Name  string `json:"name"`
-	Sort  int    `json:"sort"`
-	Count int64  `json:"count"`
+	Id       int    `json:"id"`
+	Name     string `json:"name"`
+	Sort     int    `json:"sort"`
+	Count    int64  `json:"count"`
+	CoverUrl string `json:"cover_url"` // 合集里排序最靠前的一张, 前台做合集卡片封面
 }
 
 // 后台相册管理列表的一行
@@ -203,7 +204,14 @@ func MoveAlbumPhoto(db *gorm.DB, id int, up bool) error {
 func GetAlbumCollections(db *gorm.DB) (list []AlbumCollectionVO, err error) {
 	list = make([]AlbumCollectionVO, 0)
 	err = db.Table("album_collection AS c").
-		Select("c.id, c.name, c.sort, COUNT(ap.id) AS count").
+		Select(`c.id, c.name, c.sort, COUNT(ap.id) AS count,
+			COALESCE((
+				SELECT u2.url FROM album_photo AS p2
+				JOIN upload AS u2 ON u2.id = p2.upload_id
+				WHERE p2.collection_id = c.id
+				ORDER BY p2.sort ASC, p2.id DESC
+				LIMIT 1
+			), '') AS cover_url`).
 		Joins("LEFT JOIN album_photo AS ap ON ap.collection_id = c.id").
 		Group("c.id, c.name, c.sort").
 		Order("c.sort ASC, c.id ASC").

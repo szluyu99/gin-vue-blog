@@ -196,6 +196,7 @@ func TestAlbumCollections(t *testing.T) {
 	assert.Len(t, collections, 2)
 	assert.Equal(t, "旅行", collections[0].Name)
 	assert.Equal(t, int64(2), collections[0].Count)
+	assert.Equal(t, b.Url, collections[0].CoverUrl)
 
 	// 前台按合集筛选
 	var front PageResult[model.AlbumPhotoVO]
