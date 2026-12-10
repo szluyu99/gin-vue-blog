@@ -635,6 +635,59 @@ func TestFrontSearchArticlePageSortNew(t *testing.T) {
 	assert.Equal(t, newBody.ID, page.List[0].ID, "sort=new: 按发布时间倒序")
 }
 
+// 搜索页按发布日期过滤: 起止都含当天, 格式错 / 起止颠倒直接报参数错误
+func TestFrontSearchArticlePageDateRange(t *testing.T) {
+	env := newTestEnv(t)
+	env.engine.GET("/front/article/search/page", (&Front{}).SearchArticlePage)
+
+	at := func(day, hour int) time.Time {
+		return time.Date(2026, time.Month(3), day, hour, 0, 0, 0, time.Local)
+	}
+	titles := []string{"日期关键字 早", "日期关键字 中", "日期关键字 晚"}
+	created := []time.Time{time.Date(2026, time.February, 27, 10, 0, 0, 0, time.Local), at(5, 12), at(20, 9)}
+	ids := make([]int, len(titles))
+	for i, title := range titles {
+		a := &model.Article{Title: title, Content: "日期关键字", Status: model.STATUS_PUBLIC}
+		assert.Nil(t, env.db.Create(a).Error)
+		assert.Nil(t, env.db.Model(a).UpdateColumn("created_at", created[i]).Error)
+		ids[i] = a.ID
+	}
+	idOf := func(list []ArticleSearchVO) []int {
+		out := make([]int, 0, len(list))
+		for _, a := range list {
+			out = append(out, a.ID)
+		}
+		return out
+	}
+
+	var page PageResult[ArticleSearchVO]
+	// 3-01 到 3-10: 只留中间的, 结束日当天也算
+	decodeData(t, env.do(t, http.MethodGet,
+		"/front/article/search/page?keyword=日期&date_from=2026-03-01&date_to=2026-03-10", nil).Data, &page)
+	assert.Equal(t, int64(1), page.Total)
+	assert.Equal(t, []int{ids[1]}, idOf(page.List))
+
+	// 只给起始日期
+	decodeData(t, env.do(t, http.MethodGet,
+		"/front/article/search/page?keyword=日期&date_from=2026-03-06", nil).Data, &page)
+	assert.Equal(t, int64(1), page.Total)
+	assert.Equal(t, []int{ids[2]}, idOf(page.List))
+
+	// 只给截止日期: 3-05 当天 12 点也要算进来
+	decodeData(t, env.do(t, http.MethodGet,
+		"/front/article/search/page?keyword=日期&date_to=2026-03-05", nil).Data, &page)
+	assert.Equal(t, int64(2), page.Total)
+	assert.ElementsMatch(t, []int{ids[0], ids[1]}, idOf(page.List))
+
+	for _, path := range []string{
+		"/front/article/search/page?keyword=日期&date_from=2026-3-1",
+		"/front/article/search/page?keyword=日期&date_to=不是日期",
+		"/front/article/search/page?keyword=日期&date_from=2026-03-10&date_to=2026-03-09",
+	} {
+		assert.Equal(t, g.ErrRequest.Code(), env.do(t, http.MethodGet, path, nil).Code, path)
+	}
+}
+
 // 搜索页按分类筛选: 只返回该分类下命中的公开文章, total 也只算这一类
 func TestFrontSearchArticlePageCategoryFilter(t *testing.T) {
 	env := newTestEnv(t)

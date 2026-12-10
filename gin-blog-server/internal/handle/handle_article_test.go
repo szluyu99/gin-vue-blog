@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -401,6 +402,58 @@ func TestArticleList(t *testing.T) {
 		assert.Equal(t, g.SUCCESS, resp.Code, tc.query)
 		decodeData(t, resp.Data, &page)
 		assert.Equal(t, tc.total, page.Total, tc.query)
+	}
+}
+
+// 后台文章列表按创建日期过滤: 起止都含当天, 非法格式 / 颠倒区间报参数错误
+func TestArticleListDateRange(t *testing.T) {
+	env := newArticleEnv(t)
+
+	at := func(month, day int) time.Time {
+		return time.Date(2026, time.Month(month), day, 12, 0, 0, 0, time.Local)
+	}
+	rows := []struct {
+		title   string
+		created time.Time
+	}{
+		{"二月", time.Date(2026, time.February, 27, 10, 0, 0, 0, time.Local)},
+		{"三月", at(3, 5)},
+		{"四月", at(4, 1)},
+	}
+	ids := make(map[string]int, len(rows))
+	for _, row := range rows {
+		a := &model.Article{Title: row.title, Status: model.STATUS_PUBLIC}
+		assert.Nil(t, env.db.Create(a).Error)
+		assert.Nil(t, env.db.Model(a).UpdateColumn("created_at", row.created).Error)
+		ids[row.title] = a.ID
+	}
+
+	var page PageResult[ArticleVO]
+	// 3-01 到 3-10: 只留三月的, 结束日当天也算
+	resp := env.do(t, http.MethodGet, "/article/list?date_from=2026-03-01&date_to=2026-03-10", nil)
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	decodeData(t, resp.Data, &page)
+	assert.Equal(t, int64(1), page.Total)
+	assert.Equal(t, ids["三月"], page.List[0].ID)
+
+	// 只给起始 / 只给截止
+	resp = env.do(t, http.MethodGet, "/article/list?date_from=2026-03-06", nil)
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	decodeData(t, resp.Data, &page)
+	assert.Equal(t, int64(1), page.Total)
+	assert.Equal(t, ids["四月"], page.List[0].ID)
+
+	resp = env.do(t, http.MethodGet, "/article/list?date_to=2026-03-05", nil)
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	decodeData(t, resp.Data, &page)
+	assert.Equal(t, int64(2), page.Total)
+
+	for _, query := range []string{
+		"?date_from=2026-3-1",
+		"?date_to=不是日期",
+		"?date_from=2026-03-10&date_to=2026-03-09",
+	} {
+		assert.Equal(t, g.ErrRequest.Code(), env.do(t, http.MethodGet, "/article/list"+query, nil).Code, query)
 	}
 }
 

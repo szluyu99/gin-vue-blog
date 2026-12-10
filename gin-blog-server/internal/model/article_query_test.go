@@ -33,33 +33,71 @@ func TestGetArticleListFilters(t *testing.T) {
 	seedArticle(t, db, Article{Title: "回收站文章", Status: STATUS_PUBLIC, IsDelete: true})
 
 	// 无条件
-	_, total, err := GetArticleList(db, 1, 10, "", nil, 0, 0, 0, 0, "")
+	_, total, err := GetArticleList(db, 1, 10, "", nil, 0, 0, 0, 0, "", time.Time{}, time.Time{})
 	assert.Nil(t, err)
 	assert.Equal(t, int64(3), total)
 
 	// 标题模糊
-	list, total, err := GetArticleList(db, 1, 10, "公开", nil, 0, 0, 0, 0, "")
+	list, total, err := GetArticleList(db, 1, 10, "公开", nil, 0, 0, 0, 0, "", time.Time{}, time.Time{})
 	assert.Nil(t, err)
 	assert.Equal(t, int64(1), total)
 	assert.Equal(t, public.ID, list[0].ID)
 
 	// 回收站
 	isDelete := true
-	list, total, err = GetArticleList(db, 1, 10, "", &isDelete, 0, 0, 0, 0, "")
+	list, total, err = GetArticleList(db, 1, 10, "", &isDelete, 0, 0, 0, 0, "", time.Time{}, time.Time{})
 	assert.Nil(t, err)
 	assert.Equal(t, int64(1), total)
 	assert.Equal(t, "回收站文章", list[0].Title)
 
 	// 状态 / 类型 / 分类 / 标签
-	_, total, _ = GetArticleList(db, 1, 10, "", nil, STATUS_DRAFT, 0, 0, 0, "")
+	_, total, _ = GetArticleList(db, 1, 10, "", nil, STATUS_DRAFT, 0, 0, 0, "", time.Time{}, time.Time{})
 	assert.Equal(t, int64(1), total)
-	_, total, _ = GetArticleList(db, 1, 10, "", nil, 0, TYPE_REPRINT, 0, 0, "")
+	_, total, _ = GetArticleList(db, 1, 10, "", nil, 0, TYPE_REPRINT, 0, 0, "", time.Time{}, time.Time{})
 	assert.Equal(t, int64(1), total)
-	_, total, _ = GetArticleList(db, 1, 10, "", nil, 0, 0, category.ID, 0, "")
+	_, total, _ = GetArticleList(db, 1, 10, "", nil, 0, 0, category.ID, 0, "", time.Time{}, time.Time{})
 	assert.Equal(t, int64(1), total)
-	list, total, _ = GetArticleList(db, 1, 10, "", nil, 0, 0, 0, tag.ID, "")
+	list, total, _ = GetArticleList(db, 1, 10, "", nil, 0, 0, 0, tag.ID, "", time.Time{}, time.Time{})
 	assert.Equal(t, int64(1), total)
 	assert.Equal(t, public.ID, list[0].ID)
+}
+
+// 后台文章列表按创建日期过滤: 起止都含当天, 结束日是次日零点开区间
+func TestGetArticleListDateRange(t *testing.T) {
+	db := newModelDB(t)
+	at := func(month, day int) time.Time {
+		return time.Date(2026, time.Month(month), day, 12, 0, 0, 0, time.Local)
+	}
+	early := seedArticle(t, db, Article{Title: "三月初", Status: STATUS_PUBLIC})
+	middle := seedArticle(t, db, Article{Title: "三月中", Status: STATUS_PUBLIC})
+	late := seedArticle(t, db, Article{Title: "四月", Status: STATUS_PUBLIC})
+	for article, created := range map[*Article]time.Time{
+		early:  at(3, 1),
+		middle: at(3, 5),
+		late:   at(4, 1),
+	} {
+		assert.Nil(t, db.Model(article).UpdateColumn("created_at", created).Error)
+	}
+
+	ids := func(list []Article) []int {
+		out := make([]int, 0, len(list))
+		for _, a := range list {
+			out = append(out, a.ID)
+		}
+		return out
+	}
+
+	// 3-01 到 3-10: 结束日当天也算, 4 月的不算
+	list, total, err := GetArticleList(db, 1, 10, "", nil, 0, 0, 0, 0, "", at(3, 1), at(3, 11))
+	assert.Nil(t, err)
+	assert.Equal(t, int64(2), total)
+	assert.ElementsMatch(t, []int{early.ID, middle.ID}, ids(list))
+
+	// 只给起始 / 只给截止
+	_, total, _ = GetArticleList(db, 1, 10, "", nil, 0, 0, 0, 0, "", at(3, 6), time.Time{})
+	assert.Equal(t, int64(1), total)
+	_, total, _ = GetArticleList(db, 1, 10, "", nil, 0, 0, 0, 0, "", time.Time{}, at(3, 6))
+	assert.Equal(t, int64(2), total)
 }
 
 // 一篇文章挂多个标签时, join 会出多行; 总数要按文章去重
@@ -72,13 +110,13 @@ func TestGetArticleListTotalWithMultiTags(t *testing.T) {
 	seedArticle(t, db, Article{Title: "双标签", Status: STATUS_PUBLIC, Tags: []*Tag{tag1, tag2}})
 	seedArticle(t, db, Article{Title: "三标签", Status: STATUS_PUBLIC, Tags: []*Tag{tag1, tag2, mustTag(t, db, "Redis")}})
 
-	list, total, err := GetArticleList(db, 1, 10, "", nil, 0, 0, 0, 0, "")
+	list, total, err := GetArticleList(db, 1, 10, "", nil, 0, 0, 0, 0, "", time.Time{}, time.Time{})
 	assert.Nil(t, err)
 	assert.Equal(t, int64(3), total, "总数按文章去重, 不能被标签行数放大")
 	assert.Len(t, list, 3)
 
 	// 按标签过滤时总数同样只算文章
-	_, total, err = GetArticleList(db, 1, 10, "", nil, 0, 0, 0, tag2.ID, "")
+	_, total, err = GetArticleList(db, 1, 10, "", nil, 0, 0, 0, tag2.ID, "", time.Time{}, time.Time{})
 	assert.Nil(t, err)
 	assert.Equal(t, int64(2), total)
 }
@@ -102,7 +140,7 @@ func TestGetArticleListSkipsContentAndUselessJoin(t *testing.T) {
 
 	var buf bytes.Buffer
 	l := logger.New(log.New(&buf, "", 0), logger.Config{LogLevel: logger.Info})
-	list, total, err := GetArticleList(db.Session(&gorm.Session{Logger: l}), 1, 10, "", nil, 0, 0, 0, 0, "")
+	list, total, err := GetArticleList(db.Session(&gorm.Session{Logger: l}), 1, 10, "", nil, 0, 0, 0, 0, "", time.Time{}, time.Time{})
 	assert.Nil(t, err)
 	assert.Equal(t, int64(1), total)
 	assert.Empty(t, list[0].Content, "列表查询不返回正文")
@@ -121,7 +159,7 @@ func TestGetArticleListSkipsContentAndUselessJoin(t *testing.T) {
 	assert.True(t, found, "没抓到主查询的 SQL")
 
 	// 按标签过滤仍然要能查到, 且只算一次
-	list, total, err = GetArticleList(db, 1, 10, "", nil, 0, 0, 0, tag.ID, "")
+	list, total, err = GetArticleList(db, 1, 10, "", nil, 0, 0, 0, tag.ID, "", time.Time{}, time.Time{})
 	assert.Nil(t, err)
 	assert.Equal(t, int64(1), total)
 	assert.Equal(t, "长文", list[0].Title)
@@ -458,7 +496,7 @@ func TestImportArticle(t *testing.T) {
 	assert.Nil(t, err)
 	assert.NotZero(t, article.ID)
 
-	list, total, err := GetArticleList(db, 1, 10, "", nil, 0, 0, 0, 0, "")
+	list, total, err := GetArticleList(db, 1, 10, "", nil, 0, 0, 0, 0, "", time.Time{}, time.Time{})
 	assert.Nil(t, err)
 	assert.Equal(t, int64(1), total)
 	assert.Equal(t, "标题", list[0].Title)
@@ -573,7 +611,7 @@ func TestSearchArticleTitleMatchFirst(t *testing.T) {
 	}
 	assert.Equal(t, want, got)
 
-	page, total, err := SearchArticlePage(db, "golang", 0, 0, "", 1, 10)
+	page, total, err := SearchArticlePage(db, "golang", 0, 0, "", time.Time{}, time.Time{}, 1, 10)
 	assert.Nil(t, err)
 	assert.Equal(t, int64(4), total)
 	got = got[:0]
@@ -583,7 +621,7 @@ func TestSearchArticleTitleMatchFirst(t *testing.T) {
 	assert.Equal(t, want, got)
 
 	// sort=new: 只看发布时间倒序, 标题命中不再优先
-	page, total, err = SearchArticlePage(db, "golang", 0, 0, "new", 1, 10)
+	page, total, err = SearchArticlePage(db, "golang", 0, 0, "new", time.Time{}, time.Time{}, 1, 10)
 	assert.Nil(t, err)
 	assert.Equal(t, int64(4), total)
 	got = got[:0]
@@ -591,6 +629,57 @@ func TestSearchArticleTitleMatchFirst(t *testing.T) {
 		got = append(got, a.ID)
 	}
 	assert.Equal(t, []int{newBody, newTitle, oldBody, oldTitle}, got)
+}
+
+// 搜索按发布日期过滤: dateFrom 含当天, dateTo 是次日零点开区间, 起止都能单独用
+func TestSearchArticleDateRange(t *testing.T) {
+	db := newModelDB(t)
+	at := func(month, day, hour int) time.Time {
+		return time.Date(2026, time.Month(month), day, hour, 0, 0, 0, time.Local)
+	}
+	mk := func(title string, created time.Time) int {
+		a := Article{Title: title, Content: "golang 正文", Status: STATUS_PUBLIC}
+		assert.Nil(t, db.Create(&a).Error)
+		assert.Nil(t, db.Model(&a).UpdateColumn("created_at", created).Error)
+		return a.ID
+	}
+	february := mk("Golang 二月", at(2, 28, 10))
+	marchFirst := mk("Golang 三月初", at(3, 1, 0))
+	marchLast := mk("Golang 三月末", at(3, 10, 23))
+	april := mk("Golang 四月", at(4, 1, 9))
+
+	ids := func(list []Article) []int {
+		out := make([]int, 0, len(list))
+		for _, a := range list {
+			out = append(out, a.ID)
+		}
+		return out
+	}
+	search := func(from, to time.Time) ([]int, int64) {
+		list, total, err := SearchArticlePage(db, "golang", 0, 0, "", from, to, 1, 10)
+		assert.Nil(t, err)
+		return ids(list), total
+	}
+
+	// 起止都含当天: 3-01 00:00 和 3-10 23:00 都要进来, 边界外的不要
+	got, total := search(at(3, 1, 0), at(3, 11, 0))
+	assert.Equal(t, int64(2), total)
+	assert.Equal(t, []int{marchLast, marchFirst}, got)
+
+	// 只给起始日期: 之后发布的都算
+	got, total = search(at(3, 2, 0), time.Time{})
+	assert.Equal(t, int64(2), total)
+	assert.Equal(t, []int{april, marchLast}, got)
+
+	// 只给截止日期: 之前发布的都算, 结束当天包含在内
+	got, total = search(time.Time{}, at(3, 2, 0))
+	assert.Equal(t, int64(2), total)
+	assert.Equal(t, []int{marchFirst, february}, got)
+
+	// 区间内没有文章
+	got, total = search(at(5, 1, 0), at(5, 2, 0))
+	assert.Equal(t, int64(0), total)
+	assert.Empty(t, got)
 }
 
 // 「最新文章」同一发布时间时新插入的排前面, 和列表 / 归档 / 上下篇的兜底一致

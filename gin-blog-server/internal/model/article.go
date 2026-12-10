@@ -285,7 +285,7 @@ func archiveHasNeighborInMonth(db *gorm.DB, at Article, newer bool) (bool, error
 	return len(ids) > 0, nil
 }
 
-func GetArticleList(db *gorm.DB, page, size int, title string, isDelete *bool, status, typ, categoryId, tagId int, series string) (list []Article, total int64, err error) {
+func GetArticleList(db *gorm.DB, page, size int, title string, isDelete *bool, status, typ, categoryId, tagId int, series string, dateFrom, dateTo time.Time) (list []Article, total int64, err error) {
 	// 零行时 gorm 会把 list 留成 nil, 调用方容易把"查不到"误判成出错, 这里统一给空切片
 	list = make([]Article, 0)
 	db = db.Model(Article{})
@@ -295,6 +295,13 @@ func GetArticleList(db *gorm.DB, page, size int, title string, isDelete *bool, s
 	}
 	if series != "" {
 		db = db.Where("series = ?", series)
+	}
+	// 和前台搜索同一个口径: 按创建时间过滤, dateTo 是调用方算好的次日零点
+	if !dateFrom.IsZero() {
+		db = db.Where("created_at >= ?", dateFrom)
+	}
+	if !dateTo.IsZero() {
+		db = db.Where("created_at < ?", dateTo)
 	}
 	if isDelete != nil {
 		db = db.Where("is_delete", isDelete)
@@ -447,12 +454,19 @@ func searchOrder(like string) clause.OrderBy {
 
 // SearchArticlePage 分页版搜索, 给独立搜索页用; 弹窗仍用上面的前 20 条。
 // categoryID / tagID > 0 时只搜该分类 / 标签下的文章;
-// sort 为 "new" 时按发布时间倒序, 其余按相关度(标题命中优先)。
-func SearchArticlePage(db *gorm.DB, keyword string, categoryID, tagID int, sort string, page, size int) (list []Article, total int64, err error) {
+// sort 为 "new" 时按发布时间倒序, 其余按相关度(标题命中优先);
+// dateFrom / dateTo 非零值时按发布时间过滤, dateTo 是开区间上界(调用方传次日零点)。
+func SearchArticlePage(db *gorm.DB, keyword string, categoryID, tagID int, sort string, dateFrom, dateTo time.Time, page, size int) (list []Article, total int64, err error) {
 	like := containsLike(keyword)
 	query := db.Model(&Article{}).
 		Where("is_delete = ? AND status = ? AND (title LIKE ? ESCAPE '!' OR content LIKE ? ESCAPE '!')",
 			false, STATUS_PUBLIC, like, like)
+	if !dateFrom.IsZero() {
+		query = query.Where("created_at >= ?", dateFrom)
+	}
+	if !dateTo.IsZero() {
+		query = query.Where("created_at < ?", dateTo)
+	}
 	if categoryID > 0 {
 		query = query.Where("category_id = ?", categoryID)
 	}
