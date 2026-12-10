@@ -80,6 +80,9 @@ type ArticleQuery struct {
 	Status     int    `form:"status"`
 	IsDelete   *bool  `form:"is_delete"`
 	Series     string `form:"series"`
+	// 创建日期范围, 格式 2006-01-02, 起止都含当天
+	DateFrom string `form:"date_from"`
+	DateTo   string `form:"date_to"`
 }
 
 type UpdateArticleTopReq struct {
@@ -351,7 +354,7 @@ func scanKeys(rdb *redis.Client, pattern string, fn func(key string)) error {
 }
 
 // @Summary 条件查询文章列表
-// @Description 后台文章列表, 支持标题/分类/标签/类型/状态/回收站过滤
+// @Description 后台文章列表, 支持标题/分类/标签/类型/状态/创建日期/回收站过滤
 // @Tags Article
 // @Produce json
 // @Param title query string false "标题关键字"
@@ -361,6 +364,8 @@ func scanKeys(rdb *redis.Client, pattern string, fn func(key string)) error {
 // @Param status query int false "状态(1-公开 2-私密 3-草稿)"
 // @Param is_delete query bool false "是否在回收站"
 // @Param series query string false "专栏名称"
+// @Param date_from query string false "创建起始日期, 格式 2006-01-02, 含当天"
+// @Param date_to query string false "创建截止日期, 格式 2006-01-02, 含当天"
 // @Param page_num query int false "页码"
 // @Param page_size query int false "每页数量"
 // @Success 0 {object} Response[PageResult[ArticleVO]]
@@ -377,10 +382,16 @@ func (*Article) GetList(c *gin.Context) {
 		return
 	}
 
+	dateFrom, dateTo, err := parseDateRange(query.DateFrom, query.DateTo)
+	if err != nil {
+		ReturnError(c, g.ErrRequest, err)
+		return
+	}
+
 	db := GetDB(c)
 	rdb := GetRDB(c)
 
-	list, total, err := model.GetArticleList(db, query.Page, query.Size, query.Title, query.IsDelete, query.Status, query.Type, query.CategoryId, query.TagId, query.Series)
+	list, total, err := model.GetArticleList(db, query.Page, query.Size, query.Title, query.IsDelete, query.Status, query.Type, query.CategoryId, query.TagId, query.Series, dateFrom, dateTo)
 	if err != nil {
 		ReturnError(c, g.ErrDbOp, err)
 		return

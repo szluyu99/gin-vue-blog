@@ -1,5 +1,5 @@
 <script setup>
-import { NButton, NImage, NInput, NPopconfirm, NSelect, NSwitch, NTabPane, NTabs, NTag, NUpload } from 'naive-ui'
+import { NButton, NDatePicker, NImage, NInput, NPopconfirm, NSelect, NSwitch, NTabPane, NTabs, NTag, NUpload } from 'naive-ui'
 import { computed, defineOptions, h, onActivated, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -47,6 +47,8 @@ const queryItems = ref({
   category_id: null, // 分类
   tag_id: null, // 标签
   series: null, // 专栏
+  date_from: null, // 创建起始日期, yyyy-MM-dd
+  date_to: null, // 创建截止日期, yyyy-MM-dd
 })
 
 const extraParams = ref({
@@ -732,6 +734,26 @@ function afterUploadError({ event }) {
             :options="seriesOptions"
             @focus="seriesError && loadSeriesOptions()"
             @update:value="$table?.handleSearch()"
+          />
+        </QueryItem>
+        <QueryItem label="创建" :label-width="40" :content-width="150">
+          <NDatePicker
+            v-model:formatted-value="queryItems.date_from"
+            value-format="yyyy-MM-dd"
+            type="date"
+            clearable
+            placeholder="起始日期"
+            @update:formatted-value="$table?.handleSearch()"
+          />
+        </QueryItem>
+        <QueryItem label="至" :label-width="40" :content-width="150">
+          <NDatePicker
+            v-model:formatted-value="queryItems.date_to"
+            value-format="yyyy-MM-dd"
+            type="date"
+            clearable
+            placeholder="截止日期"
+            @update:formatted-value="$table?.handleSearch()"
           />
         </QueryItem>
       </template>

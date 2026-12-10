@@ -2792,7 +2792,7 @@ paths:
       - Article
   /article/list:
     get:
-      description: 后台文章列表, 支持标题/分类/标签/类型/状态/回收站过滤
+      description: 后台文章列表, 支持标题/分类/标签/类型/状态/创建日期/回收站过滤
       parameters:
       - description: 标题关键字
         in: query
@@ -2821,6 +2821,14 @@ paths:
       - description: 专栏名称
         in: query
         name: series
+        type: string
+      - description: 创建起始日期, 格式 2006-01-02, 含当天
+        in: query
+        name: date_from
+        type: string
+      - description: 创建截止日期, 格式 2006-01-02, 含当天
+        in: query
+        name: date_to
         type: string
       - description: 页码
         in: query

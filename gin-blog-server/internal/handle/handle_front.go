@@ -1111,8 +1111,8 @@ type SearchArticleQuery struct {
 
 const searchDateLayout = "2006-01-02"
 
-// 解析搜索的发布日期范围。结束日按次日零点做开区间, 这样用户选 12-01 能包含当天的文章。
-func parseSearchDateRange(from, to string) (time.Time, time.Time, error) {
+// 解析发布日期范围。结束日按次日零点做开区间, 这样用户选 12-01 能包含当天的文章。
+func parseDateRange(from, to string) (time.Time, time.Time, error) {
 	var start time.Time
 	if from != "" {
 		day, err := time.Parse(searchDateLayout, from)
@@ -1163,7 +1163,7 @@ func (*Front) SearchArticlePage(c *gin.Context) {
 		return
 	}
 
-	dateFrom, dateTo, err := parseSearchDateRange(query.DateFrom, query.DateTo)
+	dateFrom, dateTo, err := parseDateRange(query.DateFrom, query.DateTo)
 	if err != nil {
 		ReturnError(c, g.ErrRequest, err)
 		return

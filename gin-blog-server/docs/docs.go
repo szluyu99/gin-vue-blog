@@ -180,7 +180,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "后台文章列表, 支持标题/分类/标签/类型/状态/回收站过滤",
+                "description": "后台文章列表, 支持标题/分类/标签/类型/状态/创建日期/回收站过滤",
                 "produces": [
                     "application/json"
                 ],
@@ -229,6 +229,18 @@ const docTemplate = `{
                         "type": "string",
                         "description": "专栏名称",
                         "name": "series",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "创建起始日期, 格式 2006-01-02, 含当天",
+                        "name": "date_from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "创建截止日期, 格式 2006-01-02, 含当天",
+                        "name": "date_to",
                         "in": "query"
                     },
                     {

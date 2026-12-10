@@ -111,6 +111,31 @@ describe('文章列表', () => {
     expect(wrapper.vm.queryItems.series).toBeNull()
   })
 
+  // 创建日期筛选: 起止写进请求参数, 清掉后不再传
+  it('创建日期区间传给列表接口', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getArticles).toHaveBeenCalled())
+    expect(wrapper.vm.queryItems.date_from).toBeNull()
+    expect(wrapper.vm.queryItems.date_to).toBeNull()
+
+    wrapper.vm.queryItems.date_from = '2026-03-01'
+    wrapper.vm.queryItems.date_to = '2026-03-10'
+    wrapper.findComponent(CrudTable).vm.handleSearch()
+
+    await vi.waitFor(() => expect(api.getArticles).toHaveBeenLastCalledWith(expect.objectContaining({
+      date_from: '2026-03-01',
+      date_to: '2026-03-10',
+    })))
+
+    wrapper.vm.queryItems.date_from = null
+    wrapper.vm.queryItems.date_to = null
+    wrapper.findComponent(CrudTable).vm.handleSearch()
+    await vi.waitFor(() => expect(api.getArticles).toHaveBeenLastCalledWith(expect.objectContaining({
+      date_from: null,
+      date_to: null,
+    })))
+  })
+
   it('分类为 null 的文章不会让表格渲染崩掉', async () => { // 回归 A1: 原来是 row.category.name, 遇到导入的草稿会抛在 render 里
     api.getArticles.mockResolvedValue({
       code: 0,

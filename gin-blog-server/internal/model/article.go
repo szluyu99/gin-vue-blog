@@ -285,7 +285,7 @@ func archiveHasNeighborInMonth(db *gorm.DB, at Article, newer bool) (bool, error
 	return len(ids) > 0, nil
 }
 
-func GetArticleList(db *gorm.DB, page, size int, title string, isDelete *bool, status, typ, categoryId, tagId int, series string) (list []Article, total int64, err error) {
+func GetArticleList(db *gorm.DB, page, size int, title string, isDelete *bool, status, typ, categoryId, tagId int, series string, dateFrom, dateTo time.Time) (list []Article, total int64, err error) {
 	// 零行时 gorm 会把 list 留成 nil, 调用方容易把"查不到"误判成出错, 这里统一给空切片
 	list = make([]Article, 0)
 	db = db.Model(Article{})
@@ -295,6 +295,13 @@ func GetArticleList(db *gorm.DB, page, size int, title string, isDelete *bool, s
 	}
 	if series != "" {
 		db = db.Where("series = ?", series)
+	}
+	// 和前台搜索同一个口径: 按创建时间过滤, dateTo 是调用方算好的次日零点
+	if !dateFrom.IsZero() {
+		db = db.Where("created_at >= ?", dateFrom)
+	}
+	if !dateTo.IsZero() {
+		db = db.Where("created_at < ?", dateTo)
 	}
 	if isDelete != nil {
 		db = db.Where("is_delete", isDelete)
