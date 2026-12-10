@@ -2,7 +2,7 @@ import { NButton, NImage, NPopconfirm, NSwitch, NTag } from 'naive-ui'
 import { h } from 'vue'
 
 import { articleTypeMap } from '@/assets/config'
-import { convertImgUrl, formatDate, IMG_PLACEHOLDER } from '@/utils'
+import { formatDate, IMG_PLACEHOLDER, thumbUrl } from '@/utils'
 
 // 文章状态: 和写文章页的「公开 / 私密」以及草稿箱保持一致
 const articleStatusMap = {
@@ -48,7 +48,7 @@ export function createColumns({ router, deleteConfirmText, updateTop, restore, r
             alt: row.title,
             style: { 'border-radius': '2px', 'width': '40px', 'height': '40px' },
           },
-          src: convertImgUrl(row.img),
+          src: thumbUrl(row.img, 160),
           fallbackSrc: IMG_PLACEHOLDER,
           showToolbarTooltip: true,
         })

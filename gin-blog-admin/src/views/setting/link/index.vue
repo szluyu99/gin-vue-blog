@@ -10,7 +10,7 @@ import CrudTable from '@/components/crud/CrudTable.vue'
 
 import QueryItem from '@/components/crud/QueryItem.vue'
 import { useCRUD } from '@/composables'
-import { convertImgUrl, formatDate, IMG_PLACEHOLDER } from '@/utils'
+import { avatarUrl, formatDate, IMG_PLACEHOLDER } from '@/utils'
 import { FIELD_LIMITS } from '@/utils/limits'
 
 defineOptions({ name: '友链管理' })
@@ -59,7 +59,7 @@ const columns = [
         'height': 40,
         'imgProps': { style: { 'border-radius': '3px' } },
         // 本地上传的头像存的是相对路径, 不转换直接给 img 会裂图
-        'src': convertImgUrl(row.avatar),
+        'src': avatarUrl(row.avatar),
         'fallback-src': IMG_PLACEHOLDER, // 加载失败时用内联占位图, 不再请求外网
         'show-toolbar-tooltip': true,
       })

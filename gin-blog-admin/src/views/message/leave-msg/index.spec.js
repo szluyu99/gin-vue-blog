@@ -101,7 +101,8 @@ describe('留言管理', () => {
     const wrapper = mountPage()
     const column = wrapper.vm.columns.find(e => e.key === 'avatar')
 
-    expect(column.render(msg).props.src).toBe('/public/uploaded/a.png')
+    // 表格头像 40px, 本地头像走缩略图接口
+    expect(column.render(msg).props.src).toBe('/api/thumb?name=a.png&w=160')
   })
 
   it('没有选中数据时不发请求', async () => {

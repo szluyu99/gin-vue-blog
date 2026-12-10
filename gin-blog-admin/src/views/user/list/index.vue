@@ -11,7 +11,7 @@ import CrudTable from '@/components/crud/CrudTable.vue'
 import QueryItem from '@/components/crud/QueryItem.vue'
 import { useCRUD } from '@/composables'
 import { useAuthStore, useUserStore } from '@/store'
-import { convertImgUrl, formatDate, IMG_PLACEHOLDER } from '@/utils'
+import { avatarUrl, formatDate, IMG_PLACEHOLDER } from '@/utils'
 import { FIELD_LIMITS } from '@/utils/limits'
 
 defineOptions({ name: '用户列表' })
@@ -109,7 +109,7 @@ const columns = [
         'alt': `${row.nickname ?? '用户'}的头像`,
         'height': 30,
         'imgProps': { style: { 'border-radius': '3px' } },
-        'src': convertImgUrl(row.info?.avatar),
+        'src': avatarUrl(row.info?.avatar),
         'fallback-src': IMG_PLACEHOLDER, // 加载失败时用内联占位图, 不再请求外网
         'show-toolbar-tooltip': true,
       })

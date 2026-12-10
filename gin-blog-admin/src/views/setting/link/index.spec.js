@@ -41,7 +41,8 @@ describe('友链管理', () => {
     const wrapper = mountPage()
     const column = wrapper.vm.columns.find(e => e.key === 'avatar')
 
-    expect(column.render(link).props.src).toBe('/public/uploaded/a.png')
+    // 表格头像 40px, 本地头像走缩略图接口
+    expect(column.render(link).props.src).toBe('/api/thumb?name=a.png&w=160')
     // 外链原样返回
     expect(column.render({ ...link, avatar: 'https://cdn.test/a.png' }).props.src).toBe('https://cdn.test/a.png')
   })
