@@ -631,6 +631,7 @@
 
 ### 工程化
 
+- Lighthouse 预算首跑超限时自动重跑一次：托管 runner 偶发被别的任务抢 CPU，同一份产物出现过性能分 38 / TBT 3000ms（常规 70+ / 几百毫秒），重跑仍超才判失败，避免抖动拦住不相关的 PR
 - 单测复用 jsdom 环境：两个前端 vitest 改用 `vmThreads`，每个 worker 只建一次 jsdom，仍按文件隔离模块与全局状态；本地前台全量 29.6s → 8.4s、后台 32s → 18s，PR CI 等待同步缩短
 - 移除 `easy-typer-js` 依赖并同步锁文件：锁文件手工删掉 importer / packages / snapshots 三处条目，用 `pnpm install --frozen-lockfile --offline` 验证与 package.json 一致
 - 前端 lint 门槛收紧到 0 告警：两个前端的 `lint` 脚本加 `--max-warnings=0`，CI 会因新告警失败；存量告警一并清理（UnoCSS 工具类顺序、段落换行、JSDoc 说明）
