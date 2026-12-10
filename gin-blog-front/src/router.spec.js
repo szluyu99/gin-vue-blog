@@ -131,6 +131,21 @@ describe('站内链接预取', () => {
     }
   })
 
+  // 省流量 / 2G 网络下不为了「可能点到的下一页」提前下载
+  it('省流量模式下不预取', () => {
+    const loader = vi.fn(() => Promise.resolve({}))
+    router.addRoute({ name: 'PrefetchSaver', path: '/__prefetch-saver', component: loader })
+    Object.defineProperty(navigator, 'connection', { configurable: true, value: { saveData: true } })
+    try {
+      prefetchRoute('/__prefetch-saver')
+      expect(loader).not.toHaveBeenCalled()
+    }
+    finally {
+      delete navigator.connection
+      router.removeRoute('PrefetchSaver')
+    }
+  })
+
   // 外链、页内锚点、非链接元素都不该触发预取
   it('悬停站内链接时预取, 外链和非链接不处理', () => {
     const loader = vi.fn(() => Promise.resolve({}))

@@ -3,6 +3,7 @@ import { createRouter, createWebHashHistory, createWebHistory } from 'vue-router
 
 import { reloadOnChunkError } from '@/utils/chunk-reload'
 import { setPageMeta } from '@/utils/meta'
+import { shouldSkipPrefetch } from '@/utils/network'
 import './styles/nprogress.css'
 
 const basicRoutes = [
@@ -260,6 +261,10 @@ export const router = createRouter({
 const prefetchedComponents = new Set()
 
 export function prefetchRoute(path) {
+  // 省流量 / 2G 下不为了「可能点到的下一页」提前下载
+  if (shouldSkipPrefetch()) {
+    return
+  }
   let resolved
   try {
     resolved = router.resolve(path)

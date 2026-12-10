@@ -12,6 +12,7 @@ import { imageUrl } from '@/utils'
 import { focusFirstWithin, trapTabKey } from '@/utils/focus-trap'
 import { latestOnly } from '@/utils/latest'
 import { scrollBehavior } from '@/utils/motion'
+import { shouldSkipPrefetch } from '@/utils/network'
 
 const PAGE_SIZE = 12
 const route = useRoute()
@@ -147,7 +148,7 @@ const viewerPhoto = computed(() => photos.value[viewerIndex.value] ?? null)
 // 预取前后两张原图: 左右滑动 / 方向键切换时少一次等待。
 // 只在打开大图时预取, 最多两个请求, 不增加列表页流量。
 watch(viewerPhoto, (photo) => {
-  if (!photo || photos.value.length < 2) {
+  if (!photo || photos.value.length < 2 || shouldSkipPrefetch()) {
     return
   }
   for (const delta of [1, -1]) {
