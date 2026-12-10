@@ -272,7 +272,12 @@ scrape_configs:
 
 `metrics-token` 留空时端点返回 404，不会暴露它的存在；数据库不通时 `gvb_db_up` 为 0，端点本身仍可抓取，便于区分「进程挂了」和「数据库挂了」。
 
-`deploy/monitoring/alerts.yml` 提供了一组告警规则示例（后端不可达、数据库不可用、定时文章过点未发布、堆内存偏高），在 Prometheus 的 `rule_files` 里引用即可；`gvb_scheduled_overdue` 正常应恒为 0，持续大于 0 说明定时发布任务没在跑。
+配置 token 后还会顺带记录 HTTP 请求指标，不配置时不挂中间件、日常请求没有额外开销：
+
+- `gvb_http_requests_total{method,route,status}`：按请求数。`route` 是注册的路由模板（如 `/api/article/:id`）而不是真实 URL，否则每个 id 都会生成一条新序列；没匹配到路由的一律记为 `unmatched`，抓取 `/api/metrics` 本身不计入
+- `gvb_http_request_duration_seconds`：请求耗时直方图，可配合 `histogram_quantile(0.95, ...)` 看 p95
+
+`deploy/monitoring/alerts.yml` 提供了一组告警规则示例（后端不可达、数据库不可用、定时文章过点未发布、5xx 比例过高、p95 偏慢、堆内存偏高），在 Prometheus 的 `rule_files` 里引用即可；`gvb_scheduled_overdue` 正常应恒为 0，持续大于 0 说明定时发布任务没在跑。
 
 ## 修改源码后，进行运行
 
