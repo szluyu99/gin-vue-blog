@@ -1,4 +1,6 @@
 <script setup>
+import { computed } from 'vue'
+
 import { tagArticlesPath } from '@/utils'
 
 const { tagList } = defineProps({
@@ -13,6 +15,21 @@ const shareLinks = {
   weibo: (url, title) => `https://service.weibo.com/share/share.php?url=${url}&title=${title}`,
   qq: (url, title) => `https://connect.qq.com/widget/shareqq/index.html?url=${url}&title=${title}`,
   telegram: (url, title) => `https://t.me/share/url?url=${url}&text=${title}`,
+}
+
+// 手机浏览器支持系统分享面板 (微信 / 备忘录 / 隔空投送等), 桌面多数不支持
+const canNativeShare = computed(() => typeof navigator !== 'undefined' && typeof navigator.share === 'function')
+
+async function shareNative() {
+  try {
+    await navigator.share({ title: document.title, url: window.location.href })
+  }
+  catch (err) {
+    // 用户点了取消 (AbortError) 不算错误, 不弹提示
+    if (err?.name !== 'AbortError') {
+      console.error(err)
+    }
+  }
 }
 
 async function shareTo(platform) {
@@ -51,6 +68,10 @@ async function shareTo(platform) {
     </div>
 
     <div class="flex justify-between text-xl space-x-2" role="group" aria-label="分享文章">
+      <!-- 系统分享面板: 手机上直接调起微信 / 隔空投送等, 比逐个平台点更方便 -->
+      <button v-if="canNativeShare" type="button" class="p-0" aria-label="系统分享" title="系统分享" @click="shareNative">
+        <span class="i-mdi:share-variant cursor-pointer text-primary" />
+      </button>
       <button type="button" class="p-0" aria-label="分享到微信" title="分享到微信" @click="shareTo('wechat')">
         <span class="i-mdi:wechat cursor-pointer text-green" />
       </button>
