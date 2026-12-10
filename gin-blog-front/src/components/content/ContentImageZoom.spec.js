@@ -53,6 +53,37 @@ describe('正文图片放大层', () => {
     wrapper.unmount()
   })
 
+  // 正文多图: 打开任意一张都能按方向键 / 按钮切换, 首尾循环
+  it('多图时可以左右切换', async () => {
+    const wrapper = mountZoom()
+    const list = [
+      { src: '/1.png', alt: '一' },
+      { src: '/2.png', alt: '二' },
+      { src: '/3.png', alt: '三' },
+    ]
+    wrapper.vm.show('/2.png', '二', list, 1)
+    await wrapper.vm.$nextTick()
+
+    const panel = dialog()
+    expect(panel.textContent).toContain('2 / 3')
+    expect(panel.querySelector('img').getAttribute('src')).toBe('/2.png')
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }))
+    await wrapper.vm.$nextTick()
+    expect(panel.querySelector('img').getAttribute('src')).toBe('/3.png')
+
+    // 最后一张再往右回到第一张
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }))
+    await wrapper.vm.$nextTick()
+    expect(panel.querySelector('img').getAttribute('src')).toBe('/1.png')
+
+    // 按钮同样能切换
+    panel.querySelector('button[aria-label="上一张"]').click()
+    await wrapper.vm.$nextTick()
+    expect(panel.querySelector('img').getAttribute('src')).toBe('/3.png')
+    wrapper.unmount()
+  })
+
   // 手机上向下拖动超过阈值关闭; 小幅拖动弹回, 滑动后的 click 不提前关闭
   it('触屏向下拖动关闭大图', async () => {
     const wrapper = mountZoom()

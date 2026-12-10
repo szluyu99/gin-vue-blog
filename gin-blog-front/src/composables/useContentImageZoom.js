@@ -8,19 +8,30 @@ import { findZoomableImage } from '@/utils/article-content'
 图片的可聚焦属性由 enhanceContentImagesInHtml 在渲染前补好, 这里负责在正文容器
 上做事件委托: 点图片或聚焦后按回车/空格时调 ContentImageZoom 的原图层。
 两个页面(文章详情、关于我)共用, 避免各自写一遍 keydown 细节。
+
+正文里通常不止一张图: 打开时把同一个正文容器里的图片一起交给放大层,
+左右方向键 / 箭头按钮可以直接翻下一张, 不用关掉再点。
 */
 export function useContentImageZoom() {
   const imageZoom = ref(null)
+
+  // 取原图地址: data-original 是缩略图对应的原图; 外链图没有这个属性, 用实际地址
+  function imageSource(img) {
+    return img.dataset.original || img.currentSrc || img.getAttribute('src')
+  }
 
   function openImage(img) {
     if (!img) {
       return
     }
-    // data-original 是缩略图对应的原图; 外链图没有这个属性, 用实际地址
-    imageZoom.value?.show(
-      img.dataset.original || img.currentSrc || img.getAttribute('src'),
-      img.getAttribute('alt') ?? '',
-    )
+    const root = img.closest('.article-content')
+    const nodes = root ? [...root.querySelectorAll('img.content-img-zoom')] : [img]
+    const index = Math.max(nodes.indexOf(img), 0)
+    const gallery = nodes.map(node => ({
+      src: imageSource(node),
+      alt: node.getAttribute('alt') ?? '',
+    }))
+    imageZoom.value?.show(gallery[index].src, gallery[index].alt, gallery, index)
   }
 
   function handleContentClick(event) {

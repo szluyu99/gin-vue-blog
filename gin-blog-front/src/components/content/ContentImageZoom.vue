@@ -15,7 +15,14 @@ import { focusFirstWithin, trapTabKey } from '@/utils/focus-trap'
 const open = ref(false)
 const src = ref('')
 const alt = ref('')
+// 正文里有多张图时存整组, 可以左右切换; 单图时为空, 只显示 src / alt
+const gallery = ref([])
+const galleryIndex = ref(0)
 const dialogRef = ref(null)
+
+const current = computed(() => gallery.value.length
+  ? gallery.value[galleryIndex.value]
+  : { src: src.value, alt: alt.value })
 
 let focusBeforeOpen = null
 let scrollLocked = false
@@ -36,10 +43,15 @@ function unlockScroll() {
   scrollLocked = false
 }
 
-function show(imageSrc, imageAlt) {
+// list / index 可选: 正文多图时传入整组图片和当前下标, 单图保持原来的两参调用
+function show(imageSrc, imageAlt, list = null, index = 0) {
   if (!imageSrc) {
     return
   }
+  gallery.value = Array.isArray(list) && list.length > 1 ? list : []
+  galleryIndex.value = gallery.value.length
+    ? Math.min(Math.max(index, 0), gallery.value.length - 1)
+    : 0
   src.value = imageSrc
   alt.value = imageAlt ?? ''
   open.value = true
@@ -47,6 +59,14 @@ function show(imageSrc, imageAlt) {
 
 function close() {
   open.value = false
+}
+
+// 首尾循环, 和相册大图一致
+function step(delta) {
+  if (gallery.value.length < 2) {
+    return
+  }
+  galleryIndex.value = (galleryIndex.value + delta + gallery.value.length) % gallery.value.length
 }
 
 /*
@@ -147,7 +167,7 @@ function restoreBody() {
   unlockScroll()
 }
 
-// Esc 关闭, Tab 在层内循环
+// Esc 关闭, Tab 在层内循环, 多图时左右方向键翻页
 function onKeydown(e) {
   if (!open.value) {
     return
@@ -155,6 +175,14 @@ function onKeydown(e) {
   if (e.key === 'Escape') {
     e.preventDefault()
     close()
+  }
+  else if (e.key === 'ArrowLeft') {
+    e.preventDefault()
+    step(-1)
+  }
+  else if (e.key === 'ArrowRight') {
+    e.preventDefault()
+    step(1)
   }
   else if (e.key === 'Tab') {
     trapTabKey(e, dialogRef.value)
@@ -179,7 +207,7 @@ defineExpose({ show, close })
       role="dialog"
       aria-modal="true"
       aria-label="查看大图"
-      class="fixed inset-0 z-50 flex touch-none items-center justify-center bg-black/80 p-4"
+      class="fixed inset-0 z-50 flex flex-col touch-none items-center justify-center gap-3 bg-black/80 p-4"
       @pointerdown="onPointerDown"
       @pointermove="onPointerMove"
       @pointerup="onPointerUp"
@@ -195,13 +223,62 @@ defineExpose({ show, close })
         <span aria-hidden="true">×</span>
       </button>
       <img
-        :src="src"
-        :alt="alt"
-        class="max-h-[90vh] max-w-full cursor-default object-contain"
+        :src="current.src"
+        :alt="current.alt"
+        class="max-w-full cursor-default object-contain"
+        :class="gallery.length > 1 ? 'max-h-[76vh]' : 'max-h-[90vh]'"
         :style="dragStyle"
         draggable="false"
         @click.stop
       >
+      <!-- 多图: 左右切换, 和相册大图同一套交互 -->
+      <div v-if="gallery.length > 1" class="flex items-center gap-4">
+        <button
+          type="button"
+          class="gallery-btn"
+          aria-label="上一张"
+          @click="step(-1)"
+        >
+          <span aria-hidden="true">‹</span>
+        </button>
+        <span class="text-sm text-white/70">
+          {{ galleryIndex + 1 }} / {{ gallery.length }}
+        </span>
+        <button
+          type="button"
+          class="gallery-btn"
+          aria-label="下一张"
+          @click="step(1)"
+        >
+          <span aria-hidden="true">›</span>
+        </button>
+      </div>
     </div>
   </Teleport>
 </template>
+
+<style scoped>
+.gallery-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding-bottom: 4px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.15);
+  color: #fff;
+  font-size: 28px;
+  line-height: 1;
+  transition: background 0.2s;
+}
+
+.gallery-btn:hover {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+.gallery-btn:focus-visible {
+  outline: 2px solid rgb(255 255 255 / 80%);
+  outline-offset: 2px;
+}
+</style>
