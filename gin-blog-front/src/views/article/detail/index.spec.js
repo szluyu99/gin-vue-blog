@@ -116,16 +116,17 @@ describe('文章详情', () => {
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
 
-    expect(wrapper.vm.styleVal).toContain('/public/uploaded/a.png')
-    // 封面加载失败时下面还有一层渐变, 不会只剩黑底
-    expect(wrapper.vm.styleVal).toContain('linear-gradient')
-    expect(wrapper.vm.styleVal).toContain('--c-primary')
+    // 封面地址和渐变兜底交给 .banner-scene 的伪元素做视差背景
+    expect(wrapper.vm.styleVal['--banner-cover']).toContain('/public/uploaded/a.png')
+    expect(wrapper.vm.styleVal['--banner-fallback']).toContain('linear-gradient')
+    expect(wrapper.vm.styleVal['--banner-fallback']).toContain('--c-primary')
 
     api.getArticleDetail.mockResolvedValue({ code: 0, data: { ...article, img: '' } })
     const wrapper2 = mountPage()
     await vi.waitFor(() => expect(wrapper2.vm.loading).toBe(false))
-    expect(wrapper2.vm.styleVal).toContain('linear-gradient')
-    expect(wrapper2.vm.styleVal).toContain('--c-primary')
+    expect(wrapper2.vm.styleVal['--banner-cover']).toBe('none')
+    expect(wrapper2.vm.styleVal['--banner-fallback']).toContain('linear-gradient')
+    expect(wrapper2.vm.styleVal['--banner-fallback']).toContain('--c-primary')
   })
 
   // 后端这些字段可能是 null: 未分类、没有上一篇、没有推荐文章
