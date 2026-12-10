@@ -15,6 +15,7 @@ import ContentImageZoom from '@/components/content/ContentImageZoom.vue'
 import AppFooter from '@/components/layout/AppFooter.vue'
 import LoadFailed from '@/components/ui/LoadFailed.vue'
 import UDrawer from '@/components/ui/UDrawer.vue'
+import USkeleton from '@/components/ui/USkeleton.vue'
 import { useContentImageZoom } from '@/composables/useContentImageZoom'
 import { useAppStore, useUserStore } from '@/store'
 import { convertImgUrl, coverUrl } from '@/utils'
@@ -395,7 +396,15 @@ const styleVal = computed(() => ({
           <span class="i-mdi:clock-outline text-base" aria-hidden="true" />
           本文最后更新于 {{ staleDays }} 天前，部分内容可能已经过时。
         </div>
+        <!-- 正文回来之前先按文章版式占位: 空的点赞 / 收藏 / 上下篇会在数据到位时
+             一起长出来, 页面会明显跳一下 -->
+        <div v-if="loading" class="lg:mx-10" data-article-skeleton>
+          <USkeleton :rows="8" />
+        </div>
+        <!-- 用 v-show 而不是 v-else: loadArticle 在 loading 复位之前就要通过
+             previewRef 给代码块挂复制按钮, 元素必须已经在 DOM 里 -->
         <article
+          v-show="!loading"
           ref="previewRef"
           class="article-content max-w-none prose prose-truegray lg:mx-10 dark:prose-invert"
           @click="handleContentClick"
@@ -403,9 +412,9 @@ const styleVal = computed(() => ({
           v-html="data.content"
         />
         <!-- 版权声明 -->
-        <Copyright :article="data" class="my-5 lg:mx-5" />
+        <Copyright v-if="!loading" :article="data" class="my-5 lg:mx-5" />
         <!-- 标签、转发 -->
-        <Forward :tag-list="data.tags" class="mb-6 lg:mx-5" />
+        <Forward v-if="!loading" :tag-list="data.tags" class="mb-6 lg:mx-5" />
         <!-- 同专栏文章: 读系列时常要接着看下一/上一篇 -->
         <SeriesNav
           v-if="data.series"
@@ -415,7 +424,7 @@ const styleVal = computed(() => ({
           class="mb-10 lg:mx-5"
         />
         <!-- 点赞、打赏、收藏 -->
-        <div class="mb-10 flex flex-wrap items-center justify-center gap-3">
+        <div v-if="!loading" class="mb-10 flex flex-wrap items-center justify-center gap-3">
           <Reward
             :article-id="data.id"
             :like-count="data.like_count"
@@ -424,12 +433,14 @@ const styleVal = computed(() => ({
         </div>
         <!-- 上一篇、下一篇 -->
         <LastNext
+          v-if="!loading"
           :last-article="data.last_article"
           :next-article="data.next_article"
           class="lg:mx-5"
         />
         <!-- 推荐文章 -->
         <Recommend
+          v-if="!loading"
           :recommend-list="data.recommend_articles"
           class="mt-7 lg:mx-5"
         />
