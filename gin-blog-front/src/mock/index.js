@@ -2,6 +2,7 @@
 // 开启方式: .env.development 中设置 VITE_USE_MOCK = true
 import {
   about,
+  album,
   articles,
   blogConfig,
   categories,
@@ -345,6 +346,9 @@ const handlers = [
   }],
 
   ['GET', /^\/front\/link\/list$/, () => ok(links)],
+
+  // 相册: 后端按加入顺序倒序, mock 数据本身就是这个顺序
+  ['GET', /^\/front\/album$/, params => ok(paginate(album, params))],
 
   ['GET', /^\/front\/talk\/list$/, (params) => {
     const list = state.talks

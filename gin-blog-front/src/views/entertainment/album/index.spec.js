@@ -1,46 +1,133 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { reactive } from 'vue'
+
+import api from '@/api'
 
 import AlbumPage from './index.vue'
 
-const push = vi.fn()
-
+const routeState = reactive({ query: {}, params: {}, meta: {} })
+const replace = vi.fn()
 vi.mock('vue-router', async importOriginal => ({
   ...await importOriginal(),
-  useRouter: () => ({ push }),
+  useRoute: () => routeState,
+  useRouter: () => ({ replace, push: vi.fn() }),
+}))
+
+vi.mock('@/api', () => ({
+  default: { getAlbum: vi.fn() },
 }))
 
 function mountPage() {
   return mount(AlbumPage, {
     global: {
-      stubs: {
-        BannerPage: {
-          props: ['title'],
-          template: '<div><h1>{{ title }}</h1><slot /></div>',
-        },
-        RouterLink: {
-          props: ['to'],
-          template: '<a :href="to"><slot /></a>',
-        },
-      },
+      stubs: { BannerPage: { template: '<div><slot /></div>' } },
     },
   })
 }
 
-describe('相册占位页', () => {
-  beforeEach(() => push.mockReset())
+function photo(id, caption = `照片 ${id}`) {
+  return {
+    id,
+    url: `public/uploaded/${id}.png`,
+    caption,
+    created_at: '2026-12-01T10:00:00.000Z',
+  }
+}
 
-  // 相册只是还没做, 不是被禁; 直接打开旧链接的人不该以为账号 / 页面出了问题
-  it('说明还在整理, 不说「禁止访问」', () => {
-    const wrapper = mountPage()
-    expect(wrapper.text()).toContain('相册还在整理中')
-    expect(wrapper.text()).not.toContain('禁止访问')
-    expect(wrapper.find('a[href="/talks"]').text()).toBe('去看看说说')
+function page(list, total = list.length) {
+  return {
+    code: 0,
+    data: { page_data: list, total, page_num: 1, page_size: 12 },
+  }
+}
+
+describe('相册页', () => {
+  beforeEach(() => {
+    routeState.query = {}
+    replace.mockReset()
+    api.getAlbum.mockReset().mockResolvedValue(page([photo(1), photo(2)]))
+    window.scrollTo = vi.fn()
   })
 
-  it('点「回到首页」跳首页', async () => {
+  it('拉取照片并按说明渲染网格', async () => {
     const wrapper = mountPage()
-    await wrapper.findAll('button').find(b => b.text().includes('回到首页')).trigger('click')
-    expect(push).toHaveBeenCalledWith('/')
+    await vi.waitFor(() => expect(wrapper.vm.photos).toHaveLength(2))
+
+    expect(api.getAlbum).toHaveBeenCalledWith({ page_num: 1, page_size: 12 })
+    expect(wrapper.text()).toContain('照片 1')
+    expect(wrapper.findAll('button')).toHaveLength(2)
+  })
+
+  // 没有照片时给空状态, 不能只剩一片空白
+  it('没有照片时给出空状态', async () => {
+    api.getAlbum.mockResolvedValue(page([]))
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
+    expect(wrapper.text()).toContain('还没有照片')
+  })
+
+  // 失败和「真的没有照片」要分开, 并且能重试
+  it('接口失败时显示重试, 重试成功后恢复', async () => {
+    api.getAlbum.mockRejectedValueOnce(new Error('boom'))
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(true))
+    expect(wrapper.text()).toContain('相册没加载出来')
+    expect(wrapper.text()).not.toContain('还没有照片')
+
+    api.getAlbum.mockResolvedValue(page([photo(3)]))
+    await wrapper.vm.getAlbum()
+    await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(false))
+    expect(wrapper.vm.photos).toHaveLength(1)
+  })
+
+  // 超过一页时出现分页器, 翻页请求新页码并写回地址
+  it('超过一页时分页, 翻页请求对应页码', async () => {
+    const many = Array.from({ length: 12 }, (_, i) => photo(i + 1))
+    api.getAlbum.mockResolvedValue(page(many, 13))
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.photos).toHaveLength(12))
+    expect(wrapper.vm.pageCount).toBe(2)
+
+    const next = wrapper.findAll('button').find(b => b.text() === '2')
+    await next.trigger('click')
+    await vi.waitFor(() => expect(api.getAlbum).toHaveBeenLastCalledWith(
+      expect.objectContaining({ page_num: 2 }),
+    ))
+    expect(replace).toHaveBeenCalledWith({ query: expect.objectContaining({ page: '2' }) })
+  })
+
+  // 手改地址到超出总页数时回到最后一页, 不停在空页
+  it('页码越界时收回到最后一页', async () => {
+    routeState.query = { page: '9' }
+    api.getAlbum.mockResolvedValue(page([photo(1)], 13))
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.current).toBe(2))
+    expect(api.getAlbum).toHaveBeenLastCalledWith(expect.objectContaining({ page_num: 2 }))
+  })
+
+  // 点缩略图打开大图, 方向键循环切换, Esc 关闭
+  it('大图可以左右切换并关闭', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.photos).toHaveLength(2))
+
+    await wrapper.findAll('button')[0].trigger('click')
+    expect(wrapper.vm.viewerIndex).toBe(0)
+    expect(document.body.style.overflow).toBe('hidden')
+    expect(document.body.textContent).toContain('1 / 2')
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }))
+    await flushPromises()
+    expect(wrapper.vm.viewerIndex).toBe(1)
+
+    // 最后一张再往右回到第一张
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }))
+    await flushPromises()
+    expect(wrapper.vm.viewerIndex).toBe(0)
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await flushPromises()
+    expect(wrapper.vm.viewerIndex).toBe(-1)
+    expect(document.body.style.overflow).toBe('')
   })
 })

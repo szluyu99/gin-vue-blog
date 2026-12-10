@@ -48,6 +48,8 @@ export default {
   getLinks: () => request.get('/link/list'),
   /** 说说列表 */
   getTalks: (params = {}) => request.get('/talk/list', { params }),
+  /** 相册照片 (分页) */
+  getAlbum: (params = {}) => request.get('/album', { params }),
   /** 说说详情 */
   getTalk: id => request.get(`/talk/${id}`),
   /** 评论列表 */

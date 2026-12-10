@@ -115,6 +115,8 @@ const basicRoutes = [
     component: () => import('@/views/entertainment/album/index.vue'),
     meta: {
       title: '相册',
+      description: '相册里收着博主挑出来的照片',
+      // 照片页不进 sitemap, 也不需要被搜索引擎收录: 同一张图在文章里已经出现过
       robots: 'noindex',
     },
   },

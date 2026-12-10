@@ -120,8 +120,7 @@ const menuOptions = [
     icon: 'i-mdi:gamepad-circle',
     subMenu: [
       { text: '说说', icon: 'i-mdi:message-text-outline', path: '/talks' },
-      // 相册页只是「禁止访问」的占位（roadmap 里已明确不做）, 不再挂入口;
-      // 路由保留, 老链接进来看到的是这个占位页而不是路由 404
+      { text: '相册', icon: 'i-mdi:image-multiple-outline', path: '/albums' },
     ],
   },
   { text: '友链', icon: 'i-mdi:vector-link', path: '/links' },

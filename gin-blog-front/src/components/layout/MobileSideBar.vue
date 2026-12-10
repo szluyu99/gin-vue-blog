@@ -21,6 +21,7 @@ const menuOptions = [
   { text: '分类', icon: 'i-mdi:menu', path: '/categories' },
   { text: '标签', icon: 'i-mdi:tag', path: '/tags' },
   { text: '说说', icon: 'i-mdi:message-text-outline', path: '/talks' },
+  { text: '相册', icon: 'i-mdi:image-multiple-outline', path: '/albums' },
   { text: '友链', icon: 'i-mdi:vector-link', path: '/links' },
   { text: '关于', icon: 'i-mdi:information-outline', path: '/about' },
   { text: '留言', icon: 'i-mdi:forum', path: '/message' },
