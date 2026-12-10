@@ -116,18 +116,31 @@ function onPointerMove(event) {
   dragY.value = Math.max(0, dy)
 }
 
-function onPointerUp() {
+function onPointerUp(event) {
   if (dragStartY === null) {
     return
   }
-  const dy = dragY.value
+  const dx = event.clientX - dragStartX
+  const dy = event.clientY - dragStartY
+  const dragDistance = dragY.value
   dragStartX = null
   dragStartY = null
   dragging = false
   dragY.value = 0
-  if (dy > 110) {
-    close()
+  if (dragDistance) {
+    if (dragDistance > 110) {
+      close()
+    }
+    return
   }
+  // 横向滑动切图: 和相册大图一致, 位移超过 50px 且明显大于纵向才算
+  if (Math.abs(dx) < 50 || Math.abs(dx) <= Math.abs(dy)) {
+    return
+  }
+  // 滑完松手补发的 click 落在遮罩上, 不能顺手把大图关掉
+  dragMoved = true
+  // 手指左滑看下一张, 右滑看上一张
+  step(dx < 0 ? 1 : -1)
 }
 
 function onPointerCancel() {
