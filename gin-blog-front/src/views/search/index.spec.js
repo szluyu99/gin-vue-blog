@@ -472,9 +472,31 @@ describe('搜索页', () => {
     expect(empty.text()).toContain('输入关键字开始搜索')
     expect(empty.find('[class*="magnify"]').exists()).toBe(true)
     expect(api.searchArticlesPage).not.toHaveBeenCalled()
-    // 筛选行此时不渲染, 分类 / 标签也不用先拉
+    // 筛选行此时不渲染, 分类不先拉; 标签只拉一次, 用来出「热门标签」入口
     expect(api.getCategorys).not.toHaveBeenCalled()
-    expect(api.getTags).not.toHaveBeenCalled()
+    expect(api.getTags).toHaveBeenCalledTimes(1)
+  })
+
+  // 新访客没有搜索历史, 空闲页不能只有一句提示
+  it('空闲状态列出按文章数排序的热门标签, 空标签不出现', async () => {
+    routeState.query = {}
+    api.getTags.mockResolvedValue({
+      code: 0,
+      data: [
+        { id: 1, name: 'Go', article_count: 3 },
+        { id: 2, name: 'Vue', article_count: 9 },
+        { id: 3, name: '空标签', article_count: 0 },
+        { id: 4, name: 'Gin', article_count: 5 },
+      ],
+    })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.find('[data-popular-tags]').exists()).toBe(true))
+
+    const chips = wrapper.findAll('[data-popular-tags] a').map(a => a.text())
+    expect(chips[0]).toContain('Vue')
+    expect(chips[1]).toContain('Gin')
+    expect(chips[2]).toContain('Go')
+    expect(chips.join(' ')).not.toContain('空标签')
   })
 
   // 第一次真正搜索时才拉筛选项, 之后再搜不重复请求
@@ -483,6 +505,8 @@ describe('搜索页', () => {
     const idle = mountPage()
     await idle.vm.$nextTick()
     expect(api.getCategorys).not.toHaveBeenCalled()
+    // 空闲页为了热门标签已经拉过一次, 从零开始数筛选项的请求
+    api.getTags.mockClear()
 
     routeState.query = { keyword: 'Go' }
     const wrapper = mountPage()

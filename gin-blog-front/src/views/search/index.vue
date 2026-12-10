@@ -9,7 +9,7 @@ import UCardListSkeleton from '@/components/ui/UCardListSkeleton.vue'
 import UEmpty from '@/components/ui/UEmpty.vue'
 import UPagination from '@/components/ui/UPagination.vue'
 import { clampPage, usePageQuery } from '@/composables/usePageQuery'
-import { categoryArticlesPath } from '@/utils'
+import { categoryArticlesPath, tagArticlesPath } from '@/utils'
 import { latestOnly } from '@/utils/latest'
 import { FIELD_LIMITS } from '@/utils/limits'
 import { setPageMeta } from '@/utils/meta'
@@ -41,6 +41,37 @@ const sort = ref('')
 // 发布日期范围: 空为不限, 起止都含当天
 const dateFrom = ref('')
 const dateTo = ref('')
+
+/*
+空闲状态给一个起点: 没有搜索历史的新访客, 页面上只有一句「输入关键字开始搜索」。
+热门标签按公开文章数取前 12 个, 拉不到就整块隐藏, 不影响搜索本身。
+*/
+const popularTags = ref([])
+let popularLoaded = false
+async function loadPopularTags() {
+  if (popularLoaded) {
+    return
+  }
+  popularLoaded = true
+  try {
+    const resp = await api.getTags()
+    popularTags.value = (resp.data ?? [])
+      .filter(tag => (tag.article_count ?? 0) > 0)
+      .sort((a, b) => b.article_count - a.article_count)
+      .slice(0, 12)
+  }
+  catch (err) {
+    console.error(err)
+    popularTags.value = []
+  }
+}
+// 只有空闲状态需要它; 带关键字进来时不白拉一次。
+// 这个 watch 先于地址同步跑, 所以要看地址里有没有 keyword, 不能只看当前值。
+watch(keyword, (value) => {
+  if (!value && !route.query.keyword) {
+    loadPopularTags()
+  }
+}, { immediate: true })
 
 // 筛选项只用于下拉, 拉不到就不显示, 不能挡搜索。
 // 没有关键字时筛选行根本不渲染: 首次真正搜索时再拉, 空闲访问少两个请求
@@ -521,6 +552,23 @@ function clearAllHistory() {
           >
             {{ word }}
           </button>
+        </div>
+      </div>
+      <!-- 新访客没有历史, 给几个有文章的标签当入口 -->
+      <div v-if="popularTags.length" class="space-y-2" data-popular-tags>
+        <div class="text-xs color-muted">
+          热门标签
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <RouterLink
+            v-for="tag in popularTags"
+            :key="tag.id"
+            :to="tagArticlesPath(tag)"
+            class="max-w-full truncate border border-line rounded-full bg-surface-soft px-3 py-1 text-sm transition-colors hover:border-primary/40 hover:bg-primary/8 hover:text-primary"
+          >
+            {{ tag.name }}
+            <span class="text-xs text-muted">{{ tag.article_count }}</span>
+          </RouterLink>
         </div>
       </div>
       <UEmpty
