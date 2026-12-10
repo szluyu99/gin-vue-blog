@@ -91,6 +91,28 @@ describe('搜索页', () => {
     expect(api.searchArticlesPage).toHaveBeenCalledWith(expect.objectContaining({ category_id: 2 }))
   })
 
+  it('排序下拉列出相关度和最新, 切换后写回地址', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.find('#search-sort').exists()).toBe(true))
+
+    const select = wrapper.find('#search-sort')
+    expect(select.findAll('option').map(o => o.text())).toEqual(['相关度', '最新发布'])
+
+    await select.setValue('new')
+    expect(routerMock.push).toHaveBeenCalledWith({
+      path: '/search',
+      query: { keyword: '并发', sort: 'new' },
+    })
+  })
+
+  it('地址里的排序传给搜索接口', async () => {
+    routeState.query = { keyword: '并发', sort: 'new' }
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.searchArticlesPage).toHaveBeenCalledWith(expect.objectContaining({ sort: 'new' })))
+
+    expect(wrapper.find('#search-sort').element.value).toBe('new')
+  })
+
   it('标签下拉列出标签, 切换后写回地址', async () => {
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.vm.tags).toHaveLength(2))

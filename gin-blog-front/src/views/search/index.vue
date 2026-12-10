@@ -33,6 +33,8 @@ const categories = ref([])
 const categoryId = ref('')
 const tags = ref([])
 const tagId = ref('')
+// 排序: 空为相关度, new 为最新发布
+const sort = ref('')
 
 // 筛选项只用于下拉, 拉不到就不显示, 不能挡搜索
 onMounted(async () => {
@@ -74,6 +76,7 @@ async function search() {
       keyword: keyword.value,
       category_id: Number(categoryId.value) || undefined,
       tag_id: Number(tagId.value) || undefined,
+      sort: sort.value || undefined,
       page_num: page.value,
       page_size: PAGE_SIZE,
     })
@@ -121,6 +124,7 @@ function buildQuery(kw = keyword.value) {
     keyword: kw || undefined,
     category_id: categoryId.value || undefined,
     tag_id: tagId.value || undefined,
+    sort: sort.value || undefined,
   }
 }
 
@@ -145,12 +149,13 @@ function handlePageChange(value) {
 }
 
 // 地址栏的 keyword 是唯一来源: 从搜索弹窗「查看全部」跳进来、浏览器前进后退
-// 都靠这个 watcher 同步; category_id / tag_id 同理
-watch(() => [route.query.keyword, route.query.category_id, route.query.tag_id], ([value, category, tag]) => {
+// 都靠这个 watcher 同步; category_id / tag_id / sort 同理
+watch(() => [route.query.keyword, route.query.category_id, route.query.tag_id, route.query.sort], ([value, category, tag, order]) => {
   keyword.value = String(value ?? '').trim()
   input.value = keyword.value
   categoryId.value = String(category ?? '')
   tagId.value = String(tag ?? '')
+  sort.value = String(order ?? '')
   // 独立搜索页也记历史: 以前只有搜索弹窗会记, 在页面里搜完再打开弹窗看不到
   if (keyword.value) {
     history.value = addHistory(keyword.value)
@@ -163,9 +168,9 @@ watch(() => [route.query.keyword, route.query.category_id, route.query.tag_id], 
   })
 }, { immediate: true })
 
-// 关键字、页码、分类、标签任意一个变了就重新搜一次; 新的关键字会把网址里的 page 去掉,
+// 关键字、页码、分类、标签、排序任意一个变了就重新搜一次; 新的关键字会把网址里的 page 去掉,
 // 页码由 usePageQuery 同步回 1, 几条路径最终都落到这里
-watch([keyword, page, categoryId, tagId], () => search(), { immediate: true })
+watch([keyword, page, categoryId, tagId, sort], () => search(), { immediate: true })
 
 function useHistory(word) {
   router.push({ path: '/search', query: buildQuery(word) })
@@ -201,6 +206,24 @@ function clearAllHistory() {
         搜索
       </button>
     </form>
+
+    <!-- 排序: 有搜索结果时才有意义, 写进地址栏, 翻页和分享都保持 -->
+    <div v-if="keyword" class="mb-4 flex flex-wrap items-center gap-3 text-sm">
+      <label for="search-sort" class="color-muted">排序</label>
+      <select
+        id="search-sort"
+        v-model="sort"
+        class="border-0 rounded-full bg-surface px-3 py-1.5 text-main outline-none ring-1 ring-line ring-inset focus:ring-2 focus:ring-primary/60"
+        @change="handleFilterChange"
+      >
+        <option value="">
+          相关度
+        </option>
+        <option value="new">
+          最新发布
+        </option>
+      </select>
+    </div>
 
     <!-- 分类 / 标签筛选: 只在拉到了列表时出现, 拉取失败不影响正常搜索;
          地址里带了筛选但列表没拉回来时, 至少保留「清除筛选」出口 -->

@@ -1068,6 +1068,8 @@ type SearchArticleQuery struct {
 	// 只搜某个分类 / 标签; 0 表示不限
 	CategoryId int `form:"category_id"`
 	TagId      int `form:"tag_id"`
+	// new: 按发布时间倒序; 其余按相关度
+	Sort string `form:"sort"`
 }
 
 // @Summary 搜索文章(分页)
@@ -1077,6 +1079,7 @@ type SearchArticleQuery struct {
 // @Param keyword query string false "搜索关键字"
 // @Param category_id query int false "只搜该分类, 不传为全部"
 // @Param tag_id query int false "只搜该标签, 不传为全部"
+// @Param sort query string false "排序: new 为最新发布, 不传按相关度"
 // @Param page_num query int false "页码"
 // @Param page_size query int false "每页数量"
 // @Success 0 {object} Response[PageResult[ArticleSearchVO]]
@@ -1098,7 +1101,7 @@ func (*Front) SearchArticlePage(c *gin.Context) {
 	list := make([]ArticleSearchVO, 0)
 	var total int64
 	if keyword != "" {
-		articles, count, err := model.SearchArticlePage(GetDB(c), keyword, query.CategoryId, query.TagId, query.Page, query.Size)
+		articles, count, err := model.SearchArticlePage(GetDB(c), keyword, query.CategoryId, query.TagId, query.Sort, query.Page, query.Size)
 		if err != nil {
 			ReturnError(c, g.ErrDbOp, err)
 			return

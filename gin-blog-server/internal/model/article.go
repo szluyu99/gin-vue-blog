@@ -432,8 +432,9 @@ func searchOrder(like string) clause.OrderBy {
 }
 
 // SearchArticlePage 分页版搜索, 给独立搜索页用; 弹窗仍用上面的前 20 条。
-// categoryID / tagID > 0 时只搜该分类 / 标签下的文章。
-func SearchArticlePage(db *gorm.DB, keyword string, categoryID, tagID, page, size int) (list []Article, total int64, err error) {
+// categoryID / tagID > 0 时只搜该分类 / 标签下的文章;
+// sort 为 "new" 时按发布时间倒序, 其余按相关度(标题命中优先)。
+func SearchArticlePage(db *gorm.DB, keyword string, categoryID, tagID int, sort string, page, size int) (list []Article, total int64, err error) {
 	like := containsLike(keyword)
 	query := db.Model(&Article{}).
 		Where("is_delete = ? AND status = ? AND (title LIKE ? ESCAPE '!' OR content LIKE ? ESCAPE '!')",
@@ -450,10 +451,13 @@ func SearchArticlePage(db *gorm.DB, keyword string, categoryID, tagID, page, siz
 	if err := query.Count(&total).Error; err != nil {
 		return nil, 0, err
 	}
-	err = query.Select("id", "title", "content").
-		Order(searchOrder(like)).
-		Scopes(Paginate(page, size)).
-		Find(&list).Error
+	query = query.Select("id", "title", "content")
+	if sort == "new" {
+		query = query.Order("created_at DESC, id DESC")
+	} else {
+		query = query.Order(searchOrder(like))
+	}
+	err = query.Scopes(Paginate(page, size)).Find(&list).Error
 	return list, total, err
 }
 
