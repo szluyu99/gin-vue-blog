@@ -149,9 +149,11 @@ describe('相册页', () => {
     const close = document.querySelector('[aria-label="关闭"]')
     expect(document.activeElement).toBe(close)
 
-    // 关闭按钮是弹层里最后一个, Tab 回到第一个「上一张」
+    // 关闭是弹层里第一个, Shift+Tab 绕到最后一个「下一张」; 再 Tab 回到关闭
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true }))
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('下一张')
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }))
-    expect(document.activeElement?.getAttribute('aria-label')).toBe('上一张')
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('关闭')
 
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
     await flushPromises()
