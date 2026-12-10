@@ -367,6 +367,8 @@ func registerBlogHandler(r *gin.Engine) {
 
 		base.POST("/message", middleware.RateLimit("message", 10, time.Minute), frontAPI.SaveMessage) // 前台新增留言
 		base.POST("/comment", middleware.RateLimit("comment", 10, time.Minute), frontAPI.SaveComment) // 前台新增评论
+		// 删除自己的评论: 顶级评论会连带回复, 计数器与后台删除同一套清理
+		base.DELETE("/comment/:id", middleware.RateLimit("comment", 10, time.Minute), frontAPI.DeleteMyComment)
 		// 点赞会改状态, 用 POST; GET 在浏览器里能被跨站图片/链接触发
 		base.POST("/comment/like/:comment_id", middleware.RateLimit("like", 60, time.Minute), frontAPI.LikeComment) // 前台点赞评论
 		base.POST("/article/like/:article_id", middleware.RateLimit("like", 60, time.Minute), frontAPI.LikeArticle) // 前台点赞文章

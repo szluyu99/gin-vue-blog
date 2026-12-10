@@ -15,7 +15,7 @@ vi.mock('vue-router', async importOriginal => ({
 }))
 
 vi.mock('@/api', () => ({
-  default: { getMyComments: vi.fn() },
+  default: { getMyComments: vi.fn(), deleteMyComment: vi.fn() },
 }))
 
 function mountPage() {
@@ -152,5 +152,31 @@ describe('我的评论页', () => {
     await wrapper.findAll('button').find(b => b.text() === '重新加载').trigger('click')
     await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(false))
     expect(wrapper.vm.list).toHaveLength(2)
+  })
+
+  // 删除自己的评论: 先就地确认, 确定后才发请求并刷新列表
+  it('删除自己的评论需要二次确认', async () => {
+    login()
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(2))
+    api.deleteMyComment.mockReset().mockResolvedValue({ code: 0 })
+
+    await wrapper.findAll('button').find(b => b.text() === '删除').trigger('click')
+    expect(api.deleteMyComment).not.toHaveBeenCalled()
+    expect(wrapper.text()).toContain('确定删除')
+
+    // 取消: 回到普通状态, 不发请求
+    await wrapper.findAll('button').find(b => b.text() === '取消').trigger('click')
+    expect(wrapper.vm.confirmingId).toBe(null)
+    expect(api.deleteMyComment).not.toHaveBeenCalled()
+
+    // 再点删除并确认
+    await wrapper.findAll('button').find(b => b.text() === '删除').trigger('click')
+    await wrapper.findAll('button').find(b => b.text() === '确定删除').trigger('click')
+
+    await vi.waitFor(() => expect(api.deleteMyComment).toHaveBeenCalledWith(8))
+    expect(window.$message.success).toHaveBeenCalled()
+    // 成功后重新拉当前页, 总数与后续条目以服务端为准
+    await vi.waitFor(() => expect(api.getMyComments.mock.calls.length).toBeGreaterThan(1))
   })
 })

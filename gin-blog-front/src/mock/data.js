@@ -186,6 +186,8 @@ export const comments = [
   { id: 3, type: 1, topic_id: 3, parent_id: 0, user_id: 3, reply_user_id: 0, content: '项目结构很清晰', like_count: 0, created_at: '2023-12-29T14:00:00.000Z' },
   { id: 4, type: 2, topic_id: 0, parent_id: 0, user_id: 2, reply_user_id: 0, content: '申请友链: https://example.com', like_count: 2, created_at: '2024-01-02T08:00:00.000Z' },
   { id: 5, type: 3, topic_id: 1, parent_id: 0, user_id: 3, reply_user_id: 0, content: '说说也能评论了, 挺方便。', like_count: 0, created_at: '2024-01-04T08:00:00.000Z' },
+  // 当前登录用户自己的一条评论, 演示站的「我的评论」与删除入口有内容可看
+  { id: 6, type: 1, topic_id: 3, parent_id: 0, user_id: 1, reply_user_id: 0, content: '这个项目对我的帮助很大。', like_count: 0, created_at: '2024-01-05T08:00:00.000Z' },
 ]
 
 // 站内通知 (mock 模式下给当前用户几条, 便于看铃铛和列表)

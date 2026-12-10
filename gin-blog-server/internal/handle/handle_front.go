@@ -300,6 +300,54 @@ func (*Front) GetSeriesPage(c *gin.Context) {
 	ReturnSuccess(c, vo)
 }
 
+// @Summary 删除自己的评论
+// @Description 只能删自己发的评论; 删除顶级评论时会连同它下面的回复一起删除
+// @Tags Front
+// @Produce json
+// @Param id path int true "评论 ID"
+// @Success 0 {object} Response[int64]
+// @Security ApiKeyAuth
+// @Router /front/comment/{id} [delete]
+func (*Front) DeleteMyComment(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil || id <= 0 {
+		ReturnError(c, g.ErrRequest, userErr("评论 ID 不正确"))
+		return
+	}
+	auth, ok := MustCurrentUserAuth(c)
+	if !ok {
+		return
+	}
+
+	db := GetDB(c)
+	var comment model.Comment
+	if err := db.First(&comment, id).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			ReturnError(c, g.ErrRequest, userErr("评论不存在"))
+			return
+		}
+		ReturnError(c, g.ErrDbOp, err)
+		return
+	}
+	// 只认评论作者本人: 删除顶级评论会连带删掉别人的回复,
+	// 所以不能按「回复列表里每一条单独鉴权」的口径放开
+	if comment.UserId != auth.ID {
+		ReturnError(c, g.ErrRequest, userErr("只能删除自己的评论"))
+		return
+	}
+
+	rows, deletedIds, err := model.DeleteComments(db, []int{id})
+	if err != nil {
+		ReturnError(c, g.ErrDbOp, err)
+		return
+	}
+	// 与后台删除保持一致: 点赞计数与备份快照一起清, 否则新评论复用 id 会继承旧数据
+	cleanCommentCounters(GetRDB(c), deletedIds)
+	deleteCounterSnapshots(db, g.COMMENT_LIKE_COUNT, deletedIds)
+
+	ReturnSuccess(c, rows)
+}
+
 // @Summary 前台留言列表
 // @Description 只返回审核通过的最近 500 条留言, 不含发送者 IP 和属地
 // @Tags Front

@@ -3686,6 +3686,27 @@ paths:
       summary: 新增评论
       tags:
       - Front
+  /front/comment/{id}:
+    delete:
+      description: 只能删自己发的评论; 删除顶级评论时会连同它下面的回复一起删除
+      parameters:
+      - description: 评论 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "0":
+          description: ""
+          schema:
+            $ref: '#/definitions/handle.Response-int64'
+      security:
+      - ApiKeyAuth: []
+      summary: 删除自己的评论
+      tags:
+      - Front
   /front/comment/like/{comment_id}:
     post:
       description: 点赞/取消点赞评论, 需要登录
