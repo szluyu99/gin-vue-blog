@@ -75,6 +75,35 @@ describe('相册管理', () => {
     expect(window.$message.success).toHaveBeenCalledWith('说明已保存')
   })
 
+  // 回归: 在别的照片上点排序会重新拉取, 以前会把正在编辑、还没保存的说明草稿
+  // 用服务端旧值盖掉, 输入的内容直接没了
+  it('重新拉取时保留未保存的说明草稿', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(2))
+
+    wrapper.vm.list[0].draft = '改了一半'
+    await wrapper.vm.move(wrapper.vm.list[1], 'up')
+
+    expect(api.moveAlbumPhoto).toHaveBeenCalledWith(2, 'up')
+    expect(wrapper.vm.list[0].draft).toBe('改了一半')
+  })
+
+  // 只多打了空格不算改动: 保存按钮不亮, 点了也不应该发请求 / 提示保存成功
+  it('草稿只多了空白时不发保存请求, 输入框归一化', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(2))
+
+    wrapper.vm.list[0].draft = '  第一张  '
+    await wrapper.vm.$nextTick()
+    const saveButtons = wrapper.findAll('button').filter(b => b.text() === '保存')
+    expect(saveButtons[0].attributes('disabled')).toBeDefined()
+
+    await wrapper.vm.saveCaption(wrapper.vm.list[0])
+    expect(api.updateAlbumCaption).not.toHaveBeenCalled()
+    expect(wrapper.vm.list[0].draft).toBe('第一张')
+    expect(window.$message.success).not.toHaveBeenCalled()
+  })
+
   // 顺序调整交给后端, 成功后重新拉取
   it('上移 / 下移调用接口并刷新, 第一张不能上移', async () => {
     const wrapper = mountPage()
