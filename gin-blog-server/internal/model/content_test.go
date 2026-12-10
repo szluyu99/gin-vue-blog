@@ -1,8 +1,10 @@
 package model
 
 import (
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/glebarez/sqlite"
 	"github.com/stretchr/testify/assert"
@@ -196,23 +198,23 @@ func TestMessageCRUD(t *testing.T) {
 	assert.Nil(t, err)
 
 	// 昵称模糊查询
-	list, total, err := GetMessageList(db, 1, 10, "张", "", nil)
+	list, total, err := GetMessageList(db, 1, 10, "张", "", nil, time.Time{}, time.Time{})
 	assert.Nil(t, err)
 	assert.Equal(t, int64(1), total)
 	assert.Equal(t, m1.ID, list[0].ID)
 
 	// 内容关键字: 只命中内容里带「言1」的, 和昵称过滤可以叠加
-	list, total, err = GetMessageList(db, 1, 10, "", "言1", nil)
+	list, total, err = GetMessageList(db, 1, 10, "", "言1", nil, time.Time{}, time.Time{})
 	assert.Nil(t, err)
 	assert.Equal(t, int64(1), total)
 	assert.Equal(t, m1.ID, list[0].ID)
-	_, total, err = GetMessageList(db, 1, 10, "李四", "言1", nil)
+	_, total, err = GetMessageList(db, 1, 10, "李四", "言1", nil, time.Time{}, time.Time{})
 	assert.Nil(t, err)
 	assert.Equal(t, int64(0), total)
 
 	// 审核状态过滤
 	reviewed := true
-	list, total, err = GetMessageList(db, 1, 10, "", "", &reviewed)
+	list, total, err = GetMessageList(db, 1, 10, "", "", &reviewed, time.Time{}, time.Time{})
 	assert.Nil(t, err)
 	assert.Equal(t, int64(1), total)
 	assert.Equal(t, m2.ID, list[0].ID)
@@ -220,12 +222,33 @@ func TestMessageCRUD(t *testing.T) {
 	rows, err := UpdateMessagesReview(db, []int{m1.ID}, true)
 	assert.Nil(t, err)
 	assert.Equal(t, int64(1), rows)
-	_, total, _ = GetMessageList(db, 1, 10, "", "", &reviewed)
+	_, total, _ = GetMessageList(db, 1, 10, "", "", &reviewed, time.Time{}, time.Time{})
 	assert.Equal(t, int64(2), total)
 
 	rows, err = DeleteMessages(db, []int{m1.ID, m2.ID})
 	assert.Nil(t, err)
 	assert.Equal(t, int64(2), rows)
+}
+
+// 后台留言列表按留言时间过滤: 起止都含当天
+func TestGetMessageListDateRange(t *testing.T) {
+	db := newModelDB(t)
+	at := func(day int) time.Time { return time.Date(2026, 3, day, 12, 0, 0, 0, time.Local) }
+	for _, day := range []int{1, 5, 10} {
+		m, err := SaveMessage(db, "昵称"+strconv.Itoa(day), "", "内容", "", "", 0, true)
+		assert.Nil(t, err)
+		assert.Nil(t, db.Model(m).UpdateColumn("created_at", at(day)).Error)
+	}
+
+	_, total, err := GetMessageList(db, 1, 10, "", "", nil, at(1), at(11))
+	assert.Nil(t, err)
+	assert.Equal(t, int64(3), total)
+	_, total, err = GetMessageList(db, 1, 10, "", "", nil, at(6), time.Time{})
+	assert.Nil(t, err)
+	assert.Equal(t, int64(1), total)
+	_, total, err = GetMessageList(db, 1, 10, "", "", nil, time.Time{}, at(6))
+	assert.Nil(t, err)
+	assert.Equal(t, int64(2), total)
 }
 
 func TestFriendLinkCRUD(t *testing.T) {

@@ -46,7 +46,7 @@ func GetPublicMessages(db *gorm.DB, limit int) ([]PublicMessage, error) {
 	return list, err
 }
 
-func GetMessageList(db *gorm.DB, num, size int, nickname, content string, isReview *bool) (list []Message, total int64, err error) {
+func GetMessageList(db *gorm.DB, num, size int, nickname, content string, isReview *bool, dateFrom, dateTo time.Time) (list []Message, total int64, err error) {
 	db = db.Model(&Message{})
 
 	if nickname != "" {
@@ -58,6 +58,13 @@ func GetMessageList(db *gorm.DB, num, size int, nickname, content string, isRevi
 
 	if isReview != nil {
 		db = db.Where("is_review = ?", isReview)
+	}
+	// 留言时间范围, dateTo 是调用方算好的次日零点 (开区间)
+	if !dateFrom.IsZero() {
+		db = db.Where("created_at >= ?", dateFrom)
+	}
+	if !dateTo.IsZero() {
+		db = db.Where("created_at < ?", dateTo)
 	}
 
 	db.Count(&total)

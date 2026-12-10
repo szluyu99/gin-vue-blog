@@ -20,6 +20,9 @@ type MessageQuery struct {
 	// 按留言内容关键字过滤
 	Content  string `form:"content"`
 	IsReview *bool  `form:"is_review"`
+	// 留言时间范围, 格式 2006-01-02, 起止都含当天
+	DateFrom string `form:"date_from"`
+	DateTo   string `form:"date_to"`
 }
 
 type Message struct{}
@@ -87,6 +90,8 @@ func (*Message) UpdateReview(c *gin.Context) {
 // @Produce json
 // @Param nickname query string false "昵称"
 // @Param content query string false "内容关键字"
+// @Param date_from query string false "留言起始日期, 格式 2006-01-02, 含当天"
+// @Param date_to query string false "留言截止日期, 格式 2006-01-02, 含当天"
 // @Param is_review query bool false "审核状态"
 // @Param page_num query int false "页码"
 // @Param page_size query int false "每页数量"
@@ -103,8 +108,13 @@ func (*Message) GetList(c *gin.Context) {
 	if !checkFilterKeyword(c, query.Nickname) || !checkFilterKeyword(c, query.Content) {
 		return
 	}
+	dateFrom, dateTo, err := parseDateRange(query.DateFrom, query.DateTo)
+	if err != nil {
+		ReturnError(c, g.ErrRequest, err)
+		return
+	}
 
-	data, total, err := model.GetMessageList(GetDB(c), query.Page, query.Size, query.Nickname, query.Content, query.IsReview)
+	data, total, err := model.GetMessageList(GetDB(c), query.Page, query.Size, query.Nickname, query.Content, query.IsReview, dateFrom, dateTo)
 	if err != nil {
 		ReturnError(c, g.ErrDbOp, err)
 		return

@@ -1,5 +1,5 @@
 <script setup>
-import { NButton, NImage, NInput, NPopconfirm, NSelect, NTabPane, NTabs, NTag } from 'naive-ui'
+import { NButton, NDatePicker, NImage, NInput, NPopconfirm, NSelect, NTabPane, NTabs, NTag } from 'naive-ui'
 import { h, onActivated, onMounted, reactive, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
@@ -71,6 +71,8 @@ const queryItems = ref({
   nickname: '',
   article_title: '',
   type: '',
+  date_from: null,
+  date_to: null,
 })
 const extraParams = ref({
   is_review: null, // 评论状态: 审核中 | 通过
@@ -400,6 +402,26 @@ function handleTabChange(value) {
             type="text"
             placeholder="请输入所属文章标题"
             @keydown.enter="$table?.handleSearch($event)"
+          />
+        </QueryItem>
+        <QueryItem label="评论于" :label-width="56" :content-width="150">
+          <NDatePicker
+            v-model:formatted-value="queryItems.date_from"
+            value-format="yyyy-MM-dd"
+            type="date"
+            clearable
+            placeholder="起始日期"
+            @update:formatted-value="$table?.handleSearch()"
+          />
+        </QueryItem>
+        <QueryItem label="至" :label-width="40" :content-width="150">
+          <NDatePicker
+            v-model:formatted-value="queryItems.date_to"
+            value-format="yyyy-MM-dd"
+            type="date"
+            clearable
+            placeholder="截止日期"
+            @update:formatted-value="$table?.handleSearch()"
           />
         </QueryItem>
         <QueryItem label="来源" :label-width="40" :content-width="160">

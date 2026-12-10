@@ -3,6 +3,7 @@ package model
 import (
 	"strconv"
 	"testing"
+	"time"
 
 	"github.com/glebarez/sqlite"
 	"github.com/stretchr/testify/assert"
@@ -48,7 +49,7 @@ func TestGetCommentList(t *testing.T) {
 	comment, _ := AddComment(db, user.ID, TYPE_ARTICLE, article.ID, "content", true)
 	_, _ = ReplyComment(db, user.ID, user.ID, comment.ID, "reply_content", true)
 
-	data, total, err := GetCommentList(db, 1, 10, TYPE_ARTICLE, nil, "", "")
+	data, total, err := GetCommentList(db, 1, 10, TYPE_ARTICLE, nil, "", "", time.Time{}, time.Time{})
 	assert.Nil(t, err)
 	assert.Equal(t, 2, int(total))
 	assert.Equal(t, "reply_content", data[0].Content)
@@ -85,13 +86,13 @@ func TestGetCommentListFilterByNickname(t *testing.T) {
 	}
 
 	// 子串匹配, 两个「小明」都要
-	data, total, err := GetCommentList(db, 1, 10, 0, nil, "小明", "")
+	data, total, err := GetCommentList(db, 1, 10, 0, nil, "小明", "", time.Time{}, time.Time{})
 	assert.Nil(t, err)
 	assert.Equal(t, 2, int(total))
 	assert.Len(t, data, 2)
 
 	// % 是普通字符: 只命中昵称里真的带「100%」的那个
-	_, total, err = GetCommentList(db, 1, 10, 0, nil, "100%", "")
+	_, total, err = GetCommentList(db, 1, 10, 0, nil, "100%", "", time.Time{}, time.Time{})
 	assert.Nil(t, err)
 	assert.Equal(t, 1, int(total))
 }
@@ -134,13 +135,42 @@ func TestGetCommentListFilterByArticleTitle(t *testing.T) {
 		{"小明", "Vue", 1, "Vue 文章评论"},
 		{"小红", "Vue", 0, ""},
 	} {
-		data, total, err := GetCommentList(db, 1, 10, 0, nil, tc.nickname, tc.articleTitle)
+		data, total, err := GetCommentList(db, 1, 10, 0, nil, tc.nickname, tc.articleTitle, time.Time{}, time.Time{})
 		assert.Nil(t, err)
 		assert.Equal(t, tc.wantTotal, int(total), "昵称 %q 文章 %q", tc.nickname, tc.articleTitle)
 		if tc.wantContent != "" {
 			assert.Equal(t, tc.wantContent, data[0].Content)
 		}
 	}
+}
+
+// 后台评论列表按评论时间过滤: 起止都含当天, dateTo 是次日零点
+func TestGetCommentListDateRange(t *testing.T) {
+	db := newModelDB(t)
+	user := UserAuth{Username: "u", Password: "x", UserInfo: &UserInfo{Nickname: "n"}}
+	assert.Nil(t, db.Create(&user).Error)
+	article := Article{Title: "文章"}
+	assert.Nil(t, db.Create(&article).Error)
+	at := func(day int) time.Time { return time.Date(2026, 3, day, 12, 0, 0, 0, time.Local) }
+
+	var contents []string
+	for _, day := range []int{1, 5, 10} {
+		c, err := AddComment(db, user.ID, TYPE_ARTICLE, article.ID, "评论"+strconv.Itoa(day), true)
+		assert.Nil(t, err)
+		assert.Nil(t, db.Model(c).UpdateColumn("created_at", at(day)).Error)
+		contents = append(contents, c.Content)
+	}
+
+	// 3-01 到 3-10: 三条都在区间内; 只给起始 / 只给截止各截掉一边
+	_, total, err := GetCommentList(db, 1, 10, 0, nil, "", "", at(1), at(11))
+	assert.Nil(t, err)
+	assert.Equal(t, int64(3), total)
+	_, total, err = GetCommentList(db, 1, 10, 0, nil, "", "", at(6), time.Time{})
+	assert.Nil(t, err)
+	assert.Equal(t, int64(1), total)
+	_, total, err = GetCommentList(db, 1, 10, 0, nil, "", "", time.Time{}, at(6))
+	assert.Nil(t, err)
+	assert.Equal(t, int64(2), total)
 }
 
 // 说说评论的 topic_id 是说说 id, 不能被挂上同 id 的文章
@@ -155,7 +185,7 @@ func TestGetCommentListTalkHasNoArticle(t *testing.T) {
 	_, err := AddComment(db, user.ID, TYPE_TALK, article.ID, "说说评论", true)
 	assert.Nil(t, err)
 
-	data, total, err := GetCommentList(db, 1, 10, 0, nil, "", "")
+	data, total, err := GetCommentList(db, 1, 10, 0, nil, "", "", time.Time{}, time.Time{})
 	assert.Nil(t, err)
 	assert.Equal(t, 1, int(total))
 	assert.Nil(t, data[0].Article)

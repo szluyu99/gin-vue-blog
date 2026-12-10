@@ -78,6 +78,22 @@ describe('评论管理', () => {
     expect(api.updateCommentReview).toHaveBeenCalledWith([1, 2], false)
   })
 
+  // 评论时间区间: 起止写进请求参数
+  it('评论日期区间传给列表接口', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getComments).toHaveBeenCalled())
+    expect(wrapper.vm.queryItems.date_from).toBeNull()
+
+    wrapper.vm.queryItems.date_from = '2026-03-01'
+    wrapper.vm.queryItems.date_to = '2026-03-10'
+    wrapper.findComponent(CrudTable).vm.handleSearch()
+
+    await vi.waitFor(() => expect(api.getComments).toHaveBeenLastCalledWith(expect.objectContaining({
+      date_from: '2026-03-01',
+      date_to: '2026-03-10',
+    })))
+  })
+
   // 回归 A16: 「评论类型」和「来源」渲染的是同一个 type 字段, 前者 key 还是空串
   it('评论类型只有一列', () => {
     const wrapper = mountPage()
