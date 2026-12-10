@@ -2,11 +2,13 @@
 // 阈值故意留得比本地实测松一些 (CI 机器和演示站图片走外网), 只拦截明显回退
 import { readFileSync } from 'node:fs'
 
+// CI 是共享的 2 核机器, TBT 和总分比本地高不少 (实测 TBT 600ms+ 也会偶尔出现),
+// 阈值按「明显回退」定, 不追求和本地数字一致
 const BUDGET = {
-  performance: 0.65, // 性能分
-  lcp: 6000, // 最大内容绘制 ms
+  performance: 0.55, // 性能分
+  lcp: 6500, // 最大内容绘制 ms
   cls: 0.1, // 累计布局偏移
-  tbt: 600, // 总阻塞时间 ms
+  tbt: 1200, // 总阻塞时间 ms
 }
 
 const files = process.argv.slice(2)
