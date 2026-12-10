@@ -47,6 +47,12 @@ var (
 
 // TODO: 前端修改 PUT 和 PATCH 请求
 func RegisterHandlers(r *gin.Engine) {
+	// HTTP 请求指标: 必须在注册任何路由之前挂, Gin 在注册路由时就把当前中间件链拷进路由。
+	// 配置了 server.metrics-token 才返回中间件, 未配置时日常请求没有开销
+	if mw := handle.MetricsMiddleware(); mw != nil {
+		r.Use(mw)
+	}
+
 	// Swagger
 	docs.SwaggerInfo.BasePath = "/api"
 	r.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))

@@ -36,6 +36,31 @@ groups:
           summary: "有定时文章过了发布时间仍未公开"
           description: "{{ $value }} 篇定时文章已过点 5 分钟仍未转公开, 检查后台定时发布任务"
 
+      # 5xx 占比超过 5%: 4xx 是访客行为(扫路径、登录失败), 只看服务端错误
+      - alert: GvbHighErrorRate
+        expr: |
+          sum(rate(gvb_http_requests_total{job="gin-vue-blog",status=~"5.."}[5m]))
+            / sum(rate(gvb_http_requests_total{job="gin-vue-blog"}[5m])) > 0.05
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "博客接口 5xx 比例过高"
+          description: "最近 5 分钟 5xx 占全部请求的 {{ $value | humanizePercentage }}"
+
+      # 全站 p95 超过 3 秒: 先看是数据库慢查询还是某个导出/抓取任务在跑
+      - alert: GvbSlowRequests
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(gvb_http_request_duration_seconds_bucket{job="gin-vue-blog"}[5m]))
+          ) > 3
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "博客接口响应偏慢"
+          description: "最近 5 分钟全站 p95 耗时 {{ $value | humanizeDuration }}"
+
       # 堆内存持续偏高: 先看访问量和 goroutine 数, 再考虑重启或查泄漏
       - alert: GvbHighHeapMemory
         expr: go_memstats_heap_alloc_bytes > 512 * 1024 * 1024

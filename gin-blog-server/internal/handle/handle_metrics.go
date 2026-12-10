@@ -113,6 +113,9 @@ func (*Metrics) Serve(c *gin.Context) {
 	fmt.Fprintln(c.Writer, "# HELP go_gc_cycles_total GC 完成次数")
 	fmt.Fprintln(c.Writer, "# TYPE go_gc_cycles_total counter")
 	fmt.Fprintf(c.Writer, "go_gc_cycles_total %d\n", mem.NumGC)
+
+	// 请求数 / 延迟: 只有挂了 MetricsMiddleware (即配置了 token) 且已有请求时才有内容
+	writeHTTPMetrics(c.Writer)
 }
 
 // 单条 COUNT 指标: 查询失败就整条跳过, 不影响其它指标
