@@ -187,3 +187,46 @@
     }
   }
 }
+
+/*
+页面切换转场: installViewTransitions 用 View Transitions API 包住 push/replace,
+这里只控制旧页淡出、新页淡入的节奏; 同页 query 变化不会触发。
+*/
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.22s;
+  animation-timing-function: ease;
+}
+
+::view-transition-old(root) {
+  animation-name: page-vt-out;
+}
+
+::view-transition-new(root) {
+  animation-name: page-vt-in;
+}
+
+@keyframes page-vt-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes page-vt-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+}
+
+:root[data-effects='off']::view-transition-old(root),
+:root[data-effects='off']::view-transition-new(root) {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+  }
+}
