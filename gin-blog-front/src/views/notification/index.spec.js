@@ -84,6 +84,19 @@ describe('站内通知页', () => {
     expect(wrapper.text()).toContain('来自《某篇文章》')
   })
 
+  // 后端列表接口一直支持 is_read 过滤, 前台补上「全部 / 未读」切换
+  it('可以切到只看未读, 再切回全部', async () => {
+    login()
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(2))
+
+    await wrapper.findAll('button').find(b => b.text().startsWith('未读')).trigger('click')
+    await vi.waitFor(() => expect(api.getNotifications).toHaveBeenLastCalledWith({ page_num: 1, page_size: 10, is_read: false }))
+
+    await wrapper.findAll('button').find(b => b.text() === '全部').trigger('click')
+    await vi.waitFor(() => expect(api.getNotifications).toHaveBeenLastCalledWith({ page_num: 1, page_size: 10 }))
+  })
+
   // 未读原来是「删除」旁边的小圆点, 看起来像删除按钮上的红点;
   // 现在改成卡片左侧的强调色竖条, 读屏标签也带「未读」
   it('未读通知有左侧竖条, 已读没有', async () => {
