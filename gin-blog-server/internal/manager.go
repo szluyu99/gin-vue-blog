@@ -159,11 +159,17 @@ func registerAdminHandler(r *gin.Engine) {
 	// 相册: 从媒体库挑图加入前台相册
 	album := auth.Group("/album")
 	{
-		album.GET("/list", albumAPI.GetList)    // 相册列表(后台)
-		album.PUT("", albumAPI.Add)             // 加入相册
-		album.PATCH("", albumAPI.UpdateCaption) // 修改照片说明
-		album.PUT("/move", albumAPI.Move)       // 调整顺序
-		album.DELETE("", albumAPI.Remove)       // 移出相册
+		album.GET("/list", albumAPI.GetList)                         // 相册列表(后台)
+		album.PUT("", albumAPI.Add)                                  // 加入相册
+		album.PATCH("", albumAPI.UpdateCaption)                      // 修改照片说明
+		album.PUT("/move", albumAPI.Move)                            // 调整顺序
+		album.DELETE("", albumAPI.Remove)                            // 移出相册
+		album.GET("/collections", albumAPI.GetCollections)           // 合集列表(后台)
+		album.POST("/collection", albumAPI.CreateCollection)         // 新建合集
+		album.PATCH("/collection", albumAPI.RenameCollection)        // 合集改名
+		album.DELETE("/collection", albumAPI.RemoveCollection)       // 删除合集
+		album.PUT("/collection", albumAPI.SetPhotoCollection)        // 单张放进合集
+		album.PUT("/collection/batch", albumAPI.SetPhotosCollection) // 批量放进合集
 	}
 
 	// 博客设置
@@ -323,10 +329,11 @@ func registerBlogHandler(r *gin.Engine) {
 	*/
 	base.Use(middleware.RateLimit("front", 1200, time.Minute))
 
-	base.GET("/about", blogInfoAPI.GetAbout) // 获取关于我
-	base.GET("/home", frontAPI.GetHomeInfo)  // 前台首页
-	base.GET("/page", pageAPI.GetList)       // 前台页面
-	base.GET("/album", albumAPI.FrontList)   // 前台相册
+	base.GET("/about", blogInfoAPI.GetAbout)                  // 获取关于我
+	base.GET("/home", frontAPI.GetHomeInfo)                   // 前台首页
+	base.GET("/page", pageAPI.GetList)                        // 前台页面
+	base.GET("/album", albumAPI.FrontList)                    // 前台相册
+	base.GET("/album/collections", albumAPI.FrontCollections) // 前台相册合集
 
 	article := base.Group("/article")
 	{

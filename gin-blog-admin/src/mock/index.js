@@ -3,6 +3,7 @@
 import {
   about,
   album,
+  albumCollections,
   articles,
   categories,
   comments,
@@ -44,6 +45,7 @@ const state = {
   config: { ...config },
   uploads: uploads.map(e => ({ ...e })),
   album: album.map(e => ({ ...e })),
+  albumCollections: albumCollections.map(e => ({ ...e })),
   about,
   onlineUserIds: [1],
 }
@@ -482,6 +484,84 @@ const handlers = [
   ['DELETE', /^\/upload$/, (params, body) => removeByIds(state.uploads, body)],
   // 相册: 维护 state.album 与媒体库的 in_album 标记, 演示站里和后台行为一致
   ['GET', /^\/album\/list$/, params => ok(paginate(state.album, params))],
+  ['GET', /^\/album\/collections$/, () => ok(
+    state.albumCollections
+      .slice()
+      .sort((a, b) => a.sort - b.sort || a.id - b.id)
+      .map(c => ({ ...c, count: state.album.filter(p => p.collection_id === c.id).length })),
+  )],
+  ['POST', /^\/album\/collection$/, (params, body) => {
+    const name = (body.name ?? '').trim()
+    if (!name) {
+      return fail('合集名称不能为空')
+    }
+    if (state.albumCollections.some(c => c.name === name)) {
+      return fail('合集名称已存在')
+    }
+    const item = { id: nextId(), name, sort: state.albumCollections.length }
+    state.albumCollections.push(item)
+    return ok(item)
+  }],
+  ['PATCH', /^\/album\/collection$/, (params, body) => {
+    const item = state.albumCollections.find(c => c.id === Number(body.id))
+    if (!item) {
+      return fail('相册合集不存在')
+    }
+    const name = (body.name ?? '').trim()
+    if (!name) {
+      return fail('合集名称不能为空')
+    }
+    if (state.albumCollections.some(c => c.id !== item.id && c.name === name)) {
+      return fail('合集名称已存在')
+    }
+    item.name = name
+    state.album.filter(p => p.collection_id === item.id).forEach((p) => {
+      p.collection_name = name
+    })
+    return ok(null)
+  }],
+  ['DELETE', /^\/album\/collection$/, (params) => {
+    const id = Number(params.id)
+    const index = state.albumCollections.findIndex(c => c.id === id)
+    if (index < 0) {
+      return fail('相册合集不存在')
+    }
+    state.albumCollections.splice(index, 1)
+    state.album.filter(p => p.collection_id === id).forEach((p) => {
+      p.collection_id = 0
+      p.collection_name = ''
+    })
+    return ok(null)
+  }],
+  ['PUT', /^\/album\/collection\/batch$/, (params, body) => {
+    const ids = body.upload_ids ?? []
+    const collectionId = Number(body.collection_id) || 0
+    const collection = state.albumCollections.find(c => c.id === collectionId)
+    if (collectionId > 0 && !collection) {
+      return fail('相册合集不存在')
+    }
+    let updated = 0
+    state.album.filter(p => ids.includes(p.upload_id)).forEach((p) => {
+      p.collection_id = collectionId
+      p.collection_name = collection?.name ?? ''
+      updated++
+    })
+    return ok(updated)
+  }],
+  ['PUT', /^\/album\/collection$/, (params, body) => {
+    const photo = state.album.find(p => p.upload_id === Number(body.upload_id))
+    if (!photo) {
+      return fail('相册照片不存在')
+    }
+    const collectionId = Number(body.collection_id) || 0
+    const collection = state.albumCollections.find(c => c.id === collectionId)
+    if (collectionId > 0 && !collection) {
+      return fail('相册合集不存在')
+    }
+    photo.collection_id = collectionId
+    photo.collection_name = collection?.name ?? ''
+    return ok(null)
+  }],
   ['PUT', /^\/album$/, (params, body) => {
     const ids = body.upload_ids ?? []
     let added = 0

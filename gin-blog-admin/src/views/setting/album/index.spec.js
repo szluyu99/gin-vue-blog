@@ -11,6 +11,11 @@ vi.mock('@/api', () => ({
     updateAlbumCaption: vi.fn(),
     moveAlbumPhoto: vi.fn(),
     removeAlbumPhotos: vi.fn(),
+    getAlbumCollections: vi.fn(),
+    createAlbumCollection: vi.fn(),
+    renameAlbumCollection: vi.fn(),
+    deleteAlbumCollection: vi.fn(),
+    setAlbumPhotoCollection: vi.fn(),
   },
 }))
 
@@ -32,6 +37,8 @@ function photo(id, uploadId, caption = '') {
     url: `public/uploaded/${uploadId}.png`,
     name: `${uploadId}.png`,
     caption,
+    collection_id: 0,
+    collection_name: '',
     sort: 0,
     created_at: '2026-12-01T10:00:00.000Z',
   }
@@ -45,6 +52,11 @@ describe('相册管理', () => {
     api.updateAlbumCaption.mockReset().mockResolvedValue({ code: 0 })
     api.moveAlbumPhoto.mockReset().mockResolvedValue({ code: 0 })
     api.removeAlbumPhotos.mockReset().mockResolvedValue({ code: 0 })
+    api.getAlbumCollections.mockReset().mockResolvedValue({ code: 0, data: [] })
+    api.createAlbumCollection.mockReset().mockResolvedValue({ code: 0 })
+    api.renameAlbumCollection.mockReset().mockResolvedValue({ code: 0 })
+    api.deleteAlbumCollection.mockReset().mockResolvedValue({ code: 0 })
+    api.setAlbumPhotoCollection.mockReset().mockResolvedValue({ code: 0 })
     window.$message = { success: vi.fn(), error: vi.fn() }
   })
 
@@ -140,5 +152,46 @@ describe('相册管理', () => {
     await wrapper.vm.fetchList()
     await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(false))
     expect(wrapper.vm.list).toHaveLength(1)
+  })
+
+  // 每张照片可以从下拉里切换合集, 卡片上的合集名跟着变
+  it('每张照片可以切换合集', async () => {
+    api.getAlbumCollections.mockResolvedValue({ code: 0, data: [{ id: 5, name: '旅行', sort: 0, count: 2 }] })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(2))
+
+    await wrapper.vm.changeCollection(wrapper.vm.list[0], 5)
+
+    expect(api.setAlbumPhotoCollection).toHaveBeenCalledWith(11, 5)
+    expect(wrapper.vm.list[0].collection_id).toBe(5)
+    expect(wrapper.vm.list[0].collection_name).toBe('旅行')
+    expect(window.$message.success).toHaveBeenCalledWith('已放进合集')
+  })
+
+  // 合集管理: 新建时去空格, 改名同步照片卡片, 删除后照片回到未分组
+  it('新建 / 改名 / 删除合集', async () => {
+    api.getAlbumCollections
+      .mockResolvedValueOnce({ code: 0, data: [{ id: 5, name: '旅行', sort: 0, count: 1 }] })
+      .mockResolvedValueOnce({ code: 0, data: [
+        { id: 5, name: '旅行', sort: 0, count: 1 },
+        { id: 6, name: '日常', sort: 1, count: 0 },
+      ] })
+      .mockResolvedValue({ code: 0, data: [{ id: 5, name: '出行', sort: 0, count: 1 }] })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.collections).toHaveLength(1))
+
+    wrapper.vm.newCollectionName = '  日常 '
+    await wrapper.vm.createCollection()
+    expect(api.createAlbumCollection).toHaveBeenCalledWith('日常')
+    await vi.waitFor(() => expect(wrapper.vm.collections).toHaveLength(2))
+
+    const travel = wrapper.vm.collections[0]
+    travel.draft = '出行'
+    await wrapper.vm.renameCollection(travel)
+    expect(api.renameAlbumCollection).toHaveBeenCalledWith(5, '出行')
+    expect(travel.name).toBe('出行')
+
+    await wrapper.vm.removeCollection(travel)
+    expect(api.deleteAlbumCollection).toHaveBeenCalledWith(5)
   })
 })

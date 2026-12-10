@@ -3,6 +3,7 @@
 import {
   about,
   album,
+  albumCollections,
   articles,
   blogConfig,
   categories,
@@ -347,8 +348,18 @@ const handlers = [
 
   ['GET', /^\/front\/link\/list$/, () => ok(links)],
 
-  // 相册: 后端按加入顺序倒序, mock 数据本身就是这个顺序
-  ['GET', /^\/front\/album$/, params => ok(paginate(album, params))],
+  // 相册: 后端按加入顺序倒序, mock 数据本身就是这个顺序; 支持按合集筛选
+  ['GET', /^\/front\/album$/, (params) => {
+    const collectionId = Number(params.collection_id) || 0
+    const filtered = collectionId > 0 ? album.filter(p => p.collection_id === collectionId) : album
+    return ok(paginate(filtered, params))
+  }],
+  ['GET', /^\/front\/album\/collections$/, () => ok(
+    albumCollections
+      .slice()
+      .sort((a, b) => a.sort - b.sort || a.id - b.id)
+      .map(c => ({ ...c, count: album.filter(p => p.collection_id === c.id).length })),
+  )],
 
   ['GET', /^\/front\/talk\/list$/, (params) => {
     const list = state.talks

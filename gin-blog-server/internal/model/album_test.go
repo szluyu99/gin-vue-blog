@@ -77,7 +77,7 @@ func TestGetAlbumPhotos(t *testing.T) {
 	// 上传记录被删 (走的是完整删除流程时会顺带清关联, 这里只验证 join 本身不露断链)
 	assert.Nil(t, db.Delete(&Upload{}, gone.ID).Error)
 
-	list, total, err := GetAlbumPhotos(db, 1, 10)
+	list, total, err := GetAlbumPhotos(db, 0, 1, 10)
 	assert.Nil(t, err)
 	assert.Equal(t, int64(2), total)
 	assert.Len(t, list, 2)
@@ -88,7 +88,7 @@ func TestGetAlbumPhotos(t *testing.T) {
 	assert.Equal(t, "第一张.png", list[1].Caption)
 
 	// 分页: 每页 1 条
-	page2, _, err := GetAlbumPhotos(db, 2, 1)
+	page2, _, err := GetAlbumPhotos(db, 0, 2, 1)
 	assert.Nil(t, err)
 	assert.Len(t, page2, 1)
 	assert.Equal(t, "第一张.png", page2[0].Caption)
@@ -127,7 +127,7 @@ func TestUpdateAlbumCaption(t *testing.T) {
 	assert.Nil(t, err)
 
 	assert.Nil(t, UpdateAlbumCaption(db, a.ID, "海边"))
-	front, _, err := GetAlbumPhotos(db, 1, 10)
+	front, _, err := GetAlbumPhotos(db, 0, 1, 10)
 	assert.Nil(t, err)
 	assert.Equal(t, "海边", front[0].Caption)
 
@@ -141,7 +141,7 @@ func TestUpdateAlbumCaption(t *testing.T) {
 
 	// 清空说明: 前台退回文件名
 	assert.Nil(t, UpdateAlbumCaption(db, a.ID, ""))
-	front, _, _ = GetAlbumPhotos(db, 1, 10)
+	front, _, _ = GetAlbumPhotos(db, 0, 1, 10)
 	assert.Equal(t, "a.png", front[0].Caption)
 
 	// 不在相册里的上传记录: 返回未找到
@@ -206,4 +206,97 @@ func adminIdOf(t *testing.T, db *gorm.DB, uploadId int) int {
 	var photo AlbumPhoto
 	assert.Nil(t, db.Where("upload_id = ?", uploadId).First(&photo).Error)
 	return photo.ID
+}
+
+// 合集: 新建排序、重名拒绝、改名、删除后照片回到未分组
+func TestAlbumCollections(t *testing.T) {
+	db := newModelDB(t)
+
+	travel, err := CreateAlbumCollection(db, "旅行")
+	assert.Nil(t, err)
+	daily, err := CreateAlbumCollection(db, "日常")
+	assert.Nil(t, err)
+	assert.Equal(t, travel.Sort+1, daily.Sort, "新合集排在已有合集后面")
+
+	// 重名直接拒绝: 筛选器里不能出现两个同名合集
+	_, err = CreateAlbumCollection(db, "旅行")
+	assert.ErrorIs(t, err, ErrCollectionNameExists)
+
+	// 改名成已有的名字同样拒绝, 改成新名字可以
+	assert.ErrorIs(t, RenameAlbumCollection(db, daily.ID, "旅行"), ErrCollectionNameExists)
+	assert.Nil(t, RenameAlbumCollection(db, daily.ID, "生活"))
+	assert.ErrorIs(t, RenameAlbumCollection(db, 999, "不存在"), gorm.ErrRecordNotFound)
+
+	a := Upload{Name: "a.png", Key: "k-a", Url: "public/uploaded/a.png"}
+	b := Upload{Name: "b.png", Key: "k-b", Url: "public/uploaded/b.png"}
+	for _, u := range []*Upload{&a, &b} {
+		assert.Nil(t, db.Create(u).Error)
+	}
+	_, err = AddAlbumPhotos(db, []int{a.ID, b.ID})
+	assert.Nil(t, err)
+	assert.Nil(t, SetAlbumPhotoCollection(db, a.ID, travel.ID))
+	assert.Nil(t, SetAlbumPhotoCollection(db, b.ID, travel.ID))
+	// 不存在的合集不能挂上去
+	assert.ErrorIs(t, SetAlbumPhotoCollection(db, a.ID, 999), gorm.ErrRecordNotFound)
+	// 不在相册里的上传记录
+	c := Upload{Name: "c.png", Key: "k-c", Url: "public/uploaded/c.png"}
+	assert.Nil(t, db.Create(&c).Error)
+	assert.ErrorIs(t, SetAlbumPhotoCollection(db, c.ID, 0), gorm.ErrRecordNotFound)
+
+	list, err := GetAlbumCollections(db)
+	assert.Nil(t, err)
+	assert.Len(t, list, 2)
+	assert.Equal(t, "旅行", list[0].Name)
+	assert.Equal(t, int64(2), list[0].Count)
+
+	// 前台按合集筛选: 只有这个合集里的照片
+	photos, total, err := GetAlbumPhotos(db, travel.ID, 1, 10)
+	assert.Nil(t, err)
+	assert.Equal(t, int64(2), total)
+	assert.Len(t, photos, 2)
+	// 空合集
+	photos, total, err = GetAlbumPhotos(db, daily.ID, 1, 10)
+	assert.Nil(t, err)
+	assert.Zero(t, total)
+	assert.Empty(t, photos)
+
+	// 删除合集: 照片回到未分组, 不会被一起删
+	assert.Nil(t, DeleteAlbumCollection(db, travel.ID))
+	var moved int64
+	assert.Nil(t, db.Model(&AlbumPhoto{}).Where("collection_id = ?", travel.ID).Count(&moved).Error)
+	assert.Zero(t, moved)
+	var left int64
+	assert.Nil(t, db.Model(&AlbumPhoto{}).Count(&left).Error)
+	assert.Equal(t, int64(2), left)
+	assert.ErrorIs(t, DeleteAlbumCollection(db, travel.ID), gorm.ErrRecordNotFound)
+}
+
+// 排序只在自己所属合集的范围内生效, 不能把别的合集里的照片挤乱
+func TestMoveAlbumPhotoWithinCollection(t *testing.T) {
+	db := newModelDB(t)
+
+	travel, err := CreateAlbumCollection(db, "旅行")
+	assert.Nil(t, err)
+	daily, err := CreateAlbumCollection(db, "日常")
+	assert.Nil(t, err)
+
+	uploads := make([]Upload, 3)
+	for i := range uploads {
+		uploads[i] = Upload{Name: string(rune('a'+i)) + ".png", Key: "k" + string(rune('a'+i)), Url: "public/uploaded/x.png"}
+		assert.Nil(t, db.Create(&uploads[i]).Error)
+	}
+	_, err = AddAlbumPhotos(db, []int{uploads[0].ID, uploads[1].ID, uploads[2].ID})
+	assert.Nil(t, err)
+	assert.Nil(t, SetAlbumPhotoCollection(db, uploads[0].ID, travel.ID))
+	assert.Nil(t, SetAlbumPhotoCollection(db, uploads[1].ID, travel.ID))
+	assert.Nil(t, SetAlbumPhotoCollection(db, uploads[2].ID, daily.ID))
+
+	// 旅行合集里把第二张上移: 两张互换, 日常里的那张不受影响
+	assert.Nil(t, MoveAlbumPhoto(db, adminIdOf(t, db, uploads[0].ID), true))
+	travelPhotos, _, err := GetAlbumPhotos(db, travel.ID, 1, 10)
+	assert.Nil(t, err)
+	assert.Len(t, travelPhotos, 2)
+	dailyPhotos, _, err := GetAlbumPhotos(db, daily.ID, 1, 10)
+	assert.Nil(t, err)
+	assert.Len(t, dailyPhotos, 1)
 }

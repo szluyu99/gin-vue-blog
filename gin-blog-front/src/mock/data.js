@@ -164,15 +164,20 @@ export const talks = [
 ]
 
 // 相册: 后台媒体库里挑出来的照片, 说明为空时后端会退回文件名
+export const albumCollections = [
+  { id: 1, name: '页面封面', sort: 0 },
+  { id: 2, name: '其他', sort: 1 },
+]
+
 export const album = [
-  { id: 1, url: `${IMG_BASE}/page/album.png`, caption: '相册页的封面', created_at: '2026-12-01T10:00:00.000Z' },
-  { id: 2, url: `${IMG_BASE}/page/home.webp`, caption: '首页', created_at: '2026-11-30T10:00:00.000Z' },
-  { id: 3, url: `${IMG_BASE}/page/article_list.webp`, caption: '文章列表', created_at: '2026-11-29T10:00:00.000Z' },
-  { id: 4, url: `${IMG_BASE}/page/talking.webp`, caption: '说说', created_at: '2026-11-28T10:00:00.000Z' },
-  { id: 5, url: `${IMG_BASE}/page/archive.png`, caption: '归档', created_at: '2026-11-27T10:00:00.000Z' },
-  { id: 6, url: `${IMG_BASE}/page/category.webp`, caption: '', created_at: '2026-11-26T10:00:00.000Z' },
-  { id: 7, url: `${IMG_BASE}/background.jpg`, caption: '背景图', created_at: '2026-11-25T10:00:00.000Z' },
-  { id: 8, url: `${IMG_BASE}/page/link.webp`, caption: '友链', created_at: '2026-11-24T10:00:00.000Z' },
+  { id: 1, url: `${IMG_BASE}/page/album.png`, caption: '相册页的封面', collection_id: 1, created_at: '2026-12-01T10:00:00.000Z' },
+  { id: 2, url: `${IMG_BASE}/page/home.webp`, caption: '首页', collection_id: 1, created_at: '2026-11-30T10:00:00.000Z' },
+  { id: 3, url: `${IMG_BASE}/page/article_list.webp`, caption: '文章列表', collection_id: 1, created_at: '2026-11-29T10:00:00.000Z' },
+  { id: 4, url: `${IMG_BASE}/page/talking.webp`, caption: '说说', collection_id: 1, created_at: '2026-11-28T10:00:00.000Z' },
+  { id: 5, url: `${IMG_BASE}/page/archive.png`, caption: '归档', collection_id: 1, created_at: '2026-11-27T10:00:00.000Z' },
+  { id: 6, url: `${IMG_BASE}/page/category.webp`, caption: '', collection_id: 1, created_at: '2026-11-26T10:00:00.000Z' },
+  { id: 7, url: `${IMG_BASE}/background.jpg`, caption: '背景图', collection_id: 2, created_at: '2026-11-25T10:00:00.000Z' },
+  { id: 8, url: `${IMG_BASE}/page/link.webp`, caption: '友链', collection_id: 1, created_at: '2026-11-24T10:00:00.000Z' },
 ]
 
 export const about = '## 关于本站\n\n这是 Mock 模式下的关于页面内容, 可以在 `src/mock/data.js` 中修改。\n\n- 技术栈: Vue3 + Vite + UnoCSS\n- 后端: Gin + GORM\n'

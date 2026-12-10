@@ -1,11 +1,15 @@
 package model
 
 import (
+	"errors"
 	"time"
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
+
+// ErrCollectionNameExists 合集重名: 由 handler 转成用户看得懂的提示
+var ErrCollectionNameExists = errors.New("合集名称已存在")
 
 /*
 相册照片
@@ -21,20 +25,39 @@ type AlbumPhoto struct {
 	Model
 	UploadId int    `gorm:"uniqueIndex" json:"upload_id"`
 	Caption  string `gorm:"type:varchar(255)" json:"caption"` // 可选说明, 空时前台显示文件名
+	// 所属合集; 0 表示未分组。合集删除时照片回到未分组, 不会被一起删掉
+	CollectionId int `gorm:"index" json:"collection_id"`
 	// 展示顺序: 小的在前。新加入的都是 0, 同值按 id 倒序 (新加的排最前);
-	// 管理员调整顺序时把整张表重排成 0..n-1, 之后新加的仍按 id 落在对应位置
+	// 管理员调整顺序时把同一合集里的照片重排成 0..n-1
 	Sort int `gorm:"index" json:"sort"`
+}
+
+// 相册合集: 前台按合集筛选, 管理员可以新建 / 改名 / 删除
+type AlbumCollection struct {
+	Model
+	Name string `gorm:"type:varchar(50);uniqueIndex" json:"name"`
+	Sort int    `gorm:"index" json:"sort"`
+}
+
+// 后台 / 前台共用的合集条目: count 是该合集里的照片数
+type AlbumCollectionVO struct {
+	Id    int    `json:"id"`
+	Name  string `json:"name"`
+	Sort  int    `json:"sort"`
+	Count int64  `json:"count"`
 }
 
 // 后台相册管理列表的一行
 type AlbumAdminVO struct {
-	Id        int       `json:"id"`
-	UploadId  int       `json:"upload_id"`
-	Url       string    `json:"url"`
-	Name      string    `json:"name"`
-	Caption   string    `json:"caption"` // 原始说明, 不做文件名回落, 供编辑
-	Sort      int       `json:"sort"`
-	CreatedAt time.Time `json:"created_at"`
+	Id             int       `json:"id"`
+	UploadId       int       `json:"upload_id"`
+	Url            string    `json:"url"`
+	Name           string    `json:"name"`
+	Caption        string    `json:"caption"` // 原始说明, 不做文件名回落, 供编辑
+	CollectionId   int       `json:"collection_id"`
+	CollectionName string    `json:"collection_name"`
+	Sort           int       `json:"sort"`
+	CreatedAt      time.Time `json:"created_at"`
 }
 
 // 前台相册的一格
@@ -83,11 +106,14 @@ func DeleteAlbumPhotosByUploadIds(db *gorm.DB, uploadIds []int) (int64, error) {
 const albumOrder = "ap.sort ASC, ap.id DESC"
 
 // 前台相册列表。说明为空时退回文件名, 相册里总得有个标题可读;
-// 上传记录被删的关联查不到, 自然不出现。
-func GetAlbumPhotos(db *gorm.DB, page, size int) (list []AlbumPhotoVO, total int64, err error) {
+// 上传记录被删的关联查不到, 自然不出现。collectionID=0 表示全部照片。
+func GetAlbumPhotos(db *gorm.DB, collectionID, page, size int) (list []AlbumPhotoVO, total int64, err error) {
 	list = make([]AlbumPhotoVO, 0)
 	base := db.Table("album_photo AS ap").
 		Joins("JOIN upload AS u ON u.id = ap.upload_id")
+	if collectionID > 0 {
+		base = base.Where("ap.collection_id = ?", collectionID)
+	}
 	if err := base.Count(&total).Error; err != nil {
 		return nil, 0, err
 	}
@@ -103,12 +129,13 @@ func GetAlbumPhotos(db *gorm.DB, page, size int) (list []AlbumPhotoVO, total int
 func GetAlbumAdminList(db *gorm.DB, page, size int) (list []AlbumAdminVO, total int64, err error) {
 	list = make([]AlbumAdminVO, 0)
 	base := db.Table("album_photo AS ap").
-		Joins("JOIN upload AS u ON u.id = ap.upload_id")
+		Joins("JOIN upload AS u ON u.id = ap.upload_id").
+		Joins("LEFT JOIN album_collection AS c ON c.id = ap.collection_id")
 	if err := base.Count(&total).Error; err != nil {
 		return nil, 0, err
 	}
 	err = base.
-		Select("ap.id, ap.upload_id, u.url AS url, u.name AS name, ap.caption, ap.sort, ap.created_at").
+		Select("ap.id, ap.upload_id, u.url AS url, u.name AS name, ap.caption, ap.collection_id, COALESCE(c.name, '') AS collection_name, ap.sort, ap.created_at").
 		Order(albumOrder).
 		Scopes(Paginate(page, size)).
 		Scan(&list).Error
@@ -127,13 +154,19 @@ func UpdateAlbumCaption(db *gorm.DB, uploadId int, caption string) error {
 	return nil
 }
 
-// 上移 / 下移一位。第一次调整时把整表重排成 0..n-1, 之后相邻两项交换,
+// 上移 / 下移一位。第一次调整时把同一合集里的照片重排成 0..n-1, 之后相邻两项交换,
 // 这样「同 sort 按 id 倒序」的初始展示顺序不会因为部分行有值而乱掉。
+// 只在照片所属合集内排序, 不会把别的合集里的照片挤乱。
 func MoveAlbumPhoto(db *gorm.DB, id int, up bool) error {
 	return db.Transaction(func(tx *gorm.DB) error {
+		var current AlbumPhoto
+		if err := tx.First(&current, id).Error; err != nil {
+			return err
+		}
 		var list []AlbumPhoto
 		// 这里查的是 album_photo 单表, 不能用带 ap. 前缀的 join 排序
-		if err := tx.Order("sort ASC, id DESC").Find(&list).Error; err != nil {
+		if err := tx.Where("collection_id = ?", current.CollectionId).
+			Order("sort ASC, id DESC").Find(&list).Error; err != nil {
 			return err
 		}
 		index := -1
@@ -163,4 +196,120 @@ func MoveAlbumPhoto(db *gorm.DB, id int, up bool) error {
 		}
 		return nil
 	})
+}
+
+// 按 sort 返回全部合集, 带上每个合集里的照片数。空合集也返回:
+// 后台要能改名 / 删除, 前台可以自行决定是否隐藏 count=0 的合集。
+func GetAlbumCollections(db *gorm.DB) (list []AlbumCollectionVO, err error) {
+	list = make([]AlbumCollectionVO, 0)
+	err = db.Table("album_collection AS c").
+		Select("c.id, c.name, c.sort, COUNT(ap.id) AS count").
+		Joins("LEFT JOIN album_photo AS ap ON ap.collection_id = c.id").
+		Group("c.id, c.name, c.sort").
+		Order("c.sort ASC, c.id ASC").
+		Scan(&list).Error
+	return list, err
+}
+
+// 新建合集, 排在现有合集后面; 重名直接拒绝, 不让两个同名合集在筛选器里分不清
+func CreateAlbumCollection(db *gorm.DB, name string) (AlbumCollection, error) {
+	var exists int64
+	if err := db.Model(&AlbumCollection{}).Where("name = ?", name).Count(&exists).Error; err != nil {
+		return AlbumCollection{}, err
+	}
+	if exists > 0 {
+		return AlbumCollection{}, ErrCollectionNameExists
+	}
+	var maxSort int
+	if err := db.Model(&AlbumCollection{}).Select("COALESCE(MAX(sort), -1)").Scan(&maxSort).Error; err != nil {
+		return AlbumCollection{}, err
+	}
+	collection := AlbumCollection{Name: name, Sort: maxSort + 1}
+	if err := db.Create(&collection).Error; err != nil {
+		return AlbumCollection{}, err
+	}
+	return collection, nil
+}
+
+// 合集改名; 改成和别的合集同名时拒绝
+func RenameAlbumCollection(db *gorm.DB, id int, name string) error {
+	var exists int64
+	if err := db.Model(&AlbumCollection{}).
+		Where("name = ? AND id <> ?", name, id).
+		Count(&exists).Error; err != nil {
+		return err
+	}
+	if exists > 0 {
+		return ErrCollectionNameExists
+	}
+	result := db.Model(&AlbumCollection{}).Where("id = ?", id).Update("name", name)
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
+}
+
+// 删除合集: 合集里的照片回到未分组, 不会被一起删掉
+func DeleteAlbumCollection(db *gorm.DB, id int) error {
+	return db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Model(&AlbumPhoto{}).Where("collection_id = ?", id).
+			Update("collection_id", 0).Error; err != nil {
+			return err
+		}
+		result := tx.Delete(&AlbumCollection{}, id)
+		if result.Error != nil {
+			return result.Error
+		}
+		if result.RowsAffected == 0 {
+			return gorm.ErrRecordNotFound
+		}
+		return nil
+	})
+}
+
+// 把一张照片放进合集; collectionID=0 表示移回未分组。
+// 合集不存在时返回 ErrRecordNotFound, 不会留下一行指向不存在的合集。
+func SetAlbumPhotoCollection(db *gorm.DB, uploadId, collectionId int) error {
+	if err := ensureCollectionExists(db, collectionId); err != nil {
+		return err
+	}
+	result := db.Model(&AlbumPhoto{}).Where("upload_id = ?", uploadId).Update("collection_id", collectionId)
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
+}
+
+// 批量放进 / 移出合集, 返回实际更新的照片数
+func SetAlbumPhotosCollection(db *gorm.DB, uploadIds []int, collectionId int) (int64, error) {
+	if len(uploadIds) == 0 {
+		return 0, nil
+	}
+	if err := ensureCollectionExists(db, collectionId); err != nil {
+		return 0, err
+	}
+	result := db.Model(&AlbumPhoto{}).
+		Where("upload_id IN ?", uploadIds).
+		Update("collection_id", collectionId)
+	return result.RowsAffected, result.Error
+}
+
+func ensureCollectionExists(db *gorm.DB, collectionId int) error {
+	if collectionId <= 0 {
+		return nil
+	}
+	var count int64
+	if err := db.Model(&AlbumCollection{}).Where("id = ?", collectionId).Count(&count).Error; err != nil {
+		return err
+	}
+	if count == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
 }

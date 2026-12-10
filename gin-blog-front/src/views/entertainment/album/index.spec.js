@@ -15,7 +15,7 @@ vi.mock('vue-router', async importOriginal => ({
 }))
 
 vi.mock('@/api', () => ({
-  default: { getAlbum: vi.fn() },
+  default: { getAlbum: vi.fn(), getAlbumCollections: vi.fn() },
 }))
 
 function mountPage(attachTo = undefined) {
@@ -48,6 +48,7 @@ describe('相册页', () => {
     routeState.query = {}
     replace.mockReset()
     api.getAlbum.mockReset().mockResolvedValue(page([photo(1), photo(2)]))
+    api.getAlbumCollections.mockReset().mockResolvedValue({ code: 0, data: [] })
     window.scrollTo = vi.fn()
   })
 
@@ -161,5 +162,44 @@ describe('相册页', () => {
 
     wrapper.unmount()
     host.remove()
+  })
+
+  // 合集: 只显示有照片的合集, 点合集按 collection_id 重新拉取并把筛选写进地址
+  it('按合集筛选照片', async () => {
+    api.getAlbumCollections.mockResolvedValue({
+      code: 0,
+      data: [
+        { id: 3, name: '旅行', count: 2, sort: 0 },
+        { id: 4, name: '空合集', count: 0, sort: 1 },
+      ],
+    })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.photos).toHaveLength(2))
+
+    expect(wrapper.text()).toContain('旅行')
+    expect(wrapper.text()).not.toContain('空合集')
+
+    api.getAlbum.mockResolvedValue(page([photo(7, '海边')], 1))
+    await wrapper.findAll('button').find(b => b.text().includes('旅行')).trigger('click')
+
+    await vi.waitFor(() => expect(api.getAlbum).toHaveBeenLastCalledWith(
+      expect.objectContaining({ collection_id: 3, page_num: 1 }),
+    ))
+    expect(replace).toHaveBeenCalledWith({ query: expect.objectContaining({ collection: '3' }) })
+    expect(wrapper.text()).toContain('海边')
+  })
+
+  // 分享 / 刷新后地址里还带着合集, 打开时要停在同一个合集
+  it('地址里的合集 id 在打开时生效', async () => {
+    routeState.query = { collection: '3' }
+    api.getAlbumCollections.mockResolvedValue({
+      code: 0,
+      data: [{ id: 3, name: '旅行', count: 1, sort: 0 }],
+    })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getAlbum).toHaveBeenCalled())
+
+    expect(wrapper.vm.collection).toBe(3)
+    expect(api.getAlbum).toHaveBeenLastCalledWith(expect.objectContaining({ collection_id: 3 }))
   })
 })

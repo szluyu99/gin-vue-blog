@@ -164,8 +164,12 @@ export const uploads = [
 
 // 相册(媒体库挑出来的照片), 与后台 AlbumAdminVO 一致
 export const album = [
-  { id: 1, upload_id: 1, url: `${IMG_BASE}/common/header.webp`, name: 'header.webp', caption: '站点头图', sort: 0, created_at: '2026-12-01T10:00:00.000Z' },
-  { id: 2, upload_id: 2, url: `${IMG_BASE}/config/default_article_cover.webp`, name: 'default_article_cover.webp', caption: '', sort: 0, created_at: '2026-11-28T08:30:00.000Z' },
+  { id: 1, upload_id: 1, url: `${IMG_BASE}/common/header.webp`, name: 'header.webp', caption: '站点头图', collection_id: 1, collection_name: '站点素材', sort: 0, created_at: '2026-12-01T10:00:00.000Z' },
+  { id: 2, upload_id: 2, url: `${IMG_BASE}/config/default_article_cover.webp`, name: 'default_article_cover.webp', caption: '默认封面', collection_id: 1, collection_name: '站点素材', sort: 0, created_at: '2026-11-28T08:30:00.000Z' },
+]
+
+export const albumCollections = [
+  { id: 1, name: '站点素材', sort: 0 },
 ]
 
 // 分类
