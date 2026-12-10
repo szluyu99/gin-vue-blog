@@ -104,16 +104,24 @@ func AddErrorLog(db *gorm.DB, log *ErrorLog) error {
 }
 
 // 后台列表: 按最近出现时间倒序, keyword 匹配错误信息与页面地址
-func GetErrorLogList(db *gorm.DB, page, size int, keyword, source string) (list []ErrorLog, total int64, err error) {
+func GetErrorLogList(db *gorm.DB, page, size int, keyword, source string, dateFrom, dateTo time.Time) (list []ErrorLog, total int64, err error) {
 	list = make([]ErrorLog, 0)
 
 	filter := func(d *gorm.DB) *gorm.DB {
 		if keyword != "" {
+			// 括号必须显式写: 后面还要 AND 来源与时间, 不分组时 OR 只作用于最后一段
 			like := containsLike(keyword)
-			d = d.Where("message LIKE ? ESCAPE '!' OR url LIKE ? ESCAPE '!'", like, like)
+			d = d.Where("(message LIKE ? ESCAPE '!' OR url LIKE ? ESCAPE '!')", like, like)
 		}
 		if source != "" {
 			d = d.Where("source = ?", source)
+		}
+		// 最近出现时间范围, dateTo 是调用方算好的次日零点 (开区间)
+		if !dateFrom.IsZero() {
+			d = d.Where("updated_at >= ?", dateFrom)
+		}
+		if !dateTo.IsZero() {
+			d = d.Where("updated_at < ?", dateTo)
 		}
 		return d
 	}

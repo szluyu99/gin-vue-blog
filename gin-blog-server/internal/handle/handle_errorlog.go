@@ -109,7 +109,9 @@ func (*ErrorLog) Report(c *gin.Context) {
 
 type ErrorLogQuery struct {
 	PageQuery
-	Source string `form:"source" binding:"omitempty,oneof=front admin"`
+	Source   string `form:"source" binding:"omitempty,oneof=front admin"`
+	DateFrom string `form:"date_from"`
+	DateTo   string `form:"date_to"`
 }
 
 // @Summary 前端错误日志列表
@@ -118,6 +120,8 @@ type ErrorLogQuery struct {
 // @Produce json
 // @Param keyword query string false "关键字"
 // @Param source query string false "来源(front/admin)"
+// @Param date_from query string false "最近出现起始日期, 格式 2006-01-02"
+// @Param date_to query string false "最近出现截止日期, 格式 2006-01-02"
 // @Param page_num query int false "页码"
 // @Param page_size query int false "每页数量"
 // @Success 0 {object} Response[PageResult[model.ErrorLog]]
@@ -134,7 +138,13 @@ func (*ErrorLog) GetList(c *gin.Context) {
 		return
 	}
 
-	list, total, err := model.GetErrorLogList(GetDB(c), query.Page, query.Size, query.Keyword, query.Source)
+	dateFrom, dateTo, err := parseDateRange(query.DateFrom, query.DateTo)
+	if err != nil {
+		ReturnError(c, g.ErrRequest, err)
+		return
+	}
+
+	list, total, err := model.GetErrorLogList(GetDB(c), query.Page, query.Size, query.Keyword, query.Source, dateFrom, dateTo)
 	if err != nil {
 		ReturnError(c, g.ErrDbOp, err)
 		return

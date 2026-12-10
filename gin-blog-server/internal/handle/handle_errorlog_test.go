@@ -3,6 +3,7 @@ package handle
 import (
 	"net/http"
 	"testing"
+	"time"
 
 	g "gin-blog/internal/global"
 	"gin-blog/internal/model"
@@ -111,6 +112,11 @@ func TestErrorLogListAndDelete(t *testing.T) {
 		Source: model.ERR_SOURCE_ADMIN, Message: "后台炸了", Stack: "b", Url: "/setting/page",
 	}))
 
+	// 最近出现时间指定到不同日期, 用来验证时间范围过滤
+	day := func(d int) time.Time { return time.Date(2026, 4, d, 15, 0, 0, 0, time.Local) }
+	assert.Nil(t, env.db.Model(&model.ErrorLog{}).Where("message = ?", "前台炸了").Update("updated_at", day(1)).Error)
+	assert.Nil(t, env.db.Model(&model.ErrorLog{}).Where("message = ?", "后台炸了").Update("updated_at", day(2)).Error)
+
 	resp := env.do(t, http.MethodGet, "/error/log/list?page_num=1&page_size=10", nil)
 	assert.Equal(t, g.SUCCESS, resp.Code)
 	var page PageResult[model.ErrorLog]
@@ -133,7 +139,24 @@ func TestErrorLogListAndDelete(t *testing.T) {
 	decodeData(t, resp.Data, &page)
 	assert.Equal(t, int64(1), page.Total)
 
-	// 删除
+	// 最近出现时间范围
+	resp = env.do(t, http.MethodGet, "/error/log/list?page_num=1&page_size=10&date_from=2026-04-02&date_to=2026-04-02", nil)
+	decodeData(t, resp.Data, &page)
+	assert.Equal(t, int64(1), page.Total)
+	assert.Equal(t, "后台炸了", page.List[0].Message)
+
+	// 关键字与时间是 AND 关系
+	resp = env.do(t, http.MethodGet, "/error/log/list?page_num=1&page_size=10&keyword=前台&date_from=2026-04-02&date_to=2026-04-02", nil)
+	decodeData(t, resp.Data, &page)
+	assert.Equal(t, int64(0), page.Total)
+
+	// 日期格式错误
+	resp = env.do(t, http.MethodGet, "/error/log/list?date_from=not-a-date", nil)
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+
+	// 删除: 先取一条完整的列表, 前面几次查询可能筛空
+	decodeData(t, env.do(t, http.MethodGet, "/error/log/list", nil).Data, &page)
+	require.NotEmpty(t, page.List)
 	resp = env.do(t, http.MethodDelete, "/error/log", []int{page.List[0].ID})
 	assert.Equal(t, g.SUCCESS, resp.Code)
 

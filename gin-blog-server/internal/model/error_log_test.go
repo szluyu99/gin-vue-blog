@@ -4,6 +4,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -100,23 +101,37 @@ func TestGetErrorLogList(t *testing.T) {
 	assert.Nil(t, AddErrorLog(db, &ErrorLog{Source: ERR_SOURCE_FRONT, Message: "前台炸了", Url: "/article/1", Stack: "a"}))
 	assert.Nil(t, AddErrorLog(db, &ErrorLog{Source: ERR_SOURCE_ADMIN, Message: "后台炸了", Url: "/setting/page", Stack: "b"}))
 
-	list, total, err := GetErrorLogList(db, 1, 10, "", "")
+	list, total, err := GetErrorLogList(db, 1, 10, "", "", time.Time{}, time.Time{})
 	assert.Nil(t, err)
 	assert.Equal(t, int64(2), total)
 	assert.Len(t, list, 2)
 
 	// 按来源
-	list, total, err = GetErrorLogList(db, 1, 10, "", ERR_SOURCE_ADMIN)
+	list, total, err = GetErrorLogList(db, 1, 10, "", ERR_SOURCE_ADMIN, time.Time{}, time.Time{})
 	assert.Nil(t, err)
 	assert.Equal(t, int64(1), total)
 	require.Len(t, list, 1)
 	assert.Equal(t, "后台炸了", list[0].Message)
 
-	// 关键字同时匹配 message 与 url
-	_, total, err = GetErrorLogList(db, 1, 10, "前台", "")
+	// 最近出现时间范围: 先给两条日志指定不同的最近出现时间
+	day := func(d int) time.Time { return time.Date(2026, 5, d, 15, 0, 0, 0, time.Local) }
+	assert.Nil(t, db.Model(&ErrorLog{}).Where("message = ?", "前台炸了").Update("updated_at", day(1)).Error)
+	assert.Nil(t, db.Model(&ErrorLog{}).Where("message = ?", "后台炸了").Update("updated_at", day(2)).Error)
+
+	_, total, err = GetErrorLogList(db, 1, 10, "", "", day(2), day(3))
 	assert.Nil(t, err)
 	assert.Equal(t, int64(1), total)
-	_, total, err = GetErrorLogList(db, 1, 10, "setting", "")
+
+	// 关键字与时间是 AND 关系: 前台炸了在 5-01, 不能因为关键字命中就绕过时间
+	_, total, err = GetErrorLogList(db, 1, 10, "前台", "", day(2), day(3))
+	assert.Nil(t, err)
+	assert.Equal(t, int64(0), total)
+
+	// 关键字同时匹配 message 与 url
+	_, total, err = GetErrorLogList(db, 1, 10, "前台", "", time.Time{}, time.Time{})
+	assert.Nil(t, err)
+	assert.Equal(t, int64(1), total)
+	_, total, err = GetErrorLogList(db, 1, 10, "setting", "", time.Time{}, time.Time{})
 	assert.Nil(t, err)
 	assert.Equal(t, int64(1), total)
 }
