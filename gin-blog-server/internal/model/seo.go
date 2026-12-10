@@ -1,6 +1,7 @@
 package model
 
 import (
+	"strings"
 	"time"
 
 	"gorm.io/gorm"
@@ -26,6 +27,25 @@ func GetPublicArticlesForFeed(db *gorm.DB, limit int) ([]SitemapArticle, error) 
 // GetPublicArticlesForRSS 同 GetPublicArticlesForFeed, 但带上正文和分类, 供 RSS 输出全文与分类
 func GetPublicArticlesForRSS(db *gorm.DB, limit int) ([]SitemapArticle, error) {
 	return getPublicArticles(db, limit, "id, title, `desc`, content, category_id, updated_at, created_at")
+}
+
+// GetPublicArticlesForRSSBySeries 只取某个专栏的公开文章, 供单专栏订阅;
+// 专栏按更新时间倒序, 和全站 RSS 的排序一致
+func GetPublicArticlesForRSSBySeries(db *gorm.DB, series string, limit int) ([]SitemapArticle, error) {
+	list := make([]SitemapArticle, 0, 32)
+	series = strings.TrimSpace(series)
+	if series == "" {
+		return list, nil
+	}
+	query := db.Model(&Article{}).
+		Select("id, title, `desc`, content, category_id, updated_at, created_at").
+		Where("is_delete = 0 AND status = ? AND series = ?", STATUS_PUBLIC, series).
+		Order("updated_at DESC, id DESC")
+	if limit > 0 {
+		query = query.Limit(limit)
+	}
+	err := query.Scan(&list).Error
+	return list, err
 }
 
 // GetPublicArticlesForHome 首页快照需要的最小字段集。

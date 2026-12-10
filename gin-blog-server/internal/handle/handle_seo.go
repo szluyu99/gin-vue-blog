@@ -197,15 +197,23 @@ func (*SEO) Sitemap(c *gin.Context) {
 }
 
 // @Summary RSS 订阅
-// @Description 最新 20 篇公开文章的 RSS 2.0 订阅源
+// @Description 最新 20 篇公开文章的 RSS 2.0 订阅源; 传 series 时只输出该专栏的文章
 // @Tags SEO
 // @Produce application/rss+xml
+// @Param series query string false "专栏名称"
 // @Success 200 {string} string "rss.xml"
 // @Router /rss.xml [get]
 func (*SEO) RSS(c *gin.Context) {
 	base := siteBaseURL(c)
 	db := GetDB(c)
-	articles, err := model.GetPublicArticlesForRSS(db, 20)
+	series := strings.TrimSpace(c.Query("series"))
+	var articles []model.SitemapArticle
+	var err error
+	if series == "" {
+		articles, err = model.GetPublicArticlesForRSS(db, 20)
+	} else {
+		articles, err = model.GetPublicArticlesForRSSBySeries(db, series, 20)
+	}
 	if err != nil {
 		ReturnError(c, g.ErrDbOp, err)
 		return
@@ -235,12 +243,23 @@ func (*SEO) RSS(c *gin.Context) {
 	var b strings.Builder
 	b.WriteString("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
 	b.WriteString("<rss version=\"2.0\" xmlns:content=\"http://purl.org/rss/1.0/modules/content/\" xmlns:atom=\"http://www.w3.org/2005/Atom\">\n<channel>\n")
-	// atom:link rel=self 告诉阅读器订阅源自己的地址, 换域名/镜像时能跟着更新
+	// atom:link rel=self 告诉阅读器订阅源自己的地址, 换域名/镜像时能跟着更新;
+	// 单专栏订阅要带上 series, 否则阅读器刷新时会把订阅退回成全站
+	feedURL := base + "/rss.xml"
+	feedTitle := siteName
+	if series != "" {
+		feedURL += "?series=" + url.QueryEscape(series)
+		feedTitle = series + " - " + siteName
+	}
 	b.WriteString("<atom:link href=\"")
-	b.WriteString(html.EscapeString(base + "/rss.xml"))
+	b.WriteString(html.EscapeString(feedURL))
 	b.WriteString("\" rel=\"self\" type=\"application/rss+xml\" />\n")
-	writeXMLTag(&b, "title", siteName)
-	writeXMLTag(&b, "link", base)
+	writeXMLTag(&b, "title", feedTitle)
+	channelLink := base
+	if series != "" {
+		channelLink = base + "/series?name=" + url.QueryEscape(series)
+	}
+	writeXMLTag(&b, "link", channelLink)
 	writeXMLTag(&b, "description", siteIntro)
 	writeXMLTag(&b, "language", "zh-CN")
 	// lastBuildDate 表示「内容最后一次变化的时间」, 不是本次响应的时间:
