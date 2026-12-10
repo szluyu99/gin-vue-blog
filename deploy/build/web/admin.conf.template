@@ -38,11 +38,11 @@ server {
     # 上传的图片: 后台页面里可能以 /admin/public/uploaded 或 /public/uploaded 出现
     location /admin/public/uploaded {
         proxy_pass http://${BACKEND_HOST}:${SERVER_PORT}/public/uploaded;
-        expires 7d;
+        expires 1y;
     }
     location /public/uploaded {
         proxy_pass http://${BACKEND_HOST}:${SERVER_PORT}/public/uploaded;
-        expires 7d;
+        expires 1y;
     }
     # 后台构建产物在 /admin 下
     location /admin {
