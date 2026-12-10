@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { avatarUrl } from '@/utils'
-import { safeUrl } from '@/utils/sanitize'
+import { safeUrl } from '@/utils/html'
 
 const props = defineProps({
   linkList: {

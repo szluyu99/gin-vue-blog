@@ -13,9 +13,10 @@ import ULoading from '@/components/ui/ULoading.vue'
 import { useAppStore, useUserStore } from '@/store'
 
 import { avatarUrl } from '@/utils'
+import { safeUrl } from '@/utils/html'
 import { latestOnly } from '@/utils/latest'
 import { scrollBehavior } from '@/utils/motion'
-import { safeUrl, sanitizeHtml } from '@/utils/sanitize'
+import { sanitizeHtml } from '@/utils/sanitize'
 import CommentField from './CommentField.vue'
 // 评论 / 回复 框
 import Paging from './Paging.vue'

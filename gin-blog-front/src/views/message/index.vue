@@ -7,8 +7,8 @@ import api from '@/api'
 import BannerCover from '@/components/BannerCover.vue'
 import { useAppStore, useUserStore } from '@/store'
 import { avatarUrl } from '@/utils'
+import { decodeHtml } from '@/utils/html'
 import { FIELD_LIMITS } from '@/utils/limits'
-import { decodeHtml } from '@/utils/sanitize'
 
 const userStore = useUserStore()
 const { pageList } = storeToRefs(useAppStore())
