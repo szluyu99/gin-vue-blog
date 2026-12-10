@@ -1,6 +1,6 @@
 <script setup>
 import dayjs from 'dayjs'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import api from '@/api'
@@ -42,25 +42,30 @@ const sort = ref('')
 const dateFrom = ref('')
 const dateTo = ref('')
 
-// 筛选项只用于下拉, 拉不到就不显示, 不能挡搜索
-onMounted(async () => {
-  try {
-    const resp = await api.getCategorys()
-    categories.value = resp.data ?? []
+// 筛选项只用于下拉, 拉不到就不显示, 不能挡搜索。
+// 没有关键字时筛选行根本不渲染: 首次真正搜索时再拉, 空闲访问少两个请求
+let filtersLoaded = false
+async function loadFilters() {
+  if (filtersLoaded) {
+    return
   }
-  catch (err) {
-    console.error(err)
+  filtersLoaded = true
+  const [categoryResp, tagResp] = await Promise.allSettled([api.getCategorys(), api.getTags()])
+  if (categoryResp.status === 'fulfilled') {
+    categories.value = categoryResp.value.data ?? []
+  }
+  else {
+    console.error(categoryResp.reason)
     categories.value = []
   }
-  try {
-    const resp = await api.getTags()
-    tags.value = resp.data ?? []
+  if (tagResp.status === 'fulfilled') {
+    tags.value = tagResp.value.data ?? []
   }
-  catch (err) {
-    console.error(err)
+  else {
+    console.error(tagResp.reason)
     tags.value = []
   }
-})
+}
 const pageCount = computed(() => Math.ceil(total.value / PAGE_SIZE))
 // 有会缩小结果集的筛选: 空结果时给一个「清除筛选」的出口
 const hasFilters = computed(() => !!(categoryId.value || tagId.value || dateFrom.value || dateTo.value))
@@ -185,6 +190,7 @@ watch(() => [route.query.keyword, route.query.category_id, route.query.tag_id, r
   // 独立搜索页也记历史: 以前只有搜索弹窗会记, 在页面里搜完再打开弹窗看不到
   if (keyword.value) {
     history.value = addHistory(keyword.value)
+    loadFilters()
   }
   setPageMeta({
     title: keyword.value ? `搜索：${keyword.value}` : '搜索',

@@ -46,7 +46,8 @@ func TestThumbnail(t *testing.T) {
 	w := serveThumb(t, env, "/thumb?name=cover.png&w=100")
 	assert.Equal(t, http.StatusOK, w.Code)
 	assert.Contains(t, w.Header().Get("Content-Type"), "image/png")
-	assert.Contains(t, w.Header().Get("Cache-Control"), "max-age=604800")
+	assert.Contains(t, w.Header().Get("Cache-Control"), "max-age=31536000")
+	assert.Contains(t, w.Header().Get("Cache-Control"), "immutable")
 
 	cfg, err := png.DecodeConfig(bytes.NewReader(w.Body.Bytes()))
 	assert.Nil(t, err)
