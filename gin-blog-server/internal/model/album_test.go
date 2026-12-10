@@ -248,6 +248,8 @@ func TestAlbumCollections(t *testing.T) {
 	assert.Len(t, list, 2)
 	assert.Equal(t, "旅行", list[0].Name)
 	assert.Equal(t, int64(2), list[0].Count)
+	// 合集封面取排序最靠前的一张 (同 sort 按 id 倒序)
+	assert.Equal(t, b.Url, list[0].CoverUrl)
 
 	// 前台按合集筛选: 只有这个合集里的照片
 	photos, total, err := GetAlbumPhotos(db, travel.ID, 1, 10)

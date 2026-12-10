@@ -169,7 +169,7 @@ describe('相册页', () => {
     api.getAlbumCollections.mockResolvedValue({
       code: 0,
       data: [
-        { id: 3, name: '旅行', count: 2, sort: 0 },
+        { id: 3, name: '旅行', count: 2, sort: 0, cover_url: 'public/uploaded/cover.png' },
         { id: 4, name: '空合集', count: 0, sort: 1 },
       ],
     })
@@ -201,5 +201,26 @@ describe('相册页', () => {
 
     expect(wrapper.vm.collection).toBe(3)
     expect(api.getAlbum).toHaveBeenLastCalledWith(expect.objectContaining({ collection_id: 3 }))
+  })
+
+  // 全部视图先显示合集卡片, 封面取合集里排最前的一张
+  it('全部视图显示合集封面卡片, 点卡片进入合集', async () => {
+    api.getAlbumCollections.mockResolvedValue({
+      code: 0,
+      data: [{ id: 3, name: '旅行', count: 2, sort: 0, cover_url: 'public/uploaded/cover.png' }],
+    })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.photos).toHaveLength(2))
+
+    const card = wrapper.find('[data-collection-card]')
+    expect(card.exists()).toBe(true)
+    expect(card.find('img').attributes('src')).toContain('cover.png')
+    expect(card.text()).toContain('旅行')
+    expect(card.text()).toContain('2 张')
+
+    await card.trigger('click')
+    await vi.waitFor(() => expect(api.getAlbum).toHaveBeenLastCalledWith(
+      expect.objectContaining({ collection_id: 3 }),
+    ))
   })
 })

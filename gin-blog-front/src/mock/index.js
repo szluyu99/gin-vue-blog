@@ -358,7 +358,11 @@ const handlers = [
     albumCollections
       .slice()
       .sort((a, b) => a.sort - b.sort || a.id - b.id)
-      .map(c => ({ ...c, count: album.filter(p => p.collection_id === c.id).length })),
+      .map(c => ({
+        ...c,
+        count: album.filter(p => p.collection_id === c.id).length,
+        cover_url: album.find(p => p.collection_id === c.id)?.url ?? '',
+      })),
   )],
 
   ['GET', /^\/front\/talk\/list$/, (params) => {

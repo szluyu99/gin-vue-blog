@@ -8478,6 +8478,10 @@ const docTemplate = `{
                 "count": {
                     "type": "integer"
                 },
+                "cover_url": {
+                    "description": "合集里排序最靠前的一张, 前台做合集卡片封面",
+                    "type": "string"
+                },
                 "id": {
                     "type": "integer"
                 },

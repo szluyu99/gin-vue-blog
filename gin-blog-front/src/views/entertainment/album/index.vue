@@ -258,6 +258,34 @@ function onKeydown(event) {
             <span class="text-xs opacity-70">{{ item.count }}</span>
           </button>
         </div>
+        <!-- 全部视图下先给合集卡片: 有封面的合集像一本作品集, 点进去只看这个合集 -->
+        <div
+          v-if="collection === 0 && visibleCollections.length"
+          class="grid grid-cols-2 mb-6 gap-4 lg:grid-cols-4 sm:grid-cols-3"
+        >
+          <button
+            v-for="item in visibleCollections"
+            :key="item.id"
+            type="button"
+            data-collection-card
+            class="group relative aspect-[4/3] overflow-hidden border-0 rounded-xl bg-surface-soft p-0 text-left shadow-sm transition-300 hover:shadow-md"
+            :aria-label="`查看合集 ${item.name}`"
+            @click="selectCollection(item.id)"
+          >
+            <img
+              v-if="item.cover_url"
+              :src="imageUrl(item.cover_url, 640)"
+              :alt="item.name"
+              class="h-full w-full object-cover transition-500 group-hover:scale-105"
+              loading="lazy"
+            >
+            <span class="absolute inset-0 from-black/65 via-black/10 to-transparent bg-gradient-to-t" aria-hidden="true" />
+            <span class="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 p-3 text-white">
+              <span class="truncate font-medium">{{ item.name }}</span>
+              <span class="shrink-0 text-xs opacity-80">{{ item.count }} 张</span>
+            </span>
+          </button>
+        </div>
         <div class="grid grid-cols-2 gap-4 lg:grid-cols-4 sm:grid-cols-3">
           <button
             v-for="(photo, idx) of photos"
