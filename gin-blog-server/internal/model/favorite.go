@@ -71,10 +71,15 @@ type FavoriteArticleVO struct {
 只返回公开的文章: 作者把文章转私密或删掉之后, 收藏列表里不该再出现它,
 但收藏关系保留, 以后恢复公开还能看到。
 */
-func GetFavoriteArticleList(db *gorm.DB, userId, pageNum, pageSize int) ([]FavoriteArticleVO, int64, error) {
+func GetFavoriteArticleList(db *gorm.DB, userId int, keyword string, pageNum, pageSize int) ([]FavoriteArticleVO, int64, error) {
 	base := db.Model(&Article{}).
 		Joins("JOIN article_favorite ON article_favorite.article_id = article.id").
 		Where("article_favorite.user_id = ? AND article.status = ? AND article.is_delete = ?", userId, 1, 0)
+	// 按标题 / 摘要搜自己的收藏
+	if keyword != "" {
+		like := containsLike(keyword)
+		base = base.Where("(article.title LIKE ? ESCAPE '!' OR article.desc LIKE ? ESCAPE '!')", like, like)
+	}
 
 	var total int64
 	if err := base.Count(&total).Error; err != nil {

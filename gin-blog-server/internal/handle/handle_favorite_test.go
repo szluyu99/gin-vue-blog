@@ -2,6 +2,8 @@ package handle
 
 import (
 	"net/http"
+	"net/url"
+	"strings"
 	"testing"
 
 	g "gin-blog/internal/global"
@@ -71,6 +73,39 @@ func TestFavoriteListKeepsRequestedPageSize(t *testing.T) {
 	assert.Equal(t, 20, page.Size)
 	assert.Equal(t, int64(12), page.Total)
 	assert.Len(t, page.List, 12, "要 20 条就该拿到全部 12 条")
+}
+
+// 收藏列表按标题 / 摘要搜索, 超长关键字和别的列表一样拒绝
+func TestFavoriteListKeyword(t *testing.T) {
+	env, first := newFavoriteEnv(t)
+	env.loginAs(7, "tester")
+	second := &model.Article{Title: "缓存文章", Desc: "讲 Redis 缓存", Status: model.STATUS_PUBLIC, Type: model.TYPE_ORIGINAL}
+	assert.Nil(t, env.db.Create(second).Error)
+	assert.Nil(t, model.AddArticleFavorite(env.db, 7, first.ID))
+	assert.Nil(t, model.AddArticleFavorite(env.db, 7, second.ID))
+
+	var page PageResult[model.Article]
+	for _, tc := range []struct {
+		keyword string
+		want    int64
+		title   string
+	}{
+		{"缓存", 1, "缓存文章"},
+		{"公开", 1, "公开文章"},
+		{"不存在的词", 0, ""},
+	} {
+		resp := env.do(t, http.MethodGet, "/api/front/favorite/list?keyword="+url.QueryEscape(tc.keyword), nil)
+		assert.Equal(t, g.SUCCESS, resp.Code, tc.keyword)
+		decodeData(t, resp.Data, &page)
+		assert.Equal(t, tc.want, page.Total, tc.keyword)
+		if tc.title != "" {
+			assert.Equal(t, tc.title, page.List[0].Title, tc.keyword)
+		}
+	}
+
+	tooLong := url.QueryEscape(strings.Repeat("a", filterKeywordMaxRunes+1))
+	resp := env.do(t, http.MethodGet, "/api/front/favorite/list?keyword="+tooLong, nil)
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
 }
 
 func TestArticleFavoriteRequiresLoginAndPublicArticle(t *testing.T) {

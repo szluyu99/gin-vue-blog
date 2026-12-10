@@ -51,6 +51,9 @@ const form = reactive({
 // 我的收藏: 按收藏时间倒序, 只含公开文章; 一次 20 条, 多了用「加载更多」
 const FAV_PAGE_SIZE = 20
 const favorites = ref([])
+// 搜索收藏: 按文章标题 / 摘要过滤, 不写地址栏
+const favInput = ref('')
+const favKeyword = ref('')
 const favTotal = ref(0)
 const favPage = ref(0)
 const favLoading = ref(false)
@@ -92,7 +95,11 @@ async function loadFavorites(append = false) {
   }
   const page = append ? favPage.value + 1 : 1
   try {
-    const resp = await api.getFavorites({ page_num: page, page_size: FAV_PAGE_SIZE })
+    const params = { page_num: page, page_size: FAV_PAGE_SIZE }
+    if (favKeyword.value) {
+      params.keyword = favKeyword.value
+    }
+    const resp = await api.getFavorites(params)
     if (!isLatest()) {
       return
     }
@@ -119,6 +126,27 @@ async function loadFavorites(append = false) {
   }
 }
 
+// 搜索收藏: 重置分页和列表, 按新关键字拉第一页
+function handleFavSearch() {
+  favKeyword.value = favInput.value.trim()
+  favPage.value = 0
+  favorites.value = []
+  favTotal.value = 0
+  loadFavorites()
+}
+
+function clearFavSearch() {
+  favInput.value = ''
+  if (!favKeyword.value) {
+    return
+  }
+  favKeyword.value = ''
+  favPage.value = 0
+  favorites.value = []
+  favTotal.value = 0
+  loadFavorites()
+}
+
 // 换账号时作废在途请求并清空列表: 只清数据的话,
 // 新账号的加载会被 favLoading 挡掉, 旧响应随后又把 A 的收藏写回来
 function clearFavorites() {
@@ -127,6 +155,8 @@ function clearFavorites() {
   favorites.value = []
   favTotal.value = 0
   favPage.value = 0
+  favKeyword.value = ''
+  favInput.value = ''
   favError.value = false
   favMoreError.value = false
 }
@@ -420,6 +450,27 @@ async function updatePassword() {
             我的评论
           </RouterLink>
         </h2>
+        <form class="mb-4 flex flex-wrap gap-2" role="search" @submit.prevent="handleFavSearch">
+          <input
+            v-model="favInput"
+            type="search"
+            class="block max-w-sm w-full border-0 rounded-full bg-surface px-4 py-2 text-main outline-none ring-1 ring-line ring-inset placeholder:text-muted focus:ring-2 focus:ring-primary/60"
+            placeholder="搜索收藏的标题或摘要..."
+            aria-label="搜索收藏的标题或摘要"
+            autocomplete="off"
+          >
+          <button type="submit" class="btn-primary shrink-0 px-4 py-2">
+            搜索
+          </button>
+          <button
+            v-if="favKeyword"
+            type="button"
+            class="shrink-0 px-2 text-sm text-primary hover:underline"
+            @click="clearFavSearch"
+          >
+            清除
+          </button>
+        </form>
         <p v-if="favLoading" class="text-sm color-muted">
           加载中…
         </p>
@@ -429,8 +480,8 @@ async function updatePassword() {
         />
         <UEmpty
           v-else-if="!favorites.length"
-          icon="i-mdi:heart-outline" title="还没有收藏的文章"
-          description="在文章页点「收藏」，之后就能在这里找到。"
+          icon="i-mdi:heart-outline" :title="favKeyword ? '没有找到匹配的收藏' : '还没有收藏的文章'"
+          :description="favKeyword ? '换个关键字，或清除搜索看看全部收藏。' : '在文章页点「收藏」，之后就能在这里找到。'"
           compact
         />
         <div v-if="favorites.length" class="space-y-6">

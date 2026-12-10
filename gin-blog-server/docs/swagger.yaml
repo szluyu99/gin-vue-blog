@@ -3749,6 +3749,10 @@ paths:
     get:
       description: 按收藏时间倒序, 只包含公开的文章
       parameters:
+      - description: 按文章标题或摘要搜索
+        in: query
+        name: keyword
+        type: string
       - description: 页码
         in: query
         name: page_num

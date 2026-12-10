@@ -52,6 +52,8 @@ describe('个人中心', () => {
     push.mockClear()
     api.updateUser.mockReset().mockResolvedValue({ code: 0 })
     api.changePassword.mockReset().mockResolvedValue({ code: 0 })
+    // 有的用例会 mockReset 收藏接口来模拟慢响应, 每个用例都恢复默认
+    api.getFavorites.mockReset().mockResolvedValue({ code: 0, data: { page_data: [] } })
     window.$message = { success: vi.fn(), error: vi.fn(), warning: vi.fn() }
     window.$notify = { success: vi.fn() }
     routeLeave.fn = null
@@ -428,6 +430,32 @@ describe('个人中心', () => {
     expect(wrapper.text()).not.toContain('2024-01-01')
   })
 
+  // 收藏多了以后按标题 / 摘要找自己收藏的文章
+  it('按关键字搜索收藏', async () => {
+    api.getUser.mockResolvedValue({ code: 0, data: userData })
+    useUserStore().setLoggedIn()
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getFavorites).toHaveBeenCalled())
+
+    wrapper.vm.favInput = ' 缓存 '
+    wrapper.vm.handleFavSearch()
+    await vi.waitFor(() => expect(api.getFavorites).toHaveBeenLastCalledWith({
+      page_num: 1,
+      page_size: 20,
+      keyword: '缓存',
+    }))
+
+    api.getFavorites.mockResolvedValue({ code: 0, data: { page_data: [], total: 0 } })
+    wrapper.vm.handleFavSearch()
+    await vi.waitFor(() => expect(wrapper.text()).toContain('没有找到匹配的收藏'))
+
+    await wrapper.findAll('button').find(b => b.text() === '清除').trigger('click')
+    await vi.waitFor(() => expect(api.getFavorites).toHaveBeenLastCalledWith({
+      page_num: 1,
+      page_size: 20,
+    }))
+  })
+
   // 收藏多了以后只靠每行日期很难扫, 按月份分段, 但列表本身仍保持收藏时间倒序
   it('收藏按月份分组, 同月只出现一次标题', async () => {
     api.getUser.mockResolvedValue({ code: 0, data: userData })
@@ -587,7 +615,8 @@ describe('个人中心', () => {
     await vi.waitFor(() => expect(wrapper.vm.form.nickname).toBe('阵雨'))
 
     const forms = wrapper.findAll('form')
-    expect(forms).toHaveLength(2)
+    // 资料、改密, 加上收藏区的搜索框
+    expect(forms).toHaveLength(3)
 
     await forms[0].trigger('submit')
     await vi.waitFor(() => expect(api.updateUser).toHaveBeenCalledTimes(1))

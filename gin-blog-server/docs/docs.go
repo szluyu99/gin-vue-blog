@@ -1688,6 +1688,12 @@ const docTemplate = `{
                 "summary": "我收藏的文章",
                 "parameters": [
                     {
+                        "type": "string",
+                        "description": "按文章标题或摘要搜索",
+                        "name": "keyword",
+                        "in": "query"
+                    },
+                    {
                         "type": "integer",
                         "description": "页码",
                         "name": "page_num",
