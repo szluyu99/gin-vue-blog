@@ -159,15 +159,20 @@ export function getRandomSentence() {
  *
  * 首页的 HomeBanner 和 TalkingCarousel 都要用, 以前各自 fetch 一次, 同一个接口请求了两遍;
  * 这里缓存 Promise, 一次页面加载只请求一次。这个接口在部分网络下不通, 所以内部吃掉异常。
+ * 网络挂起时 fetch 自己可能一直不返回, 首页会停在空白的一言上; 3 秒后主动中止走兜底。
  * @returns {Promise<string>}
  */
+const ONE_SENTENCE_TIMEOUT = 3000
 let sentencePromise = null
 export function getOneSentence() {
   if (!sentencePromise) {
-    sentencePromise = fetch('https://v1.hitokoto.cn?c=i')
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), ONE_SENTENCE_TIMEOUT)
+    sentencePromise = fetch('https://v1.hitokoto.cn?c=i', { signal: controller.signal })
       .then(res => res.json())
       .then(data => data?.hitokoto || getRandomSentence())
       .catch(() => getRandomSentence())
+      .finally(() => clearTimeout(timer))
   }
   return sentencePromise
 }
