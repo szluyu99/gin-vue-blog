@@ -6,7 +6,7 @@ import { RouterLink } from 'vue-router'
 import api from '@/api'
 import CommonPage from '@/components/common/CommonPage.vue'
 import CrudModal from '@/components/crud/CrudModal.vue'
-import { convertImgUrl, IMG_PLACEHOLDER } from '@/utils'
+import { convertImgUrl, IMG_PLACEHOLDER, thumbUrl } from '@/utils'
 import { latestOnly } from '@/utils/latest'
 
 defineOptions({ name: '相册管理' })
@@ -289,7 +289,8 @@ onMounted(() => {
           class="border border-gray-200 rounded p-3 dark:border-gray-700"
         >
           <NImage
-            :src="convertImgUrl(item.url)"
+            :src="thumbUrl(item.url)"
+            :preview-src="convertImgUrl(item.url)"
             :fallback-src="IMG_PLACEHOLDER"
             :img-props="{ style: { width: '100%', height: '140px', objectFit: 'cover', borderRadius: '3px' } }"
           />
