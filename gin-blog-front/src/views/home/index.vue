@@ -21,10 +21,18 @@ import TalkingCarousel from './components/TalkingCarousel.vue'
 
 const appStore = useAppStore()
 
-// 首页的分享摘要用站点名和站点简介; 配置是异步来的, 拿到后再补一次
-watch(() => appStore.blogConfig, (config) => {
+// 首页的分享摘要用站点名和站点简介; 配置是异步来的, 拿到后再补一次。
+// 分享卡片没有图时多数平台只显示一行文字, 用首页横幅封面(没有就头像)补上
+const shareImage = computed(() => appStore.pageList.find(e => e.label === 'home')?.cover
+  || appStore.blogConfig.website_avatar
+  || '')
+watch([() => appStore.blogConfig, shareImage], ([config, image]) => {
   if (config?.website_name) {
-    setPageMeta({ title: config.website_name, description: config.website_intro || '' })
+    setPageMeta({
+      title: config.website_name,
+      description: config.website_intro || '',
+      image,
+    })
   }
 }, { immediate: true, deep: true })
 
