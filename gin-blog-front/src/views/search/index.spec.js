@@ -539,4 +539,19 @@ describe('搜索页', () => {
     // 有「没有找到相关文章」就够了, 再说一句「共找到 0 篇」是重复
     expect(wrapper.text()).not.toContain('共找到')
   })
+
+  // 输入框里的词和地址栏是两份状态, 清空要两边一起清
+  it('输入框有内容时可以一键清空', async () => {
+    const wrapper = mountPage({ attachTo: document.body })
+    await vi.waitFor(() => expect(wrapper.vm.keyword).toBe('并发'))
+
+    const clear = wrapper.find('button[aria-label="清空搜索词"]')
+    expect(clear.exists()).toBe(true)
+    await clear.trigger('click')
+
+    expect(wrapper.vm.input).toBe('')
+    expect(routerMock.replace).toHaveBeenCalledWith({ path: '/search', query: {} })
+    expect(wrapper.find('button[aria-label="清空搜索词"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
 })
