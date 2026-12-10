@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 
 import AmbientLight from '@/components/effects/AmbientLight.vue'
 import AppHeader from '@/components/layout/AppHeader.vue'
@@ -9,6 +9,7 @@ import DeskPet from '@/components/pet/DeskPet.vue'
 import SideTools from '@/components/SideTools.vue'
 import UToast from '@/components/ui/UToast.vue'
 
+import { prefetchLink } from '@/router'
 import { useAppStore, useUserStore } from '@/store'
 import { reportVisit } from '@/utils/visit-report'
 
@@ -17,6 +18,16 @@ const userStore = useUserStore()
 
 const messageRef = ref(null)
 const notifyRef = ref(null)
+
+// 悬停 / 聚焦站内链接时预取目标页面的 chunk, 点进去少等一次下载
+onMounted(() => {
+  document.addEventListener('pointerover', prefetchLink, { passive: true })
+  document.addEventListener('focusin', prefetchLink)
+})
+onBeforeUnmount(() => {
+  document.removeEventListener('pointerover', prefetchLink)
+  document.removeEventListener('focusin', prefetchLink)
+})
 
 onMounted(() => {
   // 拦截器已经弹过错误提示, 这里补 catch 只是别留下未捕获的 rejection:
