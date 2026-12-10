@@ -46,6 +46,30 @@ func CountArticleFavorites(db *gorm.DB, articleId int) (int64, error) {
 	return count, err
 }
 
+// 一页文章各自的收藏数: 一次分组查询, 避免后台列表每篇查一次
+func CountFavoritesByArticleIDs(db *gorm.DB, ids []int) (map[int]int64, error) {
+	counts := make(map[int]int64, len(ids))
+	if len(ids) == 0 {
+		return counts, nil
+	}
+	rows := make([]struct {
+		ArticleId int
+		Count     int64
+	}, 0, len(ids))
+	err := db.Model(&ArticleFavorite{}).
+		Select("article_id, COUNT(*) AS count").
+		Where("article_id IN ?", ids).
+		Group("article_id").
+		Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		counts[row.ArticleId] = row.Count
+	}
+	return counts, nil
+}
+
 func IsArticleFavorite(db *gorm.DB, userId, articleId int) (bool, error) {
 	var count int64
 	err := db.Model(&ArticleFavorite{}).
