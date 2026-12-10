@@ -10,6 +10,7 @@ import ArticleWrite from './index.vue'
 vi.mock('@/api', () => ({
   default: {
     getCategoryOption: vi.fn().mockResolvedValue({ code: 0, data: [] }),
+    getConfig: vi.fn().mockResolvedValue({ code: 0, data: { website_name: '示例博客' } }),
     getTagOption: vi.fn().mockResolvedValue({ code: 0, data: [] }),
     getArticleById: vi.fn(),
     saveOrUpdateArticle: vi.fn().mockResolvedValue({ code: 0 }),
@@ -889,5 +890,46 @@ describe('写文章', () => {
     expect(wrapper.vm.wordCount).toBe(4)
     expect(wrapper.vm.readingMinutes).toBe(1)
     expect(wrapper.find('[data-write-stats]').text()).toContain('4 字')
+  })
+
+  // 搜索 / 分享预览: 标题与摘要按常见长度截断, 没填摘要时从正文里去掉 Markdown
+  it('搜索与分享预览按标题 / 摘要 / 正文生成', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getCategoryOption).toHaveBeenCalled())
+
+    wrapper.vm.formModel.title = '  一篇标题  '
+    wrapper.vm.formModel.desc = '  一段摘要  '
+    await wrapper.vm.$nextTick()
+    expect(wrapper.vm.seoTitle).toBe('一篇标题')
+    expect(wrapper.vm.seoDescription).toBe('一段摘要')
+
+    wrapper.vm.formModel.desc = ''
+    wrapper.vm.formModel.content = '# 小标题\n\n```go\ncode\n```\n正文内容，[链接](https://example.com)，**加粗**文字'
+    await wrapper.vm.$nextTick()
+    expect(wrapper.vm.seoDescription).toContain('正文内容')
+    expect(wrapper.vm.seoDescription).not.toContain('```')
+    expect(wrapper.vm.seoDescription).not.toContain('example.com')
+
+    wrapper.vm.formModel.title = '标'.repeat(80)
+    await wrapper.vm.$nextTick()
+    expect(wrapper.vm.seoTitle).toHaveLength(60)
+
+    // 打开预览时读一次站点配置, 只读一次
+    await wrapper.vm.openPreview()
+    expect(wrapper.vm.previewVisible).toBe(true)
+    expect(wrapper.vm.siteName).toBe('示例博客')
+    await wrapper.vm.openPreview()
+    expect(api.getConfig).toHaveBeenCalledTimes(1)
+  })
+
+  // 配置接口挂了也不能挡住预览, 退回占位站名
+  it('站点配置加载失败时预览照常打开', async () => {
+    api.getConfig.mockRejectedValueOnce(new Error('boom'))
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getCategoryOption).toHaveBeenCalled())
+
+    await wrapper.vm.openPreview()
+    expect(wrapper.vm.previewVisible).toBe(true)
+    expect(wrapper.vm.siteName).toBe('我的博客')
   })
 })
