@@ -204,6 +204,26 @@ const basicRoutes = [
   },
 ]
 
+// 浏览器后退 / 前进时恢复到离开时的位置。列表页数据是异步加载的:
+// 页面刚切换过来时往往还是骨架屏, 高度不够, 直接返回 savedPosition 会被
+// 浏览器夹到页面底部; 这里等页面长到足够高再滚 (最多 400ms, 正常网络下
+// 第一次检查就命中)。
+function restorePosition(position) {
+  const top = Math.max(position.top ?? 0, 0)
+  return new Promise((resolve) => {
+    const deadline = Date.now() + 400
+    function check() {
+      const canReach = document.documentElement.scrollHeight - window.innerHeight >= top - 1
+      if (canReach || Date.now() > deadline) {
+        resolve({ left: position.left ?? 0, top })
+        return
+      }
+      setTimeout(check, 16)
+    }
+    setTimeout(check, 16)
+  })
+}
+
 export const router = createRouter({
   // 静态托管（如 GitHub Pages）下直接访问子路径会 404, 故 mock 构建走 hash 路由
   history: import.meta.env.VITE_USE_HASH_ROUTER === 'true'
@@ -214,7 +234,17 @@ export const router = createRouter({
   // 这里再返回 top: 0 会把它刚滚到的位置拉回顶部(同一篇文章内点通知时尤其明显)。
   // 只有「同一路径」才交给评论组件: 从别的页面点通知过来时评论可能找不到
   // (已删除 / 未审核 / 超出定位页数), 不重置滚动会停在中途, 标题和导航都在屏幕外
-  scrollBehavior: (to, from) => (to.query.comment && to.path === from.path ? false : { left: 0, top: 0 }),
+  scrollBehavior: (to, from, savedPosition) => {
+    // 同一篇文章内点通知定位评论: 位置交给评论组件自己滚
+    if (to.query.comment && to.path === from.path) {
+      return false
+    }
+    // 后退 / 前进: 尽量回到离开时的位置, 而不是永远回到顶部
+    if (savedPosition) {
+      return restorePosition(savedPosition)
+    }
+    return { left: 0, top: 0 }
+  },
 })
 
 /*
