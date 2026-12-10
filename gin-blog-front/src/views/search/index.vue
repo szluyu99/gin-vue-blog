@@ -69,6 +69,10 @@ async function loadFilters() {
 const pageCount = computed(() => Math.ceil(total.value / PAGE_SIZE))
 // 有会缩小结果集的筛选: 空结果时给一个「清除筛选」的出口
 const hasFilters = computed(() => !!(categoryId.value || tagId.value || dateFrom.value || dateTo.value))
+// 手机上的筛选面板默认收起, 桌面用 lg:block 始终展开
+const filtersOpen = ref(false)
+// 已启用的筛选项个数, 面板收起时挂在「筛选」按钮上
+const activeFilterCount = computed(() => [categoryId.value, tagId.value, dateFrom.value, dateTo.value].filter(Boolean).length)
 // 没有结果时给几个之前搜过的词, 换词比重新想一个更容易; 当前词本身不算
 const suggestedHistory = computed(() => history.value.filter(word => word !== keyword.value).slice(0, 5))
 
@@ -244,87 +248,117 @@ function clearAllHistory() {
       </button>
     </form>
 
-    <!-- 排序: 有搜索结果时才有意义, 写进地址栏, 翻页和分享都保持 -->
-    <div v-if="keyword" class="mb-4 flex flex-wrap items-center gap-3 text-sm">
-      <label for="search-sort" class="color-muted">排序</label>
-      <select
-        id="search-sort"
-        v-model="sort"
-        class="border-0 rounded-full bg-surface px-3 py-1.5 text-main outline-none ring-1 ring-line ring-inset focus:ring-2 focus:ring-primary/60"
-        @change="handleFilterChange"
-      >
-        <option value="">
-          相关度
-        </option>
-        <option value="new">
-          最新发布
-        </option>
-      </select>
-    </div>
-
-    <!-- 发布日期: 起止都含当天, 留空即不限; 和排序一样写进地址栏 -->
-    <div v-if="keyword" class="mb-4 flex flex-wrap items-center gap-2 text-sm">
-      <label for="search-date-from" class="color-muted">发布于</label>
-      <input
-        id="search-date-from"
-        v-model="dateFrom"
-        type="date"
-        class="border-0 rounded-full bg-surface px-3 py-1.5 text-main outline-none ring-1 ring-line ring-inset focus:ring-2 focus:ring-primary/60"
-        @change="handleDateChange"
-      >
-      <span class="color-muted">至</span>
-      <input
-        id="search-date-to"
-        v-model="dateTo"
-        type="date"
-        class="border-0 rounded-full bg-surface px-3 py-1.5 text-main outline-none ring-1 ring-line ring-inset focus:ring-2 focus:ring-primary/60"
-        @change="handleDateChange"
-      >
-    </div>
-
-    <!-- 分类 / 标签筛选: 只在拉到了列表时出现, 拉取失败不影响正常搜索;
-         地址里带了筛选但列表没拉回来时, 至少保留「清除筛选」出口 -->
-    <div v-if="keyword" class="mb-4 flex flex-wrap items-center gap-3 text-sm">
-      <template v-if="categories.length">
-        <label for="search-category" class="color-muted">分类</label>
-        <select
-          id="search-category"
-          v-model="categoryId"
-          class="border-0 rounded-full bg-surface px-3 py-1.5 text-main outline-none ring-1 ring-line ring-inset focus:ring-2 focus:ring-primary/60"
-          @change="handleFilterChange"
-        >
-          <option value="">
-            全部分类
-          </option>
-          <option v-for="category in categories" :key="category.id" :value="String(category.id)">
-            {{ category.name }}
-          </option>
-        </select>
-      </template>
-      <template v-if="tags.length">
-        <label for="search-tag" class="color-muted">标签</label>
-        <select
-          id="search-tag"
-          v-model="tagId"
-          class="border-0 rounded-full bg-surface px-3 py-1.5 text-main outline-none ring-1 ring-line ring-inset focus:ring-2 focus:ring-primary/60"
-          @change="handleFilterChange"
-        >
-          <option value="">
-            全部标签
-          </option>
-          <option v-for="tag in tags" :key="tag.id" :value="String(tag.id)">
-            {{ tag.name }}
-          </option>
-        </select>
-      </template>
+    <!-- 筛选: 手机上先折叠, 结果能早一屏出现; 桌面始终展开。
+         按钮上带已启用筛选项的个数, 收起时也知道筛过什么 -->
+    <div v-if="keyword" class="mb-3 lg:hidden">
       <button
-        v-if="categoryId || tagId || dateFrom || dateTo"
         type="button"
-        class="ml-auto text-primary hover:underline"
-        @click="clearFilters"
+        data-filter-toggle
+        class="w-full flex items-center gap-2 border border-line rounded-full bg-surface px-4 py-2 text-sm"
+        :aria-expanded="filtersOpen ? 'true' : 'false'"
+        aria-controls="search-filters"
+        @click="filtersOpen = !filtersOpen"
       >
-        清除筛选
+        <span class="i-mdi:tune-variant text-base color-muted" aria-hidden="true" />
+        <span>筛选</span>
+        <span v-if="activeFilterCount" class="rounded-full bg-primary px-1.5 text-xs text-white" data-filter-count>
+          {{ activeFilterCount }}
+        </span>
+        <span
+          class="i-mdi:chevron-down ml-auto color-muted transition-transform"
+          :class="filtersOpen ? 'rotate-180' : ''"
+          aria-hidden="true"
+        />
       </button>
+    </div>
+    <div
+      v-if="keyword"
+      id="search-filters"
+      data-search-filters
+      :class="filtersOpen ? 'block' : 'hidden lg:block'"
+    >
+      <!-- 排序: 有搜索结果时才有意义, 写进地址栏, 翻页和分享都保持 -->
+      <div class="mb-4 flex flex-wrap items-center gap-3 text-sm">
+        <label for="search-sort" class="color-muted">排序</label>
+        <select
+          id="search-sort"
+          v-model="sort"
+          class="border-0 rounded-full bg-surface px-3 py-1.5 text-main outline-none ring-1 ring-line ring-inset focus:ring-2 focus:ring-primary/60"
+          @change="handleFilterChange"
+        >
+          <option value="">
+            相关度
+          </option>
+          <option value="new">
+            最新发布
+          </option>
+        </select>
+      </div>
+
+      <!-- 发布日期: 起止都含当天, 留空即不限; 和排序一样写进地址栏 -->
+      <div class="mb-4 flex flex-wrap items-center gap-2 text-sm">
+        <label for="search-date-from" class="color-muted">发布于</label>
+        <input
+          id="search-date-from"
+          v-model="dateFrom"
+          type="date"
+          class="border-0 rounded-full bg-surface px-3 py-1.5 text-main outline-none ring-1 ring-line ring-inset focus:ring-2 focus:ring-primary/60"
+          @change="handleDateChange"
+        >
+        <span class="color-muted">至</span>
+        <input
+          id="search-date-to"
+          v-model="dateTo"
+          type="date"
+          class="border-0 rounded-full bg-surface px-3 py-1.5 text-main outline-none ring-1 ring-line ring-inset focus:ring-2 focus:ring-primary/60"
+          @change="handleDateChange"
+        >
+      </div>
+
+      <!-- 分类 / 标签筛选: 只在拉到了列表时出现, 拉取失败不影响正常搜索;
+           地址里带了筛选但列表没拉回来时, 至少保留「清除筛选」出口 -->
+      <div class="mb-4 flex flex-wrap items-center gap-3 text-sm">
+        <template v-if="categories.length">
+          <label for="search-category" class="color-muted">分类</label>
+          <select
+            id="search-category"
+            v-model="categoryId"
+            class="border-0 rounded-full bg-surface px-3 py-1.5 text-main outline-none ring-1 ring-line ring-inset focus:ring-2 focus:ring-primary/60"
+            @change="handleFilterChange"
+          >
+            <option value="">
+              全部分类
+            </option>
+            <option v-for="category in categories" :key="category.id" :value="String(category.id)">
+              {{ category.name }}
+            </option>
+          </select>
+        </template>
+        <template v-if="tags.length">
+          <label for="search-tag" class="color-muted">标签</label>
+          <select
+            id="search-tag"
+            v-model="tagId"
+            class="border-0 rounded-full bg-surface px-3 py-1.5 text-main outline-none ring-1 ring-line ring-inset focus:ring-2 focus:ring-primary/60"
+            @change="handleFilterChange"
+          >
+            <option value="">
+              全部标签
+            </option>
+            <option v-for="tag in tags" :key="tag.id" :value="String(tag.id)">
+              {{ tag.name }}
+            </option>
+          </select>
+        </template>
+        <button
+          v-if="categoryId || tagId || dateFrom || dateTo"
+          type="button"
+          class="ml-auto text-primary hover:underline"
+          @click="clearFilters"
+        >
+          清除筛选
+        </button>
+      </div>
     </div>
 
     <!-- 加载中不显示条数: total 还是上一次关键词的结果, 配上新关键词会像在报错。
