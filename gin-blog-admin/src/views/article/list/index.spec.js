@@ -94,7 +94,7 @@ describe('文章列表', () => {
 
     expect(wrapper.vm.extraParams.status).toBe(4)
     const statusColumn = wrapper.vm.columns.find(c => c.key === 'status')
-    const tag = statusColumn.render({ status: 4, publish_at: '2026-12-11T08:00:00+08:00' })
+    const tag = statusColumn.render({ status: 4, publish_at: '2026-12-11T08:00:00' })
     expect(tag.children.default()).toBe('定时')
     expect(tag.props.title).toContain('定时发布于')
   })
@@ -110,7 +110,7 @@ describe('文章列表', () => {
     // 列插在创建时间前面
     expect(wrapper.vm.columns.findIndex(c => c.key === 'publish_at'))
       .toBeLessThan(wrapper.vm.columns.findIndex(c => c.key === 'created_at'))
-    expect(column.render({ publish_at: '2026-12-11T08:00:00+08:00' }).children).toBe('2026-12-11 08:00')
+    expect(column.render({ publish_at: '2026-12-11T08:00:00' }).children).toBe('2026-12-11 08:00')
     expect(column.render({}).children).toBe('—')
   })
 
