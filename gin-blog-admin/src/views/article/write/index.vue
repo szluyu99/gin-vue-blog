@@ -160,6 +160,10 @@ onActivated(async () => {
   activatedOnce = true
 })
 
+// 正文统计: 去掉空白后的字符数; 阅读时长按 400 字/分钟估算, 只做参考
+const wordCount = computed(() => (formModel.value.content ?? '').replace(/\s+/g, '').length)
+const readingMinutes = computed(() => wordCount.value ? Math.max(1, Math.round(wordCount.value / 400)) : 0)
+
 const rules = {
   category_name: {
     required: true,
@@ -214,6 +218,11 @@ function renderTag(tag, index) {
           class="mr-5 flex-1 py-1 text-lg color-primary font-bold"
           placeholder="输入文章标题..."
         />
+        <span
+          v-if="wordCount"
+          class="mr-2 hidden shrink-0 text-xs text-gray-400 sm:inline"
+          data-write-stats
+        >{{ wordCount }} 字 · 约 {{ readingMinutes }} 分钟</span>
         <NButton v-if="formModel.id" ghost @click="openRevisions">
           <template #icon>
             <span class="i-mdi:history" />
