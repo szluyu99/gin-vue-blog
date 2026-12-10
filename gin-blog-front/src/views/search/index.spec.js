@@ -188,6 +188,25 @@ describe('搜索页', () => {
     expect(pushed.query.date_to).toBeUndefined()
   })
 
+  // 筛选把结果筛没时, 空状态只提示换关键字会让人一直在词上打转
+  it('有筛选且没有结果时提供清除筛选入口', async () => {
+    routeState.query = { keyword: '并发', date_from: '2026-03-01' }
+    api.searchArticlesPage.mockResolvedValue({
+      code: 0,
+      data: { page_data: [], total: 0, page_num: 1, page_size: 10 },
+    })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.text()).toContain('没有找到相关文章'))
+
+    const clear = wrapper.findAll('button').find(b => b.text() === '清除筛选后重试')
+    expect(clear).toBeTruthy()
+    await clear.trigger('click')
+
+    const pushed = routerMock.push.mock.calls.at(-1)[0]
+    expect(pushed.query.keyword).toBe('并发')
+    expect(pushed.query.date_from).toBeUndefined()
+  })
+
   // 筛选列表没拉回来时, 地址里带的筛选也要能清掉, 否则只能手改 URL
   it('筛选列表加载失败时仍能清除地址里的筛选', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
