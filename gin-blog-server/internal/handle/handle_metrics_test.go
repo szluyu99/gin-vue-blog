@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -68,6 +69,11 @@ func TestMetricsContent(t *testing.T) {
 	assert.Nil(t, env.db.Create(&model.Article{Title: "公开", Status: model.STATUS_PUBLIC}).Error)
 	assert.Nil(t, env.db.Create(&model.Article{Title: "定时", Status: model.STATUS_SCHEDULED}).Error)
 	assert.Nil(t, env.db.Create(&model.Article{Title: "草稿", Status: model.STATUS_DRAFT}).Error)
+	// 已过点还没转公开: 指标应为 1, 用来给「定时任务没跑」告警
+	overdue := time.Now().Add(-time.Minute)
+	assert.Nil(t, env.db.Create(&model.Article{
+		Title: "过点未发", Status: model.STATUS_SCHEDULED, PublishAt: &overdue,
+	}).Error)
 
 	w := scrapeMetrics(env, "Bearer s3cret-token")
 	assert.Equal(t, http.StatusOK, w.Code)
@@ -79,7 +85,8 @@ func TestMetricsContent(t *testing.T) {
 		"gvb_up 1",
 		"gvb_db_up 1",
 		"gvb_articles_total 1",
-		"gvb_scheduled_articles 1",
+		"gvb_scheduled_articles 2",
+		"gvb_scheduled_overdue 1",
 		"go_goroutines ",
 		"go_memstats_heap_alloc_bytes ",
 		"process_uptime_seconds ",
