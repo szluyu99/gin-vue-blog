@@ -61,6 +61,29 @@ describe('我的评论页', () => {
     expect(wrapper.text()).toContain('登录后才能查看我的评论')
   })
 
+  // 回归: 强刷带 ?page=2 时, 资料晚一步回来 ('' → 真实 id) 曾被当成换账号,
+  // 把页码打回第 1 页, 用户直接落在第一页
+  it('强刷时资料晚到, 不把地址栏的页码冲掉', async () => {
+    routeState.query = { page: '2' }
+    api.getMyComments.mockResolvedValue({
+      code: 0,
+      data: {
+        page_data: [
+          { id: 3, content: '第二页的评论', created_at: '2026-09-01T00:00:00Z', parent_id: 0, topic_id: 5, article_title: '标题' },
+        ],
+        total: 25,
+      },
+    })
+
+    const wrapper = mountPage()
+    // 首屏资料还没回来, 不请求; 资料到了才拉, 并保持地址栏里的页码
+    login()
+    await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(1))
+
+    expect(api.getMyComments).toHaveBeenCalledWith({ page_num: 2, page_size: 10 })
+    expect(wrapper.vm.current).toBe(2)
+  })
+
   it('列出我的评论, 链接直接定位到那条评论', async () => {
     login()
     const wrapper = mountPage()

@@ -246,8 +246,10 @@ type ArchiveYearCount struct {
 }
 
 func GetArchiveYearCounts(db *gorm.DB) (list []ArchiveYearCount, err error) {
-	// 取年份的写法两边不一样; 只影响显示用的聚合, 不拼任何用户输入
-	yearExpr := "strftime('%Y', created_at)"
+	// 取年份的写法两边不一样; 只影响显示用的聚合, 不拼任何用户输入。
+	// SQLite 里带时区偏移的时间按 UTC 解释, 要转成本地才和 MySQL 存的墙上时间一致;
+	// 否则东八区凌晨发布的文章会被算到上一年, 年份入口的篇数和页码就错了。
+	yearExpr := "strftime('%Y', created_at, 'localtime')"
 	if db.Dialector.Name() == "mysql" {
 		yearExpr = "DATE_FORMAT(created_at, '%Y')"
 	}

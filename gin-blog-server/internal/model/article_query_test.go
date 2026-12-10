@@ -150,6 +150,8 @@ func TestGetArchiveYearCounts(t *testing.T) {
 	mk("2026 一", time.Date(2026, 3, 1, 12, 0, 0, 0, time.Local), STATUS_PUBLIC, false)
 	mk("2026 二", time.Date(2026, 5, 1, 12, 0, 0, 0, time.Local), STATUS_PUBLIC, false)
 	mk("2025 一", time.Date(2025, 9, 1, 12, 0, 0, 0, time.Local), STATUS_PUBLIC, false)
+	// 元旦凌晨: 按本地时间属于 2026, 按 UTC 会落到 2025
+	mk("2026 元旦凌晨", time.Date(2026, 1, 1, 3, 0, 0, 0, time.Local), STATUS_PUBLIC, false)
 	// 私密 / 回收站不算
 	mk("2026 私密", time.Date(2026, 1, 1, 12, 0, 0, 0, time.Local), STATUS_SECRET, false)
 	mk("2025 回收站", time.Date(2025, 2, 1, 12, 0, 0, 0, time.Local), STATUS_PUBLIC, true)
@@ -157,7 +159,7 @@ func TestGetArchiveYearCounts(t *testing.T) {
 	rows, err := GetArchiveYearCounts(db)
 	assert.Nil(t, err)
 	assert.Equal(t, []ArchiveYearCount{
-		{Year: "2026", Count: 2},
+		{Year: "2026", Count: 3},
 		{Year: "2025", Count: 1},
 	}, rows)
 }
