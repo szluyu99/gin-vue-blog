@@ -16,7 +16,7 @@ const { lastArticle, nextArticle } = defineProps({
       <div class="flex items-center text-xs color-muted">
         <span class="i-mdi:arrow-left mr-1" aria-hidden="true" />上一篇
       </div>
-      <div class="mt-1 truncate font-heading text-base font-medium transition-colors group-hover:text-primary">
+      <div class="font-heading mt-1 truncate text-base font-medium transition-colors group-hover:text-primary">
         {{ lastArticle.title }}
       </div>
     </RouterLink>
@@ -29,7 +29,7 @@ const { lastArticle, nextArticle } = defineProps({
       <div class="flex items-center text-xs color-muted sm:justify-end">
         下一篇<span class="i-mdi:arrow-right ml-1" aria-hidden="true" />
       </div>
-      <div class="mt-1 truncate font-heading text-base font-medium transition-colors group-hover:text-primary">
+      <div class="font-heading mt-1 truncate text-base font-medium transition-colors group-hover:text-primary">
         {{ nextArticle.title }}
       </div>
     </RouterLink>

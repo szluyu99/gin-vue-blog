@@ -46,13 +46,13 @@ async function copyLink() {
   <!-- 脚注样式: 一条细线 + 小字, 不再用一个带主色边的色块把正文切断 -->
   <div class="copyright-note mt-10 border-t border-line pt-4 text-sm color-muted leading-7">
     <div>
-      <span class="font-medium text-main">作者</span>
+      <span class="text-main font-medium">作者</span>
       <RouterLink to="/" class="mx-1 text-main underline decoration-line underline-offset-4 hover:text-primary">
         {{ blogConfig.website_author }}
       </RouterLink>
     </div>
     <div class="break-all">
-      <span class="font-medium text-main">链接</span>
+      <span class="text-main font-medium">链接</span>
       <a :href="articleHref" class="mx-1 text-main underline decoration-line underline-offset-4 hover:text-primary">
         {{ articleHref }}
       </a>
@@ -61,7 +61,7 @@ async function copyLink() {
       </button>
     </div>
     <div v-if="originalUrl" class="break-all">
-      <span class="font-medium text-main">原文</span>
+      <span class="text-main font-medium">原文</span>
       <a
         :href="originalUrl" target="_blank" rel="noopener noreferrer nofollow"
         class="mx-1 text-main underline decoration-line underline-offset-4 hover:text-primary"
@@ -70,7 +70,7 @@ async function copyLink() {
       </a>
     </div>
     <div>
-      <span class="font-medium text-main">版权</span>
+      <span class="text-main font-medium">版权</span>
       本文除特别声明外采用
       <a
         href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank"
