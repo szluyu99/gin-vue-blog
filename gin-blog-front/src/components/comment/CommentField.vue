@@ -4,6 +4,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import api from '@/api'
 import { useAppStore, useUserStore } from '@/store'
 import { avatarUrl } from '@/utils'
+import { clearDraft, loadDraft, saveDraft } from '@/utils/commentDraft'
 import { FIELD_LIMITS } from '@/utils/limits'
 import { petEmit } from '@/utils/pet'
 
@@ -99,6 +100,27 @@ watch(() => [props.nickname, props.replyUserId, props.parentId], ([nickname, rep
   data.parent_id = parentId
 })
 
+/*
+草稿: 写了一半切走页面 / 刷新 / 误关标签, 回来还能接着写。
+正文框和回复框各存一份, 同一篇文章下互不覆盖; 防抖 300ms 写一次,
+卸载时再补写一次, 避免刚敲完就导航丢掉最后几个字。
+*/
+const draftBox = computed(() => ({
+  type: props.type,
+  topicId: props.topicId ?? 0,
+  scope: isReply.value ? 'reply' : 'root',
+}))
+const restoredFromDraft = ref(false)
+let draftTimer = null
+watch(() => data.content, (content) => {
+  clearTimeout(draftTimer)
+  draftTimer = setTimeout(saveDraft, 300, draftBox.value, content)
+})
+onBeforeUnmount(() => {
+  clearTimeout(draftTimer)
+  saveDraft(draftBox.value, data.content)
+})
+
 // 提交中: 连点「提交」或连按 Ctrl+Enter 以前会发出两条一模一样的评论
 const submitting = ref(false)
 
@@ -128,6 +150,7 @@ async function submitComment() {
     const visible = !created || created.is_review !== false
     window.$message?.info(visible ? '评论成功' : '评论已提交，审核通过后可见')
     data.content = ''
+    clearDraft(draftBox.value)
     petEmit('comment')
 
     // 先通知父组件刷新, 再让它关掉回复框 (关掉会卸载本组件)
@@ -166,7 +189,17 @@ function closeEmoji() {
   emojiToggleRef.value?.focus()
 }
 
-onMounted(() => document.addEventListener('click', onDocumentClick))
+onMounted(() => {
+  document.addEventListener('click', onDocumentClick)
+  // 上次没发出去的草稿: 只在空框时恢复, 不让它覆盖父组件已经填好的内容
+  if (!data.content) {
+    const draft = loadDraft(draftBox.value)
+    if (draft) {
+      data.content = draft
+      restoredFromDraft.value = true
+    }
+  }
+})
 onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick))
 
 // 插到光标位置而不是简单追加: 用户可能想在一句话中间加表情
@@ -202,6 +235,7 @@ const placeholderText = computed(() =>
         rows="5"
         :maxlength="FIELD_LIMITS.commentContent"
         class="w-full rounded bg-surface-soft p-2 text-main outline-none placeholder:text-muted focus:ring-2 focus:ring-primary/60"
+        @input="restoredFromDraft = false"
         @keydown.ctrl.enter.prevent="submitComment"
         @keydown.meta.enter.prevent="submitComment"
       />
@@ -233,6 +267,8 @@ const placeholderText = computed(() =>
           </div>
         </div>
         <div class="flex items-center">
+          <!-- 恢复草稿时说明一下文字的来源, 用户敲下第一个字就收起来 -->
+          <span v-if="restoredFromDraft" class="mr-3 text-xs color-muted" data-draft-hint>已恢复上次未发送的草稿</span>
           <span
             v-if="nearLimit"
             class="mr-3 text-xs color-muted tabular-nums"

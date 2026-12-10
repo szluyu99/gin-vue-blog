@@ -14,15 +14,17 @@ vi.mock('@/api', () => ({
   },
 }))
 
-function mountField() {
+function mountField(props = {}) {
   return mount(CommentField, {
-    props: { show: true, type: 1, topicId: 1 },
+    props: { show: true, type: 1, topicId: 1, ...props },
     attachTo: document.body,
   })
 }
 
 beforeEach(() => {
   document.body.innerHTML = ''
+  // 草稿会写到 localStorage: 每个用例从空存储开始, 免得互相串
+  localStorage.clear()
   setActivePinia(createPinia())
   window.$message = { info: vi.fn(), error: vi.fn(), warning: vi.fn() }
 })
@@ -239,5 +241,63 @@ describe('评论提交', () => {
     await submit().trigger('click')
     await vi.waitFor(() => expect(api.saveComment).toHaveBeenCalledTimes(2))
     wrapper.unmount()
+  })
+})
+
+describe('评论草稿', () => {
+  // 用户写了一半切到别的文章 / 刷新, 回来不该重新敲一遍
+  it('切走再回来, 草稿还在并给出提示', async () => {
+    const first = mountField()
+    await first.find('textarea').setValue('还没写完的评论')
+    first.unmount()
+
+    const second = mountField()
+    // 恢复发生在 onMounted, DOM 要等一次刷新
+    await vi.waitFor(() => expect(second.find('textarea').element.value).toBe('还没写完的评论'))
+    expect(second.find('[data-draft-hint]').exists()).toBe(true)
+
+    // 用户一动手, 说明已经看到了, 提示收起来
+    await second.find('textarea').trigger('input')
+    expect(second.find('[data-draft-hint]').exists()).toBe(false)
+    second.unmount()
+  })
+
+  it('回复框的草稿和正文框互不覆盖', async () => {
+    const root = mountField()
+    await root.find('textarea').setValue('正文草稿')
+    root.unmount()
+
+    const reply = mountField({ nickname: '小明', replyUserId: 2, parentId: 5 })
+    // 正文框的草稿不能出现在回复框里
+    expect(reply.find('textarea').element.value).toBe('')
+    expect(reply.find('[data-draft-hint]').exists()).toBe(false)
+    await reply.find('textarea').setValue('回复草稿')
+    reply.unmount()
+
+    const rootAgain = mountField()
+    await vi.waitFor(() => expect(rootAgain.find('textarea').element.value).toBe('正文草稿'))
+
+    const replyAgain = mountField({ nickname: '小明', replyUserId: 2, parentId: 5 })
+    await vi.waitFor(() => expect(replyAgain.find('textarea').element.value).toBe('回复草稿'))
+
+    rootAgain.unmount()
+    replyAgain.unmount()
+  })
+
+  it('提交成功后清掉草稿, 不会再恢复', async () => {
+    api.saveComment.mockReset().mockResolvedValue({ code: 0 })
+    useUserStore().userInfo = { id: 1, nickname: '我' }
+    useUserStore().setLoggedIn()
+
+    const first = mountField()
+    await first.find('textarea').setValue('会成功发出的评论')
+    await first.findAll('button').find(b => /提交/.test(b.text())).trigger('click')
+    await vi.waitFor(() => expect(api.saveComment).toHaveBeenCalled())
+    first.unmount()
+
+    const second = mountField()
+    await vi.waitFor(() => expect(second.find('[data-draft-hint]').exists()).toBe(false))
+    expect(second.find('textarea').element.value).toBe('')
+    second.unmount()
   })
 })
