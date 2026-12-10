@@ -151,15 +151,21 @@ jobs:
 
       - name: Lighthouse
         run: |
-          npx -y lighthouse@12 http://localhost:4173/ \
-            --only-categories=performance --quiet \
-            --chrome-flags="--headless --no-sandbox" \
-            --output=json --output-path=/tmp/lh-home.json
-          npx -y lighthouse@12 http://localhost:4173/article/1 \
-            --only-categories=performance --quiet \
-            --chrome-flags="--headless --no-sandbox" \
-            --output=json --output-path=/tmp/lh-article.json
-          node .github/scripts/lighthouse-budget.mjs /tmp/lh-home.json /tmp/lh-article.json
+          # 托管 runner 偶发被别的任务抢 CPU: 同一份产物出现过性能分 38 / TBT 3000ms
+          # (常规 70+ / 几百 ms), 直接判失败会拦住不相关的 PR。第一次超预算就重跑一次,
+          # 只有两次都超才真正失败。
+          run_lighthouse() {
+            npx -y lighthouse@12 http://localhost:4173/ \
+              --only-categories=performance --quiet \
+              --chrome-flags="--headless --no-sandbox" \
+              --output=json --output-path=/tmp/lh-home.json
+            npx -y lighthouse@12 http://localhost:4173/article/1 \
+              --only-categories=performance --quiet \
+              --chrome-flags="--headless --no-sandbox" \
+              --output=json --output-path=/tmp/lh-article.json
+            node .github/scripts/lighthouse-budget.mjs /tmp/lh-home.json /tmp/lh-article.json
+          }
+          run_lighthouse || { echo "首次超出预算, 重跑一次排除共享 runner 抖动"; run_lighthouse; }
 
   # 镜像构建依赖网络与基础镜像, 只在 CI 里验证能否构建并正常启动
   #
