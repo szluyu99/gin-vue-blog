@@ -8,5 +8,8 @@ allowBuilds:
   vue-demi: true
 
 # css-tree(unocss 的传递依赖) 用的 source-map-js 有 DoS 公告, 锁到 patched 版本
+# exceljs 的 unzipper 0.10 有 Zip Slip 公告; 本项目只导出 Excel、不读压缩包,
+# 仍然锁到已修复版本, 避免依赖审计一直报 high
 overrides:
+  exceljs>unzipper: ^0.12.4
   source-map-js: ^1.2.2
