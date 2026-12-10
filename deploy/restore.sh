@@ -26,6 +26,25 @@ if [ ! -f "$ARCHIVE" ]; then
   exit 1
 fi
 
+# 备份旁边有 .sha256 时先校验: 传输中断 / 磁盘损坏的包在解压前就拦下,
+# 不要等到恢复一半才发现是坏文件
+if [ -f "$ARCHIVE.sha256" ]; then
+  expected=$(tr -d '[:space:]' < "$ARCHIVE.sha256")
+  actual=""
+  if command -v sha256sum > /dev/null 2>&1; then
+    actual=$(sha256sum "$ARCHIVE" | awk '{print $1}')
+  elif command -v shasum > /dev/null 2>&1; then
+    actual=$(shasum -a 256 "$ARCHIVE" | awk '{print $1}')
+  else
+    echo "[警告] 没有 sha256sum / shasum, 跳过完整性校验" >&2
+  fi
+  if [ -n "$actual" ] && [ "$actual" != "$expected" ]; then
+    echo "备份文件校验失败: $ARCHIVE (sha256 不匹配)" >&2
+    echo "文件可能在传输 / 存储过程中损坏, 请换一份备份" >&2
+    exit 1
+  fi
+fi
+
 YES=0
 if [ "${2:-}" = "-y" ] || [ "${2:-}" = "--yes" ]; then
   YES=1
