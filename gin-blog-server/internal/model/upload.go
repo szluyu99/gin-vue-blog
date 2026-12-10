@@ -21,6 +21,8 @@ type Upload struct {
 	Key    string `gorm:"type:varchar(255);uniqueIndex" json:"-"` // 存储键, 删除用
 	Url    string `gorm:"type:varchar(1024)" json:"url"`          // 访问地址
 	Size   int64  `json:"size"`                                   // 字节
+	// 是否已在相册里, 列表查询时补上; 不落库
+	InAlbum bool `gorm:"-" json:"in_album"`
 }
 
 func AddUpload(db *gorm.DB, upload *Upload) error {
@@ -38,8 +40,34 @@ func GetUploadList(db *gorm.DB, keyword string, page, size int) (list []Upload, 
 	if err := query.Count(&total).Error; err != nil {
 		return nil, 0, err
 	}
-	err = query.Order("id DESC").Scopes(Paginate(page, size)).Find(&list).Error
-	return list, total, err
+	if err := query.Order("id DESC").Scopes(Paginate(page, size)).Find(&list).Error; err != nil {
+		return nil, 0, err
+	}
+	markUploadsInAlbum(db, list)
+	return list, total, nil
+}
+
+// 这一页里哪些已在相册: 一次 IN 查询补齐, 不逐行查
+func markUploadsInAlbum(db *gorm.DB, list []Upload) {
+	if len(list) == 0 {
+		return
+	}
+	ids := make([]int, 0, len(list))
+	for i := range list {
+		ids = append(ids, list[i].ID)
+	}
+	var inAlbum []int
+	// 补标记失败只影响展示的标签, 不该让媒体库整个报错
+	if err := db.Model(&AlbumPhoto{}).Where("upload_id IN ?", ids).Pluck("upload_id", &inAlbum).Error; err != nil {
+		return
+	}
+	set := make(map[int]bool, len(inAlbum))
+	for _, id := range inAlbum {
+		set[id] = true
+	}
+	for i := range list {
+		list[i].InAlbum = set[list[i].ID]
+	}
 }
 
 func GetUploadsByIDs(db *gorm.DB, ids []int) (list []Upload, err error) {

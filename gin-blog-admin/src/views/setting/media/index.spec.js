@@ -9,6 +9,8 @@ vi.mock('@/api', () => ({
   default: {
     getUploads: vi.fn(),
     deleteUploads: vi.fn(),
+    addAlbumPhotos: vi.fn().mockResolvedValue({ code: 0 }),
+    removeAlbumPhotos: vi.fn().mockResolvedValue({ code: 0 }),
   },
 }))
 
@@ -261,6 +263,54 @@ describe('媒体库', () => {
     resolveDelete({ code: 0 })
     await Promise.all([first, second])
     await vi.waitFor(() => expect(window.$message.success).toHaveBeenCalledWith('已删除'))
+  })
+
+  // 相册: 媒体库里挑图加入前台相册, 已在相册的显示标签并可移出
+  it('可以把图片加入 / 移出相册', async () => {
+    api.getUploads.mockResolvedValue({
+      code: 0,
+      data: { page_data: [{ ...item }], total: 1, page_num: 1, page_size: 12 },
+    })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(1))
+    const hasAlbumTag = () => wrapper.findAll('.n-tag').some(t => t.text() === '相册')
+    expect(hasAlbumTag()).toBe(false)
+
+    const join = wrapper.findAll('button').find(b => b.text() === '加入相册')
+    await join.trigger('click')
+    expect(api.addAlbumPhotos).toHaveBeenCalledWith([1])
+    expect(wrapper.vm.list[0].in_album).toBe(true)
+    expect(window.$message.success).toHaveBeenCalledWith('已加入相册')
+    expect(hasAlbumTag()).toBe(true)
+
+    const leave = wrapper.findAll('button').find(b => b.text() === '移出相册')
+    await leave.trigger('click')
+    expect(api.removeAlbumPhotos).toHaveBeenCalledWith([1])
+    expect(wrapper.vm.list[0].in_album).toBe(false)
+    expect(window.$message.success).toHaveBeenCalledWith('已移出相册')
+  })
+
+  // 同一条连点只发一次, 不同图片互不影响
+  it('加入相册在途时连点同一条只发一次', async () => {
+    api.getUploads.mockResolvedValue({
+      code: 0,
+      data: { page_data: [{ ...item }], total: 1, page_num: 1, page_size: 12 },
+    })
+    let resolveJoin
+    api.addAlbumPhotos.mockImplementation(() => new Promise((r) => {
+      resolveJoin = r
+    }))
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(1))
+
+    const first = wrapper.vm.toggleAlbum(wrapper.vm.list[0])
+    const second = wrapper.vm.toggleAlbum(wrapper.vm.list[0])
+    await wrapper.vm.$nextTick()
+    expect(api.addAlbumPhotos).toHaveBeenCalledTimes(1)
+
+    resolveJoin({ code: 0 })
+    await Promise.all([first, second])
+    expect(wrapper.vm.list[0].in_album).toBe(true)
   })
 
   it('文件大小按 B / KB / MB 展示', () => {

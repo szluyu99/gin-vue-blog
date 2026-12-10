@@ -1,6 +1,6 @@
 <script setup>
 import { useClipboard } from '@vueuse/core'
-import { NAlert, NButton, NEmpty, NImage, NInput, NPagination, NPopconfirm } from 'naive-ui'
+import { NAlert, NButton, NEmpty, NImage, NInput, NPagination, NPopconfirm, NTag } from 'naive-ui'
 import { onMounted, reactive, ref } from 'vue'
 
 import api from '@/api'
@@ -111,6 +111,35 @@ async function handleDelete(id) {
   }
 }
 
+// 相册: 从媒体库里挑图加入前台相册, 只影响展示, 不动文件。
+// 每条各自记在途: 同一条连点只发一次, 不同图片可以并行。
+const albuming = reactive(new Set())
+
+async function toggleAlbum(item) {
+  if (albuming.has(item.id)) {
+    return
+  }
+  albuming.add(item.id)
+  try {
+    if (item.in_album) {
+      await api.removeAlbumPhotos([item.id])
+      item.in_album = false
+      window.$message?.success('已移出相册')
+    }
+    else {
+      await api.addAlbumPhotos([item.id])
+      item.in_album = true
+      window.$message?.success('已加入相册')
+    }
+  }
+  catch (err) {
+    console.error(err)
+  }
+  finally {
+    albuming.delete(item.id)
+  }
+}
+
 function copyUrl(url) {
   // 库里存的是 public/uploaded/xxx 这种相对路径 (没有前导斜杠): 原样复制,
   // 粘到文章 / 别的页面会被当成相对当前路由的地址, 图片直接裂掉。
@@ -178,13 +207,19 @@ onMounted(fetchList)
           :fallback-src="IMG_PLACEHOLDER"
           :img-props="{ style: { width: '100%', height: '140px', objectFit: 'cover', borderRadius: '3px' } }"
         />
-        <div class="mt-2 truncate" :title="item.name">
-          {{ item.name }}
+        <div class="mt-2 flex items-center gap-2">
+          <span class="truncate" :title="item.name">{{ item.name }}</span>
+          <NTag v-if="item.in_album" type="success" size="small" class="shrink-0">
+            相册
+          </NTag>
         </div>
         <div class="text-xs text-gray-500">
           {{ sizeText(item.size) }} · {{ formatDate(item.created_at, 'YYYY-MM-DD HH:mm') }}
         </div>
-        <div class="mt-2 flex gap-2">
+        <div class="mt-2 flex flex-wrap gap-2">
+          <NButton size="small" :loading="albuming.has(item.id)" :disabled="albuming.has(item.id)" @click="toggleAlbum(item)">
+            {{ item.in_album ? '移出相册' : '加入相册' }}
+          </NButton>
           <NButton size="small" @click="copyUrl(item.url)">
             复制地址
           </NButton>

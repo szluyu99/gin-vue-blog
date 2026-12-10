@@ -139,6 +139,15 @@ definitions:
     required:
     - content
     type: object
+  handle.AlbumUploadIdsReq:
+    properties:
+      upload_ids:
+        items:
+          type: integer
+        type: array
+    required:
+    - upload_ids
+    type: object
   handle.ArchivePageVO:
     properties:
       first_month_continued:
@@ -467,6 +476,23 @@ definitions:
         description: 分页数据
         items:
           $ref: '#/definitions/handle.ArticleVO'
+        type: array
+      page_num:
+        description: 每页条数
+        type: integer
+      page_size:
+        description: 上次页数
+        type: integer
+      total:
+        description: 总条数
+        type: integer
+    type: object
+  handle.PageResult-model_AlbumPhotoVO:
+    properties:
+      page_data:
+        description: 分页数据
+        items:
+          $ref: '#/definitions/model.AlbumPhotoVO'
         type: array
       page_num:
         description: 每页条数
@@ -1189,6 +1215,19 @@ definitions:
         description: 响应消息
         type: string
     type: object
+  handle.Response-handle_PageResult-model_AlbumPhotoVO:
+    properties:
+      code:
+        description: 业务状态码
+        type: integer
+      data:
+        allOf:
+        - $ref: '#/definitions/handle.PageResult-model_AlbumPhotoVO'
+        description: 响应数据
+      message:
+        description: 响应消息
+        type: string
+    type: object
   handle.Response-handle_PageResult-model_Article:
     properties:
       code:
@@ -1794,6 +1833,17 @@ definitions:
   map_string_string:
     additionalProperties:
       type: string
+    type: object
+  model.AlbumPhotoVO:
+    properties:
+      caption:
+        type: string
+      created_at:
+        type: string
+      id:
+        type: integer
+      url:
+        type: string
     type: object
   model.Article:
     properties:
@@ -2674,6 +2724,9 @@ definitions:
         type: string
       id:
         type: integer
+      in_album:
+        description: 是否已在相册里, 列表查询时补上; 不落库
+        type: boolean
       name:
         description: 原始文件名, 展示用
         type: string
@@ -2772,6 +2825,53 @@ info:
   title: gin-vue-blog API
   version: "1.0"
 paths:
+  /album:
+    delete:
+      consumes:
+      - application/json
+      description: 只删除相册关联, 文件和媒体库记录保留
+      parameters:
+      - description: 上传记录 ID
+        in: body
+        name: form
+        required: true
+        schema:
+          $ref: '#/definitions/handle.AlbumUploadIdsReq'
+      produces:
+      - application/json
+      responses:
+        "0":
+          description: ""
+          schema:
+            $ref: '#/definitions/handle.Response-int64'
+      security:
+      - ApiKeyAuth: []
+      summary: 把图片移出相册
+      tags:
+      - Album
+    put:
+      consumes:
+      - application/json
+      description: 从媒体库里挑图加入前台相册; 已在相册里的跳过, 返回新增数量
+      parameters:
+      - description: 上传记录 ID
+        in: body
+        name: form
+        required: true
+        schema:
+          $ref: '#/definitions/handle.AlbumUploadIdsReq'
+      produces:
+      - application/json
+      responses:
+        "0":
+          description: ""
+          schema:
+            $ref: '#/definitions/handle.Response-int64'
+      security:
+      - ApiKeyAuth: []
+      summary: 把图片加入相册
+      tags:
+      - Album
   /article:
     delete:
       consumes:
@@ -3491,6 +3591,28 @@ paths:
       summary: 获取关于我
       tags:
       - BlogInfo
+  /front/album:
+    get:
+      description: 分页返回相册照片 (地址与说明), 按加入顺序倒序
+      parameters:
+      - description: 页码
+        in: query
+        name: page_num
+        type: integer
+      - description: 每页数量
+        in: query
+        name: page_size
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "0":
+          description: ""
+          schema:
+            $ref: '#/definitions/handle.Response-handle_PageResult-model_AlbumPhotoVO'
+      summary: 前台相册
+      tags:
+      - Album
   /front/article/{id}:
     get:
       description: 文章详情, 附带上下篇/推荐/最新文章与点赞浏览评论数, 同一访客一小时内只计一次浏览量

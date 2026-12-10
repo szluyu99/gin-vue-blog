@@ -478,6 +478,25 @@ const handlers = [
     return ok(paginate(filtered, params))
   }],
   ['DELETE', /^\/upload$/, (params, body) => removeByIds(state.uploads, body)],
+  // 相册: 只改 in_album 标记, 演示站里够用
+  ['PUT', /^\/album$/, (params, body) => {
+    const ids = body.upload_ids ?? []
+    let added = 0
+    state.uploads.filter(e => ids.includes(e.id) && !e.in_album).forEach((e) => {
+      e.in_album = true
+      added++
+    })
+    return ok(added)
+  }],
+  ['DELETE', /^\/album$/, (params, body) => {
+    const ids = body.upload_ids ?? []
+    let removed = 0
+    state.uploads.filter(e => ids.includes(e.id) && e.in_album).forEach((e) => {
+      e.in_album = false
+      removed++
+    })
+    return ok(removed)
+  }],
 
   // 菜单
   ['GET', /^\/menu\/user\/list$/, () => ok(buildTree(state.menus, toMenu))],
