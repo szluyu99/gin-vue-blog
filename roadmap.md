@@ -207,7 +207,7 @@ ReturnSuccess(c, list)
 - 镜像名过一遍 `tr 'A-Z' 'a-z'`：owner 带大写字母时 `docker push` 直接拒绝
 - 凭证用默认的 `GITHUB_TOKEN` + job 级 `permissions: packages: write`，不额外配 secret
 
-**compose 支持拉镜像（2026-12-05）**：`deploy/start/docker-compose.yml` 里 server 和 web 同时写了 `image:` 和 `build:`，`./bootstrap.sh pull` 直接拉 GHCR 镜像，源码模式仍然 `--build` 本地构建并打成同名镜像。打 `v*` tag 会发布 `v1.0.132` / `1.0.132`；`latest` 只由 main 上冒烟通过的构建更新，给旧提交补 tag 或回滚版本时不会把 `latest` 指回旧代码。两个 package 已是 public，2026-12-06 用空 docker 配置匿名 `manifest inspect` 验证过，pull 前不再需要 `docker login ghcr.io`。
+**compose 支持拉镜像（2026-12-05）**：`deploy/start/docker-compose.yml` 里 server 和 web 同时写了 `image:` 和 `build:`，`./bootstrap.sh pull` 直接拉 GHCR 镜像，源码模式仍然 `--build` 本地构建并打成同名镜像。打 `v*` tag 会发布 `v1.0.133` / `1.0.133`；`latest` 只由 main 上冒烟通过的构建更新，给旧提交补 tag 或回滚版本时不会把 `latest` 指回旧代码。两个 package 已是 public，2026-12-06 用空 docker 配置匿名 `manifest inspect` 验证过，pull 前不再需要 `docker login ghcr.io`。
 
 ### 可以考虑
 
@@ -288,7 +288,7 @@ ReturnSuccess(c, list)
 
 1. ~~依赖与发布~~ —— 2026-12-06 已完成：Actions 升到 v7、Vite 8.4.1 / vitest 5、
    `source-map-js` override、`golang.org/x/crypto` 0.60.0；`v1.0.0` 起持续发布到
-   `v1.0.132`，GHCR 镜像已 public，`./bootstrap.sh pull` 不用登录
+   `v1.0.133`，GHCR 镜像已 public，`./bootstrap.sh pull` 不用登录
 2. ~~前后台分域~~ —— 2026-12-05 已完成：`.env` 里设置 `ADMIN_SERVER_NAME` 即可给后台单独一个域名（或子域），
    该域名只提供后台页面与 `/api`，其余路径 404，CSP 比前台更严；不配置时后台照旧走主域名的 `/admin`。
    模板在 `deploy/build/web/admin.conf*.template`，run.sh 按 `ADMIN_SERVER_NAME` 是否非空决定生成或删除。
@@ -354,12 +354,12 @@ ReturnSuccess(c, list)
 - 文章详情只在已登录时查一次 `is_favorite`，匿名请求不多一次查询
 - 表格随 AutoMigrate 建好，不需要单独的数据迁移脚本
 
-## 当前状态（2026-12-09）
+## 当前状态（2026-12-10）
 
-第二轮之后的增量优化已发布到 `v1.0.132`，`main` 的 PR CI 与每个 tag 的多架构镜像
+第二轮之后的增量优化已发布到 `v1.0.133`，`main` 的 PR CI 与每个 tag 的多架构镜像
 （Docker + Pull GHCR）都全绿。
 
-**测试**：后端 10 个包；前台 88 个文件 914 条；后台 53 个文件 454 条；
+**测试**：后端 10 个包；前台 89 个文件 922 条；后台 53 个文件 456 条；
 e2e 14 条在 compose 起的整站上跑（首页/详情、JSON-LD、登录 cookie、点赞 POST、
 后台导出、后台登录、移动端顶栏与目录、安全响应头、sitemap/RSS/robots）。
 `pnpm audit --prod` 前台清零；后台剩 exceljs 的 `uuid` / `glob` 两条 moderate
@@ -372,7 +372,8 @@ RSS `atom:link rel=self` 与分类、后台批量恢复、状态与创建/更新
 Caddy 支持后台独立域名、前台遵循 `prefers-reduced-motion`、
 e2e 覆盖导出与 JSON-LD、文章收藏 / 阅读位置 / 搜索历史、桌宠与 Live2D、
 印刷风格与编辑式版式、前台无障碍（地标 / 跳过导航 / 标签云对比度）、
-按阅读量排行的热门文章、页脚 RSS 入口、后台无障碍与对比度。
+按阅读量排行的热门文章、页脚 RSS 入口、后台无障碍与对比度、
+个人中心「我的评论」、搜索与后台文章列表按日期筛选。
 
 **剩余事项**：issue 区只剩 #17（视频教程，非代码）；GHCR package 已是 public；
 后台两条 moderate 依赖告警保持现状。代码层面的优化点基本告一段落，
