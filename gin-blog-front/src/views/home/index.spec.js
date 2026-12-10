@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
 
 import api from '@/api'
 import { useAppStore } from '@/store'
@@ -41,6 +42,30 @@ describe('前台首页', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     api.getArticles.mockReset().mockResolvedValue({ code: 0, data: { page_data: articles, total: 2 } })
+  })
+
+  // 文章回来之前封面下面是整片空白, 内容一到就整块出现; 骨架屏先把版式占住
+  it('首屏加载时显示骨架屏, 数据回来后移除', async () => {
+    let resolveArticles
+    api.getArticles.mockReset().mockReturnValue(new Promise((resolve) => {
+      resolveArticles = resolve
+    }))
+    const wrapper = mountPage()
+    await nextTick()
+
+    expect(wrapper.find('[data-home-skeleton]').exists()).toBe(true)
+
+    resolveArticles({ code: 0, data: { page_data: articles, total: 2 } })
+    await vi.waitFor(() => expect(wrapper.vm.articleList).toHaveLength(2))
+    await nextTick()
+    expect(wrapper.find('[data-home-skeleton]').exists()).toBe(false)
+  })
+
+  it('首屏失败后骨架屏不再显示', async () => {
+    api.getArticles.mockRejectedValue(new Error('boom'))
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(true))
+    expect(wrapper.find('[data-home-skeleton]').exists()).toBe(false)
   })
 
   it('首屏加载文章并去掉正文里的 Markdown 记号', async () => {

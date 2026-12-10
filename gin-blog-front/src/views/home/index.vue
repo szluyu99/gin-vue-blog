@@ -15,6 +15,7 @@ import { scrollBehavior } from '@/utils/motion'
 import ArticleCard from './components/ArticleCard.vue'
 import FeaturedCard from './components/FeaturedCard.vue'
 import HomeBanner from './components/HomeBanner.vue'
+import HomeSkeleton from './components/HomeSkeleton.vue'
 import SiteInfoCard from './components/SiteInfoCard.vue'
 import TalkingCarousel from './components/TalkingCarousel.vue'
 
@@ -130,6 +131,8 @@ function backTop() {
           description="博主还没写第一篇，先去说说或归档看看。"
           data-empty="no-article"
         />
+        <!-- 首屏还没回来: 先按文章卡片的版式占位, 内容到了再替换 -->
+        <HomeSkeleton v-if="loading && !articleList.length && !loadError" />
         <!-- 文章列表: 封面故事 + 两栏小封面 + 紧凑列表 -->
         <ArticleCard v-if="articleList.length" :article="articleList[0]" :idx="0" />
         <div v-if="featured.length" class="grid gap-5 md:grid-cols-2">
