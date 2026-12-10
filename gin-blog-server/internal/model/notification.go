@@ -58,13 +58,20 @@ func AddNotification(db *gorm.DB, n *Notification) error {
 }
 
 // 某个用户的通知列表, isRead 为 nil 表示不过滤
-func GetNotificationList(db *gorm.DB, userId, page, size int, isRead *bool) (list []NotificationVO, total int64, err error) {
+func GetNotificationList(db *gorm.DB, userId, page, size int, isRead *bool, kind string) (list []NotificationVO, total int64, err error) {
 	list = make([]NotificationVO, 0)
 
 	filter := func(d *gorm.DB) *gorm.DB {
 		d = d.Where("n.user_id = ?", userId)
 		if isRead != nil {
 			d = d.Where("n.is_read = ?", *isRead)
+		}
+		// 回复 vs 评论: 文章 / 说说的通知各占一类
+		switch kind {
+		case "reply":
+			d = d.Where("n.type IN ?", []int{NOTIFY_COMMENT_REPLY, NOTIFY_TALK_REPLY})
+		case "comment":
+			d = d.Where("n.type IN ?", []int{NOTIFY_ARTICLE_COMMENT, NOTIFY_TALK_COMMENT})
 		}
 		return d
 	}

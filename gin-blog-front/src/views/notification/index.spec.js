@@ -85,6 +85,26 @@ describe('站内通知页', () => {
   })
 
   // 后端列表接口一直支持 is_read 过滤, 前台补上「全部 / 未读」切换
+  // 类型筛选: 全部类型 / 回复我的 / 评论我的
+  it('按类型筛选通知', async () => {
+    login()
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getNotifications).toHaveBeenCalled())
+
+    const select = wrapper.find('#notify-kind')
+    expect(select.findAll('option').map(o => o.text())).toEqual(['全部类型', '回复我的', '评论我的'])
+
+    await select.setValue('reply')
+    await vi.waitFor(() => expect(api.getNotifications).toHaveBeenLastCalledWith(expect.objectContaining({
+      kind: 'reply',
+    })))
+
+    await select.setValue('')
+    await vi.waitFor(() => expect(api.getNotifications).toHaveBeenLastCalledWith(expect.not.objectContaining({
+      kind: 'reply',
+    })))
+  })
+
   it('可以切到只看未读, 再切回全部', async () => {
     login()
     const wrapper = mountPage()

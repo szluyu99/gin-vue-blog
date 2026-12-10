@@ -13,6 +13,8 @@ type NotificationQuery struct {
 	PageQuery
 	// 指针类型: 不传表示全部, 传 false 只看未读
 	IsRead *bool `form:"is_read"`
+	// 通知类型: reply 回复我的, comment 评论我的, 其余为全部
+	Kind string `form:"kind"`
 }
 
 type ReadNotificationReq struct {
@@ -24,6 +26,7 @@ type ReadNotificationReq struct {
 // @Tags Notification
 // @Produce json
 // @Param is_read query bool false "是否已读, 不传为全部"
+// @Param kind query string false "类型: reply 回复我的, comment 评论我的, 不传为全部"
 // @Param page_num query int false "页码"
 // @Param page_size query int false "每页数量"
 // @Success 0 {object} Response[PageResult[model.NotificationVO]]
@@ -42,7 +45,7 @@ func (*Notification) GetList(c *gin.Context) {
 		return
 	}
 
-	list, total, err := model.GetNotificationList(GetDB(c), auth.ID, query.Page, query.Size, query.IsRead)
+	list, total, err := model.GetNotificationList(GetDB(c), auth.ID, query.Page, query.Size, query.IsRead, query.Kind)
 	if err != nil {
 		ReturnError(c, g.ErrDbOp, err)
 		return

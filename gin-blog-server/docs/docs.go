@@ -1871,6 +1871,12 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
+                        "type": "string",
+                        "description": "类型: reply 回复我的, comment 评论我的, 不传为全部",
+                        "name": "kind",
+                        "in": "query"
+                    },
+                    {
                         "type": "integer",
                         "description": "页码",
                         "name": "page_num",
