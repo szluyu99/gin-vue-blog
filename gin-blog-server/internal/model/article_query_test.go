@@ -140,6 +140,28 @@ func TestGetArticleListSort(t *testing.T) {
 	}
 }
 
+// 归档年份统计: 只算公开且未删除的文章, 最近的年份在前
+func TestGetArchiveYearCounts(t *testing.T) {
+	db := newModelDB(t)
+	mk := func(title string, created time.Time, status int, isDelete bool) {
+		a := seedArticle(t, db, Article{Title: title, Status: status, IsDelete: isDelete})
+		assert.Nil(t, db.Model(a).UpdateColumn("created_at", created).Error)
+	}
+	mk("2026 一", time.Date(2026, 3, 1, 12, 0, 0, 0, time.Local), STATUS_PUBLIC, false)
+	mk("2026 二", time.Date(2026, 5, 1, 12, 0, 0, 0, time.Local), STATUS_PUBLIC, false)
+	mk("2025 一", time.Date(2025, 9, 1, 12, 0, 0, 0, time.Local), STATUS_PUBLIC, false)
+	// 私密 / 回收站不算
+	mk("2026 私密", time.Date(2026, 1, 1, 12, 0, 0, 0, time.Local), STATUS_SECRET, false)
+	mk("2025 回收站", time.Date(2025, 2, 1, 12, 0, 0, 0, time.Local), STATUS_PUBLIC, true)
+
+	rows, err := GetArchiveYearCounts(db)
+	assert.Nil(t, err)
+	assert.Equal(t, []ArchiveYearCount{
+		{Year: "2026", Count: 2},
+		{Year: "2025", Count: 1},
+	}, rows)
+}
+
 // 一篇文章挂多个标签时, join 会出多行; 总数要按文章去重
 func TestGetArticleListTotalWithMultiTags(t *testing.T) {
 	db := newModelDB(t)

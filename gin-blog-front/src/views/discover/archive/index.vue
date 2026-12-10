@@ -99,9 +99,31 @@ const monthGroups = computed(() => {
   return groups
 })
 
-onMounted(() => {
+// 年份入口: 归档一页 50 条, 老文章要翻很多页才能回去; 拉不到就不显示, 不影响归档本身
+const years = ref([])
+onMounted(async () => {
   getArchives()
+  try {
+    const resp = await api.getArchiveYears({ page_size: PAGE_SIZE })
+    years.value = resp.data ?? []
+  }
+  catch (err) {
+    console.error(err)
+    years.value = []
+  }
 })
+
+// 当前页第一个分组所在的年份: 页面里可能同时有上一年的尾巴, 以第一个分组为准
+const activeYear = computed(() => monthGroups.value[0]?.key.slice(0, 4) ?? '')
+
+function jumpToYear(item) {
+  if (item.page_num === current.value) {
+    window.scrollTo({ behavior: scrollBehavior(), top: 0 })
+    return
+  }
+  // 页码变化由 watch(current) 拉数据并滚回顶部
+  current.value = item.page_num
+}
 </script>
 
 <template>
@@ -113,6 +135,23 @@ onMounted(() => {
         <!-- 用 total 而不是 archiveList.length: 后者只是当页条数, 分页后会少报 -->
         目前共计 {{ total }} 篇文章，继续加油！
       </p>
+
+      <!-- 按年跳转: 直接落到该年第一篇文章所在的页, 不用一年年翻 -->
+      <div v-if="years.length > 1" class="mb-6 flex flex-wrap gap-2">
+        <button
+          v-for="item of years"
+          :key="item.year"
+          type="button"
+          class="border rounded-full px-3 py-1 text-sm transition-colors"
+          :class="activeYear === item.year
+            ? 'border-primary/40 bg-primary/8 text-primary'
+            : 'border-line bg-surface-soft hover:border-primary/40 hover:text-primary'"
+          @click="jumpToYear(item)"
+        >
+          {{ item.year }} 年
+          <span class="text-xs text-muted">{{ item.count }}</span>
+        </button>
+      </div>
 
       <section v-for="group of monthGroups" :key="group.key" class="mb-7 last:mb-0">
         <!-- 页面标题是 h1, 月份分组用 h2: 原来直接写 h3, 读屏的标题大纲会断一档 -->

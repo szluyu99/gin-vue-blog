@@ -181,6 +181,25 @@ const handlers = [
     return ok(paginate(list, params))
   }],
 
+  ['GET', /^\/front\/article\/archive\/years$/, (params) => {
+    const size = Number(params.page_size) || 50
+    const list = [...state.articles].sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+    const counts = new Map()
+    for (const article of list) {
+      const year = String(new Date(article.created_at).getFullYear())
+      counts.set(year, (counts.get(year) ?? 0) + 1)
+    }
+    let newer = 0
+    const years = [...counts.entries()]
+      .sort((a, b) => Number(b[0]) - Number(a[0]))
+      .map(([year, count]) => {
+        const item = { year, count, page_num: Math.floor(newer / size) + 1 }
+        newer += count
+        return item
+      })
+    return ok(years)
+  }],
+
   ['GET', /^\/front\/article\/hot$/, (params) => {
     const limit = Math.min(Number(params.limit) || 5, 20)
     return ok([...state.articles]
