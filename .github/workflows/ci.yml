@@ -542,8 +542,14 @@ jobs:
         working-directory: e2e
         run: |
           npm ci
-          # 命中缓存时 install 只做校验, 已经是幂等的
-          npx playwright install --with-deps chromium
+          # 命中缓存时 install 只做校验, 已经是幂等的。
+          # GitHub 的 ubuntu-latest 已经切到 26.04, 镜像源里缺 fonts-unifont 等
+          # 字体包, --with-deps 会在 apt 阶段直接失败。浏览器依赖的库 runner
+          # 镜像里本来就有, 字体只影响渲染细节, 这里退回只下载浏览器。
+          npx playwright install --with-deps chromium || {
+            echo "::warning::安装系统依赖失败, 退回只下载 chromium"
+            npx playwright install chromium
+          }
 
       - name: Export admin password for e2e
         run: |
