@@ -91,10 +91,14 @@ export function setPageMeta({ title, description, image, type = 'website', keywo
   upsertMeta('property', 'og:url', url)
   upsertMeta('property', 'og:type', type)
   upsertMeta('property', 'og:image', cover)
+  // 分享卡片的图片说明: 读屏和部分平台会展示, 没有封面时一并移除
+  upsertMeta('property', 'og:image:alt', cover ? (title ?? '') : '')
+  upsertMeta('property', 'og:locale', 'zh_CN')
   upsertMeta('name', 'twitter:card', cover ? 'summary_large_image' : 'summary')
   upsertMeta('name', 'twitter:title', title)
   upsertMeta('name', 'twitter:description', description)
   upsertMeta('name', 'twitter:image', cover)
+  upsertMeta('name', 'twitter:image:alt', cover ? (title ?? '') : '')
   // 文章的发布时间/更新时间: 分享卡片和搜索结果里能显示出时效
   upsertMeta('property', 'article:published_time', publishedTime)
   upsertMeta('property', 'article:modified_time', modifiedTime)
