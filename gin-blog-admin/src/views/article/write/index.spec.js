@@ -547,6 +547,41 @@ describe('写文章', () => {
     expect(window.$message.success).toHaveBeenCalledWith('已恢复到该版本')
   })
 
+  // 历史版本可以和编辑器里的当前正文逐行对比: 看回滚会带来/丢掉哪些行
+  it('历史版本可以和当前正文逐行对比', async () => {
+    routeState.params = { id: '4' }
+    api.getArticleById.mockResolvedValue({
+      code: 0,
+      data: { id: 4, title: '草稿', content: '一\n二\n三', category: null, tags: [], status: 3 },
+    })
+    api.getArticleRevisions.mockResolvedValue({
+      code: 0,
+      data: [{ id: 7, article_id: 4, title: '旧版', created_at: '2026-12-01T10:00:00.000Z' }],
+    })
+    api.getArticleRevision.mockResolvedValue({ code: 0, data: { id: 7, content: '一\n旧二\n三' } })
+
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.formModel.title).toBe('草稿'))
+
+    await wrapper.vm.openRevisions()
+    expect(wrapper.vm.revisionView).toBe('content')
+
+    wrapper.vm.revisionView = 'diff'
+    await wrapper.vm.$nextTick()
+    expect(wrapper.vm.revisionDiff).toEqual([
+      { type: 'same', text: '一' },
+      { type: 'del', text: '旧二' },
+      { type: 'add', text: '二' },
+      { type: 'same', text: '三' },
+    ])
+    expect(document.body.textContent).toContain('与当前对比')
+
+    // 编辑器里继续改, 对比结果跟着变
+    wrapper.vm.formModel.content = '一\n二\n三\n四'
+    await wrapper.vm.$nextTick()
+    expect(wrapper.vm.revisionDiff.at(-1)).toEqual({ type: 'add', text: '四' })
+  })
+
   // 快速点两个版本: 慢回来的旧响应不能把选择改回上一个, 否则回滚错版本
   it('快速切换历史版本时只认最后一次选择', async () => {
     routeState.params = { id: '4' }

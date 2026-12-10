@@ -1,7 +1,7 @@
 <script setup>
 import { EditorView } from '@codemirror/view'
 import { config, MdEditor } from 'md-editor-v3'
-import { NAlert, NButton, NDatePicker, NDrawer, NDrawerContent, NDynamicTags, NForm, NFormItem, NInput, NInputNumber, NPopconfirm, NRadio, NRadioGroup, NSelect, NSpace, NSwitch, NTag } from 'naive-ui'
+import { NAlert, NButton, NDatePicker, NDrawer, NDrawerContent, NDynamicTags, NForm, NFormItem, NInput, NInputNumber, NPopconfirm, NRadio, NRadioGroup, NSelect, NSpace, NSwitch, NTabPane, NTabs, NTag } from 'naive-ui'
 import { computed, h, nextTick, onActivated, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import api from '@/api'
@@ -17,6 +17,7 @@ import { formatDate } from '@/utils'
 import { uploadEditorImages } from '@/utils/editor-upload'
 import { latestOnly } from '@/utils/latest'
 import { FIELD_LIMITS } from '@/utils/limits'
+import { diffLines } from '@/utils/line-diff'
 import 'md-editor-v3/lib/style.css'
 
 defineOptions({ name: '发布文章' })
@@ -283,12 +284,38 @@ const revisionError = ref(false)
 const latestRevisionList = latestOnly()
 const latestRevisionItem = latestOnly()
 
+// 抽屉里两种看法: 只看该版本的正文, 或和编辑器里的当前正文逐行对比。
+// 对比方向是「该版本 -> 当前」: 绿色 + 是当前新增的, 红色 - 是该版本里
+// 有、后来被删掉的。
+const revisionView = ref('content')
+const revisionDiff = computed(() => {
+  if (!selectedRevision.value) {
+    return []
+  }
+  return diffLines(selectedRevision.value.content ?? '', formModel.value.content ?? '')
+})
+
+function diffSign(type) {
+  return type === 'add' ? '+' : type === 'del' ? '-' : ' '
+}
+
+function diffClass(type) {
+  if (type === 'add') {
+    return 'bg-green-50 dark:bg-green-900/20'
+  }
+  if (type === 'del') {
+    return 'bg-red-50 dark:bg-red-900/20'
+  }
+  return ''
+}
+
 async function openRevisions() {
   if (!formModel.value.id) {
     return
   }
   const isLatest = latestRevisionList()
   revisionVisible.value = true
+  revisionView.value = 'content'
   revisionLoading.value = true
   revisions.value = []
   selectedRevision.value = null
@@ -709,7 +736,30 @@ function renderTag(tag, index) {
               </button>
             </div>
             <div v-if="selectedRevision" class="border-t border-gray-200 pt-3 dark:border-gray-700">
-              <pre class="mb-3 max-h-60 overflow-auto whitespace-pre-wrap break-all rounded bg-gray-50 p-3 text-sm dark:bg-gray-800">{{ selectedRevision.content }}</pre>
+              <NTabs v-model:value="revisionView" type="segment" size="small">
+                <NTabPane name="content" tab="版本内容">
+                  <pre class="mb-3 max-h-60 overflow-auto whitespace-pre-wrap break-all rounded bg-gray-50 p-3 text-sm dark:bg-gray-800">{{ selectedRevision.content }}</pre>
+                </NTabPane>
+                <NTabPane name="diff" tab="与当前对比">
+                  <p class="mb-2 text-xs text-gray-500">
+                    绿色 + 是当前新增的，红色 - 是该版本里被删掉的
+                  </p>
+                  <div class="mb-3 max-h-60 overflow-auto rounded bg-gray-50 py-2 text-sm font-mono dark:bg-gray-800">
+                    <div v-if="!revisionDiff.length" class="px-3 text-gray-500">
+                      内容与当前一致
+                    </div>
+                    <div
+                      v-for="(line, index) in revisionDiff"
+                      :key="index"
+                      class="flex gap-2 px-3 leading-6"
+                      :class="diffClass(line.type)"
+                    >
+                      <span class="w-3 shrink-0 select-none text-center">{{ diffSign(line.type) }}</span>
+                      <span class="whitespace-pre-wrap break-all">{{ line.text || ' ' }}</span>
+                    </div>
+                  </div>
+                </NTabPane>
+              </NTabs>
               <NPopconfirm @positive-click="handleRestore">
                 <template #trigger>
                   <NButton type="warning" :loading="restoring">
