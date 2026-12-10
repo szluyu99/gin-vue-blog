@@ -281,6 +281,10 @@ scrape_configs:
 
 `deploy/monitoring/alerts.yml` 提供了一组告警规则示例（后端不可达、数据库不可用、定时文章过点未发布、定时任务停摆、5xx 比例过高、p95 偏慢、堆内存偏高），在 Prometheus 的 `rule_files` 里引用即可；`gvb_scheduled_overdue` 正常应恒为 0，持续大于 0 说明定时发布任务没在跑。
 
+告警的去重、分组和通知交给 Alertmanager：`deploy/monitoring/alertmanager.yml` 是一份带 webhook / 邮件占位符的示例，把地址换成自己的即可；`GvbDown` 触发时会抑制同一实例上的派生告警，避免刷一屏。
+
+`deploy/monitoring/dashboard.json` 是可以直接导入 Grafana 的概览面板（Dashboards → New → Import → 上传文件），包含后端 / 数据库存活、5xx 比例、p95 延迟与最慢路由、定时发布状态、请求速率、内存与 goroutine。导入后先选 Prometheus 数据源，`Job` 变量默认 `gin-vue-blog`。
+
 ## 修改源码后，进行运行
 
 修改 gin-blog-server 后端源码，不需要额外做什么，因为后端构建镜像时直接依赖 gin-blog-server 中的 Dockerfile
