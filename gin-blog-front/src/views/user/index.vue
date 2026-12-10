@@ -448,10 +448,15 @@ async function updatePassword() {
       <div class="mt-12 max-w-[760px]">
         <h2 class="mb-6 flex flex-wrap items-center justify-between gap-2 text-xl font-bold">
           我的收藏
-          <!-- 评论列表单独一页, 收藏区给个入口, 不用再翻通知找自己评论过的文章 -->
-          <RouterLink to="/my/comments" class="text-sm text-primary font-normal hover:underline">
-            我的评论
-          </RouterLink>
+          <!-- 评论 / 点赞列表单独成页, 收藏区给两个入口 -->
+          <span class="flex gap-4 text-sm font-normal">
+            <RouterLink to="/my/comments" class="text-primary hover:underline">
+              我的评论
+            </RouterLink>
+            <RouterLink to="/my/likes" class="text-primary hover:underline">
+              我赞过的
+            </RouterLink>
+          </span>
         </h2>
         <form class="mb-4 flex flex-wrap gap-2" role="search" @submit.prevent="handleFavSearch">
           <input

@@ -168,6 +168,16 @@ const basicRoutes = [
     },
   },
   {
+    name: 'MyLikes',
+    path: '/my/likes',
+    component: () => import('@/views/user/Likes.vue'),
+    meta: {
+      title: '我赞过的',
+      description: '我点过赞的文章',
+      robots: 'noindex',
+    },
+  },
+  {
     name: 'Notification',
     path: '/notifications',
     component: () => import('@/views/notification/index.vue'),

@@ -1175,6 +1175,52 @@ func (*Front) LikeArticle(c *gin.Context) {
 	ReturnSuccess(c, nil)
 }
 
+// @Summary 我赞过的文章
+// @Description 从登录用户的点赞集合取文章 id, 只返回公开且未删除的, 按发布时间倒序
+// @Tags Front
+// @Produce json
+// @Param page_num query int false "页码"
+// @Param page_size query int false "每页数量"
+// @Success 0 {object} Response[PageResult[model.Article]]
+// @Security ApiKeyAuth
+// @Router /front/article/liked [get]
+func (*Front) GetLikedArticleList(c *gin.Context) {
+	auth, ok := MustCurrentUserAuth(c)
+	if !ok {
+		return
+	}
+
+	var query FArticleQuery
+	if err := c.ShouldBindQuery(&query); err != nil {
+		ReturnError(c, g.ErrRequest, err)
+		return
+	}
+	query.Normalize()
+
+	// 点赞集合里存的是字符串 id; 坏值跳过, 不让一条脏数据把整页打回错误
+	values := GetRDB(c).SMembers(rctx, g.ARTICLE_USER_LIKE_SET+strconv.Itoa(auth.ID)).Val()
+	ids := make([]int, 0, len(values))
+	for _, value := range values {
+		id, err := strconv.Atoi(value)
+		if err != nil || id <= 0 {
+			continue
+		}
+		ids = append(ids, id)
+	}
+
+	list, total, err := model.GetLikedArticleList(GetDB(c), ids, query.Page, query.Size)
+	if err != nil {
+		ReturnError(c, g.ErrDbOp, err)
+		return
+	}
+	ReturnSuccess(c, PageResult[model.Article]{
+		Page:  query.Page,
+		Size:  query.Size,
+		Total: total,
+		List:  list,
+	})
+}
+
 // 搜索关键字最多多少个字, 与前台输入框的 maxlength 一致
 const searchKeywordMaxRunes = 100
 

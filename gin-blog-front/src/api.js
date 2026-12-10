@@ -86,6 +86,8 @@ export default {
   removeFavorite: id => request.delete(`/article/${id}/favorite`, { needToken: true }),
   /** 我收藏的文章 */
   getFavorites: (params = {}) => request.get('/favorite/list', { params, needToken: true }),
+  /** 我赞过的文章: 只读, 由后端按点赞集合查公开文章 */
+  getLikedArticles: (params = {}) => request.get('/article/liked', { params, needToken: true }),
   /** 站内通知列表 */
   getNotifications: (params = {}, config = {}) => request.get('/notification/list', { params, needToken: true, ...config }),
   /** 未读通知数 */
