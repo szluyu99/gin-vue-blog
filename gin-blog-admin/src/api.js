@@ -9,6 +9,8 @@ export default {
 
   // 文章相关接口
   getArticles: (params = {}) => request.get('/article/list', { params }),
+  /** 文章专栏名列表: 后台筛选用, 含草稿 / 私密 */
+  getArticleSeries: () => request.get('/article/series/list'),
   getArticleById: id => request.get(`/article/${id}`),
   saveOrUpdateArticle: data => request.post('/article', data),
   deleteArticle: (data = []) => request.delete('/article', { data }), // 物理删除

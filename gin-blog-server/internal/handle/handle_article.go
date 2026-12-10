@@ -79,6 +79,7 @@ type ArticleQuery struct {
 	Type       int    `form:"type"`
 	Status     int    `form:"status"`
 	IsDelete   *bool  `form:"is_delete"`
+	Series     string `form:"series"`
 }
 
 type UpdateArticleTopReq struct {
@@ -359,6 +360,7 @@ func scanKeys(rdb *redis.Client, pattern string, fn func(key string)) error {
 // @Param type query int false "类型(1-原创 2-转载 3-翻译)"
 // @Param status query int false "状态(1-公开 2-私密 3-草稿)"
 // @Param is_delete query bool false "是否在回收站"
+// @Param series query string false "专栏名称"
 // @Param page_num query int false "页码"
 // @Param page_size query int false "每页数量"
 // @Success 0 {object} Response[PageResult[ArticleVO]]
@@ -378,7 +380,7 @@ func (*Article) GetList(c *gin.Context) {
 	db := GetDB(c)
 	rdb := GetRDB(c)
 
-	list, total, err := model.GetArticleList(db, query.Page, query.Size, query.Title, query.IsDelete, query.Status, query.Type, query.CategoryId, query.TagId)
+	list, total, err := model.GetArticleList(db, query.Page, query.Size, query.Title, query.IsDelete, query.Status, query.Type, query.CategoryId, query.TagId, query.Series)
 	if err != nil {
 		ReturnError(c, g.ErrDbOp, err)
 		return
@@ -409,6 +411,22 @@ func (*Article) GetList(c *gin.Context) {
 		List:  data,
 	})
 
+}
+
+// @Summary 文章专栏列表(后台筛选用)
+// @Description 返回所有文章出现过的专栏名, 含草稿 / 私密
+// @Tags Article
+// @Produce json
+// @Success 0 {object} Response[[]string]
+// @Security ApiKeyAuth
+// @Router /article/series/list [get]
+func (*Article) GetSeriesList(c *gin.Context) {
+	list, err := model.GetAllSeriesList(GetDB(c))
+	if err != nil {
+		ReturnError(c, g.ErrDbOp, err)
+		return
+	}
+	ReturnSuccess(c, list)
 }
 
 // @Summary 获取文章详情

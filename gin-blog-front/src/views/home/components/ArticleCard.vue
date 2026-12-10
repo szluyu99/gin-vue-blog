@@ -2,7 +2,7 @@
 import dayjs from 'dayjs'
 import { computed } from 'vue'
 
-import { categoryArticlesPath, imageUrl, tagArticlesPath } from '@/utils'
+import { categoryArticlesPath, imageUrl, seriesPagePath, tagArticlesPath } from '@/utils'
 
 const props = defineProps({
   idx: Number,
@@ -49,6 +49,12 @@ const enterIndex = computed(() => props.idx % PAGE_SIZE)
             <span class="i-mdi-inbox-full mr-1" /> {{ article.category.name }}
           </RouterLink>
         </template>
+        <template v-if="article.series">
+          <span class="mx-1.5">|</span>
+          <RouterLink :to="seriesPagePath(article.series)" class="flex items-center transition-colors hover:text-primary">
+            <span class="i-mdi-bookshelf mr-1" /> {{ article.series }}
+          </RouterLink>
+        </template>
         <template v-for="tag in article.tags" :key="tag.id">
           <span class="mx-1.5">|</span>
           <RouterLink :to="tagArticlesPath(tag)" class="flex items-center transition-colors hover:text-primary">
@@ -90,6 +96,9 @@ const enterIndex = computed(() => props.idx % PAGE_SIZE)
         <span class="mr-2 md:hidden">{{ date.format('YYYY-MM-DD') }}</span>
         <RouterLink v-if="article.category?.name" :to="categoryArticlesPath({ id: article.category_id, name: article.category.name })" class="mr-2 transition-colors hover:text-primary">
           {{ article.category.name }}
+        </RouterLink>
+        <RouterLink v-if="article.series" :to="seriesPagePath(article.series)" class="mr-2 transition-colors hover:text-primary">
+          专栏 · {{ article.series }}
         </RouterLink>
         <RouterLink v-for="tag in article.tags" :key="tag.id" :to="tagArticlesPath(tag)" class="mr-2 transition-colors hover:text-primary">
           #{{ tag.name }}

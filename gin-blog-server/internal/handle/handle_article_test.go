@@ -351,8 +351,8 @@ func TestArticleList(t *testing.T) {
 	tag := model.Tag{Name: "Go"}
 	env.db.Create(&tag)
 
-	public := model.Article{Title: "公开", Content: "很长的正文", Status: model.STATUS_PUBLIC, Type: model.TYPE_ORIGINAL, CategoryId: cate.ID}
-	secret := model.Article{Title: "私密", Status: model.STATUS_SECRET, Type: model.TYPE_REPRINT}
+	public := model.Article{Title: "公开", Content: "很长的正文", Status: model.STATUS_PUBLIC, Type: model.TYPE_ORIGINAL, CategoryId: cate.ID, Series: "Go进阶"}
+	secret := model.Article{Title: "私密", Status: model.STATUS_SECRET, Type: model.TYPE_REPRINT, Series: "Go进阶"}
 	deleted := model.Article{Title: "回收站", Status: model.STATUS_PUBLIC, Type: model.TYPE_ORIGINAL, IsDelete: true}
 	env.db.Create(&public)
 	env.db.Create(&secret)
@@ -392,6 +392,7 @@ func TestArticleList(t *testing.T) {
 		{"?is_delete=false", 2},
 		{"?category_id=" + itoa(cate.ID), 1},
 		{"?tag_id=" + itoa(tag.ID), 1},
+		{"?series=Go进阶", 2},
 		{"?title=不存在", 0},
 	}
 	for _, tc := range cases {
@@ -401,6 +402,21 @@ func TestArticleList(t *testing.T) {
 		decodeData(t, resp.Data, &page)
 		assert.Equal(t, tc.total, page.Total, tc.query)
 	}
+}
+
+// 后台筛选下拉: 返回所有文章出现过的专栏名, 草稿 / 私密的也算
+func TestArticleSeriesList(t *testing.T) {
+	env := newArticleEnv(t)
+	env.engine.GET("/article/series/list", (&Article{}).GetSeriesList)
+	env.db.Create(&model.Article{Title: "公开", Status: model.STATUS_PUBLIC, Series: "Go进阶"})
+	env.db.Create(&model.Article{Title: "草稿", Status: model.STATUS_DRAFT, Series: "Vue"})
+	env.db.Create(&model.Article{Title: "散篇", Status: model.STATUS_PUBLIC})
+
+	resp := env.do(t, http.MethodGet, "/article/series/list", nil)
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	var list []string
+	decodeData(t, resp.Data, &list)
+	assert.Equal(t, []string{"Go进阶", "Vue"}, list)
 }
 
 // 查不到数据是正常的空列表, 不是数据库错误

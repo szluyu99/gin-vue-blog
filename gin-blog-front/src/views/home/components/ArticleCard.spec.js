@@ -42,6 +42,17 @@ describe('首页文章卡片', () => {
     expect(wrapper.find('a').attributes('href')).toBe('/article/1')
   })
 
+  // 专栏文章在首页就能看出属于哪个系列, 点进去是专栏页
+  it('专栏文章显示专栏链接', () => {
+    for (const idx of [0, 1]) {
+      const wrapper = mountCard({ idx, article: { ...article, series: 'Go 进阶' } })
+      const link = wrapper.find('a[href="/series?name=Go%20%E8%BF%9B%E9%98%B6"]')
+
+      expect(link.exists()).toBe(true)
+      expect(link.text()).toContain('Go 进阶')
+    }
+  })
+
   // 未分类文章: 不能留一个空的分类链接, 点了会进 /categories/undefined 的空页面
   it('未分类文章不渲染分类链接和多余的分隔符', () => {
     for (const idx of [0, 1]) {

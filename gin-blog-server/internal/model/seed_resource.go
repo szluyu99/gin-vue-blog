@@ -21,6 +21,7 @@ var AdminResources = []ResourceModule{
 		Name: "文章模块",
 		Items: []ResourceItem{
 			{Name: "文章列表", Url: "/article/list", Method: "GET"},
+			{Name: "文章专栏列表", Url: "/article/series/list", Method: "GET"},
 			{Name: "文章详情", Url: "/article/:id", Method: "GET"},
 			{Name: "新增/编辑文章", Url: "/article", Method: "POST"},
 			{Name: "更新文章软删除", Url: "/article/soft-delete", Method: "PUT"},

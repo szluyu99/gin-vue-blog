@@ -191,6 +191,11 @@ export function tagArticlesPath(tag) {
   return taxonomyArticlesPath('tags', tag)
 }
 
+/** 专栏页地址: 专栏名可能带斜杠 / 空格, 统一放 query */
+export function seriesPagePath(name) {
+  return `/series?name=${encodeURIComponent(name)}`
+}
+
 /**
  * 通知点进去的目标地址: 带上 comment 参数, 页面会自动定位并高亮那条评论
  *

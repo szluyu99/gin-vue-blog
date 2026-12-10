@@ -33,31 +33,31 @@ func TestGetArticleListFilters(t *testing.T) {
 	seedArticle(t, db, Article{Title: "回收站文章", Status: STATUS_PUBLIC, IsDelete: true})
 
 	// 无条件
-	_, total, err := GetArticleList(db, 1, 10, "", nil, 0, 0, 0, 0)
+	_, total, err := GetArticleList(db, 1, 10, "", nil, 0, 0, 0, 0, "")
 	assert.Nil(t, err)
 	assert.Equal(t, int64(3), total)
 
 	// 标题模糊
-	list, total, err := GetArticleList(db, 1, 10, "公开", nil, 0, 0, 0, 0)
+	list, total, err := GetArticleList(db, 1, 10, "公开", nil, 0, 0, 0, 0, "")
 	assert.Nil(t, err)
 	assert.Equal(t, int64(1), total)
 	assert.Equal(t, public.ID, list[0].ID)
 
 	// 回收站
 	isDelete := true
-	list, total, err = GetArticleList(db, 1, 10, "", &isDelete, 0, 0, 0, 0)
+	list, total, err = GetArticleList(db, 1, 10, "", &isDelete, 0, 0, 0, 0, "")
 	assert.Nil(t, err)
 	assert.Equal(t, int64(1), total)
 	assert.Equal(t, "回收站文章", list[0].Title)
 
 	// 状态 / 类型 / 分类 / 标签
-	_, total, _ = GetArticleList(db, 1, 10, "", nil, STATUS_DRAFT, 0, 0, 0)
+	_, total, _ = GetArticleList(db, 1, 10, "", nil, STATUS_DRAFT, 0, 0, 0, "")
 	assert.Equal(t, int64(1), total)
-	_, total, _ = GetArticleList(db, 1, 10, "", nil, 0, TYPE_REPRINT, 0, 0)
+	_, total, _ = GetArticleList(db, 1, 10, "", nil, 0, TYPE_REPRINT, 0, 0, "")
 	assert.Equal(t, int64(1), total)
-	_, total, _ = GetArticleList(db, 1, 10, "", nil, 0, 0, category.ID, 0)
+	_, total, _ = GetArticleList(db, 1, 10, "", nil, 0, 0, category.ID, 0, "")
 	assert.Equal(t, int64(1), total)
-	list, total, _ = GetArticleList(db, 1, 10, "", nil, 0, 0, 0, tag.ID)
+	list, total, _ = GetArticleList(db, 1, 10, "", nil, 0, 0, 0, tag.ID, "")
 	assert.Equal(t, int64(1), total)
 	assert.Equal(t, public.ID, list[0].ID)
 }
@@ -72,13 +72,13 @@ func TestGetArticleListTotalWithMultiTags(t *testing.T) {
 	seedArticle(t, db, Article{Title: "双标签", Status: STATUS_PUBLIC, Tags: []*Tag{tag1, tag2}})
 	seedArticle(t, db, Article{Title: "三标签", Status: STATUS_PUBLIC, Tags: []*Tag{tag1, tag2, mustTag(t, db, "Redis")}})
 
-	list, total, err := GetArticleList(db, 1, 10, "", nil, 0, 0, 0, 0)
+	list, total, err := GetArticleList(db, 1, 10, "", nil, 0, 0, 0, 0, "")
 	assert.Nil(t, err)
 	assert.Equal(t, int64(3), total, "总数按文章去重, 不能被标签行数放大")
 	assert.Len(t, list, 3)
 
 	// 按标签过滤时总数同样只算文章
-	_, total, err = GetArticleList(db, 1, 10, "", nil, 0, 0, 0, tag2.ID)
+	_, total, err = GetArticleList(db, 1, 10, "", nil, 0, 0, 0, tag2.ID, "")
 	assert.Nil(t, err)
 	assert.Equal(t, int64(2), total)
 }
@@ -102,7 +102,7 @@ func TestGetArticleListSkipsContentAndUselessJoin(t *testing.T) {
 
 	var buf bytes.Buffer
 	l := logger.New(log.New(&buf, "", 0), logger.Config{LogLevel: logger.Info})
-	list, total, err := GetArticleList(db.Session(&gorm.Session{Logger: l}), 1, 10, "", nil, 0, 0, 0, 0)
+	list, total, err := GetArticleList(db.Session(&gorm.Session{Logger: l}), 1, 10, "", nil, 0, 0, 0, 0, "")
 	assert.Nil(t, err)
 	assert.Equal(t, int64(1), total)
 	assert.Empty(t, list[0].Content, "列表查询不返回正文")
@@ -121,7 +121,7 @@ func TestGetArticleListSkipsContentAndUselessJoin(t *testing.T) {
 	assert.True(t, found, "没抓到主查询的 SQL")
 
 	// 按标签过滤仍然要能查到, 且只算一次
-	list, total, err = GetArticleList(db, 1, 10, "", nil, 0, 0, 0, tag.ID)
+	list, total, err = GetArticleList(db, 1, 10, "", nil, 0, 0, 0, tag.ID, "")
 	assert.Nil(t, err)
 	assert.Equal(t, int64(1), total)
 	assert.Equal(t, "长文", list[0].Title)
@@ -458,7 +458,7 @@ func TestImportArticle(t *testing.T) {
 	assert.Nil(t, err)
 	assert.NotZero(t, article.ID)
 
-	list, total, err := GetArticleList(db, 1, 10, "", nil, 0, 0, 0, 0)
+	list, total, err := GetArticleList(db, 1, 10, "", nil, 0, 0, 0, 0, "")
 	assert.Nil(t, err)
 	assert.Equal(t, int64(1), total)
 	assert.Equal(t, "标题", list[0].Title)
