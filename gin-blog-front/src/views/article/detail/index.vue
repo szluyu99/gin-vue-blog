@@ -225,12 +225,13 @@ async function loadArticle() {
     // 分享到微信/Twitter 和搜索引擎的结果: 纯前端只能运行时写 meta
     applyArticleMeta()
     await nextTick()
-    // highlight.js 代码高亮
-    document.querySelectorAll('pre code').forEach(el => hljs.highlightElement(el))
-    // 代码块加「复制」按钮
+    // 代码块加「复制」按钮: 只是插几个按钮, 很轻, 先补上
     addCopyButtons(previewRef.value)
-    // 正文里有公式才加载 MathJax
-    await typesetMath(data.value.content)
+    // 正文已经进 DOM, 先撤掉骨架让首屏画出来; 逐块高亮和 MathJax(约 1MB,
+    // 走 jsdelivr) 放到画完之后再做 —— 以前整篇正文要等它们跑完才显示,
+    // 有公式的文章在慢网络下会空白好几秒
+    loading.value = false
+    scheduleContentEnhancements(isLatest)
     // 上次读到一半才提示, 刚点进来就跳到中间会让人以为文章丢了开头。
     // 只在本次进入文章后第一次加载时提示: 登录 / 退出触发的重新拉取
     // 不能把用户刚关掉的提示又弹出来
@@ -260,6 +261,30 @@ async function loadArticle() {
     if (isLatest()) {
       loading.value = false
     }
+  }
+}
+
+/*
+首屏画完之后再做的高亮 / 公式:
+- 浏览器空闲时执行, 超时 1s 兜底, 不影响滚动和点击;
+- 用户已经切到别的文章 / 点重试后这次任务作废, 不能把旧正文再处理一遍;
+- MathJax 内部已经兜住加载失败, 这里不用再等它。
+*/
+function scheduleContentEnhancements(isLatest) {
+  const run = () => {
+    if (!isLatest() || !previewRef.value) {
+      return
+    }
+    // highlight.js 代码高亮
+    previewRef.value.querySelectorAll('pre code').forEach(el => hljs.highlightElement(el))
+    // 正文里有公式才加载 MathJax
+    typesetMath(data.value.content)
+  }
+  if (typeof window.requestIdleCallback === 'function') {
+    window.requestIdleCallback(run, { timeout: 1000 })
+  }
+  else {
+    setTimeout(run, 0)
   }
 }
 

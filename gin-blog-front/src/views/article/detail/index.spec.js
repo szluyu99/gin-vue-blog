@@ -5,6 +5,8 @@ import { nextTick } from 'vue'
 
 import api from '@/api'
 import { useUserStore } from '@/store'
+import { typesetMath } from '@/utils/mathjax'
+
 import ArticleDetail from './index.vue'
 
 vi.mock('@/api', () => ({
@@ -149,6 +151,23 @@ describe('文章详情', () => {
     expect(wrapper2.find('.banner-scene img.banner-cover-img').exists()).toBe(false)
     expect(wrapper2.vm.styleVal['--banner-fallback']).toContain('linear-gradient')
     expect(wrapper2.vm.styleVal['--banner-fallback']).toContain('--c-primary')
+  })
+
+  // 回归: 以前在 try 里 await typesetMath, loading 要等 MathJax(约 1MB, 走 CDN)
+  // 加载并排版完才复位, 公式页在慢网络下正文空白好几秒
+  it('公式渲染还没完成时首屏已经可以显示', async () => {
+    let resolveMath
+    typesetMath.mockImplementationOnce(() => new Promise((resolve) => {
+      resolveMath = resolve
+    }))
+
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
+    expect(wrapper.vm.data.title).toBe('第一篇')
+    expect(wrapper.html()).toContain('fmt.Println')
+
+    resolveMath?.()
+    await flushPromises()
   })
 
   // 后端这些字段可能是 null: 未分类、没有上一篇、没有推荐文章
