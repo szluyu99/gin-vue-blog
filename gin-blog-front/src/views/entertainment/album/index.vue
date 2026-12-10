@@ -182,6 +182,57 @@ function step(delta) {
   viewerIndex.value = (viewerIndex.value + delta + photos.value.length) % photos.value.length
 }
 
+/*
+触屏左右滑动切图: 手机上箭头按钮 44px 的热区还是偏小, 单手握持时直接滑更顺手。
+只处理 touch 指针 (鼠标拖拽不参与, 桌面用键盘 / 箭头);
+横向移动超过 50px 且明显大于纵向才切, 防止轻微手抖就翻页。
+滑完松手时浏览器还会补一个 click, 落在遮罩上会误关大图, 用 swipeMoved 挡掉。
+*/
+let swipeStartX = null
+let swipeStartY = null
+let swipeMoved = false
+
+function onViewerPointerDown(event) {
+  swipeMoved = false
+  if (event.pointerType !== 'touch') {
+    return
+  }
+  swipeStartX = event.clientX
+  swipeStartY = event.clientY
+}
+
+function onViewerPointerUp(event) {
+  if (swipeStartX === null) {
+    return
+  }
+  const dx = event.clientX - swipeStartX
+  const dy = event.clientY - swipeStartY
+  swipeStartX = null
+  swipeStartY = null
+  if (Math.abs(dx) < 50 || Math.abs(dx) <= Math.abs(dy)) {
+    return
+  }
+  swipeMoved = true
+  // 手指左滑 (dx < 0) 看下一张, 右滑看上一张
+  step(dx < 0 ? 1 : -1)
+}
+
+function resetSwipe() {
+  swipeStartX = null
+  swipeStartY = null
+}
+
+function onBackdropClick(event) {
+  if (event.target !== event.currentTarget) {
+    return
+  }
+  if (swipeMoved) {
+    swipeMoved = false
+    return
+  }
+  closeViewer()
+}
+
 function onKeydown(event) {
   if (viewerIndex.value < 0) {
     return
@@ -328,7 +379,10 @@ function onKeydown(event) {
         role="dialog"
         aria-modal="true"
         aria-label="查看大图"
-        @click.self="closeViewer"
+        @pointerdown="onViewerPointerDown"
+        @pointerup="onViewerPointerUp"
+        @pointercancel="resetSwipe"
+        @click="onBackdropClick"
       >
         <!-- 关闭按钮放在最前面: 打开大图时焦点落在它上面 -->
         <button

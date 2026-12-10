@@ -133,6 +133,48 @@ describe('相册页', () => {
     expect(document.body.style.overflow).toBe('')
   })
 
+  // 手机左右滑动切换大图; 滑动松手补发的 click 不能把刚翻到的大图关掉
+  it('触屏左右滑动切换大图, 滑动后的点击不误关闭', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.photos).toHaveLength(2))
+    await wrapper.findAll('button')[0].trigger('click')
+    expect(wrapper.vm.viewerIndex).toBe(0)
+
+    const dialog = document.querySelector('[role="dialog"]')
+    const pointer = (type, clientX, clientY) => {
+      const event = new MouseEvent(type, { bubbles: true, clientX, clientY })
+      Object.defineProperty(event, 'pointerType', { value: 'touch' })
+      dialog.dispatchEvent(event)
+    }
+
+    // 左滑看下一张, 右滑回上一张
+    pointer('pointerdown', 300, 200)
+    pointer('pointerup', 100, 210)
+    await wrapper.vm.$nextTick()
+    expect(wrapper.vm.viewerIndex).toBe(1)
+
+    pointer('pointerdown', 100, 200)
+    pointer('pointerup', 300, 190)
+    await wrapper.vm.$nextTick()
+    expect(wrapper.vm.viewerIndex).toBe(0)
+
+    // 滑动后浏览器补的 click 落在遮罩上, 不能关闭
+    dialog.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await wrapper.vm.$nextTick()
+    expect(wrapper.vm.viewerIndex).toBe(0)
+
+    // 纵向滑动或移动太小都不切图
+    pointer('pointerdown', 200, 300)
+    pointer('pointerup', 120, 100)
+    await wrapper.vm.$nextTick()
+    expect(wrapper.vm.viewerIndex).toBe(0)
+
+    // 普通点击遮罩仍然关闭
+    dialog.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await wrapper.vm.$nextTick()
+    expect(wrapper.vm.viewerIndex).toBe(-1)
+  })
+
   // 回归: 打开大图后焦点还在背后页面的缩略图上, 键盘用户看不到弹层,
   // Tab 也只会继续走背后的链接
   it('打开大图时焦点进入弹层, Tab 循环, 关闭后还给缩略图', async () => {
