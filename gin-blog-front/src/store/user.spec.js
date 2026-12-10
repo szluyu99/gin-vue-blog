@@ -123,7 +123,7 @@ describe('useUserStore', () => {
     store.setLoggedIn()
     await store.getUserInfo()
 
-    expect(store.avatar).toContain('/images/config/user_avatar.jpeg')
+    expect(store.avatar).toContain('/images/config/user_avatar.webp')
   })
 
   it('getUserInfo 遇到业务错误码时 reject', async () => {
@@ -143,7 +143,7 @@ describe('useUserStore', () => {
     const store = useUserStore()
     store.setLoggedIn()
     await store.getUserInfo()
-    expect(store.avatar).toContain('/images/config/user_avatar.jpeg')
+    expect(store.avatar).toContain('/images/config/user_avatar.webp')
   })
 
   it('articleLike / commentLike 是切换语义, 重复调用会取消', () => {

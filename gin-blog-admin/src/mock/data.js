@@ -3,7 +3,7 @@
 
 // 图片用本仓库 images/ 目录下的图片(GitHub 直接提供), 不依赖第三方示例图站点
 const IMG_BASE = 'https://raw.githubusercontent.com/szluyu99/gin-vue-blog/main/images'
-export const SAMPLE_IMG = `${IMG_BASE}/common/header.jpeg`
+export const SAMPLE_IMG = `${IMG_BASE}/common/header.webp`
 
 // 菜单 (动态路由数据源, 字段与 /menu/list 一致)
 export const menus = [
@@ -122,22 +122,22 @@ export const roles = [
 
 // 页面封面
 export const pages = [
-  { id: 1, name: '首页', label: 'home', cover: `${IMG_BASE}/page/home.jpg` },
+  { id: 1, name: '首页', label: 'home', cover: `${IMG_BASE}/page/home.webp` },
   { id: 2, name: '归档', label: 'archive', cover: `${IMG_BASE}/page/archive.png` },
-  { id: 3, name: '分类', label: 'category', cover: `${IMG_BASE}/page/category.png` },
-  { id: 4, name: '标签', label: 'tag', cover: `${IMG_BASE}/page/tag.png` },
-  { id: 5, name: '友链', label: 'link', cover: `${IMG_BASE}/page/link.jpg` },
-  { id: 6, name: '关于', label: 'about', cover: `${IMG_BASE}/page/about.jpg` },
-  { id: 7, name: '留言', label: 'message', cover: `${IMG_BASE}/page/message.jpeg` },
-  { id: 8, name: '个人中心', label: 'user', cover: `${IMG_BASE}/page/user.jpg` },
+  { id: 3, name: '分类', label: 'category', cover: `${IMG_BASE}/page/category.webp` },
+  { id: 4, name: '标签', label: 'tag', cover: `${IMG_BASE}/page/tag.webp` },
+  { id: 5, name: '友链', label: 'link', cover: `${IMG_BASE}/page/link.webp` },
+  { id: 6, name: '关于', label: 'about', cover: `${IMG_BASE}/page/about.webp` },
+  { id: 7, name: '留言', label: 'message', cover: `${IMG_BASE}/page/message.webp` },
+  { id: 8, name: '个人中心', label: 'user', cover: `${IMG_BASE}/page/user.webp` },
   { id: 9, name: '相册', label: 'album', cover: `${IMG_BASE}/page/album.png` },
-  { id: 10, name: '错误页面', label: '404', cover: `${IMG_BASE}/page/404.jpg` },
-  { id: 11, name: '文章列表', label: 'article_list', cover: `${IMG_BASE}/page/article_list.jpg` },
+  { id: 10, name: '错误页面', label: '404', cover: `${IMG_BASE}/page/404.webp` },
+  { id: 11, name: '文章列表', label: 'article_list', cover: `${IMG_BASE}/page/article_list.webp` },
 ]
 
 // 网站配置
 export const config = {
-  website_avatar: `${IMG_BASE}/common/header.jpeg`,
+  website_avatar: `${IMG_BASE}/common/header.webp`,
   website_name: '阵雨的个人博客 (Mock)',
   website_author: '阵雨',
   website_intro: '当前为 Mock 模式, 数据均为本地假数据',
@@ -147,9 +147,9 @@ export const config = {
   qq: '123456789',
   github: 'https://github.com/szluyu99',
   gitee: 'https://gitee.com/szluyu99',
-  tourist_avatar: `${IMG_BASE}/config/tourist_avatar.jpeg`,
-  user_avatar: `${IMG_BASE}/config/user_avatar.jpeg`,
-  article_cover: `${IMG_BASE}/config/default_article_cover.png`,
+  tourist_avatar: `${IMG_BASE}/config/tourist_avatar.webp`,
+  user_avatar: `${IMG_BASE}/config/user_avatar.webp`,
+  article_cover: `${IMG_BASE}/config/default_article_cover.webp`,
   is_comment_review: 'true',
   is_message_review: 'true',
   is_email_notify: 'false',
@@ -157,15 +157,15 @@ export const config = {
 
 // 媒体库: 上传记录
 export const uploads = [
-  { id: 1, user_id: 1, name: 'header.jpeg', url: `${IMG_BASE}/common/header.jpeg`, size: 102400, created_at: '2026-12-01T10:00:00.000Z', updated_at: '2026-12-01T10:00:00.000Z', in_album: true },
-  { id: 2, user_id: 1, name: 'default_article_cover.png', url: `${IMG_BASE}/config/default_article_cover.png`, size: 204800, created_at: '2026-11-28T08:30:00.000Z', updated_at: '2026-11-28T08:30:00.000Z', in_album: true },
-  { id: 3, user_id: 1, name: 'user_avatar.jpeg', url: `${IMG_BASE}/config/user_avatar.jpeg`, size: 51200, created_at: '2026-11-20T15:20:00.000Z', updated_at: '2026-11-20T15:20:00.000Z' },
+  { id: 1, user_id: 1, name: 'header.webp', url: `${IMG_BASE}/common/header.webp`, size: 102400, created_at: '2026-12-01T10:00:00.000Z', updated_at: '2026-12-01T10:00:00.000Z', in_album: true },
+  { id: 2, user_id: 1, name: 'default_article_cover.webp', url: `${IMG_BASE}/config/default_article_cover.webp`, size: 204800, created_at: '2026-11-28T08:30:00.000Z', updated_at: '2026-11-28T08:30:00.000Z', in_album: true },
+  { id: 3, user_id: 1, name: 'user_avatar.webp', url: `${IMG_BASE}/config/user_avatar.webp`, size: 51200, created_at: '2026-11-20T15:20:00.000Z', updated_at: '2026-11-20T15:20:00.000Z' },
 ]
 
 // 相册(媒体库挑出来的照片), 与后台 AlbumAdminVO 一致
 export const album = [
-  { id: 1, upload_id: 1, url: `${IMG_BASE}/common/header.jpeg`, name: 'header.jpeg', caption: '站点头图', sort: 0, created_at: '2026-12-01T10:00:00.000Z' },
-  { id: 2, upload_id: 2, url: `${IMG_BASE}/config/default_article_cover.png`, name: 'default_article_cover.png', caption: '', sort: 0, created_at: '2026-11-28T08:30:00.000Z' },
+  { id: 1, upload_id: 1, url: `${IMG_BASE}/common/header.webp`, name: 'header.webp', caption: '站点头图', sort: 0, created_at: '2026-12-01T10:00:00.000Z' },
+  { id: 2, upload_id: 2, url: `${IMG_BASE}/config/default_article_cover.webp`, name: 'default_article_cover.webp', caption: '', sort: 0, created_at: '2026-11-28T08:30:00.000Z' },
 ]
 
 // 分类

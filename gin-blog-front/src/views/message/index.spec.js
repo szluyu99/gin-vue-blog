@@ -187,12 +187,12 @@ describe('留言板', () => {
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.vm.danmus).toHaveLength(2))
 
-    expect(wrapper.vm.coverStyle).toContain('/images/page/message.jpeg')
+    expect(wrapper.vm.coverSrc).toContain('/images/page/message.webp')
 
     const appStore = useAppStore()
     appStore.page_list = [{ id: 1, label: 'message', cover: '/images/page/custom.jpg' }]
     await wrapper.vm.$nextTick()
-    expect(wrapper.vm.coverStyle).toContain('/images/page/custom.jpg')
+    expect(wrapper.vm.coverSrc).toContain('/images/page/custom.jpg')
   })
 
   it('未登录时用默认头像发送', async () => {

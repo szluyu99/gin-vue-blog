@@ -1,12 +1,11 @@
 <script setup>
-import { useMediaQuery } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 
+import BannerCover from '@/components/BannerCover.vue'
 import USkeleton from '@/components/ui/USkeleton.vue'
 import { useAppStore } from '@/store'
-import { coverUrl } from '@/utils'
 
 import AppFooter from './layout/AppFooter.vue'
 
@@ -47,22 +46,18 @@ const props = defineProps({
 
 const { pageList } = storeToRefs(useAppStore())
 
-// 窄屏用缩略图, 见 utils coverUrl
-const narrow = useMediaQuery('(max-width: 767px)')
-
-// 根据后端配置动态获取封面。图片请求失败时露出下面的渐变底色, 不是一个黑块/白块
-const coverStyle = computed(() => {
-  const page = pageList.value.find(e => e.label === props.label)
-  const gradient = 'linear-gradient(135deg, rgb(var(--c-primary)), rgb(var(--c-accent))) center center / cover no-repeat'
-  return page?.cover
-    ? `background: url('${coverUrl(page.cover, narrow.value)}') center center / cover no-repeat, ${gradient};`
-    : `background: ${gradient};`
-})
+// 封面图是真正的 <img>(BannerCover), 可以标高优先级, 窄屏缩略图也在那里处理。
+// 图片请求失败时露出下面的渐变底色, 不是一个黑块/白块
+const coverSrc = computed(() => pageList.value.find(e => e.label === props.label)?.cover ?? '')
+const coverStyle = computed(() => ({
+  background: 'linear-gradient(135deg, rgb(var(--c-primary)), rgb(var(--c-accent))) center center / cover no-repeat',
+}))
 </script>
 
 <template>
   <!-- 顶部图片 -->
   <div :style="coverStyle" class="banner-overlay banner-fade-down absolute inset-x-0 top-0 h-[280px] f-c-c lg:h-[400px]">
+    <BannerCover :src="coverSrc" />
     <h1 class="banner-title mt-[40px] animate-fade-in-down animate-duration-800 text-3xl text-white font-bold tracking-wide lg:text-4xl">
       {{ props.title }}
     </h1>

@@ -1,5 +1,5 @@
 <script setup>
-import { useMediaQuery, useWindowScroll, useWindowSize, watchThrottled } from '@vueuse/core'
+import { useWindowScroll, useWindowSize, watchThrottled } from '@vueuse/core'
 import hljs from 'highlight.js/lib/core'
 import bash from 'highlight.js/lib/languages/bash'
 import go from 'highlight.js/lib/languages/go'
@@ -10,6 +10,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import api from '@/api'
 
+import BannerCover from '@/components/BannerCover.vue'
 import Comment from '@/components/comment/Comment.vue'
 import ContentImageZoom from '@/components/content/ContentImageZoom.vue'
 import AppFooter from '@/components/layout/AppFooter.vue'
@@ -18,7 +19,7 @@ import UDrawer from '@/components/ui/UDrawer.vue'
 import USkeleton from '@/components/ui/USkeleton.vue'
 import { useContentImageZoom } from '@/composables/useContentImageZoom'
 import { useAppStore, useUserStore } from '@/store'
-import { convertImgUrl, coverUrl } from '@/utils'
+import { convertImgUrl } from '@/utils'
 import { enhanceContentImagesInHtml, lazyLoadImagesInHtml, wrapWideTablesInHtml } from '@/utils/article-content'
 import { addCopyButtons } from '@/utils/code-block'
 import { latestOnly } from '@/utils/latest'
@@ -342,15 +343,10 @@ const staleDays = computed(() => {
   return days >= STALE_DAYS ? days : 0
 })
 
-// 窄屏用缩略图, 见 utils coverUrl
-const narrow = useMediaQuery('(max-width: 767px)')
-// 封面图放在 .banner-scene::after 上, 和首页一样由 CSS 做滚动视差;
-// 请求失败时第二层是渐变底色, 不会只剩一块黑底
+// 封面图是真正的 <img>(BannerCover), 和首页一样做滚动视差、优先加载;
+// 请求失败 / 没有封面时露出渐变底色, 不会只剩一块黑底
 const bannerGradient = 'linear-gradient(135deg, rgb(var(--c-primary)), rgb(var(--c-accent)))'
-const styleVal = computed(() => ({
-  '--banner-cover': data.value.img ? `url('${coverUrl(data.value.img, narrow.value)}')` : 'none',
-  '--banner-fallback': bannerGradient,
-}))
+const styleVal = computed(() => ({ '--banner-fallback': bannerGradient }))
 </script>
 
 <template>
@@ -361,6 +357,7 @@ const styleVal = computed(() => ({
   />
   <!-- 头部 -->
   <div :style="styleVal" class="banner-scene banner-overlay banner-fade-down absolute inset-x-0 top-0 h-[360px] f-c-c lg:h-[400px]">
+    <BannerCover :src="data.img" />
     <BannerInfo v-if="!loading && !loadError" :article="data" />
   </div>
   <!-- 主体内容: 地标 role 由 App.vue 外层统一提供, 这里不能再套 <main> -->

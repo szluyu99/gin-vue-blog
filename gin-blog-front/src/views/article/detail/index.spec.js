@@ -130,21 +130,23 @@ describe('文章详情', () => {
     expect(wrapper.find('[data-article-skeleton]').exists()).toBe(false)
   })
 
-  it('封面走 convertImgUrl, 没有封面时用主题色渐变', async () => {
+  it('封面用 img 高优先级加载, 没有封面时只留主题色渐变', async () => {
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
 
-    // 封面地址和渐变兜底交给 .banner-scene 的伪元素做视差背景;
-    // 模板里漏掉类名时视差会静默失效, 所以这里连类名一起断言
+    // 封面必须是可标高优先级的 <img>, 不再是等样式计算的低优先级背景图
     expect(wrapper.find('.banner-scene').exists()).toBe(true)
-    expect(wrapper.vm.styleVal['--banner-cover']).toContain('/public/uploaded/a.png')
+    const cover = wrapper.find('.banner-scene img.banner-cover-img')
+    expect(cover.exists()).toBe(true)
+    expect(cover.attributes('src')).toContain('/public/uploaded/a.png')
+    expect(cover.attributes('fetchpriority')).toBe('high')
     expect(wrapper.vm.styleVal['--banner-fallback']).toContain('linear-gradient')
     expect(wrapper.vm.styleVal['--banner-fallback']).toContain('--c-primary')
 
     api.getArticleDetail.mockResolvedValue({ code: 0, data: { ...article, img: '' } })
     const wrapper2 = mountPage()
     await vi.waitFor(() => expect(wrapper2.vm.loading).toBe(false))
-    expect(wrapper2.vm.styleVal['--banner-cover']).toBe('none')
+    expect(wrapper2.find('.banner-scene img.banner-cover-img').exists()).toBe(false)
     expect(wrapper2.vm.styleVal['--banner-fallback']).toContain('linear-gradient')
     expect(wrapper2.vm.styleVal['--banner-fallback']).toContain('--c-primary')
   })
