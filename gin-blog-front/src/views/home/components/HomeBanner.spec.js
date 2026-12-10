@@ -1,18 +1,9 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useAppStore } from '@/store'
 import HomeBanner from './HomeBanner.vue'
-
-// 打字机是定时器驱动的, 测试里只需要第一帧的字, 不能把真实实例留下来跑
-vi.mock('easy-typer-js', () => ({
-  default: class {
-    constructor(options) {
-      options.output = '一句话'
-    }
-  },
-}))
 
 // 一言走网络接口; 封面断言不依赖它, 固定返回即可
 vi.mock('@/utils', async (importOriginal) => {
@@ -34,6 +25,33 @@ function mountBanner(cover = 'public/uploaded/home.png') {
 describe('首页封面', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  // 关闭页面动效 / 系统减少动效时不要再逐字打, 直接显示完整一言
+  it('关闭页面动效时一言一次显示完', async () => {
+    const wrapper = mountBanner()
+    useAppStore().effects = false
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('测试一言')
+  })
+
+  it('系统减少动效时一言一次显示完', async () => {
+    vi.stubGlobal('matchMedia', vi.fn(() => ({
+      matches: true,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+    })))
+    const wrapper = mountBanner()
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('测试一言')
   })
 
   // 封面和渐变兜底是挂在 CSS 变量上的, 由 .banner-scene::after 渲染;

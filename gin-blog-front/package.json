@@ -18,7 +18,6 @@
     "axios": "^1.22.0",
     "dayjs": "^1.11.23",
     "dompurify": "^3.5.1",
-    "easy-typer-js": "^2.1.0",
     "highlight.js": "^11.12.0",
     "marked": "^18.4.0",
     "nprogress": "^0.2.0",

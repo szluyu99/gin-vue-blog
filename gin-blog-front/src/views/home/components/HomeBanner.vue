@@ -1,38 +1,69 @@
 <script setup>
 import { useMediaQuery } from '@vueuse/core'
-import EasyTyper from 'easy-typer-js'
 import { storeToRefs } from 'pinia'
 
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useAppStore } from '@/store'
 import { coverUrl, getOneSentence } from '@/utils'
 import { scrollBehavior } from '@/utils/motion'
 
-const { pageList, blogConfig } = storeToRefs(useAppStore())
+const { pageList, blogConfig, effects } = storeToRefs(useAppStore())
 const bannerRef = ref(null)
 
-// 打字机特效配置
-const typer = reactive({
-  output: '',
-  isEnd: false, // 全局控制是否终止
-  speed: 100, // 打字速度(每字毫秒), 300 一句话要打七八秒, 太慢
-  singleBack: false, // 单次的回滚
-  sleep: 0, // 完整输出一句话后, 睡眠一定时候后触发回滚事件
-  type: 'normal', // rollback, normal
-  backSpeed: 80, // 回滚速度
-  sentencePause: false, // 运行完毕后, 句子是否暂停显示
-})
+// 打字机: 每字 100ms, 300 字的一句话要打七八秒, 所以只打一遍不回滚
+const TYPE_SPEED = 100
+const typer = reactive({ output: '' })
+let sentence = ''
+let typeTimer = null
 
-onMounted(() => {
-  startTyper()
-})
-
-async function startTyper() {
-  // 一言 + 打字机特效, 接口不通时 getOneSentence 内部会随机取一句内置文案
-  const one = await getOneSentence()
-  // EasyTyper 靠构造函数直接开始打字, 返回实例只是为了不写成裸 new
-  return new EasyTyper(typer, one, () => {}, () => {})
+function stopTyper() {
+  clearInterval(typeTimer)
+  typeTimer = null
 }
+
+// 系统减少动效 / 关闭页面动效时直接给完整句子, 不播打字过程
+function motionAllowed() {
+  if (!effects.value) {
+    return false
+  }
+  return !window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
+}
+
+function typeSentence(text) {
+  stopTyper()
+  typer.output = ''
+  if (!text) {
+    return
+  }
+  if (!motionAllowed()) {
+    typer.output = text
+    return
+  }
+  let typed = 0
+  typeTimer = setInterval(() => {
+    typed++
+    typer.output = text.slice(0, typed)
+    if (typed >= text.length) {
+      stopTyper()
+    }
+  }, TYPE_SPEED)
+}
+
+onMounted(async () => {
+  // 一言接口不通时 getOneSentence 内部会随机取一句内置文案
+  sentence = await getOneSentence()
+  typeSentence(sentence)
+})
+
+// 打字过程中关掉动效: 立刻补全, 不要让用户等剩余字符
+watch(effects, (on) => {
+  if (!on && sentence && typer.output !== sentence) {
+    stopTyper()
+    typer.output = sentence
+  }
+})
+
+onBeforeUnmount(stopTyper)
 
 function scrollDown() {
   window.scrollTo({

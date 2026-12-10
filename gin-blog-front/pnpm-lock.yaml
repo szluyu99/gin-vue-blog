@@ -29,9 +29,6 @@ importers:
       dompurify:
         specifier: ^3.5.1
         version: 3.5.1
-      easy-typer-js:
-        specifier: ^2.1.0
-        version: 2.1.0
       highlight.js:
         specifier: ^11.12.0
         version: 11.12.0
@@ -1895,9 +1892,6 @@ packages:
 
   earcut@2.2.4:
     resolution: {integrity: sha512-/pjZsA1b4RPHbeWZQn66SWS8nZZWLQQ23oE3Eam7aroEFGEvwKAsJfZ9ytiEMycfzXWpca4FA9QIOehf7PocBQ==}
-
-  easy-typer-js@2.1.0:
-    resolution: {integrity: sha512-P1G1oPO26lPfuPdaS3KyywFc36HRVKBJvzxJiOMbn5+Z3n9JLzhTT4cJK121mnjujyOWQiRla4ikHZQHPcoa/g==}
 
   editorconfig@3.0.2:
     resolution: {integrity: sha512-T0ix8GhtxyKVfUFEcvdNDt3YGqlwkFHbD4/5bgFUDgFmxhI/cSRAeJ87/Sz//Cq8Eam6JX/e23RkoFO71P7aAA==}
@@ -5390,8 +5384,6 @@ snapshots:
       gopd: 1.2.0
 
   earcut@2.2.4: {}
-
-  easy-typer-js@2.1.0: {}
 
   editorconfig@3.0.2:
     dependencies:
