@@ -5,6 +5,7 @@ import { NAlert, NButton, NDatePicker, NDynamicTags, NForm, NFormItem, NInput, N
 import { computed, h, onActivated, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
+import api from '@/api'
 import { articleTypeOptions } from '@/assets/config'
 import UploadOne from '@/components//UploadOne.vue'
 import CommonPage from '@/components/common/CommonPage.vue'
@@ -12,6 +13,7 @@ import CommonPage from '@/components/common/CommonPage.vue'
 import CrudModal from '@/components/crud/CrudModal.vue'
 import { useUnsavedGuard } from '@/composables/useUnsavedGuard'
 import { useTagStore, useThemeStore } from '@/store'
+import { convertImgUrl, IMG_PLACEHOLDER } from '@/utils'
 import { uploadEditorImages } from '@/utils/editor-upload'
 import { FIELD_LIMITS } from '@/utils/limits'
 import RevisionDrawer from './RevisionDrawer.vue'
@@ -160,6 +162,43 @@ onActivated(async () => {
   activatedOnce = true
 })
 
+// 搜索 / 分享预览: 标题和摘要按搜索引擎常见长度截断;
+// 没填摘要时用正文去掉 Markdown 记号后的开头
+const previewVisible = ref(false)
+// 预览里的站点名取自站点配置, 首次打开预览时才请求, 失败就用占位
+const siteName = ref('我的博客')
+let siteNameLoaded = false
+async function openPreview() {
+  previewVisible.value = true
+  if (siteNameLoaded) {
+    return
+  }
+  try {
+    const resp = await api.getConfig()
+    if (resp?.code === 0 && resp.data?.website_name) {
+      siteName.value = resp.data.website_name
+    }
+  }
+  catch {
+    // 配置没取到不影响预览, 继续用占位名
+  }
+  siteNameLoaded = true
+}
+function plainText(md) {
+  return (md ?? '')
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/[#>*_`~-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+const seoTitle = computed(() => (formModel.value.title?.trim() || '未命名文章').slice(0, 60))
+const seoDescription = computed(() => {
+  const desc = formModel.value.desc?.trim()
+  return (desc || plainText(formModel.value.content)).slice(0, 120)
+})
+
 // 正文统计: 去掉空白后的字符数; 阅读时长按 400 字/分钟估算, 只做参考
 const wordCount = computed(() => (formModel.value.content ?? '').replace(/\s+/g, '').length)
 const readingMinutes = computed(() => wordCount.value ? Math.max(1, Math.round(wordCount.value / 400)) : 0)
@@ -223,6 +262,9 @@ function renderTag(tag, index) {
           class="mr-2 hidden shrink-0 text-xs text-gray-400 sm:inline"
           data-write-stats
         >{{ wordCount }} 字 · 约 {{ readingMinutes }} 分钟</span>
+        <NButton ghost @click="openPreview">
+          预览
+        </NButton>
         <NButton v-if="formModel.id" ghost @click="openRevisions">
           <template #icon>
             <span class="i-mdi:history" />
@@ -378,6 +420,50 @@ function renderTag(tag, index) {
             />
           </NFormItem>
         </NForm>
+      </CrudModal>
+
+      <CrudModal v-model:visible="previewVisible" title="搜索与分享预览" :show-footer="false">
+        <div class="space-y-5">
+          <section>
+            <h3 class="mb-2 text-sm text-gray-500">
+              搜索结果
+            </h3>
+            <div class="max-w-[600px] border border-gray-200 rounded p-4 dark:border-gray-700">
+              <div class="truncate text-xs text-gray-500">
+                {{ siteName }} › 文章
+              </div>
+              <div class="mt-1 truncate text-lg text-[#1a0dab]">
+                {{ seoTitle }}
+              </div>
+              <p class="mt-1 max-h-10 overflow-hidden text-sm text-gray-600 dark:text-gray-300">
+                {{ seoDescription || '摘要和正文都还是空的' }}
+              </p>
+            </div>
+          </section>
+          <section>
+            <h3 class="mb-2 text-sm text-gray-500">
+              分享卡片
+            </h3>
+            <div class="max-w-[360px] overflow-hidden border border-gray-200 rounded-lg dark:border-gray-700">
+              <img
+                :src="formModel.img ? convertImgUrl(formModel.img) : IMG_PLACEHOLDER"
+                alt="分享封面预览"
+                class="h-40 w-full object-cover"
+              >
+              <div class="p-3">
+                <div class="font-medium">
+                  {{ seoTitle }}
+                </div>
+                <p class="mt-1 max-h-10 overflow-hidden text-sm text-gray-500">
+                  {{ seoDescription || '正文还没写' }}
+                </p>
+                <div class="mt-2 text-xs text-gray-400">
+                  {{ siteName }}
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
       </CrudModal>
 
       <RevisionDrawer
