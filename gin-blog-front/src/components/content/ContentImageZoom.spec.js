@@ -53,6 +53,45 @@ describe('正文图片放大层', () => {
     wrapper.unmount()
   })
 
+  // 手机上向下拖动超过阈值关闭; 小幅拖动弹回, 滑动后的 click 不提前关闭
+  it('触屏向下拖动关闭大图', async () => {
+    const wrapper = mountZoom()
+    wrapper.vm.show('/a.png')
+    await wrapper.vm.$nextTick()
+
+    const panel = dialog()
+    const img = panel.querySelector('img')
+    const pointer = (type, clientX, clientY) => {
+      const event = new MouseEvent(type, { bubbles: true, clientX, clientY })
+      Object.defineProperty(event, 'pointerType', { value: 'touch' })
+      panel.dispatchEvent(event)
+    }
+
+    // 小幅拖动: 图片跟手移动, 松手弹回, 不关闭
+    pointer('pointerdown', 100, 100)
+    pointer('pointermove', 100, 160)
+    await wrapper.vm.$nextTick()
+    expect(img.style.transform).toContain('translateY(60px)')
+    pointer('pointerup', 100, 160)
+    await wrapper.vm.$nextTick()
+    expect(dialog()).not.toBeNull()
+    expect(img.style.transform).toBe('')
+
+    // 拖动松手后补发的 click 落在遮罩上, 不能关闭
+    panel.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await wrapper.vm.$nextTick()
+    expect(dialog()).not.toBeNull()
+
+    // 向下拖过 110px 松手关闭
+    pointer('pointerdown', 100, 100)
+    pointer('pointermove', 100, 150)
+    pointer('pointermove', 100, 250)
+    pointer('pointerup', 100, 250)
+    await wrapper.vm.$nextTick()
+    expect(dialog()).toBeNull()
+    wrapper.unmount()
+  })
+
   it('打开时锁滚动、焦点进层里, 关闭后还原焦点和滚动', async () => {
     document.body.style.overflow = 'scroll'
     const trigger = document.createElement('button')
