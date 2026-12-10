@@ -120,6 +120,20 @@ describe('文章列表', () => {
     expect(wrapper.text()).toContain('创建')
   })
 
+  // 排序: 选择「最近更新」后传给列表接口
+  it('排序传给列表接口', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getArticles).toHaveBeenCalled())
+    expect(wrapper.vm.queryItems.sort).toBeNull()
+
+    wrapper.vm.queryItems.sort = 'updated'
+    wrapper.findComponent(CrudTable).vm.handleSearch()
+
+    await vi.waitFor(() => expect(api.getArticles).toHaveBeenLastCalledWith(expect.objectContaining({
+      sort: 'updated',
+    })))
+  })
+
   // 创建日期筛选: 起止写进请求参数, 清掉后不再传
   it('创建日期区间传给列表接口', async () => {
     const wrapper = mountPage()

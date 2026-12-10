@@ -233,6 +233,12 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
+                        "description": "排序: created 最新创建, updated 最近更新, 不传为置顶优先",
+                        "name": "sort",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
                         "description": "创建起始日期, 格式 2006-01-02, 含当天",
                         "name": "date_from",
                         "in": "query"

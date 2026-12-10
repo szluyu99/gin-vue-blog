@@ -33,31 +33,31 @@ func TestGetArticleListFilters(t *testing.T) {
 	seedArticle(t, db, Article{Title: "回收站文章", Status: STATUS_PUBLIC, IsDelete: true})
 
 	// 无条件
-	_, total, err := GetArticleList(db, 1, 10, "", nil, 0, 0, 0, 0, "", time.Time{}, time.Time{})
+	_, total, err := GetArticleList(db, 1, 10, "", nil, 0, 0, 0, 0, "", "", time.Time{}, time.Time{})
 	assert.Nil(t, err)
 	assert.Equal(t, int64(3), total)
 
 	// 标题模糊
-	list, total, err := GetArticleList(db, 1, 10, "公开", nil, 0, 0, 0, 0, "", time.Time{}, time.Time{})
+	list, total, err := GetArticleList(db, 1, 10, "公开", nil, 0, 0, 0, 0, "", "", time.Time{}, time.Time{})
 	assert.Nil(t, err)
 	assert.Equal(t, int64(1), total)
 	assert.Equal(t, public.ID, list[0].ID)
 
 	// 回收站
 	isDelete := true
-	list, total, err = GetArticleList(db, 1, 10, "", &isDelete, 0, 0, 0, 0, "", time.Time{}, time.Time{})
+	list, total, err = GetArticleList(db, 1, 10, "", &isDelete, 0, 0, 0, 0, "", "", time.Time{}, time.Time{})
 	assert.Nil(t, err)
 	assert.Equal(t, int64(1), total)
 	assert.Equal(t, "回收站文章", list[0].Title)
 
 	// 状态 / 类型 / 分类 / 标签
-	_, total, _ = GetArticleList(db, 1, 10, "", nil, STATUS_DRAFT, 0, 0, 0, "", time.Time{}, time.Time{})
+	_, total, _ = GetArticleList(db, 1, 10, "", nil, STATUS_DRAFT, 0, 0, 0, "", "", time.Time{}, time.Time{})
 	assert.Equal(t, int64(1), total)
-	_, total, _ = GetArticleList(db, 1, 10, "", nil, 0, TYPE_REPRINT, 0, 0, "", time.Time{}, time.Time{})
+	_, total, _ = GetArticleList(db, 1, 10, "", nil, 0, TYPE_REPRINT, 0, 0, "", "", time.Time{}, time.Time{})
 	assert.Equal(t, int64(1), total)
-	_, total, _ = GetArticleList(db, 1, 10, "", nil, 0, 0, category.ID, 0, "", time.Time{}, time.Time{})
+	_, total, _ = GetArticleList(db, 1, 10, "", nil, 0, 0, category.ID, 0, "", "", time.Time{}, time.Time{})
 	assert.Equal(t, int64(1), total)
-	list, total, _ = GetArticleList(db, 1, 10, "", nil, 0, 0, 0, tag.ID, "", time.Time{}, time.Time{})
+	list, total, _ = GetArticleList(db, 1, 10, "", nil, 0, 0, 0, tag.ID, "", "", time.Time{}, time.Time{})
 	assert.Equal(t, int64(1), total)
 	assert.Equal(t, public.ID, list[0].ID)
 }
@@ -88,16 +88,56 @@ func TestGetArticleListDateRange(t *testing.T) {
 	}
 
 	// 3-01 到 3-10: 结束日当天也算, 4 月的不算
-	list, total, err := GetArticleList(db, 1, 10, "", nil, 0, 0, 0, 0, "", at(3, 1), at(3, 11))
+	list, total, err := GetArticleList(db, 1, 10, "", nil, 0, 0, 0, 0, "", "", at(3, 1), at(3, 11))
 	assert.Nil(t, err)
 	assert.Equal(t, int64(2), total)
 	assert.ElementsMatch(t, []int{early.ID, middle.ID}, ids(list))
 
 	// 只给起始 / 只给截止
-	_, total, _ = GetArticleList(db, 1, 10, "", nil, 0, 0, 0, 0, "", at(3, 6), time.Time{})
+	_, total, _ = GetArticleList(db, 1, 10, "", nil, 0, 0, 0, 0, "", "", at(3, 6), time.Time{})
 	assert.Equal(t, int64(1), total)
-	_, total, _ = GetArticleList(db, 1, 10, "", nil, 0, 0, 0, 0, "", time.Time{}, at(3, 6))
+	_, total, _ = GetArticleList(db, 1, 10, "", nil, 0, 0, 0, 0, "", "", time.Time{}, at(3, 6))
 	assert.Equal(t, int64(2), total)
+}
+
+// 后台文章列表排序: created / updated 按对应时间倒序, 非法值回落默认(新 id 优先)
+func TestGetArticleListSort(t *testing.T) {
+	db := newModelDB(t)
+	// 三篇文章让「id 倒序 / 创建时间倒序 / 更新时间倒序」三种顺序互不相同
+	a := seedArticle(t, db, Article{Title: "新创建旧更新", Status: STATUS_PUBLIC})
+	b := seedArticle(t, db, Article{Title: "旧创建新更新", Status: STATUS_PUBLIC})
+	c := seedArticle(t, db, Article{Title: "中间", Status: STATUS_PUBLIC})
+	at := func(day int) time.Time { return time.Date(2026, 3, day, 12, 0, 0, 0, time.Local) }
+	for article, times := range map[*Article][2]time.Time{
+		a: {at(5), at(1)},
+		b: {at(1), at(5)},
+		c: {at(3), at(3)},
+	} {
+		assert.Nil(t, db.Model(article).UpdateColumn("created_at", times[0]).Error)
+		assert.Nil(t, db.Model(article).UpdateColumn("updated_at", times[1]).Error)
+	}
+
+	titles := func(list []Article) []string {
+		out := make([]string, 0, len(list))
+		for _, article := range list {
+			out = append(out, article.Title)
+		}
+		return out
+	}
+	for _, tc := range []struct {
+		sort string
+		want []string
+	}{
+		{"", []string{"中间", "旧创建新更新", "新创建旧更新"}},
+		{"created", []string{"新创建旧更新", "中间", "旧创建新更新"}},
+		{"updated", []string{"旧创建新更新", "中间", "新创建旧更新"}},
+		{"updated; DROP TABLE article;--", []string{"中间", "旧创建新更新", "新创建旧更新"}},
+	} {
+		list, total, err := GetArticleList(db, 1, 10, "", nil, 0, 0, 0, 0, "", tc.sort, time.Time{}, time.Time{})
+		assert.Nil(t, err)
+		assert.Equal(t, int64(3), total)
+		assert.Equal(t, tc.want, titles(list), tc.sort)
+	}
 }
 
 // 一篇文章挂多个标签时, join 会出多行; 总数要按文章去重
@@ -110,13 +150,13 @@ func TestGetArticleListTotalWithMultiTags(t *testing.T) {
 	seedArticle(t, db, Article{Title: "双标签", Status: STATUS_PUBLIC, Tags: []*Tag{tag1, tag2}})
 	seedArticle(t, db, Article{Title: "三标签", Status: STATUS_PUBLIC, Tags: []*Tag{tag1, tag2, mustTag(t, db, "Redis")}})
 
-	list, total, err := GetArticleList(db, 1, 10, "", nil, 0, 0, 0, 0, "", time.Time{}, time.Time{})
+	list, total, err := GetArticleList(db, 1, 10, "", nil, 0, 0, 0, 0, "", "", time.Time{}, time.Time{})
 	assert.Nil(t, err)
 	assert.Equal(t, int64(3), total, "总数按文章去重, 不能被标签行数放大")
 	assert.Len(t, list, 3)
 
 	// 按标签过滤时总数同样只算文章
-	_, total, err = GetArticleList(db, 1, 10, "", nil, 0, 0, 0, tag2.ID, "", time.Time{}, time.Time{})
+	_, total, err = GetArticleList(db, 1, 10, "", nil, 0, 0, 0, tag2.ID, "", "", time.Time{}, time.Time{})
 	assert.Nil(t, err)
 	assert.Equal(t, int64(2), total)
 }
@@ -140,7 +180,7 @@ func TestGetArticleListSkipsContentAndUselessJoin(t *testing.T) {
 
 	var buf bytes.Buffer
 	l := logger.New(log.New(&buf, "", 0), logger.Config{LogLevel: logger.Info})
-	list, total, err := GetArticleList(db.Session(&gorm.Session{Logger: l}), 1, 10, "", nil, 0, 0, 0, 0, "", time.Time{}, time.Time{})
+	list, total, err := GetArticleList(db.Session(&gorm.Session{Logger: l}), 1, 10, "", nil, 0, 0, 0, 0, "", "", time.Time{}, time.Time{})
 	assert.Nil(t, err)
 	assert.Equal(t, int64(1), total)
 	assert.Empty(t, list[0].Content, "列表查询不返回正文")
@@ -159,7 +199,7 @@ func TestGetArticleListSkipsContentAndUselessJoin(t *testing.T) {
 	assert.True(t, found, "没抓到主查询的 SQL")
 
 	// 按标签过滤仍然要能查到, 且只算一次
-	list, total, err = GetArticleList(db, 1, 10, "", nil, 0, 0, 0, tag.ID, "", time.Time{}, time.Time{})
+	list, total, err = GetArticleList(db, 1, 10, "", nil, 0, 0, 0, tag.ID, "", "", time.Time{}, time.Time{})
 	assert.Nil(t, err)
 	assert.Equal(t, int64(1), total)
 	assert.Equal(t, "长文", list[0].Title)
@@ -496,7 +536,7 @@ func TestImportArticle(t *testing.T) {
 	assert.Nil(t, err)
 	assert.NotZero(t, article.ID)
 
-	list, total, err := GetArticleList(db, 1, 10, "", nil, 0, 0, 0, 0, "", time.Time{}, time.Time{})
+	list, total, err := GetArticleList(db, 1, 10, "", nil, 0, 0, 0, 0, "", "", time.Time{}, time.Time{})
 	assert.Nil(t, err)
 	assert.Equal(t, int64(1), total)
 	assert.Equal(t, "标题", list[0].Title)

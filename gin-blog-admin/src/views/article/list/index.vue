@@ -28,6 +28,12 @@ const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
 
+// 后台列表排序: 不传为置顶优先, created / updated 按对应时间倒序
+const sortOptions = [
+  { label: '最新创建', value: 'created' },
+  { label: '最近更新', value: 'updated' },
+]
+
 const categoryOptions = ref([])
 const tagOptions = ref([])
 const seriesOptions = ref([])
@@ -49,6 +55,7 @@ const queryItems = ref({
   series: null, // 专栏
   date_from: null, // 创建起始日期, yyyy-MM-dd
   date_to: null, // 创建截止日期, yyyy-MM-dd
+  sort: null, // 排序: created / updated, 空为置顶优先
 })
 
 const extraParams = ref({
@@ -733,6 +740,15 @@ function afterUploadError({ event }) {
             :placeholder="seriesError ? '专栏加载失败，点击重试' : '请选择文章专栏'"
             :options="seriesOptions"
             @focus="seriesError && loadSeriesOptions()"
+            @update:value="$table?.handleSearch()"
+          />
+        </QueryItem>
+        <QueryItem label="排序" :label-width="40" :content-width="150">
+          <NSelect
+            v-model:value="queryItems.sort"
+            clearable
+            placeholder="默认排序"
+            :options="sortOptions"
             @update:value="$table?.handleSearch()"
           />
         </QueryItem>
