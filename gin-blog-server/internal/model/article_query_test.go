@@ -573,7 +573,7 @@ func TestSearchArticleTitleMatchFirst(t *testing.T) {
 	}
 	assert.Equal(t, want, got)
 
-	page, total, err := SearchArticlePage(db, "golang", 0, 0, 1, 10)
+	page, total, err := SearchArticlePage(db, "golang", 0, 0, "", 1, 10)
 	assert.Nil(t, err)
 	assert.Equal(t, int64(4), total)
 	got = got[:0]
@@ -581,6 +581,16 @@ func TestSearchArticleTitleMatchFirst(t *testing.T) {
 		got = append(got, a.ID)
 	}
 	assert.Equal(t, want, got)
+
+	// sort=new: 只看发布时间倒序, 标题命中不再优先
+	page, total, err = SearchArticlePage(db, "golang", 0, 0, "new", 1, 10)
+	assert.Nil(t, err)
+	assert.Equal(t, int64(4), total)
+	got = got[:0]
+	for _, a := range page {
+		got = append(got, a.ID)
+	}
+	assert.Equal(t, []int{newBody, newTitle, oldBody, oldTitle}, got)
 }
 
 // 「最新文章」同一发布时间时新插入的排前面, 和列表 / 归档 / 上下篇的兜底一致

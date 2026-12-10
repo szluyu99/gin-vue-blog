@@ -613,6 +613,28 @@ func TestFrontSearchArticlePage(t *testing.T) {
 	assert.Equal(t, int64(0), page.Total)
 }
 
+// 搜索排序: sort=new 按发布时间倒序, 不传时标题命中优先
+func TestFrontSearchArticlePageSortNew(t *testing.T) {
+	env := newTestEnv(t)
+	env.engine.GET("/front/article/search/page", (&Front{}).SearchArticlePage)
+
+	now := time.Now()
+	// 标题命中的更旧, 正文命中的更新: 两种排序结果相反
+	oldTitle := &model.Article{Title: "排序关键字 标题命中", Content: "无关", Status: model.STATUS_PUBLIC}
+	newBody := &model.Article{Title: "随笔", Content: "排序关键字", Status: model.STATUS_PUBLIC}
+	assert.Nil(t, env.db.Create(oldTitle).Error)
+	assert.Nil(t, env.db.Create(newBody).Error)
+	assert.Nil(t, env.db.Model(oldTitle).UpdateColumn("created_at", now.Add(-48*time.Hour)).Error)
+	assert.Nil(t, env.db.Model(newBody).UpdateColumn("created_at", now.Add(-time.Hour)).Error)
+
+	var page PageResult[ArticleSearchVO]
+	decodeData(t, env.do(t, http.MethodGet, "/front/article/search/page?keyword=排序", nil).Data, &page)
+	assert.Equal(t, oldTitle.ID, page.List[0].ID, "默认相关度: 标题命中优先")
+
+	decodeData(t, env.do(t, http.MethodGet, "/front/article/search/page?keyword=排序&sort=new", nil).Data, &page)
+	assert.Equal(t, newBody.ID, page.List[0].ID, "sort=new: 按发布时间倒序")
+}
+
 // 搜索页按分类筛选: 只返回该分类下命中的公开文章, total 也只算这一类
 func TestFrontSearchArticlePageCategoryFilter(t *testing.T) {
 	env := newTestEnv(t)
