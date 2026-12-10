@@ -73,6 +73,20 @@ const hasFilters = computed(() => !!(categoryId.value || tagId.value || dateFrom
 const filtersOpen = ref(false)
 // 已启用的筛选项个数, 面板收起时挂在「筛选」按钮上
 const activeFilterCount = computed(() => [categoryId.value, tagId.value, dateFrom.value, dateTo.value].filter(Boolean).length)
+
+// 结果条数用 status 区域播报: 列表是局部替换的, 读屏不会自动念出新结果
+const resultAnnouncement = computed(() => {
+  if (!keyword.value) {
+    return ''
+  }
+  if (loading.value) {
+    return '搜索中'
+  }
+  if (loadError.value) {
+    return '搜索失败'
+  }
+  return total.value > 0 ? `找到 ${total.value} 篇文章` : '没有找到相关文章'
+})
 // 没有结果时给几个之前搜过的词, 换词比重新想一个更容易; 当前词本身不算
 const suggestedHistory = computed(() => history.value.filter(word => word !== keyword.value).slice(0, 5))
 
@@ -247,6 +261,10 @@ function clearAllHistory() {
         搜索
       </button>
     </form>
+    <!-- 读屏播报搜索结果数量 -->
+    <p class="sr-only" role="status" data-search-status>
+      {{ resultAnnouncement }}
+    </p>
 
     <!-- 筛选: 手机上先折叠, 结果能早一屏出现; 桌面始终展开。
          按钮上带已启用筛选项的个数, 收起时也知道筛过什么 -->
