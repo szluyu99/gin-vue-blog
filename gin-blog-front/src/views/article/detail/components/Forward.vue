@@ -32,6 +32,19 @@ async function shareNative() {
   }
 }
 
+// 复制链接: 桌面浏览器没有系统分享, 微信按钮又是按手机场景命名的;
+// 一个通用的复制入口比让人自己去地址栏选更顺手
+async function copyLink() {
+  try {
+    await navigator.clipboard.writeText(window.location.href)
+    window.$message?.success('链接已复制')
+  }
+  catch (err) {
+    console.error(err)
+    window.$message?.info('请复制浏览器地址栏的链接')
+  }
+}
+
 async function shareTo(platform) {
   const url = window.location.href
   const encodedUrl = encodeURIComponent(url)
@@ -71,6 +84,9 @@ async function shareTo(platform) {
       <!-- 系统分享面板: 手机上直接调起微信 / 隔空投送等, 比逐个平台点更方便 -->
       <button v-if="canNativeShare" type="button" class="p-0" aria-label="系统分享" title="系统分享" @click="shareNative">
         <span class="i-mdi:share-variant cursor-pointer text-primary" />
+      </button>
+      <button type="button" class="p-0" aria-label="复制文章链接" title="复制文章链接" @click="copyLink">
+        <span class="i-mdi:link-variant cursor-pointer text-primary" />
       </button>
       <button type="button" class="p-0" aria-label="分享到微信" title="分享到微信" @click="shareTo('wechat')">
         <span class="i-mdi:wechat cursor-pointer text-green" />
