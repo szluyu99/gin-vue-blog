@@ -111,6 +111,15 @@ describe('文章列表', () => {
     expect(wrapper.vm.queryItems.series).toBeNull()
   })
 
+  // 创建日期筛选: 起止两个选择器, 选完即搜
+  it('创建日期筛选渲染起止两个日期选择器', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getArticles).toHaveBeenCalled())
+
+    expect(wrapper.findAll('.n-date-picker')).toHaveLength(2)
+    expect(wrapper.text()).toContain('创建')
+  })
+
   // 创建日期筛选: 起止写进请求参数, 清掉后不再传
   it('创建日期区间传给列表接口', async () => {
     const wrapper = mountPage()
