@@ -36,6 +36,9 @@ const data = reactive({
 // 判断是回复还是评论: 存在 nickname 则是回复
 const isReply = computed(() => !!data.nickname)
 
+// 快满 500 字时才显示字数: 平时不占位置, 输入到接近上限才提醒
+const nearLimit = computed(() => data.content.length >= FIELD_LIMITS.commentContent - 50)
+
 // 常用表情; 第一个版本不引第三方表情库, 够聊天用了
 const EMOJIS = [
   '😀',
@@ -229,7 +232,12 @@ const placeholderText = computed(() =>
             </button>
           </div>
         </div>
-        <div>
+        <div class="flex items-center">
+          <span
+            v-if="nearLimit"
+            class="mr-3 text-xs color-muted tabular-nums"
+            data-comment-count
+          >{{ data.content.length }} / {{ FIELD_LIMITS.commentContent }}</span>
           <button
             v-if="data.nickname"
             type="button"

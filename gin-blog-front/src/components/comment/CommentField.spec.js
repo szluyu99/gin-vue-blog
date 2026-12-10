@@ -28,6 +28,17 @@ beforeEach(() => {
 })
 
 describe('评论表情框', () => {
+  // 接近 500 字上限才显示字数, 平时不占位置
+  it('快到字数上限时显示计数', async () => {
+    const wrapper = mountField()
+    const textarea = wrapper.find('textarea')
+
+    await textarea.setValue('字'.repeat(400))
+    expect(wrapper.find('[data-comment-count]').exists()).toBe(false)
+
+    await textarea.setValue('字'.repeat(460))
+    expect(wrapper.find('[data-comment-count]').text()).toBe('460 / 500')
+  })
   // 输入框外层原来是 ml-3 w-full, 和左边头像一起超出容器
   it('输入区允许收缩, 不会超出容器宽度', () => {
     const wrapper = mountField()
