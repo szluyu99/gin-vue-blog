@@ -457,6 +457,46 @@ func TestArticleListDateRange(t *testing.T) {
 	}
 }
 
+// 后台文章列表排序参数: created / updated 按时间倒序, 非法值不报错、回落默认
+func TestArticleListSort(t *testing.T) {
+	env := newArticleEnv(t)
+
+	// 三篇文章让「id 倒序 / 创建时间倒序 / 更新时间倒序」三种顺序互不相同
+	newCreated := &model.Article{Title: "新创建旧更新", Status: model.STATUS_PUBLIC}
+	oldCreated := &model.Article{Title: "旧创建新更新", Status: model.STATUS_PUBLIC}
+	middle := &model.Article{Title: "中间", Status: model.STATUS_PUBLIC}
+	rows := []*model.Article{newCreated, oldCreated, middle}
+	for _, a := range rows {
+		assert.Nil(t, env.db.Create(a).Error)
+	}
+	at := func(day int) time.Time { return time.Date(2026, 3, day, 12, 0, 0, 0, time.Local) }
+	for article, times := range map[*model.Article][2]time.Time{
+		newCreated: {at(5), at(1)},
+		oldCreated: {at(1), at(5)},
+		middle:     {at(3), at(3)},
+	} {
+		assert.Nil(t, env.db.Model(article).UpdateColumn("created_at", times[0]).Error)
+		assert.Nil(t, env.db.Model(article).UpdateColumn("updated_at", times[1]).Error)
+	}
+
+	var page PageResult[ArticleVO]
+	for _, tc := range []struct {
+		query string
+		want  string
+	}{
+		{"", "中间"},
+		{"?sort=created", "新创建旧更新"},
+		{"?sort=updated", "旧创建新更新"},
+		{"?sort=whatever", "中间"},
+	} {
+		resp := env.do(t, http.MethodGet, "/article/list"+tc.query, nil)
+		assert.Equal(t, g.SUCCESS, resp.Code, tc.query)
+		decodeData(t, resp.Data, &page)
+		assert.Equal(t, 3, len(page.List), tc.query)
+		assert.Equal(t, tc.want, page.List[0].Title, tc.query)
+	}
+}
+
 // 后台筛选下拉: 返回所有文章出现过的专栏名, 草稿 / 私密的也算
 func TestArticleSeriesList(t *testing.T) {
 	env := newArticleEnv(t)

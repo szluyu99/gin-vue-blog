@@ -80,6 +80,8 @@ type ArticleQuery struct {
 	Status     int    `form:"status"`
 	IsDelete   *bool  `form:"is_delete"`
 	Series     string `form:"series"`
+	// 排序: created 最新创建, updated 最近更新, 其余为置顶优先
+	Sort string `form:"sort"`
 	// 创建日期范围, 格式 2006-01-02, 起止都含当天
 	DateFrom string `form:"date_from"`
 	DateTo   string `form:"date_to"`
@@ -364,6 +366,7 @@ func scanKeys(rdb *redis.Client, pattern string, fn func(key string)) error {
 // @Param status query int false "状态(1-公开 2-私密 3-草稿)"
 // @Param is_delete query bool false "是否在回收站"
 // @Param series query string false "专栏名称"
+// @Param sort query string false "排序: created 最新创建, updated 最近更新, 不传为置顶优先"
 // @Param date_from query string false "创建起始日期, 格式 2006-01-02, 含当天"
 // @Param date_to query string false "创建截止日期, 格式 2006-01-02, 含当天"
 // @Param page_num query int false "页码"
@@ -391,7 +394,7 @@ func (*Article) GetList(c *gin.Context) {
 	db := GetDB(c)
 	rdb := GetRDB(c)
 
-	list, total, err := model.GetArticleList(db, query.Page, query.Size, query.Title, query.IsDelete, query.Status, query.Type, query.CategoryId, query.TagId, query.Series, dateFrom, dateTo)
+	list, total, err := model.GetArticleList(db, query.Page, query.Size, query.Title, query.IsDelete, query.Status, query.Type, query.CategoryId, query.TagId, query.Series, query.Sort, dateFrom, dateTo)
 	if err != nil {
 		ReturnError(c, g.ErrDbOp, err)
 		return

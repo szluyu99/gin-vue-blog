@@ -285,7 +285,19 @@ func archiveHasNeighborInMonth(db *gorm.DB, at Article, newer bool) (bool, error
 	return len(ids) > 0, nil
 }
 
-func GetArticleList(db *gorm.DB, page, size int, title string, isDelete *bool, status, typ, categoryId, tagId int, series string, dateFrom, dateTo time.Time) (list []Article, total int64, err error) {
+// 后台列表排序: 只接受白名单值, 非法值回落默认; 置顶文章始终在前面
+func articleListOrder(sort string) string {
+	switch sort {
+	case "created":
+		return "is_top DESC, article.created_at DESC, article.id DESC"
+	case "updated":
+		return "is_top DESC, article.updated_at DESC, article.id DESC"
+	default:
+		return "is_top DESC, article.id DESC"
+	}
+}
+
+func GetArticleList(db *gorm.DB, page, size int, title string, isDelete *bool, status, typ, categoryId, tagId int, series, sort string, dateFrom, dateTo time.Time) (list []Article, total int64, err error) {
 	// 零行时 gorm 会把 list 留成 nil, 调用方容易把"查不到"误判成出错, 这里统一给空切片
 	list = make([]Article, 0)
 	db = db.Model(Article{})
@@ -330,7 +342,7 @@ func GetArticleList(db *gorm.DB, page, size int, title string, isDelete *bool, s
 
 	result := db.Count(&total).
 		Scopes(Paginate(page, size)).
-		Order("is_top DESC, article.id DESC").
+		Order(articleListOrder(sort)).
 		Find(&list)
 	return list, total, result.Error
 }
