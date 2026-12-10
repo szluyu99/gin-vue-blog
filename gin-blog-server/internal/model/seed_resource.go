@@ -131,6 +131,8 @@ var AdminResources = []ResourceModule{
 			{Name: "文件上传", Url: "/upload", Method: "POST"},
 			{Name: "媒体库列表", Url: "/upload/list", Method: "GET"},
 			{Name: "删除媒体文件", Url: "/upload", Method: "DELETE"},
+			{Name: "加入相册", Url: "/album", Method: "PUT"},
+			{Name: "移出相册", Url: "/album", Method: "DELETE"},
 		},
 	},
 	{

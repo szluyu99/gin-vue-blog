@@ -8,6 +8,82 @@
     },
     "basePath": "/api",
     "paths": {
+        "/album": {
+            "put": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "从媒体库里挑图加入前台相册; 已在相册里的跳过, 返回新增数量",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Album"
+                ],
+                "summary": "把图片加入相册",
+                "parameters": [
+                    {
+                        "description": "上传记录 ID",
+                        "name": "form",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/handle.AlbumUploadIdsReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "0": {
+                        "description": "",
+                        "schema": {
+                            "$ref": "#/definitions/handle.Response-int64"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "只删除相册关联, 文件和媒体库记录保留",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Album"
+                ],
+                "summary": "把图片移出相册",
+                "parameters": [
+                    {
+                        "description": "上传记录 ID",
+                        "name": "form",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/handle.AlbumUploadIdsReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "0": {
+                        "description": "",
+                        "schema": {
+                            "$ref": "#/definitions/handle.Response-int64"
+                        }
+                    }
+                }
+            }
+        },
         "/article": {
             "post": {
                 "security": [
@@ -1152,6 +1228,40 @@
                         "description": "",
                         "schema": {
                             "$ref": "#/definitions/handle.Response-string"
+                        }
+                    }
+                }
+            }
+        },
+        "/front/album": {
+            "get": {
+                "description": "分页返回相册照片 (地址与说明), 按加入顺序倒序",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Album"
+                ],
+                "summary": "前台相册",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "页码",
+                        "name": "page_num",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "每页数量",
+                        "name": "page_size",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "0": {
+                        "description": "",
+                        "schema": {
+                            "$ref": "#/definitions/handle.Response-handle_PageResult-model_AlbumPhotoVO"
                         }
                     }
                 }
@@ -5232,6 +5342,20 @@
                 }
             }
         },
+        "handle.AlbumUploadIdsReq": {
+            "type": "object",
+            "required": [
+                "upload_ids"
+            ],
+            "properties": {
+                "upload_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                }
+            }
+        },
         "handle.ArchivePageVO": {
             "type": "object",
             "properties": {
@@ -5709,6 +5833,30 @@
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/handle.ArticleVO"
+                    }
+                },
+                "page_num": {
+                    "description": "每页条数",
+                    "type": "integer"
+                },
+                "page_size": {
+                    "description": "上次页数",
+                    "type": "integer"
+                },
+                "total": {
+                    "description": "总条数",
+                    "type": "integer"
+                }
+            }
+        },
+        "handle.PageResult-model_AlbumPhotoVO": {
+            "type": "object",
+            "properties": {
+                "page_data": {
+                    "description": "分页数据",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/model.AlbumPhotoVO"
                     }
                 },
                 "page_num": {
@@ -6754,6 +6902,27 @@
                 }
             }
         },
+        "handle.Response-handle_PageResult-model_AlbumPhotoVO": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "description": "业务状态码",
+                    "type": "integer"
+                },
+                "data": {
+                    "description": "响应数据",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/handle.PageResult-model_AlbumPhotoVO"
+                        }
+                    ]
+                },
+                "message": {
+                    "description": "响应消息",
+                    "type": "string"
+                }
+            }
+        },
         "handle.Response-handle_PageResult-model_Article": {
             "type": "object",
             "properties": {
@@ -7714,6 +7883,23 @@
             "type": "object",
             "additionalProperties": {
                 "type": "string"
+            }
+        },
+        "model.AlbumPhotoVO": {
+            "type": "object",
+            "properties": {
+                "caption": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "url": {
+                    "type": "string"
+                }
             }
         },
         "model.Article": {
@@ -9031,6 +9217,10 @@
                 },
                 "id": {
                     "type": "integer"
+                },
+                "in_album": {
+                    "description": "是否已在相册里, 列表查询时补上; 不落库",
+                    "type": "boolean"
                 },
                 "name": {
                     "description": "原始文件名, 展示用",

@@ -207,6 +207,10 @@ func (*Upload) Delete(c *gin.Context) {
 		ReturnError(c, g.ErrDbOp, err)
 		return
 	}
+	// 相册里的关联一并清掉, 否则前台相册会留下指向不存在记录的格子
+	if _, err := model.DeleteAlbumPhotosByUploadIds(db, ids); err != nil {
+		slog.Warn("清理相册关联失败", "err", err)
+	}
 	ReturnSuccess(c, rows)
 }
 

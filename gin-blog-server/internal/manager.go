@@ -24,6 +24,7 @@ var (
 	commentAPI      handle.Comment      // 评论
 	talkAPI         handle.Talk         // 说说
 	uploadAPI       handle.Upload       // 文件上传
+	albumAPI        handle.Album        // 相册
 	messageAPI      handle.Message      // 留言
 	linkAPI         handle.Link         // 友情链接
 	roleAPI         handle.Role         // 角色
@@ -154,6 +155,13 @@ func registerAdminHandler(r *gin.Engine) {
 	auth.GET("/upload/list", uploadAPI.GetList)     // 媒体库列表
 	auth.DELETE("/upload", uploadAPI.Delete)        // 删除媒体文件
 	auth.PATCH("/config", blogInfoAPI.UpdateConfig) // 更新配置
+
+	// 相册: 从媒体库挑图加入前台相册
+	album := auth.Group("/album")
+	{
+		album.PUT("", albumAPI.Add)       // 加入相册
+		album.DELETE("", albumAPI.Remove) // 移出相册
+	}
 
 	// 博客设置
 	setting := auth.Group("/setting")
@@ -315,6 +323,7 @@ func registerBlogHandler(r *gin.Engine) {
 	base.GET("/about", blogInfoAPI.GetAbout) // 获取关于我
 	base.GET("/home", frontAPI.GetHomeInfo)  // 前台首页
 	base.GET("/page", pageAPI.GetList)       // 前台页面
+	base.GET("/album", albumAPI.FrontList)   // 前台相册
 
 	article := base.Group("/article")
 	{
