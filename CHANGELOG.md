@@ -5,7 +5,7 @@
 
 ## [Unreleased]
 
-> `v1.0.1` ~ `v1.0.148` 的改动都汇总在这里，每个 tag 的镜像已发布到 GHCR（public，无需登录）。
+> `v1.0.1` ~ `v1.0.149` 的改动都汇总在这里，每个 tag 的镜像已发布到 GHCR（public，无需登录）。
 
 ### 修复
 
@@ -306,6 +306,9 @@
 
 ### 改进
 
+- 请求数与耗时指标：配置 `metrics-token` 后记录 `gvb_http_requests_total{method,route,status}` 与耗时直方图；`route` 用路由模板而不是真实 URL，避免每个文章 id 生成一条序列，未匹配路由记为 `unmatched`，抓取自身不计入
+- 告警补 5xx 比例、p95 与定时任务停摆：`alerts.yml` 新增 5xx 占比 > 5%、全站 p95 > 3s、定时发布任务超过 5 分钟没成功执行三条规则；任务指标 `gvb_scheduled_job_last_run_timestamp_seconds` / `gvb_scheduled_published_total` 在没有到点文章时也能发现任务死了
+- 后台首页四张统计卡片做成链接：用户量 / 文章量 / 待发布 / 留言量分别跳到对应列表页，待发布正是 `?tab=scheduled`；访问量与收藏量没有对应页面，维持普通卡片
 - 备份带 sha256 校验：`backup.sh` 在归档旁写校验和，`restore.sh` 解压前比对，传输中断或磁盘损坏的包在停服务之前就被拦下；旧备份没有校验和时照常恢复
 - 监控告警规则示例：`deploy/monitoring/alerts.yml` 提供后端不可达、数据库不可用、定时文章过点未发布、堆内存偏高的 Prometheus 规则；指标端点新增 `gvb_scheduled_overdue` 用来发现定时发布任务没在跑
 - 悬停站内链接时预取页面代码块：鼠标悬停 / 键盘聚焦时提前取回目标路由的懒加载组件，点击后少等一次网络；外链、下载、新标签页与页内锚点跳过，同一 chunk 只取一次，省流量模式下不预取
@@ -355,6 +358,7 @@
 
 ### 新增
 
+- 后台定时文章「立即发布」：`PUT /article/publish-now` 把选中的定时文章立刻转公开，`created_at` 记为当前时间、清空 `publish_at`；只动 status=4、未删除、正文非空的文章，混进来的草稿原样不动，返回实际发布与跳过的数量。文章列表「定时」页签提供批量入口
 - 文章定时发布：新增 `STATUS_SCHEDULED(4)` 与 `articles.publish_at`，后台发布形式可选「定时发布」并选择时间；到点后由后台任务转公开并用发布时间覆盖创建时间，停机期间错过的排期在启动后补发。前台列表 / 搜索 / RSS / sitemap 在到点前不可见，直接访问详情 404；改公开 / 存草稿 / 批量转私密草稿都会清掉排期
 - 可选的 Prometheus 指标端点：配置 `Server.metrics-token` 后开放 `GET /api/metrics`，需 `Authorization: Bearer <token>`；输出进程 / 数据库连通性、文章与定时文章数、评论 / 用户数、goroutine / 内存 / GC / 运行时长。未配置时返回 404
 - 首页首屏骨架屏：文章接口回来前按「封面故事 + 两篇精选」的真实版式占位，内容到位时不再整块跳出；首屏失败后立即移除，交给失败提示
