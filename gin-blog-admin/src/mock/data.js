@@ -181,6 +181,8 @@ export const tags = [
 
 // 文章 (type: 1-原创 2-转载 3-翻译, status: 1-公开 2-私密 3-草稿)
 export const articles = [
+  // 定时文章: 时间在每次加载时往后推 3 天, 演示站的「定时」页签和待发布卡片不会因为日期写死而过期
+  { id: 7, title: '下周要发的定时文章', created_at: '2024-01-06T08:00:00.000Z', category_id: 2, tag_ids: [5], is_top: 0, status: 4, is_delete: false, publish_at: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString() },
   { id: 6, title: '前端工程化里那些容易被忽略的细节', created_at: '2024-01-05T10:20:00.000Z', category_id: 2, tag_ids: [5, 2], is_top: 0, status: 1, is_delete: false },
   { id: 5, title: 'Vue3 组合式 API 的取舍', created_at: '2024-01-03T15:30:00.000Z', category_id: 2, tag_ids: [2, 5], is_top: 0, status: 1, is_delete: false },
   { id: 4, title: 'Gin 中间件是怎么串起来的', created_at: '2024-01-01T09:00:00.000Z', category_id: 1, tag_ids: [1, 4], is_top: 0, status: 1, is_delete: false },

@@ -94,9 +94,24 @@ describe('文章列表', () => {
 
     expect(wrapper.vm.extraParams.status).toBe(4)
     const statusColumn = wrapper.vm.columns.find(c => c.key === 'status')
-    const tag = statusColumn.render({ status: 4, publish_at: '2026-12-11T08:00:00+08:00' })
+    const tag = statusColumn.render({ status: 4, publish_at: '2026-12-11T08:00:00' })
     expect(tag.children.default()).toBe('定时')
     expect(tag.props.title).toContain('定时发布于')
+  })
+
+  // 定时页签多一列发布时间: 只看这一页时不用逐条悬浮才知道什么时候上线
+  it('定时标签页多一列发布时间, 其他页签没有', async () => {
+    const wrapper = mountPage()
+    expect(wrapper.vm.columns.some(c => c.key === 'publish_at')).toBe(false)
+
+    await wrapper.vm.handleTabChange('scheduled')
+    const column = wrapper.vm.columns.find(c => c.key === 'publish_at')
+    expect(column).toBeTruthy()
+    // 列插在创建时间前面
+    expect(wrapper.vm.columns.findIndex(c => c.key === 'publish_at'))
+      .toBeLessThan(wrapper.vm.columns.findIndex(c => c.key === 'created_at'))
+    expect(column.render({ publish_at: '2026-12-11T08:00:00' }).children).toBe('2026-12-11 08:00')
+    expect(column.render({}).children).toBe('—')
   })
 
   // 用户手动换筛选要写回地址: keep-alive 重新激活 / 点回标签时按最后选择的

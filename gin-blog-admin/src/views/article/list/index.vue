@@ -177,7 +177,7 @@ async function loadSeriesOptions() {
   }
 }
 
-const columns = [
+const baseColumns = [
   { type: 'selection', width: 20, fixed: 'left' },
   {
     title: '文章封面',
@@ -380,6 +380,29 @@ const columns = [
     },
   },
 ]
+
+// 「定时」页签多一列发布时间: 这一页要看的就是各篇什么时候上线,
+// 只挂在状态标签的 hover 提示里太隐蔽。其他页签的 publish_at 全是空,
+// 加一列全是「—」反而占地方
+const columns = computed(() => {
+  if (currentTab.value !== 'scheduled') {
+    return baseColumns
+  }
+  const index = baseColumns.findIndex(column => column.key === 'created_at')
+  return [
+    ...baseColumns.slice(0, index),
+    {
+      title: '发布时间',
+      key: 'publish_at',
+      align: 'center',
+      width: 110,
+      render(row) {
+        return h('span', row.publish_at ? formatDate(row.publish_at, 'YYYY-MM-DD HH:mm') : '—')
+      },
+    },
+    ...baseColumns.slice(index),
+  ]
+})
 
 function updateOrDeleteArticles(ids) {
   // 必须 return, 否则 useCRUD 里 await 到 undefined: 删除成功不提示, 失败也无法捕获
