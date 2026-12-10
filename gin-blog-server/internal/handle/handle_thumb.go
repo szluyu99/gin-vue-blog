@@ -109,7 +109,9 @@ func (*Upload) Thumbnail(c *gin.Context) {
 		}
 	}
 
-	c.Header("Cache-Control", "public, max-age=604800")
+	// 文件名里带上传时的纳秒时间戳, 同一个地址的内容不会变; 一年 + immutable
+	// 省掉回访时每个缩略图的协商请求 (列表页一屏就十几张)
+	c.Header("Cache-Control", "public, max-age=31536000, immutable")
 	c.File(thumbPath)
 }
 

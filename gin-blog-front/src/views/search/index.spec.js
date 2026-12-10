@@ -414,6 +414,26 @@ describe('搜索页', () => {
     expect(empty.text()).toContain('输入关键字开始搜索')
     expect(empty.find('[class*="magnify"]').exists()).toBe(true)
     expect(api.searchArticlesPage).not.toHaveBeenCalled()
+    // 筛选行此时不渲染, 分类 / 标签也不用先拉
+    expect(api.getCategorys).not.toHaveBeenCalled()
+    expect(api.getTags).not.toHaveBeenCalled()
+  })
+
+  // 第一次真正搜索时才拉筛选项, 之后再搜不重复请求
+  it('有关键字时才加载筛选项, 且只拉一次', async () => {
+    routeState.query = {}
+    const idle = mountPage()
+    await idle.vm.$nextTick()
+    expect(api.getCategorys).not.toHaveBeenCalled()
+
+    routeState.query = { keyword: 'Go' }
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getCategorys).toHaveBeenCalledTimes(1))
+    expect(api.getTags).toHaveBeenCalledTimes(1)
+
+    await wrapper.vm.loadFilters()
+    expect(api.getCategorys).toHaveBeenCalledTimes(1)
+    expect(api.getTags).toHaveBeenCalledTimes(1)
   })
 
   // 搜索弹窗有「最近搜索」, 独立搜索页以前没有, 两边历史也不互通
