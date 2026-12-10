@@ -106,6 +106,8 @@ func main() {
 	go flushCountersPeriodically(ctx, rdb, db)
 	// 操作日志 / 登录日志按天数清理, 不然这两张表会一直涨
 	go pruneLogsPeriodically(ctx, db, conf.Server.LogRetentionDays)
+	// 到点的定时文章转公开; 启动时先跑一次, 停机期间错过的排期也能补上
+	go publishScheduledArticlesPeriodically(ctx, db)
 
 	srv := &http.Server{
 		Addr:    serverAddr,
@@ -205,6 +207,36 @@ func pruneLogsPeriodically(ctx context.Context, db *gorm.DB, days int) {
 			return
 		case <-ticker.C:
 			prune()
+		}
+	}
+}
+
+// 定时发布检查间隔: 到点后最多晚一个周期上线, 30 秒对博客足够
+const scheduledPublishInterval = 30 * time.Second
+
+func publishScheduledArticlesPeriodically(ctx context.Context, db *gorm.DB) {
+	publish := func() {
+		n, err := model.PublishScheduledArticles(db.WithContext(ctx), time.Now())
+		if err != nil {
+			// 失败只告警, 下个周期还会重试
+			slog.Warn("定时发布文章失败", "err", err)
+			return
+		}
+		if n > 0 {
+			slog.Info("已发布定时文章", "rows", n)
+		}
+	}
+
+	// 启动时先跑一次: 停机期间到点的文章不用再等一个周期
+	publish()
+	ticker := time.NewTicker(scheduledPublishInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			publish()
 		}
 	}
 }

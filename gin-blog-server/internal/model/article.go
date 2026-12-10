@@ -10,9 +10,10 @@ import (
 )
 
 const (
-	STATUS_PUBLIC = iota + 1 // 公开
-	STATUS_SECRET            // 私密
-	STATUS_DRAFT             // 草稿
+	STATUS_PUBLIC    = iota + 1 // 公开
+	STATUS_SECRET               // 私密
+	STATUS_DRAFT                // 草稿
+	STATUS_SCHEDULED            // 定时发布: 到 publish_at 后由后台任务转成公开
 )
 
 const (
@@ -34,11 +35,13 @@ type Article struct {
 	Desc        string `json:"desc"`
 	Content     string `json:"content"`
 	Img         string `json:"img"`
-	Type        int    `gorm:"type:tinyint;comment:类型(1-原创 2-转载 3-翻译)" json:"type"`                                // 1-原创 2-转载 3-翻译
-	Status      int    `gorm:"type:tinyint;index:idx_article_list,priority:2;comment:状态(1-公开 2-私密)" json:"status"` // 1-公开 2-私密
+	Type        int    `gorm:"type:tinyint;comment:类型(1-原创 2-转载 3-翻译)" json:"type"`                                          // 1-原创 2-转载 3-翻译
+	Status      int    `gorm:"type:tinyint;index:idx_article_list,priority:2;comment:状态(1-公开 2-私密 3-草稿 4-定时)" json:"status"` // 1-公开 2-私密 3-草稿 4-定时
 	IsTop       bool   `json:"is_top"`
 	IsDelete    bool   `gorm:"index:idx_article_list,priority:1" json:"is_delete"`
 	OriginalUrl string `json:"original_url"`
+	// 定时发布时间: 只有 status=4 时有值, 到点后任务转公开时用它覆盖 created_at
+	PublishAt *time.Time `gorm:"type:datetime;comment:定时发布时间" json:"publish_at"`
 
 	// 专栏: 同名文章归为一组, 按 series_order 升序串成系列; 留空表示不属于专栏
 	Series      string `gorm:"type:varchar(50);index:idx_article_series;comment:专栏名称" json:"series"`
@@ -626,14 +629,28 @@ func UpdateArticleSoftDelete(db *gorm.DB, ids []int, isDelete bool) (int64, erro
 
 // 批量修改文章状态: 只用于私密 / 草稿。公开必须走编辑器,
 // 那里会校验正文, 批量接口不能把空草稿直接发出去。
+// 同时清掉定时时间: 已定时的文章被批量转成私密 / 草稿后不能到点又自己上线。
 func UpdateArticleStatus(db *gorm.DB, ids []int, status int) (int64, error) {
 	result := db.Model(Article{}).
 		Where("id IN ?", ids).
-		Update("status", status)
+		Updates(map[string]any{"status": status, "publish_at": nil})
 	if result.Error != nil {
 		return 0, result.Error
 	}
 	return result.RowsAffected, nil
+}
+
+// 把到点的定时文章转成公开: created_at 用 publish_at 覆盖, 前台按发布日期
+// 排序时它就排在"刚发布"的位置; publish_at 清空, 之后不会被重复命中。
+func PublishScheduledArticles(db *gorm.DB, now time.Time) (int64, error) {
+	result := db.Model(&Article{}).
+		Where("status = ? AND publish_at IS NOT NULL AND publish_at <= ?", STATUS_SCHEDULED, now).
+		Updates(map[string]any{
+			"status":     STATUS_PUBLIC,
+			"created_at": gorm.Expr("publish_at"),
+			"publish_at": nil,
+		})
+	return result.RowsAffected, result.Error
 }
 
 // 批量修改文章分类: categoryID 传 0 表示移到「未分类」
@@ -699,7 +716,7 @@ func SaveOrUpdateArticle(db *gorm.DB, article *Article, categoryName string, tag
 			// 也不能更新 user_id: 管理员编辑别人的文章时 handler 会把自己的 id 放进来,
 			// 直接 Updates 会把作者改成当前管理员
 			result = tx.Model(&Article{}).Where("id", article.ID).
-				Select("title", "desc", "content", "img", "type", "status", "is_top", "original_url", "series", "series_order", "category_id").
+				Select("title", "desc", "content", "img", "type", "status", "is_top", "original_url", "series", "series_order", "category_id", "publish_at").
 				Updates(article)
 		}
 		if result.Error != nil {

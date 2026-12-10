@@ -4993,6 +4993,10 @@ const docTemplate = `{
                 "original_url": {
                     "type": "string"
                 },
+                "publish_at": {
+                    "description": "定时发布时间, 只有 status=4 时使用; 到点前前台看不到这篇文章",
+                    "type": "string"
+                },
                 "series": {
                     "description": "专栏名称留空表示不属于专栏; 序号决定同专栏里的阅读顺序",
                     "type": "string"
@@ -5001,9 +5005,9 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "status": {
-                    "description": "状态: 1-公开 2-私密 3-草稿",
+                    "description": "状态: 1-公开 2-私密 3-草稿 4-定时",
                     "type": "integer",
-                    "maximum": 3,
+                    "maximum": 4,
                     "minimum": 1
                 },
                 "tag_names": {
@@ -5274,6 +5278,10 @@ const docTemplate = `{
                 "original_url": {
                     "type": "string"
                 },
+                "publish_at": {
+                    "description": "定时发布时间: 只有 status=4 时有值, 到点后任务转公开时用它覆盖 created_at",
+                    "type": "string"
+                },
                 "series": {
                     "description": "专栏: 同名文章归为一组, 按 series_order 升序串成系列; 留空表示不属于专栏",
                     "type": "string"
@@ -5282,7 +5290,7 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "status": {
-                    "description": "1-公开 2-私密",
+                    "description": "1-公开 2-私密 3-草稿 4-定时",
                     "type": "integer"
                 },
                 "tags": {
@@ -7618,6 +7626,10 @@ const docTemplate = `{
                 "original_url": {
                     "type": "string"
                 },
+                "publish_at": {
+                    "description": "定时发布时间: 只有 status=4 时有值, 到点后任务转公开时用它覆盖 created_at",
+                    "type": "string"
+                },
                 "series": {
                     "description": "专栏: 同名文章归为一组, 按 series_order 升序串成系列; 留空表示不属于专栏",
                     "type": "string"
@@ -7626,7 +7638,7 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "status": {
-                    "description": "1-公开 2-私密",
+                    "description": "1-公开 2-私密 3-草稿 4-定时",
                     "type": "integer"
                 },
                 "tags": {
@@ -7811,6 +7823,10 @@ const docTemplate = `{
                 "original_url": {
                     "type": "string"
                 },
+                "publish_at": {
+                    "description": "定时发布时间: 只有 status=4 时有值, 到点后任务转公开时用它覆盖 created_at",
+                    "type": "string"
+                },
                 "recommend_articles": {
                     "description": "推荐文章",
                     "type": "array",
@@ -7833,7 +7849,7 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "status": {
-                    "description": "1-公开 2-私密",
+                    "description": "1-公开 2-私密 3-草稿 4-定时",
                     "type": "integer"
                 },
                 "tags": {
@@ -8132,6 +8148,10 @@ const docTemplate = `{
                 "original_url": {
                     "type": "string"
                 },
+                "publish_at": {
+                    "description": "定时发布时间: 只有 status=4 时有值, 到点后任务转公开时用它覆盖 created_at",
+                    "type": "string"
+                },
                 "series": {
                     "description": "专栏: 同名文章归为一组, 按 series_order 升序串成系列; 留空表示不属于专栏",
                     "type": "string"
@@ -8140,7 +8160,7 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "status": {
-                    "description": "1-公开 2-私密",
+                    "description": "1-公开 2-私密 3-草稿 4-定时",
                     "type": "integer"
                 },
                 "tags": {

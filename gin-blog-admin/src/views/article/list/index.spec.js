@@ -79,11 +79,23 @@ describe('文章列表', () => {
   })
 
   // naive-ui 2.45.3 用 tab prop 渲染不出标签文字, 页面改用 #tab 插槽
-  it('状态标签显示全部 / 公开 / 私密 / 草稿箱 / 回收站', () => {
+  it('状态标签显示全部 / 公开 / 私密 / 草稿箱 / 定时 / 回收站', () => {
     const wrapper = mountPage()
     const labels = wrapper.findAll('.n-tabs-tab__label').map(e => e.text())
 
-    expect(labels).toEqual(['全部', '公开', '私密', '草稿箱', '回收站'])
+    expect(labels).toEqual(['全部', '公开', '私密', '草稿箱', '定时', '回收站'])
+  })
+
+  // 定时标签页把 status=4 传给列表接口; 状态列显示「定时」而不是「未知」
+  it('定时标签页按 status=4 查询', async () => {
+    const wrapper = mountPage()
+    await wrapper.vm.handleTabChange('scheduled')
+
+    expect(wrapper.vm.extraParams.status).toBe(4)
+    const statusColumn = wrapper.vm.columns.find(c => c.key === 'status')
+    const tag = statusColumn.render({ status: 4, publish_at: '2026-12-11T08:00:00+08:00' })
+    expect(tag.children.default()).toBe('定时')
+    expect(tag.props.title).toContain('定时发布于')
   })
 
   // 用户手动换筛选要写回地址: keep-alive 重新激活 / 点回标签时按最后选择的

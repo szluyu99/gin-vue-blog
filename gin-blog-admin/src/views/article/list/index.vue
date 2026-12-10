@@ -23,6 +23,7 @@ const articleStatusMap = {
   1: { name: '公开', tag: 'success' },
   2: { name: '私密', tag: 'warning' },
   3: { name: '草稿', tag: 'default' },
+  4: { name: '定时', tag: 'info' },
 }
 
 const route = useRoute()
@@ -87,7 +88,7 @@ const { deleting, handleDelete } = useCRUD({
   refresh: resetPage => $table.value?.refresh(resetPage),
 })
 
-const TAB_NAMES = ['all', 'public', 'secret', 'draft', 'delete']
+const TAB_NAMES = ['all', 'public', 'secret', 'draft', 'scheduled', 'delete']
 // 仪表盘的「回收站文章」带着 ?tab=delete 进来, 直接落在回收站
 const initialTab = TAB_NAMES.includes(route.query.tab) ? route.query.tab : 'all'
 // 受控: NTabs 的 default-value 只在创建时生效, keep-alive 复用实例时
@@ -280,7 +281,11 @@ const columns = [
     align: 'center',
     render(row) {
       const status = articleStatusMap[row.status] ?? { name: '未知', tag: 'default' }
-      return h(NTag, { type: status.tag, size: 'small' }, { default: () => status.name })
+      // 定时文章把到点时间挂在提示里, 列表上看得出还有多久上线
+      const title = row.status === 4 && row.publish_at
+        ? `定时发布于 ${formatDate(row.publish_at, 'YYYY-MM-DD HH:mm')}`
+        : undefined
+      return h(NTag, { type: status.tag, size: 'small', title }, { default: () => status.name })
     },
   },
   {
@@ -584,6 +589,10 @@ function handleChangeTab(value) {
       extraParams.value.is_delete = 0
       extraParams.value.status = 3
       break
+    case 'scheduled':
+      extraParams.value.is_delete = 0
+      extraParams.value.status = 4
+      break
     case 'delete':
       extraParams.value.is_delete = 1
       extraParams.value.status = null
@@ -801,6 +810,11 @@ function afterUploadError({ event }) {
       <NTabPane name="draft">
         <template #tab>
           草稿箱
+        </template>
+      </NTabPane>
+      <NTabPane name="scheduled">
+        <template #tab>
+          定时
         </template>
       </NTabPane>
       <NTabPane name="delete">

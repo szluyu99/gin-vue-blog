@@ -1,0 +1,74 @@
+package model
+
+import (
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+)
+
+// 到点的定时文章转公开: created_at 用 publish_at 覆盖、publish_at 清空;
+// 还没到点 / 别的时间字段不能被误转
+func TestPublishScheduledArticles(t *testing.T) {
+	db := newModelDB(t)
+	now := time.Now()
+
+	dueAt := now.Add(-time.Minute)
+	due := Article{Title: "到点", Status: STATUS_SCHEDULED, PublishAt: &dueAt}
+	futureAt := now.Add(time.Hour)
+	future := Article{Title: "没到点", Status: STATUS_SCHEDULED, PublishAt: &futureAt}
+	// 私密文章即使带着一个过去的时间也不能被转公开
+	secretAt := now.Add(-time.Hour)
+	secret := Article{Title: "私密", Status: STATUS_SECRET, PublishAt: &secretAt}
+	public := Article{Title: "已公开", Status: STATUS_PUBLIC}
+	for _, article := range []*Article{&due, &future, &secret, &public} {
+		assert.Nil(t, db.Create(article).Error)
+	}
+
+	rows, err := PublishScheduledArticles(db, now)
+	assert.Nil(t, err)
+	assert.Equal(t, int64(1), rows)
+
+	// 每次用新结构体: 复用带主键的 struct 会把上一次的主键带进查询
+	load := func(id int) Article {
+		var article Article
+		assert.Nil(t, db.First(&article, id).Error)
+		return article
+	}
+
+	gotDue := load(due.ID)
+	assert.Equal(t, STATUS_PUBLIC, gotDue.Status)
+	assert.Nil(t, gotDue.PublishAt)
+	// 发布时间成为排序用的创建时间
+	assert.WithinDuration(t, dueAt, gotDue.CreatedAt, time.Second)
+
+	gotFuture := load(future.ID)
+	assert.Equal(t, STATUS_SCHEDULED, gotFuture.Status)
+	assert.NotNil(t, gotFuture.PublishAt)
+
+	gotSecret := load(secret.ID)
+	assert.Equal(t, STATUS_SECRET, gotSecret.Status)
+	assert.NotNil(t, gotSecret.PublishAt)
+
+	// 再跑一次不会重复处理
+	rows, err = PublishScheduledArticles(db, now)
+	assert.Nil(t, err)
+	assert.Zero(t, rows)
+}
+
+// 批量转私密 / 草稿要清掉定时时间, 否则文章改存草稿后还会到点自己上线
+func TestUpdateArticleStatusClearsPublishAt(t *testing.T) {
+	db := newModelDB(t)
+	at := time.Now().Add(time.Hour)
+	article := Article{Title: "定时", Status: STATUS_SCHEDULED, PublishAt: &at}
+	assert.Nil(t, db.Create(&article).Error)
+
+	rows, err := UpdateArticleStatus(db, []int{article.ID}, STATUS_DRAFT)
+	assert.Nil(t, err)
+	assert.Equal(t, int64(1), rows)
+
+	var got Article
+	assert.Nil(t, db.First(&got, article.ID).Error)
+	assert.Equal(t, STATUS_DRAFT, got.Status)
+	assert.Nil(t, got.PublishAt)
+}
