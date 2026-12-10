@@ -48,11 +48,11 @@ server {
     }
     location /admin/public/uploaded {
         proxy_pass http://${BACKEND_HOST}:${SERVER_PORT}/public/uploaded;
-        expires 7d;
+        expires 1y;
     }
     location /public/uploaded {
         proxy_pass http://${BACKEND_HOST}:${SERVER_PORT}/public/uploaded;
-        expires 7d;
+        expires 1y;
     }
     location /admin {
         try_files $uri $uri/ /admin/index.html;

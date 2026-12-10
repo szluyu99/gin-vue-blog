@@ -222,12 +222,15 @@ server {
     }
     location /public/uploaded {
         proxy_pass http://${BACKEND_HOST}:${SERVER_PORT}/public/uploaded;
-        # 上传文件名带时间戳, 内容不会原地变, 缓存 7 天减少回源
-        expires 7d;
+        # 上传文件名带纳秒时间戳, 内容不会原地变; 和缩略图一致按一年长缓存,
+        # 回访时每张图都省掉一次协商请求。
+        # 不用 add_header: 一旦这里定义 add_header, server 级的 nosniff / CSP 等
+        # 安全响应头就不再继承到这里
+        expires 1y;
     }
     location /admin/public/uploaded {
         proxy_pass http://${BACKEND_HOST}:${SERVER_PORT}/public/uploaded;
-        expires 7d;
+        expires 1y;
     }
     ######### 反向代理 end ########
 
