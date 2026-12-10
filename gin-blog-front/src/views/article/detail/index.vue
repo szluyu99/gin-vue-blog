@@ -173,6 +173,34 @@ const currentId = ref(route.params.id)
 // 窄屏没有侧边栏, 目录放进抽屉里
 const tocOpen = ref(false)
 
+// 专注阅读: 收起侧栏、桌宠、悬浮工具条和手机底栏, 正文限宽居中。
+// 偏好存在本地, 下次打开文章仍然生效
+const READING_KEY = 'gvb_reading_mode'
+function preferReading() {
+  try {
+    return localStorage.getItem(READING_KEY) === '1'
+  }
+  catch {
+    return false
+  }
+}
+const readingMode = ref(preferReading())
+function syncReadingMode() {
+  document.documentElement.classList.toggle('reading-mode', readingMode.value)
+  try {
+    localStorage.setItem(READING_KEY, readingMode.value ? '1' : '0')
+  }
+  catch {
+    // 隐私模式下写不进去, 本次仍然按当前选择生效
+  }
+}
+function toggleReadingMode() {
+  readingMode.value = !readingMode.value
+}
+watch(readingMode, syncReadingMode)
+onMounted(() => syncReadingMode())
+onBeforeUnmount(() => document.documentElement.classList.remove('reading-mode'))
+
 // 站点配置(作者、头像)是异步加载的, 比文章晚回来时补一次结构化数据
 watch(() => appStore.blogConfig, applyArticleMeta, { deep: true })
 
@@ -393,8 +421,11 @@ const styleVal = computed(() => ({ '--banner-fallback': bannerGradient }))
       </div>
     </div>
     <div v-else class="card-fade-up grid grid-cols-12 mx-auto mb-3 mt-[380px] gap-4 px-1 lg:mt-[440px] lg:max-w-[1200px]">
-      <!-- 文章主体 -->
-      <div class="card-view col-span-12 mx-2 pt-7 lg:col-span-9 lg:mx-0">
+      <!-- 文章主体: 专注阅读时占满整行, 并把正文限在舒服的行宽里 -->
+      <div
+        class="card-view col-span-12 mx-2 pt-7 lg:mx-0"
+        :class="readingMode ? 'lg:col-span-12 lg:mx-auto lg:max-w-[860px]' : 'lg:col-span-9'"
+      >
         <!-- 文章内容 -->
         <!-- 上次读到一半: 提示继续阅读, 不自动跳, 免得想从头读的人莫名停在中间 -->
         <div
@@ -417,6 +448,18 @@ const styleVal = computed(() => ({ '--banner-fallback': bannerGradient }))
         >
           <span class="i-mdi:clock-outline text-base" aria-hidden="true" />
           本文最后更新于 {{ staleDays }} 天前，部分内容可能已经过时。
+        </div>
+        <!-- 专注阅读入口: 进正文前先能看到, 开启后右上角常驻退出按钮 -->
+        <div v-if="!loading && !readingMode" class="mb-2 flex justify-end lg:mx-10">
+          <button
+            type="button"
+            class="flex items-center gap-1 border border-line rounded-full px-3 py-1 text-sm color-muted hover:text-primary"
+            :aria-pressed="false"
+            @click="toggleReadingMode"
+          >
+            <span class="i-mdi:book-open-page-variant-outline" aria-hidden="true" />
+            专注阅读
+          </button>
         </div>
         <!-- 正文回来之前先按文章版式占位: 空的点赞 / 收藏 / 上下篇会在数据到位时
              一起长出来, 页面会明显跳一下 -->
@@ -471,8 +514,8 @@ const styleVal = computed(() => ({ '--banner-fallback': bannerGradient }))
         <!-- 文章评论 -->
         <Comment :type="1" class="lg:mx-5" @count-change="onCommentCountChange" />
       </div>
-      <!-- 文章侧边栏 -->
-      <div class="col-span-0 lg:col-span-3">
+      <!-- 文章侧边栏: 专注阅读时整列收起 -->
+      <div v-if="!readingMode" class="article-sidebar col-span-0 lg:col-span-3">
         <div class="sticky top-5 hidden lg:block space-y-4">
           <!-- 目录 -->
           <!-- TODO: v-if 的方法不太好, 想办法解决父组件接口获取数据, 子组件渲染问题 -->
@@ -490,10 +533,22 @@ const styleVal = computed(() => ({ '--banner-fallback': bannerGradient }))
     <AppFooter />
   </footer>
 
+  <!-- 专注阅读: 右上角常驻退出按钮, 滚到正文深处也能一键退出 -->
+  <button
+    v-if="readingMode"
+    type="button"
+    class="fixed right-4 top-16 z-50 flex items-center gap-1 border border-line rounded-full bg-surface/95 px-3 py-1.5 text-sm shadow-md backdrop-blur"
+    :aria-pressed="true"
+    @click="toggleReadingMode"
+  >
+    <span class="i-mdi:book-open-page-variant-outline" aria-hidden="true" />
+    退出专注
+  </button>
+
   <!-- 窄屏目录: 侧边栏在手机上不显示, 长文章只能靠抽屉里的目录跳转 -->
   <button
     v-if="!loading"
-    class="fixed bottom-44 left-4 z-30 btn-primary px-4 py-2 text-sm shadow-lg lg:hidden"
+    class="article-toc-trigger fixed bottom-44 left-4 z-30 btn-primary px-4 py-2 text-sm shadow-lg lg:hidden"
     aria-haspopup="dialog"
     aria-controls="article-toc"
     @click="tocOpen = true"
