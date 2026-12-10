@@ -4595,7 +4595,7 @@ const docTemplate = `{
         },
         "/rss.xml": {
             "get": {
-                "description": "最新 20 篇公开文章的 RSS 2.0 订阅源; 传 series 时只输出该专栏的文章",
+                "description": "最新 20 篇公开文章的 RSS 2.0 订阅源; 传 series / tag_id / category_id 时只输出对应范围的文章",
                 "produces": [
                     "application/rss+xml"
                 ],
@@ -4608,6 +4608,18 @@ const docTemplate = `{
                         "type": "string",
                         "description": "专栏名称",
                         "name": "series",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "标签 ID",
+                        "name": "tag_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "分类 ID",
+                        "name": "category_id",
                         "in": "query"
                     }
                 ],

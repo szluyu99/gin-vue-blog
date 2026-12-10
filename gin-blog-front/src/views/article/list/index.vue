@@ -114,6 +114,17 @@ async function resolveName() {
 }
 
 // 标题: 找不到时不拼出「分类 - 」这种半截标题; 名称还没回来时也不留悬空的连字符
+// 分类 / 标签的订阅地址: 后端 RSS 支持 category_id / tag_id, 只输出该范围的文章
+const feedHref = computed(() => {
+  if (route.params.categoryId) {
+    return `/rss.xml?category_id=${route.params.categoryId}`
+  }
+  if (route.params.tagId) {
+    return `/rss.xml?tag_id=${route.params.tagId}`
+  }
+  return ''
+})
+
 const pageTitle = computed(() => {
   if (notFound.value) {
     return `${route.meta?.title}不存在`
@@ -152,6 +163,16 @@ onMounted(() => {
     <!-- 和首页一致的编辑式列表: 左侧日期、中间标题摘要、右侧小图。
          行放在主题卡片底上, 直接铺在页面背景上、文字又用次级色时, 整块像半透明的未加载区域 -->
     <div v-if="!loadError" class="space-y-5">
+      <!-- 只看这个分类 / 标签的读者可以直接订阅, 不用回全站 RSS 里翻 -->
+      <div v-if="feedHref && !notFound" class="flex justify-end">
+        <a
+          :href="feedHref"
+          class="flex items-center gap-1 text-sm color-muted transition-colors hover:text-primary"
+          :aria-label="`订阅${route.meta?.title}的 RSS`"
+        >
+          <span class="i-mdi:rss" aria-hidden="true" /> RSS
+        </a>
+      </div>
       <article
         v-for="(article, idx) of articleList"
         :key="article.id"

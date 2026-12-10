@@ -63,6 +63,19 @@ describe('前台文章列表', () => {
   })
 
   // 列表里直接看到阅读时长, 不用点进详情才知道
+  // 分类 / 标签页可以直接订阅该范围, 不用回全站 RSS 里翻
+  it('分类 / 标签页提供对应范围的 RSS 订阅', async () => {
+    let wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.articleList).toHaveLength(2))
+    expect(wrapper.find('a[href="/rss.xml?category_id=1"]').exists()).toBe(true)
+
+    routeState.params = { tagId: '7' }
+    routeState.query = { name: 'Go' }
+    wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.articleList).toHaveLength(2))
+    expect(wrapper.find('a[href="/rss.xml?tag_id=7"]').exists()).toBe(true)
+  })
+
   it('显示阅读时长', async () => {
     api.getArticles.mockResolvedValue({
       code: 0,

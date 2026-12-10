@@ -2,6 +2,7 @@ package handle
 
 import (
 	"fmt"
+	g "gin-blog/internal/global"
 	"gin-blog/internal/model"
 	"net/http"
 	"net/http/httptest"
@@ -142,6 +143,45 @@ func TestSEORSSBySeries(t *testing.T) {
 	all := seoRequest(t, env, "/rss.xml").Body.String()
 	assert.Contains(t, all, "系列文")
 	assert.Contains(t, all, "别的文章")
+}
+
+// 按标签 / 分类订阅: 只输出该范围内的公开文章, self 与 channel 链接都带上筛选
+func TestSEORSSByTagAndCategory(t *testing.T) {
+	t.Setenv("SITE_URL", "https://blog.example.com")
+	env := newTestEnv(t)
+	env.engine.GET("/rss.xml", (&SEO{}).RSS)
+	env.db.Create(&model.Config{Key: "website_name", Value: "我的博客"})
+
+	tag := &model.Tag{Name: "Go"}
+	category := &model.Category{Name: "后端"}
+	assert.Nil(t, env.db.Create(tag).Error)
+	assert.Nil(t, env.db.Create(category).Error)
+	assert.Nil(t, env.db.Create(&model.Article{Title: "标签文章", Status: model.STATUS_PUBLIC, Tags: []*model.Tag{tag}}).Error)
+	assert.Nil(t, env.db.Create(&model.Article{Title: "分类文章", Status: model.STATUS_PUBLIC, CategoryId: category.ID}).Error)
+	assert.Nil(t, env.db.Create(&model.Article{Title: "别的文章", Status: model.STATUS_PUBLIC}).Error)
+	assert.Nil(t, env.db.Create(&model.Article{Title: "标签草稿", Status: model.STATUS_DRAFT, Tags: []*model.Tag{tag}}).Error)
+
+	body := seoRequest(t, env, "/rss.xml?tag_id="+itoa(tag.ID)).Body.String()
+	assert.Contains(t, body, "<title>Go - 我的博客</title>")
+	assert.Contains(t, body, "https://blog.example.com/rss.xml?tag_id="+itoa(tag.ID))
+	assert.Contains(t, body, "<link>https://blog.example.com/tags/"+itoa(tag.ID)+"</link>")
+	assert.Contains(t, body, "标签文章")
+	assert.NotContains(t, body, "分类文章")
+	assert.NotContains(t, body, "别的文章")
+	assert.NotContains(t, body, "标签草稿")
+
+	body = seoRequest(t, env, "/rss.xml?category_id="+itoa(category.ID)+"").Body.String()
+	assert.Contains(t, body, "<title>后端 - 我的博客</title>")
+	assert.Contains(t, body, "https://blog.example.com/rss.xml?category_id="+itoa(category.ID))
+	assert.Contains(t, body, "<link>https://blog.example.com/categories/"+itoa(category.ID)+"</link>")
+	assert.Contains(t, body, "分类文章")
+	assert.NotContains(t, body, "标签文章")
+
+	// 不存在的标签 / 分类直接报参数错误, 而不是返回一份空订阅
+	resp := env.do(t, http.MethodGet, "/rss.xml?tag_id=9999", nil)
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+	resp = env.do(t, http.MethodGet, "/rss.xml?category_id=9999", nil)
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
 }
 
 // RSS / sitemap 支持条件请求: 内容没变时回 304, 阅读器轮询不用每次重传全文。

@@ -48,6 +48,41 @@ func GetPublicArticlesForRSSBySeries(db *gorm.DB, series string, limit int) ([]S
 	return list, err
 }
 
+// GetPublicArticlesForRSSByCategory 只取某个分类的公开文章, 供按分类订阅
+func GetPublicArticlesForRSSByCategory(db *gorm.DB, categoryId, limit int) ([]SitemapArticle, error) {
+	list := make([]SitemapArticle, 0, 32)
+	if categoryId <= 0 {
+		return list, nil
+	}
+	query := db.Model(&Article{}).
+		Select("id, title, `desc`, content, category_id, updated_at, created_at").
+		Where("is_delete = 0 AND status = ? AND category_id = ?", STATUS_PUBLIC, categoryId).
+		Order("updated_at DESC, id DESC")
+	if limit > 0 {
+		query = query.Limit(limit)
+	}
+	err := query.Scan(&list).Error
+	return list, err
+}
+
+// GetPublicArticlesForRSSByTag 只取某个标签的公开文章, 供按标签订阅
+func GetPublicArticlesForRSSByTag(db *gorm.DB, tagId, limit int) ([]SitemapArticle, error) {
+	list := make([]SitemapArticle, 0, 32)
+	if tagId <= 0 {
+		return list, nil
+	}
+	query := db.Model(&Article{}).
+		Joins("JOIN article_tag ON article_tag.article_id = article.id").
+		Select("article.id, article.title, article.`desc`, article.content, article.category_id, article.updated_at, article.created_at").
+		Where("article.is_delete = 0 AND article.status = ? AND article_tag.tag_id = ?", STATUS_PUBLIC, tagId).
+		Order("article.updated_at DESC, article.id DESC")
+	if limit > 0 {
+		query = query.Limit(limit)
+	}
+	err := query.Scan(&list).Error
+	return list, err
+}
+
 // GetPublicArticlesForHome 首页快照需要的最小字段集。
 // 排序必须和前台首页一致: 置顶优先, 其余按发布时间倒序 (导入的旧文 id 大但时间早)。
 func GetPublicArticlesForHome(db *gorm.DB, limit int) ([]SitemapArticle, error) {
