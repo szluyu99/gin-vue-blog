@@ -3338,6 +3338,14 @@ paths:
         in: query
         name: source
         type: string
+      - description: 最近出现起始日期, 格式 2006-01-02
+        in: query
+        name: date_from
+        type: string
+      - description: 最近出现截止日期, 格式 2006-01-02
+        in: query
+        name: date_to
+        type: string
       - description: 页码
         in: query
         name: page_num
