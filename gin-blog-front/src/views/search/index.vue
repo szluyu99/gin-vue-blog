@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 import api from '@/api'
 import LoadFailed from '@/components/ui/LoadFailed.vue'
+import UCardListSkeleton from '@/components/ui/UCardListSkeleton.vue'
 import UEmpty from '@/components/ui/UEmpty.vue'
 import UPagination from '@/components/ui/UPagination.vue'
 import { clampPage, usePageQuery } from '@/composables/usePageQuery'
@@ -319,10 +320,8 @@ function clearAllHistory() {
       共找到 {{ total }} 篇与「{{ keyword }}」相关的文章
     </div>
 
-    <div v-if="loading" class="flex items-center justify-center gap-2 py-12 color-muted">
-      <span class="i-mdi:loading animate-spin text-xl" aria-hidden="true" />
-      搜索中…
-    </div>
+    <!-- 搜索结果是一排主题卡片, 用同版式的骨架占位, 回来时不再整块跳出 -->
+    <UCardListSkeleton v-if="loading" label="搜索中" />
     <LoadFailed v-else-if="loadError" @retry="search" />
     <ul v-else-if="list.length" class="space-y-4">
       <li
@@ -399,7 +398,8 @@ function clearAllHistory() {
       />
     </div>
 
-    <div v-if="!loadError && pageCount > 1" class="mt-8 flex justify-center">
+    <!-- 加载中分页数是上一次搜索的, 留着会和骨架一起出现, 像结果已经换了 -->
+    <div v-if="!loadError && !loading && pageCount > 1" class="mt-8 flex justify-center">
       <UPagination :page="page" :page-count="pageCount" @update:page="handlePageChange" />
     </div>
   </div>

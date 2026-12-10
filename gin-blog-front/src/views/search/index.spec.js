@@ -327,11 +327,14 @@ describe('搜索页', () => {
     await wrapper.vm.$nextTick()
 
     expect(wrapper.vm.loading).toBe(true)
-    expect(wrapper.text()).toContain('搜索中…')
+    // 加载中显示同版式的卡片骨架, 读屏文案是「搜索中」
+    expect(wrapper.find('[data-card-skeleton]').exists()).toBe(true)
+    expect(wrapper.text()).toContain('搜索中')
     expect(wrapper.text()).not.toContain('共找到')
 
     resolve({ code: 0, data: { page_data: [], total: 0, page_num: 1, page_size: 10 } })
     await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
+    expect(wrapper.find('[data-card-skeleton]').exists()).toBe(false)
   })
 
   it('翻页时慢回来的旧页不会盖掉新页', async () => {
