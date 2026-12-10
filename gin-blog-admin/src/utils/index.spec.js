@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { apiUrl, convertImgUrl, formatDate, formatJson, IMG_PLACEHOLDER, parseJson, setupThemeVars, thumbUrl } from '@/utils'
+import { apiUrl, avatarUrl, convertImgUrl, formatDate, formatJson, IMG_PLACEHOLDER, parseJson, setupThemeVars, thumbUrl } from '@/utils'
 
 describe('apiUrl', () => {
   afterEach(() => vi.unstubAllEnvs())
@@ -45,6 +45,14 @@ describe('thumbUrl', () => {
     expect(thumbUrl('https://cdn.test/a.png')).toBe('https://cdn.test/a.png')
     expect(thumbUrl('article/a.png')).toBe('/article/a.png')
     expect(thumbUrl('')).toBe(IMG_PLACEHOLDER)
+  })
+})
+
+describe('avatarUrl', () => {
+  // GIF 头像用缩略图会只剩第一帧, 保留原图
+  it('gif 保留原图, 其它本地头像走缩略图', () => {
+    expect(avatarUrl('public/uploaded/avatar.gif')).toBe('/public/uploaded/avatar.gif')
+    expect(avatarUrl('public/uploaded/avatar.png')).toBe('/api/thumb?name=avatar.png&w=160')
   })
 })
 

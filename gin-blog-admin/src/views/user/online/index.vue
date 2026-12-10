@@ -8,7 +8,7 @@ import CrudTable from '@/components/crud/CrudTable.vue'
 
 import QueryItem from '@/components/crud/QueryItem.vue'
 import { useUserStore } from '@/store'
-import { convertImgUrl, formatDate, IMG_PLACEHOLDER } from '@/utils'
+import { avatarUrl, formatDate, IMG_PLACEHOLDER } from '@/utils'
 
 defineOptions({ name: '在线用户' })
 
@@ -49,7 +49,7 @@ const columns = [
       return h(NImage, {
         'alt': `${row.info?.nickname ?? '用户'}的头像`,
         'height': 30,
-        'src': convertImgUrl(row.info?.avatar),
+        'src': avatarUrl(row.info?.avatar),
         'fallback-src': IMG_PLACEHOLDER, // 加载失败时用内联占位图, 不再请求外网
         'show-toolbar-tooltip': true,
       })

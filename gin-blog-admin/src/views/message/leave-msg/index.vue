@@ -9,7 +9,7 @@ import CrudTable from '@/components/crud/CrudTable.vue'
 
 import QueryItem from '@/components/crud/QueryItem.vue'
 import { useCRUD } from '@/composables'
-import { convertImgUrl, decodeHtml, formatDate, IMG_PLACEHOLDER } from '@/utils'
+import { avatarUrl, decodeHtml, formatDate, IMG_PLACEHOLDER } from '@/utils'
 
 defineOptions({ name: '留言管理' })
 
@@ -89,7 +89,7 @@ const columns = [
         'alt': `${row.nickname ?? '访客'}的头像`,
         'height': 40,
         'imgProps': { style: { 'border-radius': '3px' } },
-        'src': convertImgUrl(row.avatar),
+        'src': avatarUrl(row.avatar),
         'fallback-src': IMG_PLACEHOLDER, // 加载失败时用内联占位图, 不再请求外网
         'show-toolbar-tooltip': true,
       })

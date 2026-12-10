@@ -10,7 +10,7 @@ import CommonPage from '@/components/common/CommonPage.vue'
 import CrudTable from '@/components/crud/CrudTable.vue'
 import QueryItem from '@/components/crud/QueryItem.vue'
 import { useCRUD } from '@/composables'
-import { convertImgUrl, decodeHtml, formatDate, IMG_PLACEHOLDER } from '@/utils'
+import { avatarUrl, decodeHtml, formatDate, IMG_PLACEHOLDER } from '@/utils'
 
 defineOptions({ name: '评论管理' })
 
@@ -99,7 +99,7 @@ const columns = [
         'alt': `${row.user?.info?.nickname ?? '用户'}的头像`,
         'height': 40,
         'imgProps': { style: { 'border-radius': '3px' } },
-        'src': convertImgUrl(row.user?.info?.avatar),
+        'src': avatarUrl(row.user?.info?.avatar),
         'fallback-src': IMG_PLACEHOLDER, // 加载失败时用内联占位图, 不再请求外网
         'show-toolbar-tooltip': true,
       })

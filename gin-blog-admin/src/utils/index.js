@@ -77,6 +77,19 @@ export function thumbUrl(imgUrl, width = 480) {
 }
 
 /**
+ * 头像的展示地址: 表格里的头像只有 30~40px, 本地头像也走缩略图。
+ * GIF 动图保留原图, 缩略图会压成第一帧。
+ * @param {string} imgUrl
+ * @param {number} width 目标宽度
+ */
+export function avatarUrl(imgUrl, width = 160) {
+  if (/\.gif(?:[?#]|$)/i.test(imgUrl ?? '')) {
+    return convertImgUrl(imgUrl)
+  }
+  return thumbUrl(imgUrl, width)
+}
+
+/**
  * 格式化时间
  *
  * 空值返回空串: 接口里的可空时间 (如从没登录过的 last_login_time) 是 null,
