@@ -18,6 +18,19 @@ const PAGE_SIZE = 8
 const hero = computed(() => props.idx === 0)
 const date = computed(() => dayjs(props.article.created_at))
 const enterIndex = computed(() => props.idx % PAGE_SIZE)
+
+/*
+hero 图是首屏 LCP 元素。本地上传的图有 /api/thumb 按需缩放, 窄屏没必要下 1280 宽:
+给出 640 / 960 / 1280 三档, 由浏览器按视口挑。外链图 imageUrl 原样返回,
+不拼 srcset, 免得三个候选是同一个地址。
+*/
+const heroSrcset = computed(() => {
+  const img = props.article.img ?? ''
+  if (!img.includes('/uploaded/')) {
+    return undefined
+  }
+  return [640, 960, 1280].map(width => `${imageUrl(img, width)} ${width}w`).join(', ')
+})
 </script>
 
 <template>
@@ -34,6 +47,8 @@ const enterIndex = computed(() => props.idx % PAGE_SIZE)
         v-fade-image
         class="aspect-21/9 w-full object-cover transition-700 lg:aspect-auto lg:h-full group-hover:scale-105"
         :src="imageUrl(article.img, 1280)" :alt="article.title"
+        :srcset="heroSrcset"
+        sizes="(min-width: 1024px) 58vw, 100vw"
         loading="eager" fetchpriority="high"
       >
     </RouterLink>

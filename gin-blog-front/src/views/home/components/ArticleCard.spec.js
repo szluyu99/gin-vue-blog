@@ -42,6 +42,20 @@ describe('首页文章卡片', () => {
     }
   })
 
+  // hero 图是首屏 LCP: 本地上传的图给出多档宽度, 外链图不拼 srcset
+  it('hero 图按视口给出多档宽度', () => {
+    const local = mountCard({ idx: 0 }).find('img')
+    expect(local.attributes('srcset')).toContain('640w')
+    expect(local.attributes('srcset')).toContain('1280w')
+    expect(local.attributes('sizes')).toContain('100vw')
+
+    const external = mountCard({ idx: 0, article: { ...article, img: 'https://cdn.example.com/a.png' } }).find('img')
+    expect(external.attributes('srcset')).toBeUndefined()
+
+    // 列表行的小图本来就用 640, 不需要 srcset
+    expect(mountCard({ idx: 1 }).find('img').attributes('srcset')).toBeUndefined()
+  })
+
   it('渲染标题、分类与标签, 链接指向详情页', () => {
     const wrapper = mountCard()
 
