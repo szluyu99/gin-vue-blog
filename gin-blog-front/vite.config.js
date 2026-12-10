@@ -55,11 +55,14 @@ export default defineConfig((configEnv) => {
           // 只需要重新下载业务 chunk. 只列入口静态引用的包, pixi / live2d 等
           // 按需加载的依赖不能混进来, 否则它们会被提前下载.
           manualChunks(id) {
-            const match = /node_modules[\\/]((?:@[^\\/]+[\\/])?[^\\/]+)[\\/]/.exec(id)
-            if (!match) {
+            // pnpm 的路径是 node_modules/.pnpm/<包>@<版本>/node_modules/<包>/...
+            // 只取最后一段 node_modules 之后的包名, 否则所有依赖都会被当成 .pnpm
+            const rest = id.split(/[\\/]node_modules[\\/]/).pop()
+            if (!rest) {
               return
             }
-            const pkg = match[1].replace(/\\/g, '/')
+            const segments = rest.split(/[\\/]/)
+            const pkg = segments[0]?.startsWith('@') ? `${segments[0]}/${segments[1]}` : segments[0]
             if (['vue', 'vue-router', 'pinia', 'pinia-plugin-persistedstate', 'axios', 'dayjs', 'nprogress'].includes(pkg)
               || pkg.startsWith('@vue/') || pkg.startsWith('@vueuse/')) {
               return 'vendor-core'
