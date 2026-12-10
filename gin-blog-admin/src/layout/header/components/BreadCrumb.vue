@@ -2,7 +2,7 @@
 import { NBreadcrumb, NBreadcrumbItem } from 'naive-ui'
 import { computed } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
-import { renderIcon } from '@/utils'
+import { renderIcon } from '@/utils/icon'
 
 const route = useRoute()
 

@@ -3,7 +3,7 @@ import { NMenu } from 'naive-ui'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { usePermissionStore, useTagStore } from '@/store'
-import { renderIcon } from '@/utils'
+import { renderIcon } from '@/utils/icon'
 
 const router = useRouter() // 获取路由信息
 const curRoute = useRoute() // 进行路由跳转
