@@ -20,6 +20,25 @@ describe('路由滚动行为', () => {
   })
 })
 
+describe('后退恢复滚动位置', () => {
+  // 页面必须已经能滚到目标位置, 否则浏览器会夹到页面底部;
+  // 数据异步加载时等它长高再滚 (最多 400ms)
+  it('有 savedPosition 时恢复离开时的位置', async () => {
+    Object.defineProperty(document.documentElement, 'scrollHeight', { configurable: true, value: 3000 })
+    try {
+      const pos = router.options.scrollBehavior(
+        { path: '/', query: {} },
+        { path: '/article/1' },
+        { left: 0, top: 800 },
+      )
+      await expect(pos).resolves.toEqual({ left: 0, top: 800 })
+    }
+    finally {
+      delete document.documentElement.scrollHeight
+    }
+  })
+})
+
 describe('详情路由只接受数字 id', () => {
   it('数字 id 正常匹配详情页', () => {
     expect(router.resolve('/article/12').name).toBe('Article')
