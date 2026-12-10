@@ -534,6 +534,50 @@ func (*Article) BatchUpdateStatus(c *gin.Context) {
 	ReturnSuccess(c, rows)
 }
 
+type BatchUpdateArticleCategoryReq struct {
+	Ids        []int `json:"ids" binding:"required"`
+	CategoryId int   `json:"category_id" binding:"min=0"` // 0 表示移到未分类
+}
+
+// @Summary 批量修改文章分类
+// @Description 把选中的文章移到指定分类; category_id 传 0 表示未分类
+// @Tags Article
+// @Accept json
+// @Produce json
+// @Param form body BatchUpdateArticleCategoryReq true "批量修改分类"
+// @Success 0 {object} Response[int64]
+// @Security ApiKeyAuth
+// @Router /article/batch/category [put]
+func (*Article) BatchUpdateCategory(c *gin.Context) {
+	var req BatchUpdateArticleCategoryReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		ReturnError(c, g.ErrRequest, err)
+		return
+	}
+	if len(req.Ids) == 0 {
+		ReturnError(c, g.ErrRequest, userErr("请选择要修改的文章"))
+		return
+	}
+	if tooManyBatchIds(c, len(req.Ids)) {
+		return
+	}
+	// 分类被删 / 编号写错时直接报错, 不能把一批文章挂到一个不存在的分类上
+	if req.CategoryId > 0 {
+		if _, err := model.GetCategoryById(GetDB(c), req.CategoryId); err != nil {
+			ReturnError(c, g.ErrRequest, userErr("分类不存在"))
+			return
+		}
+	}
+
+	rows, err := model.UpdateArticleCategory(GetDB(c), req.Ids, req.CategoryId)
+	if err != nil {
+		ReturnError(c, g.ErrDbOp, err)
+		return
+	}
+
+	ReturnSuccess(c, rows)
+}
+
 type revisionQuery struct {
 	ArticleId int `form:"article_id"`
 }

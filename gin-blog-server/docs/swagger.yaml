@@ -236,6 +236,19 @@ definitions:
       view_count:
         type: integer
     type: object
+  handle.BatchUpdateArticleCategoryReq:
+    properties:
+      category_id:
+        description: 0 表示移到未分类
+        minimum: 0
+        type: integer
+      ids:
+        items:
+          type: integer
+        type: array
+    required:
+    - ids
+    type: object
   handle.BatchUpdateArticleStatusReq:
     properties:
       ids:
@@ -2776,6 +2789,30 @@ paths:
       security:
       - ApiKeyAuth: []
       summary: 获取文章详情
+      tags:
+      - Article
+  /article/batch/category:
+    put:
+      consumes:
+      - application/json
+      description: 把选中的文章移到指定分类; category_id 传 0 表示未分类
+      parameters:
+      - description: 批量修改分类
+        in: body
+        name: form
+        required: true
+        schema:
+          $ref: '#/definitions/handle.BatchUpdateArticleCategoryReq'
+      produces:
+      - application/json
+      responses:
+        "0":
+          description: ""
+          schema:
+            $ref: '#/definitions/handle.Response-int64'
+      security:
+      - ApiKeyAuth: []
+      summary: 批量修改文章分类
       tags:
       - Article
   /article/batch/status:

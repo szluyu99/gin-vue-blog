@@ -21,6 +21,7 @@ vi.mock('@/api', () => ({
     softDeleteArticle: vi.fn().mockResolvedValue({ code: 0 }),
     updateArticleTop: vi.fn().mockResolvedValue({ code: 0 }),
     batchUpdateArticleStatus: vi.fn().mockResolvedValue({ code: 0 }),
+    batchUpdateArticleCategory: vi.fn().mockResolvedValue({ code: 0 }),
   },
 }))
 
@@ -311,16 +312,73 @@ describe('文章列表', () => {
     expect(window.$message.info).toHaveBeenCalled()
   })
 
-  // 公开要校验正文, 不进批量入口; 两个批量改状态按钮只在未删除列表里出现
-  it('未删除列表提供批量私密 / 批量转草稿入口, 回收站没有', async () => {
+  // 公开要校验正文, 不进批量入口; 批量入口只在未删除列表里出现
+  it('未删除列表提供批量入口, 回收站没有', async () => {
     const wrapper = mountPage()
     expect(wrapper.text()).toContain('批量私密')
     expect(wrapper.text()).toContain('批量转草稿')
+    expect(wrapper.text()).toContain('批量改分类')
 
     wrapper.vm.handleChangeTab('delete')
     await wrapper.vm.$nextTick()
     expect(wrapper.text()).not.toContain('批量私密')
     expect(wrapper.text()).not.toContain('批量转草稿')
+    expect(wrapper.text()).not.toContain('批量改分类')
+  })
+
+  // 批量改分类: 整理文章时一次把几篇移到同一个分类, 0 表示未分类
+  it('批量改分类弹窗选分类后调用接口并提示目标分类', async () => {
+    const refresh = vi.fn()
+    const CrudTableStub = defineComponent({
+      setup(_, { expose }) {
+        const selections = ref([3, 4])
+        expose({ refresh, handleSearch: vi.fn(), selections, tableData: [], exporting: false })
+        return () => h('div')
+      },
+    })
+    const wrapper = mount(ArticleList, {
+      global: {
+        stubs: {
+          CommonPage: { template: '<div><slot name="action" /><slot /></div>' },
+          CrudTable: CrudTableStub,
+        },
+      },
+    })
+
+    wrapper.vm.openBatchCategory()
+    expect(wrapper.vm.categoryModalVisible).toBe(true)
+
+    wrapper.vm.batchCategoryId = 0
+    await wrapper.vm.handleBatchCategory()
+
+    expect(api.batchUpdateArticleCategory).toHaveBeenCalledWith([3, 4], 0)
+    expect(window.$message.success).toHaveBeenCalledWith('已把 2 篇文章移到「未分类」')
+    expect(refresh).toHaveBeenLastCalledWith(false)
+    expect(wrapper.vm.categoryModalVisible).toBe(false)
+  })
+
+  it('批量改分类未选分类时只提示不发请求', async () => {
+    const CrudTableStub = defineComponent({
+      setup(_, { expose }) {
+        const selections = ref([3])
+        expose({ refresh: vi.fn(), handleSearch: vi.fn(), selections, tableData: [], exporting: false })
+        return () => h('div')
+      },
+    })
+    const wrapper = mount(ArticleList, {
+      global: {
+        stubs: {
+          CommonPage: { template: '<div><slot name="action" /><slot /></div>' },
+          CrudTable: CrudTableStub,
+        },
+      },
+    })
+    wrapper.vm.openBatchCategory()
+
+    await wrapper.vm.handleBatchCategory()
+
+    expect(api.batchUpdateArticleCategory).not.toHaveBeenCalled()
+    expect(window.$message.info).toHaveBeenCalledWith('请选择目标分类')
   })
 
   it('恢复失败不抛出未捕获的 rejection', async () => {

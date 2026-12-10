@@ -1,5 +1,5 @@
 <script setup>
-import { NButton, NDatePicker, NImage, NInput, NPopconfirm, NSelect, NSwitch, NTabPane, NTabs, NTag, NUpload } from 'naive-ui'
+import { NButton, NDatePicker, NForm, NFormItem, NImage, NInput, NPopconfirm, NSelect, NSwitch, NTabPane, NTabs, NTag, NUpload } from 'naive-ui'
 import { computed, defineOptions, h, onActivated, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -7,6 +7,7 @@ import api from '@/api'
 import { articleTypeMap, articleTypeOptions } from '@/assets/config'
 import CommonPage from '@/components/common/CommonPage.vue'
 
+import CrudModal from '@/components/crud/CrudModal.vue'
 import CrudTable from '@/components/crud/CrudTable.vue'
 import QueryItem from '@/components/crud/QueryItem.vue'
 import { useCRUD } from '@/composables'
@@ -47,6 +48,14 @@ const $table = ref(null)
 const restoring = ref(false)
 // 批量转私密 / 转草稿在途: 防止连点重复提交同一批
 const statusUpdating = ref(false)
+// 批量改分类: 弹窗选目标分类, 0 表示未分类
+const categoryModalVisible = ref(false)
+const batchCategoryId = ref(null)
+const categoryUpdating = ref(false)
+const batchCategoryOptions = computed(() => [
+  { label: '未分类', value: 0 },
+  ...categoryOptions.value,
+])
 const exporting = ref(false)
 
 const queryItems = ref({
@@ -463,6 +472,44 @@ async function handleBatchStatus(status, ids = []) {
   }
 }
 
+function openBatchCategory() {
+  if (!$table.value?.selections.length) {
+    $message?.info('请选择要修改的数据')
+    return
+  }
+  batchCategoryId.value = null
+  categoryModalVisible.value = true
+}
+
+async function handleBatchCategory() {
+  const keys = $table.value?.selections ?? []
+  if (!keys.length) {
+    $message?.info('请选择要修改的数据')
+    return
+  }
+  if (batchCategoryId.value === null) {
+    $message?.info('请选择目标分类')
+    return
+  }
+  if (categoryUpdating.value) {
+    return
+  }
+  categoryUpdating.value = true
+  try {
+    await api.batchUpdateArticleCategory(keys, batchCategoryId.value)
+    const target = batchCategoryOptions.value.find(e => e.value === batchCategoryId.value)?.label ?? '未分类'
+    $message?.success(`已把 ${keys.length} 篇文章移到「${target}」`)
+    categoryModalVisible.value = false
+    await $table.value?.refresh(false)
+  }
+  catch (err) {
+    console.error(err)
+  }
+  finally {
+    categoryUpdating.value = false
+  }
+}
+
 // 导出文章: 后端把选中的文章打成一个 zip, 避免一次触发几十个下载被浏览器拦截
 async function exportArticles(ids) {
   if (!ids?.length) {
@@ -638,6 +685,17 @@ function afterUploadError({ event }) {
           <i class="i-material-symbols:restore-from-trash" />
         </template>
         批量恢复
+      </NButton>
+      <NButton
+        v-if="!extraParams.is_delete"
+        secondary
+        :disabled="!$table?.selections.length"
+        @click="openBatchCategory"
+      >
+        <template #icon>
+          <i class="i-mdi:folder-move-outline" />
+        </template>
+        批量改分类
       </NButton>
       <!-- 批量改状态只对未删除的文章有意义; 公开需要走编辑器, 不放进批量入口 -->
       <NPopconfirm
@@ -842,5 +900,23 @@ function afterUploadError({ event }) {
         </QueryItem>
       </template>
     </CrudTable>
+    <!-- 批量改分类: 文章整理时一次把几篇移到同一个分类 -->
+    <CrudModal
+      v-model:visible="categoryModalVisible"
+      title="批量修改分类"
+      width="420px"
+      :loading="categoryUpdating"
+      @save="handleBatchCategory"
+    >
+      <NForm label-placement="left" :label-width="80">
+        <NFormItem label="目标分类">
+          <NSelect
+            v-model:value="batchCategoryId"
+            :options="batchCategoryOptions"
+            placeholder="请选择分类"
+          />
+        </NFormItem>
+      </NForm>
+    </CrudModal>
   </CommonPage>
 </template>
