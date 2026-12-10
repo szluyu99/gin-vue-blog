@@ -94,6 +94,45 @@ const docTemplate = `{
                 }
             }
         },
+        "/article/batch/category": {
+            "put": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "把选中的文章移到指定分类; category_id 传 0 表示未分类",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Article"
+                ],
+                "summary": "批量修改文章分类",
+                "parameters": [
+                    {
+                        "description": "批量修改分类",
+                        "name": "form",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/handle.BatchUpdateArticleCategoryReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "0": {
+                        "description": "",
+                        "schema": {
+                            "$ref": "#/definitions/handle.Response-int64"
+                        }
+                    }
+                }
+            }
+        },
         "/article/batch/status": {
             "put": {
                 "security": [
@@ -5227,6 +5266,25 @@ const docTemplate = `{
                 },
                 "view_count": {
                     "type": "integer"
+                }
+            }
+        },
+        "handle.BatchUpdateArticleCategoryReq": {
+            "type": "object",
+            "required": [
+                "ids"
+            ],
+            "properties": {
+                "category_id": {
+                    "description": "0 表示移到未分类",
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
                 }
             }
         },

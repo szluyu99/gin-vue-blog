@@ -633,6 +633,17 @@ func UpdateArticleStatus(db *gorm.DB, ids []int, status int) (int64, error) {
 	return result.RowsAffected, nil
 }
 
+// 批量修改文章分类: categoryID 传 0 表示移到「未分类」
+func UpdateArticleCategory(db *gorm.DB, ids []int, categoryID int) (int64, error) {
+	result := db.Model(Article{}).
+		Where("id IN ?", ids).
+		Update("category_id", categoryID)
+	if result.Error != nil {
+		return 0, result.Error
+	}
+	return result.RowsAffected, nil
+}
+
 // firstOrCreateByName: 并发保存同名分类 / 标签时, 两个事务可能都先 SELECT
 // 未命中再 INSERT, 后插入的撞唯一索引会把整篇文章回滚。插入失败后按名字
 // 再查一次: MySQL 在 REPEATABLE READ 下普通 SELECT 看不到别的事务刚提交的

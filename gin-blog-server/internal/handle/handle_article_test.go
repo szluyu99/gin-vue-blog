@@ -27,6 +27,7 @@ func newArticleEnv(t *testing.T) *testEnv {
 	env.engine.PUT("/article/soft-delete", api.UpdateSoftDelete)
 	env.engine.PUT("/article/top", api.UpdateTop)
 	env.engine.PUT("/article/batch/status", api.BatchUpdateStatus)
+	env.engine.PUT("/article/batch/category", api.BatchUpdateCategory)
 	env.engine.POST("/article/export", api.Export)
 	env.engine.DELETE("/article", api.Delete)
 	env.engine.POST("/article/import", api.Import)
@@ -991,4 +992,59 @@ func TestBatchUpdateArticleStatus(t *testing.T) {
 	var one model.Article
 	assert.Nil(t, env.db.First(&one, articles[2].ID).Error)
 	assert.Equal(t, model.STATUS_SECRET, one.Status)
+}
+
+// 批量改分类: 一次把几篇移到同一个分类, 0 表示未分类; 分类不存在时整批不动
+func TestBatchUpdateArticleCategory(t *testing.T) {
+	env := newArticleEnv(t)
+
+	category := model.Category{Name: "后端"}
+	assert.Nil(t, env.db.Create(&category).Error)
+
+	articles := []model.Article{
+		{Title: "甲", Content: "内容", Status: model.STATUS_PUBLIC},
+		{Title: "乙", Content: "内容", Status: model.STATUS_PUBLIC},
+	}
+	for i := range articles {
+		assert.Nil(t, env.db.Create(&articles[i]).Error)
+	}
+
+	resp := env.do(t, http.MethodPut, "/article/batch/category", map[string]any{
+		"ids":         []int{articles[0].ID},
+		"category_id": category.ID,
+	})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	assert.Equal(t, float64(1), resp.Data)
+
+	load := func(id int) model.Article {
+		var a model.Article
+		assert.Nil(t, env.db.First(&a, id).Error)
+		return a
+	}
+	assert.Equal(t, category.ID, load(articles[0].ID).CategoryId)
+	// 没选中的那篇不变
+	assert.Equal(t, 0, load(articles[1].ID).CategoryId)
+
+	// 0 表示移到未分类
+	resp = env.do(t, http.MethodPut, "/article/batch/category", map[string]any{
+		"ids":         []int{articles[0].ID},
+		"category_id": 0,
+	})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	assert.Equal(t, 0, load(articles[0].ID).CategoryId)
+
+	// 分类不存在: 报参数错误, 文章保持原样
+	resp = env.do(t, http.MethodPut, "/article/batch/category", map[string]any{
+		"ids":         []int{articles[1].ID},
+		"category_id": 99999,
+	})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+	assert.Equal(t, 0, load(articles[1].ID).CategoryId)
+
+	// 空 id 数组
+	resp = env.do(t, http.MethodPut, "/article/batch/category", map[string]any{
+		"ids":         []int{},
+		"category_id": category.ID,
+	})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
 }
