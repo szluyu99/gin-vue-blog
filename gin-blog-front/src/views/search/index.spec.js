@@ -2,6 +2,7 @@ import { mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import api from '@/api'
+import { resetPopularTagsCache } from '@/composables/usePopularTags'
 import { SEARCH_HISTORY_KEY } from '@/utils/searchHistory'
 
 import SearchPage from './index.vue'
@@ -34,6 +35,7 @@ describe('搜索页', () => {
   beforeEach(() => {
     document.head.innerHTML = ''
     localStorage.removeItem(SEARCH_HISTORY_KEY)
+    resetPopularTagsCache()
     routeState.query = { keyword: '并发' }
     routerMock.push.mockClear()
     routerMock.replace.mockReset()

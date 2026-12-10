@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 import api from '@/api'
+import { resetPopularTagsCache } from '@/composables/usePopularTags'
 import { useAppStore } from '@/store'
 import SearchModal from './SearchModal.vue'
 
@@ -60,6 +61,7 @@ async function search(wrapper) {
 describe('搜索弹窗', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
+    resetPopularTagsCache()
     api.searchArticles.mockReset()
     api.getTags.mockReset().mockResolvedValue({ code: 0, data: [] })
   })

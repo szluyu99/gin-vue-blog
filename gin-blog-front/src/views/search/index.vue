@@ -9,6 +9,7 @@ import UCardListSkeleton from '@/components/ui/UCardListSkeleton.vue'
 import UEmpty from '@/components/ui/UEmpty.vue'
 import UPagination from '@/components/ui/UPagination.vue'
 import { clampPage, usePageQuery } from '@/composables/usePageQuery'
+import { usePopularTags } from '@/composables/usePopularTags'
 import { categoryArticlesPath, tagArticlesPath } from '@/utils'
 import { latestOnly } from '@/utils/latest'
 import { FIELD_LIMITS } from '@/utils/limits'
@@ -44,27 +45,9 @@ const dateTo = ref('')
 
 /*
 空闲状态给一个起点: 没有搜索历史的新访客, 页面上只有一句「输入关键字开始搜索」。
-热门标签按公开文章数取前 12 个, 拉不到就整块隐藏, 不影响搜索本身。
+热门标签和搜索弹窗共用一份(带缓存), 这里只取前 12 个。
 */
-const popularTags = ref([])
-let popularLoaded = false
-async function loadPopularTags() {
-  if (popularLoaded) {
-    return
-  }
-  popularLoaded = true
-  try {
-    const resp = await api.getTags()
-    popularTags.value = (resp.data ?? [])
-      .filter(tag => (tag.article_count ?? 0) > 0)
-      .sort((a, b) => b.article_count - a.article_count)
-      .slice(0, 12)
-  }
-  catch (err) {
-    console.error(err)
-    popularTags.value = []
-  }
-}
+const { tags: popularTags, load: loadPopularTags } = usePopularTags(12)
 // 只有空闲状态需要它; 带关键字进来时不白拉一次。
 // 这个 watch 先于地址同步跑, 所以要看地址里有没有 keyword, 不能只看当前值。
 watch(keyword, (value) => {
