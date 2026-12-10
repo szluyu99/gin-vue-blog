@@ -4643,7 +4643,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "支持按登录类型/用户名/昵称过滤",
+                "description": "支持按登录类型/用户名/昵称/邮箱过滤",
                 "produces": [
                     "application/json"
                 ],
@@ -4668,6 +4668,12 @@ const docTemplate = `{
                         "type": "string",
                         "description": "昵称",
                         "name": "nickname",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "邮箱",
+                        "name": "email",
                         "in": "query"
                     },
                     {

@@ -33,6 +33,7 @@ const $table = ref(null)
 const queryItems = ref({
   username: '',
   nickname: '',
+  email: '',
   login_type: null,
 })
 
@@ -356,6 +357,15 @@ async function handleSavePassword() {
             clearable
             type="text"
             placeholder="请输入用户名"
+            @keydown.enter="$table?.handleSearch($event)"
+          />
+        </QueryItem>
+        <QueryItem label="邮箱" :label-width="40" :content-width="180">
+          <NInput
+            v-model:value="queryItems.email"
+            clearable
+            type="text"
+            placeholder="请输入邮箱"
             @keydown.enter="$table?.handleSearch($event)"
           />
         </QueryItem>

@@ -360,30 +360,38 @@ func TestUserListAndUpdate(t *testing.T) {
 	assert.Nil(t, SaveRole(db, "admin", "管理员", false, nil, nil))
 	assert.Nil(t, SaveRole(db, "user", "普通用户", false, nil, nil))
 
-	u1 := UserAuth{Username: "zhangsan", Password: "x", LoginType: 1, UserInfo: &UserInfo{Nickname: "张三"}}
-	u2 := UserAuth{Username: "lisi", Password: "x", LoginType: 2, UserInfo: &UserInfo{Nickname: "李四"}}
+	u1 := UserAuth{Username: "zhangsan", Password: "x", LoginType: 1, UserInfo: &UserInfo{Nickname: "张三", Email: "zhang@example.com"}}
+	u2 := UserAuth{Username: "lisi", Password: "x", LoginType: 2, UserInfo: &UserInfo{Nickname: "李四", Email: "li@example.com"}}
 	assert.Nil(t, db.Create(&u1).Error)
 	assert.Nil(t, db.Create(&u2).Error)
 
 	// 分页列表按 id 倒序: join 后没有 ORDER BY, LIMIT/OFFSET 的顺序不保证,
 	// 翻页会重复或漏用户
-	list, _, err := GetUserList(db, 1, 10, 0, "", "")
+	list, _, err := GetUserList(db, 1, 10, 0, "", "", "")
 	assert.Nil(t, err)
 	assert.Len(t, list, 2)
 	assert.Greater(t, list[0].ID, list[1].ID, "应按 id 倒序")
 
 	// 按用户名 / 昵称 / 登录方式过滤
-	_, total, err := GetUserList(db, 1, 10, 0, "", "zhang")
+	_, total, err := GetUserList(db, 1, 10, 0, "", "zhang", "")
 	assert.Nil(t, err)
 	assert.Equal(t, int64(1), total)
 
-	_, total, err = GetUserList(db, 1, 10, 0, "李", "")
+	_, total, err = GetUserList(db, 1, 10, 0, "李", "", "")
 	assert.Nil(t, err)
 	assert.Equal(t, int64(1), total)
 
-	_, total, err = GetUserList(db, 1, 10, 2, "", "")
+	_, total, err = GetUserList(db, 1, 10, 2, "", "", "")
 	assert.Nil(t, err)
 	assert.Equal(t, int64(1), total)
+
+	// 按邮箱过滤: 前缀 / 域名都能命中
+	_, total, err = GetUserList(db, 1, 10, 0, "", "", "zhang@")
+	assert.Nil(t, err)
+	assert.Equal(t, int64(1), total)
+	_, total, err = GetUserList(db, 1, 10, 0, "", "", "example.com")
+	assert.Nil(t, err)
+	assert.Equal(t, int64(2), total)
 
 	avatar, intro, website := "avatar", "简介", "https://test.com"
 	assert.Nil(t, UpdateUserInfo(db, u1.UserInfoId, UserInfoUpdate{
