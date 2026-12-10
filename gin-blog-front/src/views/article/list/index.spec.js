@@ -74,6 +74,18 @@ describe('前台文章列表', () => {
     expect(wrapper.text()).toContain('约 2 分钟')
   })
 
+  // 列表接口的 content 只有摘要, 后端会按完整正文算好 reading_minutes
+  it('优先使用后端算好的阅读时长', async () => {
+    api.getArticles.mockResolvedValue({
+      code: 0,
+      data: { page_data: [{ ...articles[0], content: '只有摘要', reading_minutes: 7 }], total: 1 },
+    })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.articleList).toHaveLength(1))
+
+    expect(wrapper.text()).toContain('约 7 分钟')
+  })
+
   // 列表里的专栏入口: 点进去看整个系列, 不用先进详情页
   it('专栏文章显示专栏入口', async () => {
     api.getArticles.mockResolvedValue({

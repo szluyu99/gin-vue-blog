@@ -915,8 +915,10 @@ func (*Front) GetArticleList(c *gin.Context) {
 		return
 	}
 
-	// 列表卡片只显示两行摘要, 不用把整篇 Markdown 都传下去
+	// 列表卡片只显示两行摘要, 不用把整篇 Markdown 都传下去;
+	// 阅读时长要按完整正文算, 摘要只有开头 400 字, 算出来每篇都是 1 分钟
 	for i := range list {
+		list[i].ReadingMinutes = articleReadingMinutes(list[i].Content)
 		list[i].Content = listExcerpt(list[i].Content)
 	}
 
@@ -1362,6 +1364,17 @@ func buildArticleSearchVO(articleList []model.Article, keyword string) []Article
 const listExcerptRunes = 400
 
 var fencedCodeRe = regexp.MustCompile("(?s)```.*?```")
+var htmlTagRe = regexp.MustCompile("<[^>]*>")
+
+// 阅读时长: 和前台 utils/reading.js 同一口径 —— 去掉 HTML 标签和空白后
+// 按 400 字 / 分钟估算, 至少 1 分钟。列表接口必须在截断摘要之前调用。
+func articleReadingMinutes(content string) int {
+	text := htmlTagRe.ReplaceAllString(content, "")
+	text = strings.ReplaceAll(text, "&nbsp;", " ")
+	text = strings.Join(strings.Fields(text), "")
+	n := utf8.RuneCountInString(text)
+	return max(1, (n+399)/400)
+}
 
 // 文章列表用的正文开头: 先去掉代码块 (开头就是大段代码的文章也能摘出文字),
 // 剩下的 ``` 只可能是没闭合的代码块, 从它开始切掉; 最后按字符 (不是字节) 截断

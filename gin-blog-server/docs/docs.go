@@ -5853,6 +5853,10 @@ const docTemplate = `{
                     "description": "定时发布时间: 只有 status=4 时有值, 到点后任务转公开时用它覆盖 created_at",
                     "type": "string"
                 },
+                "reading_minutes": {
+                    "description": "阅读时长(分钟): 列表接口按完整正文算好再截断摘要, 只在响应里用",
+                    "type": "integer"
+                },
                 "series": {
                     "description": "专栏: 同名文章归为一组, 按 series_order 升序串成系列; 留空表示不属于专栏",
                     "type": "string"
@@ -8593,6 +8597,10 @@ const docTemplate = `{
                     "description": "定时发布时间: 只有 status=4 时有值, 到点后任务转公开时用它覆盖 created_at",
                     "type": "string"
                 },
+                "reading_minutes": {
+                    "description": "阅读时长(分钟): 列表接口按完整正文算好再截断摘要, 只在响应里用",
+                    "type": "integer"
+                },
                 "series": {
                     "description": "专栏: 同名文章归为一组, 按 series_order 升序串成系列; 留空表示不属于专栏",
                     "type": "string"
@@ -8789,6 +8797,10 @@ const docTemplate = `{
                 "publish_at": {
                     "description": "定时发布时间: 只有 status=4 时有值, 到点后任务转公开时用它覆盖 created_at",
                     "type": "string"
+                },
+                "reading_minutes": {
+                    "description": "阅读时长(分钟): 列表接口按完整正文算好再截断摘要, 只在响应里用",
+                    "type": "integer"
                 },
                 "recommend_articles": {
                     "description": "推荐文章",
@@ -9114,6 +9126,10 @@ const docTemplate = `{
                 "publish_at": {
                     "description": "定时发布时间: 只有 status=4 时有值, 到点后任务转公开时用它覆盖 created_at",
                     "type": "string"
+                },
+                "reading_minutes": {
+                    "description": "阅读时长(分钟): 列表接口按完整正文算好再截断摘要, 只在响应里用",
+                    "type": "integer"
                 },
                 "series": {
                     "description": "专栏: 同名文章归为一组, 按 series_order 升序串成系列; 留空表示不属于专栏",

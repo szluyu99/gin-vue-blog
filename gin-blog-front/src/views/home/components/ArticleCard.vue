@@ -3,7 +3,7 @@ import dayjs from 'dayjs'
 import { computed } from 'vue'
 
 import { categoryArticlesPath, imageUrl, seriesPagePath, tagArticlesPath } from '@/utils'
-import { readingMinutes } from '@/utils/reading'
+import { articleReadingMinutes } from '@/utils/reading'
 
 const props = defineProps({
   idx: Number,
@@ -81,7 +81,7 @@ const heroSrcset = computed(() => {
         </template>
         <span class="mx-1.5">|</span>
         <span class="flex items-center tabular-nums">
-          <span class="i-mdi-book-clock-outline mr-1" /> 约 {{ readingMinutes(article.content) }} 分钟
+          <span class="i-mdi-book-clock-outline mr-1" /> 约 {{ articleReadingMinutes(article) }} 分钟
         </span>
       </div>
       <RouterLink :to="`/article/${article.id}`">
@@ -126,7 +126,7 @@ const heroSrcset = computed(() => {
         <RouterLink v-for="tag in article.tags" :key="tag.id" :to="tagArticlesPath(tag)" class="mr-2 transition-colors hover:text-primary">
           #{{ tag.name }}
         </RouterLink>
-        <span class="tabular-nums">约 {{ readingMinutes(article.content) }} 分钟</span>
+        <span class="tabular-nums">约 {{ articleReadingMinutes(article) }} 分钟</span>
       </div>
       <RouterLink :to="`/article/${article.id}`">
         <h2 class="font-heading text-xl font-bold leading-snug transition-300 md:text-2xl group-hover:text-primary">

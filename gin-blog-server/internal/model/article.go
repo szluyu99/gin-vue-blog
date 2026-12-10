@@ -33,15 +33,17 @@ const articleTitleLen = 100
 type Article struct {
 	Model
 
-	Title       string `gorm:"type:varchar(100);not null" json:"title"`
-	Desc        string `json:"desc"`
-	Content     string `json:"content"`
-	Img         string `json:"img"`
-	Type        int    `gorm:"type:tinyint;comment:类型(1-原创 2-转载 3-翻译)" json:"type"`                                          // 1-原创 2-转载 3-翻译
-	Status      int    `gorm:"type:tinyint;index:idx_article_list,priority:2;comment:状态(1-公开 2-私密 3-草稿 4-定时)" json:"status"` // 1-公开 2-私密 3-草稿 4-定时
-	IsTop       bool   `json:"is_top"`
-	IsDelete    bool   `gorm:"index:idx_article_list,priority:1" json:"is_delete"`
-	OriginalUrl string `json:"original_url"`
+	Title   string `gorm:"type:varchar(100);not null" json:"title"`
+	Desc    string `json:"desc"`
+	Content string `json:"content"`
+	// 阅读时长(分钟): 列表接口按完整正文算好再截断摘要, 只在响应里用
+	ReadingMinutes int    `gorm:"-" json:"reading_minutes,omitempty"`
+	Img            string `json:"img"`
+	Type           int    `gorm:"type:tinyint;comment:类型(1-原创 2-转载 3-翻译)" json:"type"`                                          // 1-原创 2-转载 3-翻译
+	Status         int    `gorm:"type:tinyint;index:idx_article_list,priority:2;comment:状态(1-公开 2-私密 3-草稿 4-定时)" json:"status"` // 1-公开 2-私密 3-草稿 4-定时
+	IsTop          bool   `json:"is_top"`
+	IsDelete       bool   `gorm:"index:idx_article_list,priority:1" json:"is_delete"`
+	OriginalUrl    string `json:"original_url"`
 	// 定时发布时间: 只有 status=4 时有值, 到点后任务转公开时用它覆盖 created_at
 	PublishAt *time.Time `gorm:"type:datetime;comment:定时发布时间" json:"publish_at"`
 
