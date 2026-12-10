@@ -84,6 +84,19 @@ describe('文章详情', () => {
     delete document.documentElement.dataset.fontSize
   })
 
+  // 横幅是封面叠白字, 打印时背景图不输出: 用只读屏 / 纸面可见的抬头补标题与日期
+  it('打印抬头带标题与日期, 屏幕上隐藏', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getArticleDetail).toHaveBeenCalled())
+    await flushPromises()
+
+    const heading = wrapper.find('.print-only')
+    expect(heading.exists()).toBe(true)
+    expect(heading.text()).toContain('第一篇')
+    expect(heading.text()).toContain('2026-09-01')
+    expect(heading.find('h1').exists()).toBe(true)
+  })
+
   it('markdown 正文被解析成 HTML', async () => {
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))

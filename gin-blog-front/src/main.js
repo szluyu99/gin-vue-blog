@@ -24,6 +24,8 @@ import './styles/common.css'
 
 import './styles/animate.css'
 import './styles/ambient.css'
+// 打印样式: 只影响 @media print, 不改变屏幕上的样子
+import './styles/print.css'
 // unocss
 import 'uno.css'
 
