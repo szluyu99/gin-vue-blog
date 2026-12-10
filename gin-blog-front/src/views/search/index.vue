@@ -64,6 +64,8 @@ onMounted(async () => {
 const pageCount = computed(() => Math.ceil(total.value / PAGE_SIZE))
 // 有会缩小结果集的筛选: 空结果时给一个「清除筛选」的出口
 const hasFilters = computed(() => !!(categoryId.value || tagId.value || dateFrom.value || dateTo.value))
+// 没有结果时给几个之前搜过的词, 换词比重新想一个更容易; 当前词本身不算
+const suggestedHistory = computed(() => history.value.filter(word => word !== keyword.value).slice(0, 5))
 
 // 快速翻页、前进后退换关键字时, 慢回来的旧请求不能盖掉新结果, 见 utils/latest.js
 const latest = latestOnly()
@@ -198,6 +200,11 @@ watch([keyword, page, categoryId, tagId, sort, dateFrom, dateTo], () => search()
 
 function useHistory(word) {
   router.push({ path: '/search', query: buildQuery(word) })
+}
+
+// 空结果里的换词建议只带关键字: 沿用当前筛选的话很可能还是搜不到
+function tryWord(word) {
+  router.push({ path: '/search', query: { keyword: word } })
 }
 
 function clearAllHistory() {
@@ -369,6 +376,23 @@ function clearAllHistory() {
       >
         清除筛选后重试
       </button>
+      <!-- 最近搜过的词: 没结果时直接点一个比重新想词更容易试出东西 -->
+      <div v-if="suggestedHistory.length" class="mt-4" data-search-suggestions>
+        <p class="text-xs color-muted">
+          试试之前搜过的
+        </p>
+        <div class="mt-2 flex flex-wrap justify-center gap-2">
+          <button
+            v-for="word in suggestedHistory"
+            :key="word"
+            type="button"
+            class="max-w-full truncate border border-line rounded-full bg-surface-soft px-3 py-1 text-sm transition-colors hover:border-primary/40 hover:bg-primary/8 hover:text-primary"
+            @click="tryWord(word)"
+          >
+            {{ word }}
+          </button>
+        </div>
+      </div>
     </UEmpty>
     <div v-else class="space-y-8">
       <!-- 没输入关键字时给出最近搜过的词, 和搜索弹窗共用一份历史 -->
