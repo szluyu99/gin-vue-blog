@@ -1744,6 +1744,40 @@ const docTemplate = `{
                 }
             }
         },
+        "/front/comment/{id}": {
+            "delete": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "只能删自己发的评论; 删除顶级评论时会连同它下面的回复一起删除",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Front"
+                ],
+                "summary": "删除自己的评论",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "评论 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "0": {
+                        "description": "",
+                        "schema": {
+                            "$ref": "#/definitions/handle.Response-int64"
+                        }
+                    }
+                }
+            }
+        },
         "/front/error/report": {
             "post": {
                 "description": "前端未捕获异常上报, 允许匿名访问; 同类错误按指纹聚合只累加次数",

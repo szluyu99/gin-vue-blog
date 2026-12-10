@@ -638,6 +638,52 @@ func TestFrontSearchArticlePage(t *testing.T) {
 	assert.Equal(t, int64(0), page.Total)
 }
 
+// 删除自己的评论: 只能删自己的, 删顶级评论连带回复, 点赞计数与备份快照一起清
+func TestFrontDeleteOwnComment(t *testing.T) {
+	env := newTestEnv(t)
+	env.loginAsFullUser(7, "tester", "测试昵称")
+	env.engine.DELETE("/front/comment/:id", (&Front{}).DeleteMyComment)
+
+	mine, err := model.AddComment(env.db, 7, model.TYPE_ARTICLE, 1, "我的评论", true)
+	assert.Nil(t, err)
+	reply, err := model.ReplyComment(env.db, 8, 7, mine.ID, "别人的回复", true)
+	assert.Nil(t, err)
+	other, err := model.AddComment(env.db, 8, model.TYPE_ARTICLE, 1, "别人的评论", true)
+	assert.Nil(t, err)
+
+	// 点赞计数与备份表里各留一份, 删除后要一起清
+	env.rdb.HSet(rctx, g.COMMENT_LIKE_COUNT, itoa(mine.ID), 2)
+	env.rdb.HSet(rctx, g.COMMENT_LIKE_COUNT, itoa(reply.ID), 1)
+	assert.Nil(t, model.SaveCounterSnapshots(env.db, []model.CounterSnapshot{
+		{Key: g.COMMENT_LIKE_COUNT, Member: itoa(mine.ID)},
+		{Key: g.COMMENT_LIKE_COUNT, Member: itoa(reply.ID)},
+	}))
+
+	// 别人的评论不能删
+	resp := env.do(t, http.MethodDelete, "/front/comment/"+itoa(other.ID), nil)
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+	// 不存在 / 非法 id
+	assert.Equal(t, g.ErrRequest.Code(), env.do(t, http.MethodDelete, "/front/comment/99999", nil).Code)
+	assert.Equal(t, g.ErrRequest.Code(), env.do(t, http.MethodDelete, "/front/comment/abc", nil).Code)
+
+	// 删自己的顶层评论: 连同它下面的回复
+	resp = env.do(t, http.MethodDelete, "/front/comment/"+itoa(mine.ID), nil)
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	assert.Equal(t, float64(2), resp.Data, "顶级评论 + 1 条回复")
+
+	var left []model.Comment
+	assert.Nil(t, env.db.Find(&left).Error)
+	assert.Len(t, left, 1)
+	assert.Equal(t, other.ID, left[0].ID)
+
+	for _, id := range []int{mine.ID, reply.ID} {
+		assert.False(t, env.rdb.HExists(rctx, g.COMMENT_LIKE_COUNT, itoa(id)).Val())
+	}
+	snapshots, err := model.GetCounterSnapshots(env.db, g.COMMENT_LIKE_COUNT)
+	assert.Nil(t, err)
+	assert.Empty(t, snapshots)
+}
+
 // 搜索结果带发布日期与分类: 结果列表里只有标题和摘要时分不清新旧、看不出归属
 func TestFrontSearchArticlePageCarriesMeta(t *testing.T) {
 	env := newTestEnv(t)

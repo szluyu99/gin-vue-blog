@@ -1,6 +1,6 @@
 <script setup>
 import dayjs from 'dayjs'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 
 import api from '@/api'
 import BannerPage from '@/components/BannerPage.vue'
@@ -82,6 +82,46 @@ async function getComments() {
     if (isLatest()) {
       loading.value = false
     }
+  }
+}
+
+// 删除中: 同一条连点「删除」只发一次请求
+const deleting = reactive(new Set())
+// 删除前先就地确认一次: 顶级评论会连带删除回复, 不能一点就没
+const confirmingId = ref(null)
+
+function cancelRemove() {
+  confirmingId.value = null
+}
+
+async function removeComment(item) {
+  if (deleting.has(item.id)) {
+    return
+  }
+  if (confirmingId.value !== item.id) {
+    confirmingId.value = item.id
+    return
+  }
+  confirmingId.value = null
+  deleting.add(item.id)
+  try {
+    await api.deleteMyComment(item.id)
+    window.$message?.success('已删除该评论')
+    list.value = list.value.filter(e => e.id !== item.id)
+    // 删掉当前页最后一条时回到上一页; 否则重新拉当前页, 让后面的条目补上来。
+    // 总数和页码都以服务端为准: 顶级评论可能连带删掉了回复
+    if (!list.value.length && current.value > 1) {
+      current.value -= 1
+    }
+    else {
+      await getComments()
+    }
+  }
+  catch (err) {
+    console.error(err)
+  }
+  finally {
+    deleting.delete(item.id)
   }
 }
 
@@ -209,9 +249,34 @@ watch(() => userStore.userId, (id, prevId) => {
             >
               {{ item.article_title }}
             </RouterLink>
-            <span class="shrink-0 text-xs color-muted tabular-nums">
-              {{ dayjs(item.created_at).format('YYYY-MM-DD HH:mm') }}
-            </span>
+            <div class="flex shrink-0 items-center gap-3">
+              <span class="text-xs color-muted tabular-nums">
+                {{ dayjs(item.created_at).format('YYYY-MM-DD HH:mm') }}
+              </span>
+              <template v-if="confirmingId === item.id">
+                <button
+                  type="button"
+                  class="text-xs color-red disabled:cursor-not-allowed disabled:opacity-60"
+                  :disabled="deleting.has(item.id)"
+                  @click="removeComment(item)"
+                >
+                  确定删除
+                </button>
+                <button type="button" class="text-xs color-muted" :disabled="deleting.has(item.id)" @click="cancelRemove">
+                  取消
+                </button>
+              </template>
+              <button
+                v-else
+                type="button"
+                class="text-xs color-muted disabled:cursor-not-allowed hover:color-red disabled:opacity-60"
+                :disabled="deleting.has(item.id)"
+                :aria-label="`删除评论：${item.article_title}`"
+                @click="removeComment(item)"
+              >
+                删除
+              </button>
+            </div>
           </div>
           <span v-if="item.parent_id" class="mt-1 inline-block rounded-full bg-primary/6 px-2 py-0.5 text-xs text-primary">
             回复

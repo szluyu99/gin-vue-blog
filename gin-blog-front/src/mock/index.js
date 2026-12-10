@@ -376,6 +376,39 @@ const handlers = [
     return ok(paginate(list, params).page_data.map(toReply))
   }],
 
+  // 我的评论: 只列自己发的文章评论
+  ['GET', /^\/front\/comment\/my$/, (params) => {
+    const keyword = (params.keyword ?? '').trim()
+    const title = id => state.articles.find(a => a.id === id)?.title ?? ''
+    const list = state.comments
+      .filter(e => e.user_id === state.user.id && e.type === 1)
+      .filter(e => !keyword || e.content.includes(keyword) || title(e.topic_id).includes(keyword))
+      .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+      .map(e => ({
+        id: e.id,
+        content: e.content,
+        parent_id: e.parent_id,
+        topic_id: e.topic_id,
+        created_at: e.created_at,
+        article_title: title(e.topic_id),
+      }))
+    return ok(paginate(list, params))
+  }],
+
+  // 删除自己的评论: 顶级评论会连同回复一起删除
+  ['DELETE', /^\/front\/comment\/(\d+)$/, (params, body, [id]) => {
+    const comment = state.comments.find(e => e.id === Number(id))
+    if (!comment) {
+      return fail('评论不存在')
+    }
+    if (comment.user_id !== state.user.id) {
+      return fail('只能删除自己的评论')
+    }
+    const ids = [comment.id, ...state.comments.filter(e => e.parent_id === comment.id).map(e => e.id)]
+    state.comments = state.comments.filter(e => !ids.includes(e.id))
+    return ok(ids.length)
+  }],
+
   // 通知定位: 目标在第几页顶级评论、回复挂在哪个顶级评论下和第几页
   ['GET', /^\/front\/comment\/locate\/(\d+)$/, (params, body, [id]) => {
     const comment = state.comments.find(e => e.id === Number(id))
