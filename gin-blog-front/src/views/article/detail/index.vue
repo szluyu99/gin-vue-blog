@@ -1,11 +1,6 @@
 <script setup>
 import { useWindowScroll, useWindowSize, watchThrottled } from '@vueuse/core'
 import dayjs from 'dayjs'
-import hljs from 'highlight.js/lib/core'
-import bash from 'highlight.js/lib/languages/bash'
-import go from 'highlight.js/lib/languages/go'
-import javascript from 'highlight.js/lib/languages/javascript'
-import json from 'highlight.js/lib/languages/json'
 import { marked } from 'marked'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -23,6 +18,7 @@ import { useAppStore, useUserStore } from '@/store'
 import { convertImgUrl } from '@/utils'
 import { enhanceContentImagesInHtml, lazyLoadImagesInHtml, wrapWideTablesInHtml } from '@/utils/article-content'
 import { addCopyButtons } from '@/utils/code-block'
+import { highlightCodeBlocks } from '@/utils/highlight'
 import { latestOnly } from '@/utils/latest'
 import { typesetMath } from '@/utils/mathjax'
 import { absoluteUrl, setPageMeta } from '@/utils/meta'
@@ -43,11 +39,6 @@ import Recommend from './components/Recommend.vue'
 import Reward from './components/Reward.vue'
 import SeriesNav from './components/SeriesNav.vue'
 import 'highlight.js/styles/a11y-dark.css'
-
-hljs.registerLanguage('go', go)
-hljs.registerLanguage('bash', bash)
-hljs.registerLanguage('json', json)
-hljs.registerLanguage('javascript', javascript)
 
 const route = useRoute()
 const router = useRouter()
@@ -307,8 +298,8 @@ function scheduleContentEnhancements(isLatest) {
     if (!isLatest() || !previewRef.value) {
       return
     }
-    // highlight.js 代码高亮
-    previewRef.value.querySelectorAll('pre code').forEach(el => hljs.highlightElement(el))
+    // 有代码块才加载 highlight.js (第一次约 95KB, 之后走缓存)
+    highlightCodeBlocks(previewRef.value).catch(err => console.error(err))
     // 正文里有公式才加载 MathJax
     typesetMath(data.value.content)
   }
