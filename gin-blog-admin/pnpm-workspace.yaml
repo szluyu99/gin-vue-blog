@@ -1,6 +1,9 @@
+# 新发布的版本先晾一天再允许解析安装, 降低依赖投毒 / 误发版本的窗口;
+# 只影响新增或升级依赖, CI 的 --frozen-lockfile 安装不受影响。
+minimumReleaseAge: 1440
+
 shellEmulator: true
 trustPolicy: no-downgrade
-
 allowBuilds:
   '@parcel/watcher': true
   esbuild: true
