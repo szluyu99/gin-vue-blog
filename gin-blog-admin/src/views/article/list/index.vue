@@ -24,12 +24,6 @@ defineOptions({ name: '文章列表' })
 const route = useRoute()
 const router = useRouter()
 
-// 后台列表排序: 不传为置顶优先, created / updated 按对应时间倒序
-const sortOptions = [
-  { label: '最新创建', value: 'created' },
-  { label: '最近更新', value: 'updated' },
-]
-
 const $table = ref(null)
 
 const queryItems = ref({
@@ -113,6 +107,14 @@ const initialTab = TAB_NAMES.includes(route.query.tab) ? route.query.tab : 'all'
 // 受控: NTabs 的 default-value 只在创建时生效, keep-alive 复用实例时
 // 从 ?tab=delete 进来数据切到了回收站, 标签栏却还高亮着「全部」
 const currentTab = ref(initialTab)
+
+// 后台列表排序: 不传为置顶优先, created / updated 按对应时间倒序;
+// 定时页签多一个「发布时间」, 最近要上线的排最前
+const sortOptions = computed(() => [
+  { label: '最新创建', value: 'created' },
+  { label: '最近更新', value: 'updated' },
+  ...(currentTab.value === 'scheduled' ? [{ label: '发布时间', value: 'publish' }] : []),
+])
 
 const baseColumns = createColumns({
   router,
@@ -200,6 +202,8 @@ function handleChangeTab(value) {
       extraParams.value.status = null
       break
   }
+  // 定时页签默认按发布时间升序看排期; 切走时清掉, 否则别的页签会按空的 publish_at 排
+  queryItems.value.sort = value === 'scheduled' ? 'publish' : null
   $table.value?.handleSearch()
 }
 
