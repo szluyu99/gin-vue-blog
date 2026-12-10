@@ -268,3 +268,23 @@ func TestFrontUploadIPDailyQuota(t *testing.T) {
 	resp := env.upload(t, "/api/front/upload", "avatar.png", pngContent)
 	assert.Equal(t, g.ErrRequest.Code(), resp.Code, "同一 IP 超过日上限")
 }
+
+// 媒体库用量: 条数与总字节数
+func TestUploadUsage(t *testing.T) {
+	env := newUploadEnv(t)
+	env.engine.GET("/upload/usage", (&Upload{}).GetUsage)
+
+	for _, u := range []model.Upload{
+		{Name: "a.png", Key: "k-a", Url: "public/uploaded/a.png", Size: 1024},
+		{Name: "b.png", Key: "k-b", Url: "public/uploaded/b.png", Size: 2048},
+	} {
+		assert.Nil(t, env.db.Create(&u).Error)
+	}
+
+	var usage model.UploadUsageVO
+	resp := env.do(t, http.MethodGet, "/upload/usage", nil)
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	decodeData(t, resp.Data, &usage)
+	assert.Equal(t, int64(2), usage.Count)
+	assert.Equal(t, int64(3072), usage.TotalSize)
+}

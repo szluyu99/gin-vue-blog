@@ -240,3 +240,19 @@ func checkImage(fileHeader *multipart.FileHeader) error {
 	}
 	return nil
 }
+
+// @Summary 媒体库用量
+// @Description 返回上传记录总数与占用字节数, 供后台展示
+// @Tags Upload
+// @Produce json
+// @Success 0 {object} Response[model.UploadUsageVO]
+// @Security ApiKeyAuth
+// @Router /upload/usage [get]
+func (*Upload) GetUsage(c *gin.Context) {
+	usage, err := model.GetUploadUsage(GetDB(c))
+	if err != nil {
+		ReturnError(c, g.ErrDbOp, err)
+		return
+	}
+	ReturnSuccess(c, usage)
+}

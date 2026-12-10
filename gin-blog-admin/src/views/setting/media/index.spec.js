@@ -9,6 +9,7 @@ vi.mock('@/api', () => ({
   default: {
     getUploads: vi.fn(),
     deleteUploads: vi.fn(),
+    getUploadUsage: vi.fn(),
     addAlbumPhotos: vi.fn().mockResolvedValue({ code: 0 }),
     removeAlbumPhotos: vi.fn().mockResolvedValue({ code: 0 }),
   },
@@ -41,6 +42,7 @@ describe('媒体库', () => {
       data: { page_data: [item], total: 1, page_num: 1, page_size: 12 },
     })
     api.deleteUploads.mockReset().mockResolvedValue({ code: 0 })
+    api.getUploadUsage.mockReset().mockResolvedValue({ code: 0, data: { count: 1, total_size: 2048 } })
     window.$message = { success: vi.fn(), error: vi.fn() }
   })
 
@@ -340,5 +342,17 @@ describe('媒体库', () => {
     expect(wrapper.vm.sizeText(512)).toBe('512 B')
     expect(wrapper.vm.sizeText(2048)).toBe('2 KB')
     expect(wrapper.vm.sizeText(3 * 1024 * 1024)).toBe('3.0 MB')
+  })
+
+  // 媒体库总用量: 显示占用空间, 删除后跟着刷新
+  it('显示媒体库总用量', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(1))
+    await vi.waitFor(() => expect(wrapper.text()).toContain('占用 2 KB'))
+
+    api.getUploadUsage.mockResolvedValue({ code: 0, data: { count: 0, total_size: 0 } })
+    api.deleteUploads.mockResolvedValue({ code: 0 })
+    await wrapper.vm.handleDelete(1)
+    await vi.waitFor(() => expect(wrapper.text()).toContain('占用 0 B'))
   })
 })
