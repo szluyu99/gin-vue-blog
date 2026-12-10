@@ -34,8 +34,10 @@ func TestUserGetList(t *testing.T) {
 	env := newTestEnv(t)
 	env.engine.GET("/user/list", (&User{}).GetList)
 
-	createUser(t, env, "admin", "管理员", "123456")
-	createUser(t, env, "guest", "访客", "123456")
+	admin := createUser(t, env, "admin", "管理员", "123456")
+	guest := createUser(t, env, "guest", "访客", "123456")
+	assert.Nil(t, env.db.Model(admin.UserInfo).UpdateColumn("email", "admin@example.com").Error)
+	assert.Nil(t, env.db.Model(guest.UserInfo).UpdateColumn("email", "guest@example.org").Error)
 
 	resp := env.do(t, http.MethodGet, "/user/list?page_num=1&page_size=10", nil)
 	assert.Equal(t, g.SUCCESS, resp.Code)
@@ -49,6 +51,16 @@ func TestUserGetList(t *testing.T) {
 	decodeData(t, resp.Data, &page)
 	assert.Equal(t, int64(1), page.Total)
 	assert.Equal(t, "guest", page.List[0].Username)
+
+	// 按邮箱过滤
+	resp = env.do(t, http.MethodGet, "/user/list?email=guest@example", nil)
+	decodeData(t, resp.Data, &page)
+	assert.Equal(t, int64(1), page.Total)
+	assert.Equal(t, "guest", page.List[0].Username)
+
+	resp = env.do(t, http.MethodGet, "/user/list?email=example.com", nil)
+	decodeData(t, resp.Data, &page)
+	assert.Equal(t, int64(1), page.Total)
 
 	// 密码不应出现在响应中
 	assert.Empty(t, page.List[0].Password)

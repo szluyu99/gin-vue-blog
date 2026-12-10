@@ -78,13 +78,17 @@ func GetUserAuthInfoByName(db *gorm.DB, name string) (*UserAuth, error) {
 	return &userauth, result.Error
 }
 
-func GetUserList(db *gorm.DB, page, size int, loginType int8, nickname, username string) (list []UserAuth, total int64, err error) {
+func GetUserList(db *gorm.DB, page, size int, loginType int8, nickname, username, email string) (list []UserAuth, total int64, err error) {
 	if loginType != 0 {
 		db = db.Where("login_type = ?", loginType)
 	}
 
 	if username != "" {
 		db = db.Where("username LIKE ? ESCAPE '!'", containsLike(username))
+	}
+	// 邮箱是登录账号, 按邮箱找人和按用户名一样常用
+	if email != "" {
+		db = db.Where("user_info.email LIKE ? ESCAPE '!'", containsLike(email))
 	}
 
 	result := db.Model(&UserAuth{}).

@@ -43,6 +43,7 @@ func TestListFiltersRejectOversizedKeyword(t *testing.T) {
 		{"留言内容", "/message/list", "content", tooLong},
 		{"用户昵称", "/user/list", "nickname", tooLong},
 		{"用户名", "/user/list", "username", tooLong},
+		{"用户邮箱", "/user/list", "email", tooLong},
 		{"媒体关键字", "/upload/list", "keyword", tooLong},
 	}
 

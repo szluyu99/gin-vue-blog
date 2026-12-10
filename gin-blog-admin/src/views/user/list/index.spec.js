@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 
 import api from '@/api'
+import CrudTable from '@/components/crud/CrudTable.vue'
 import { useAuthStore, useUserStore } from '@/store'
 import UserListPage from './index.vue'
 
@@ -39,6 +40,20 @@ describe('用户列表', () => {
     api.updateUserDisable.mockReset().mockResolvedValue({ code: 0 })
     api.updateUserPassword.mockReset().mockResolvedValue({ code: 0 })
     window.$message = { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() }
+  })
+
+  // 邮箱是登录账号, 后台按邮箱找人
+  it('邮箱筛选传给用户列表接口', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getUsers).toHaveBeenCalled())
+    expect(wrapper.vm.queryItems.email).toBe('')
+
+    wrapper.vm.queryItems.email = 'guest@example.com'
+    wrapper.findComponent(CrudTable).vm.handleSearch()
+
+    await vi.waitFor(() => expect(api.getUsers).toHaveBeenLastCalledWith(expect.objectContaining({
+      email: 'guest@example.com',
+    })))
   })
 
   it('挂载时拉取角色选项', async () => {

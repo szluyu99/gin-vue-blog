@@ -101,6 +101,7 @@ type UserQuery struct {
 	LoginType int8   `form:"login_type"`
 	Username  string `form:"username"`
 	Nickname  string `form:"nickname"`
+	Email     string `form:"email"`
 }
 
 type ForceOfflineReq struct {
@@ -291,12 +292,13 @@ func (*User) Update(c *gin.Context) {
 }
 
 // @Summary 条件查询用户列表
-// @Description 支持按登录类型/用户名/昵称过滤
+// @Description 支持按登录类型/用户名/昵称/邮箱过滤
 // @Tags User
 // @Produce json
 // @Param login_type query int false "登录类型"
 // @Param username query string false "用户名"
 // @Param nickname query string false "昵称"
+// @Param email query string false "邮箱"
 // @Param page_num query int false "页码"
 // @Param page_size query int false "每页数量"
 // @Success 0 {object} Response[PageResult[model.UserAuth]]
@@ -309,11 +311,11 @@ func (*User) GetList(c *gin.Context) {
 		return
 	}
 	query.Normalize()
-	if !checkFilterKeyword(c, query.Username, query.Nickname) {
+	if !checkFilterKeyword(c, query.Username, query.Nickname, query.Email) {
 		return
 	}
 
-	list, count, err := model.GetUserList(GetDB(c), query.Page, query.Size, query.LoginType, query.Nickname, query.Username)
+	list, count, err := model.GetUserList(GetDB(c), query.Page, query.Size, query.LoginType, query.Nickname, query.Username, query.Email)
 	if err != nil {
 		ReturnError(c, g.ErrDbOp, err)
 		return
