@@ -199,6 +199,26 @@ const seoDescription = computed(() => {
   return (desc || plainText(formModel.value.content)).slice(0, 120)
 })
 
+// 发布前检查: 只列可能影响展示的问题, 不拦发布
+const publishChecks = computed(() => {
+  const checks = []
+  const title = formModel.value.title?.trim() ?? ''
+  if (title.length > 60) {
+    checks.push({ key: 'title', text: `标题 ${title.length} 字，搜索结果里超过 60 字会被截断` })
+  }
+  if (!formModel.value.desc?.trim()) {
+    checks.push({ key: 'desc', text: '没填文章描述，搜索结果和分享卡片会用正文开头代替' })
+  }
+  if (!formModel.value.img) {
+    checks.push({ key: 'img', text: '没有封面图，文章列表里会显示默认封面' })
+  }
+  const chars = (formModel.value.content ?? '').replace(/\s+/g, '').length
+  if (chars < 100) {
+    checks.push({ key: 'short', text: `正文只有 ${chars} 字，确认不是只想发一段说说？` })
+  }
+  return checks
+})
+
 // 正文统计: 去掉空白后的字符数; 阅读时长按 400 字/分钟估算, 只做参考
 const wordCount = computed(() => (formModel.value.content ?? '').replace(/\s+/g, '').length)
 const readingMinutes = computed(() => wordCount.value ? Math.max(1, Math.round(wordCount.value / 400)) : 0)
@@ -299,6 +319,20 @@ function renderTag(tag, index) {
         show-footer
         @save="handleSave"
       >
+        <!-- 发布前检查: 只提示可能影响展示的问题, 不拦发布 -->
+        <NAlert
+          v-if="publishChecks.length"
+          type="warning"
+          title="发布前检查"
+          class="mb-4"
+          data-publish-checks
+        >
+          <ul class="text-sm space-y-1">
+            <li v-for="check in publishChecks" :key="check.key">
+              {{ check.text }}
+            </li>
+          </ul>
+        </NAlert>
         <NForm
           ref="formRef"
           label-placement="left"
@@ -351,14 +385,17 @@ function renderTag(tag, index) {
               :options="articleTypeOptions"
             />
           </NFormItem>
-          <!-- <n-form-item label="文章描述" path="desc">
-          <n-input
-            v-model:value="formModel.desc"
-            placeholder="请输入文章描述"
-            type="textarea"
-            :autosize="{ minRows: 3, maxRows: 5 }"
-          />
-        </n-form-item> -->
+          <!-- 文章描述会进前台 meta description 和搜索/分享卡片, 空着时前台退回正文开头 -->
+          <NFormItem label="文章描述" path="desc">
+            <NInput
+              v-model:value="formModel.desc"
+              type="textarea"
+              maxlength="200"
+              show-count
+              :autosize="{ minRows: 2, maxRows: 4 }"
+              placeholder="显示在搜索结果和分享卡片里，留空时用正文开头代替"
+            />
+          </NFormItem>
           <NFormItem
             v-if="(formModel.type === 2 || formModel.type === 3)"
             label="原文地址" path="original_url"

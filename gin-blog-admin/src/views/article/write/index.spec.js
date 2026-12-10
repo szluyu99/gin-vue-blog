@@ -922,6 +922,25 @@ describe('写文章', () => {
     expect(api.getConfig).toHaveBeenCalledTimes(1)
   })
 
+  // 发布前检查: 标题过长、缺描述、缺封面、正文过短都会列出, 补齐后不再提示
+  it('发布前检查列出可能影响展示的问题', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getCategoryOption).toHaveBeenCalled())
+
+    wrapper.vm.formModel.title = '标'.repeat(70)
+    wrapper.vm.formModel.content = '短正文'
+    await wrapper.vm.$nextTick()
+    expect(wrapper.vm.publishChecks.map(check => check.key)).toEqual(['title', 'desc', 'img', 'short'])
+    expect(wrapper.vm.publishChecks[0].text).toContain('70')
+
+    wrapper.vm.formModel.title = '正常标题'
+    wrapper.vm.formModel.desc = '一段描述'
+    wrapper.vm.formModel.img = '/upload/a.webp'
+    wrapper.vm.formModel.content = '字'.repeat(100)
+    await wrapper.vm.$nextTick()
+    expect(wrapper.vm.publishChecks).toEqual([])
+  })
+
   // 配置接口挂了也不能挡住预览, 退回占位站名
   it('站点配置加载失败时预览照常打开', async () => {
     api.getConfig.mockRejectedValueOnce(new Error('boom'))
