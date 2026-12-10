@@ -18,8 +18,9 @@ vi.mock('@/api', () => ({
   default: { getAlbum: vi.fn() },
 }))
 
-function mountPage() {
+function mountPage(attachTo = undefined) {
   return mount(AlbumPage, {
+    attachTo,
     global: {
       stubs: { BannerPage: { template: '<div><slot /></div>' } },
     },
@@ -129,5 +130,34 @@ describe('相册页', () => {
     await flushPromises()
     expect(wrapper.vm.viewerIndex).toBe(-1)
     expect(document.body.style.overflow).toBe('')
+  })
+
+  // 回归: 打开大图后焦点还在背后页面的缩略图上, 键盘用户看不到弹层,
+  // Tab 也只会继续走背后的链接
+  it('打开大图时焦点进入弹层, Tab 循环, 关闭后还给缩略图', async () => {
+    // 焦点断言需要元素真的在文档里, 默认挂载的 wrapper 是游离节点
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const wrapper = mountPage(host)
+    await vi.waitFor(() => expect(wrapper.vm.photos).toHaveLength(2))
+
+    const thumb = wrapper.findAll('button')[0]
+    thumb.element.focus()
+    await thumb.trigger('click')
+    await flushPromises()
+
+    const close = document.querySelector('[aria-label="关闭"]')
+    expect(document.activeElement).toBe(close)
+
+    // 关闭按钮是弹层里最后一个, Tab 回到第一个「上一张」
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }))
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('上一张')
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await flushPromises()
+    expect(document.activeElement).toBe(thumb.element)
+
+    wrapper.unmount()
+    host.remove()
   })
 })

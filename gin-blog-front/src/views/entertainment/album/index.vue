@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import api from '@/api'
 import BannerPage from '@/components/BannerPage.vue'
@@ -79,6 +79,11 @@ onBeforeUnmount(() => {
 */
 const viewerIndex = ref(-1)
 const viewerPhoto = computed(() => photos.value[viewerIndex.value] ?? null)
+// 打开大图时把焦点移进弹层, 关闭后还给原来那张缩略图:
+// 否则键盘用户打开后按 Tab, 焦点还在背后页面的链接上走, 完全看不到
+const viewerRef = ref(null)
+const closeBtnRef = ref(null)
+let lastFocused = null
 
 function lockScroll() {
   document.body.style.overflow = 'hidden'
@@ -90,12 +95,34 @@ function unlockScroll() {
 
 function openViewer(index) {
   viewerIndex.value = index
+  lastFocused = document.activeElement
   lockScroll()
+  nextTick(() => closeBtnRef.value?.focus())
 }
 
 function closeViewer() {
   viewerIndex.value = -1
   unlockScroll()
+  // 打开大图的那张缩略图可能已经随翻页消失, 还在文档里才还焦点
+  if (lastFocused?.isConnected) {
+    lastFocused.focus()
+  }
+  lastFocused = null
+}
+
+// 大图是模态弹层: Tab 只在「上一张 / 下一张 / 关闭」之间循环,
+// 不能跑到背后看不见的页面上
+function trapFocus(event) {
+  const buttons = [...(viewerRef.value?.querySelectorAll('button') ?? [])]
+  if (!buttons.length) {
+    return
+  }
+  event.preventDefault()
+  const current = buttons.indexOf(document.activeElement)
+  const next = event.shiftKey
+    ? buttons[current <= 0 ? buttons.length - 1 : current - 1]
+    : buttons[current === -1 || current === buttons.length - 1 ? 0 : current + 1]
+  next.focus()
 }
 
 function step(delta) {
@@ -108,6 +135,10 @@ function step(delta) {
 
 function onKeydown(event) {
   if (viewerIndex.value < 0) {
+    return
+  }
+  if (event.key === 'Tab') {
+    trapFocus(event)
     return
   }
   if (event.key === 'Escape') {
@@ -181,6 +212,7 @@ function onKeydown(event) {
     <Teleport to="body">
       <div
         v-if="viewerPhoto"
+        ref="viewerRef"
         class="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-black/85 p-4"
         role="dialog"
         aria-modal="true"
@@ -207,6 +239,7 @@ function onKeydown(event) {
           </button>
         </div>
         <button
+          ref="closeBtnRef"
           type="button"
           class="viewer-btn absolute right-4 top-4"
           aria-label="关闭"
