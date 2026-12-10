@@ -49,6 +49,24 @@ export default defineConfig((configEnv) => {
     // https://cn.vitejs.dev/guide/api-javascript.html#build
     build: {
       chunkSizeWarningLimit: 1024, // chunk 大小警告的限制 (单位 kb)
+      rollupOptions: {
+        output: {
+          // 框架和工具库不随业务代码变化, 单独成 chunk: 发版后浏览器还能用缓存,
+          // 只需要重新下载业务 chunk. 只列入口静态引用的包, pixi / live2d 等
+          // 按需加载的依赖不能混进来, 否则它们会被提前下载.
+          manualChunks(id) {
+            const match = /node_modules[\\/]((?:@[^\\/]+[\\/])?[^\\/]+)[\\/]/.exec(id)
+            if (!match) {
+              return
+            }
+            const pkg = match[1].replace(/\\/g, '/')
+            if (['vue', 'vue-router', 'pinia', 'pinia-plugin-persistedstate', 'axios', 'dayjs', 'nprogress'].includes(pkg)
+              || pkg.startsWith('@vue/') || pkg.startsWith('@vueuse/')) {
+              return 'vendor-core'
+            }
+          },
+        },
+      },
     },
     esbuild: {
       drop: ['debugger'], // console
