@@ -366,6 +366,10 @@ func TestArticleList(t *testing.T) {
 	// 点赞数来自 Redis Hash, 浏览量来自 Redis ZSet
 	env.rdb.HSet(rctx, g.ARTICLE_LIKE_COUNT, itoa(public.ID), "7")
 	env.rdb.ZIncrBy(rctx, g.ARTICLE_VIEW_COUNT, 3, itoa(public.ID))
+	// 收藏数来自 article_favorite: 两个人收藏了公开文章
+	for _, userId := range []int{1, 2} {
+		assert.Nil(t, env.db.Create(&model.ArticleFavorite{UserId: userId, ArticleId: public.ID}).Error)
+	}
 
 	var page PageResult[ArticleVO]
 
@@ -381,6 +385,9 @@ func TestArticleList(t *testing.T) {
 		if vo.ID == public.ID {
 			assert.Equal(t, 7, vo.LikeCount)
 			assert.Equal(t, 3, vo.ViewCount)
+			assert.Equal(t, int64(2), vo.FavoriteCount)
+		} else {
+			assert.Equal(t, int64(0), vo.FavoriteCount)
 		}
 	}
 

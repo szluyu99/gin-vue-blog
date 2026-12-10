@@ -97,9 +97,10 @@ type UpdateArticleTopReq struct {
 type ArticleVO struct {
 	model.Article
 
-	LikeCount    int `json:"like_count" gorm:"-"`
-	ViewCount    int `json:"view_count" gorm:"-"`
-	CommentCount int `json:"comment_count" gorm:"-"`
+	LikeCount     int   `json:"like_count" gorm:"-"`
+	ViewCount     int   `json:"view_count" gorm:"-"`
+	CommentCount  int   `json:"comment_count" gorm:"-"`
+	FavoriteCount int64 `json:"favorite_count" gorm:"-"`
 }
 
 // @Summary 新增或编辑文章
@@ -418,15 +419,22 @@ func (*Article) GetList(c *gin.Context) {
 	}
 	likeCountMap := hashCounts(rdb, g.ARTICLE_LIKE_COUNT, ids)
 	viewCountMap := zsetCounts(rdb, g.ARTICLE_VIEW_COUNT, ids)
+	// 收藏数在库里: 一次分组查询取回这一页, 不逐篇查
+	favoriteCountMap, err := model.CountFavoritesByArticleIDs(db, ids)
+	if err != nil {
+		ReturnError(c, g.ErrDbOp, err)
+		return
+	}
 
 	data := make([]ArticleVO, 0)
 	for _, article := range list {
 		// 列表页用不到正文, 编辑时会单独请求详情; 不清空的话每页要带上几十篇完整 Markdown
 		article.Content = ""
 		data = append(data, ArticleVO{
-			Article:   article,
-			LikeCount: likeCountMap[article.ID],
-			ViewCount: viewCountMap[article.ID],
+			Article:       article,
+			LikeCount:     likeCountMap[article.ID],
+			ViewCount:     viewCountMap[article.ID],
+			FavoriteCount: favoriteCountMap[article.ID],
 		})
 	}
 

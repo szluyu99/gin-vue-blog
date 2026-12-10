@@ -216,6 +216,8 @@ definitions:
         type: string
       desc:
         type: string
+      favorite_count:
+        type: integer
       id:
         type: integer
       img:

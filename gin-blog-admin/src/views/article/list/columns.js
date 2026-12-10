@@ -113,6 +113,13 @@ export function createColumns({ router, deleteConfirmText, updateTop, restore, r
       ellipsis: { tooltip: true },
     },
     {
+      title: '收藏量',
+      key: 'favorite_count',
+      width: 40,
+      align: 'center',
+      ellipsis: { tooltip: true },
+    },
+    {
       title: '类型',
       key: 'type',
       width: 50,

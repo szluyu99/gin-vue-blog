@@ -5870,6 +5870,9 @@ const docTemplate = `{
                 "desc": {
                     "type": "string"
                 },
+                "favorite_count": {
+                    "type": "integer"
+                },
                 "id": {
                     "type": "integer"
                 },

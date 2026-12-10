@@ -71,6 +71,15 @@ const normal = {
 }
 
 describe('文章列表', () => {
+  // 后台想知道哪篇被读者收藏得多; 后端一次分组查询带回来
+  it('列表在点赞量旁边展示收藏量', async () => {
+    const wrapper = mountPage()
+    await nextTick()
+    const keys = wrapper.vm.columns.map(c => c.key)
+    expect(wrapper.vm.columns.find(c => c.key === 'favorite_count')?.title).toBe('收藏量')
+    expect(keys.indexOf('favorite_count')).toBe(keys.indexOf('like_count') + 1)
+  })
+
   beforeEach(() => {
     setActivePinia(createPinia())
     delete routeRef.current.query.tab
