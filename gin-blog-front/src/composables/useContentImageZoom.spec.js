@@ -34,6 +34,8 @@ describe('正文图片放大接线', () => {
     expect(src).toBe('/b.png')
     expect(alt).toBe('/b.png')
     expect(gallery.map(item => item.src)).toEqual(['/a.png', '/b.png', '/c.png'])
+    // jsdom 没有 currentSrc, 退回到实际渲染的 src; 放大层先显示它
+    expect(gallery[1].preview).toBe('/b.png')
     expect(index).toBe(1)
   })
 

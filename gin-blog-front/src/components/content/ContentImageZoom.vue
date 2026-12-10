@@ -20,9 +20,35 @@ const gallery = ref([])
 const galleryIndex = ref(0)
 const dialogRef = ref(null)
 
+// 单图时 current 由 src / alt 组成, 也带上预览地址(正文里已经加载好的缩略图)
+const preview = ref('')
 const current = computed(() => gallery.value.length
   ? gallery.value[galleryIndex.value]
-  : { src: src.value, alt: alt.value })
+  : { src: src.value, alt: alt.value, preview: preview.value })
+
+// 原图往往比正文里的缩略图大几倍, 先用缩略图顶上, 原图下载完再换上:
+// 慢网络下打开大图不会先黑一块, 也避免缩放层闪一下空白
+const loadedSrc = ref('')
+const displaySrc = computed(() => {
+  if (loadedSrc.value === current.value.src) {
+    return current.value.src
+  }
+  return current.value.preview || current.value.src
+})
+watch(current, (item) => {
+  loadedSrc.value = ''
+  if (!item?.preview || item.preview === item.src) {
+    return
+  }
+  const preloader = new Image()
+  preloader.onload = () => {
+    // 切到别的图时旧的原图可能晚到, 不能盖掉当前这张
+    if (current.value.src === item.src) {
+      loadedSrc.value = item.src
+    }
+  }
+  preloader.src = item.src
+}, { immediate: true })
 
 let focusBeforeOpen = null
 let scrollLocked = false
@@ -52,6 +78,10 @@ function show(imageSrc, imageAlt, list = null, index = 0) {
   galleryIndex.value = gallery.value.length
     ? Math.min(Math.max(index, 0), gallery.value.length - 1)
     : 0
+  // 单图也记下正文里实际渲染的缩略图地址, 打开时先显示它
+  preview.value = Array.isArray(list) && list.length
+    ? list[Math.min(Math.max(index, 0), list.length - 1)]?.preview ?? ''
+    : ''
   src.value = imageSrc
   alt.value = imageAlt ?? ''
   open.value = true
@@ -236,7 +266,7 @@ defineExpose({ show, close })
         <span aria-hidden="true">×</span>
       </button>
       <img
-        :src="current.src"
+        :src="displaySrc"
         :alt="current.alt"
         class="max-w-full cursor-default object-contain"
         :class="gallery.length > 1 ? 'max-h-[76vh]' : 'max-h-[90vh]'"
