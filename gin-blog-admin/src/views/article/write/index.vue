@@ -1,7 +1,7 @@
 <script setup>
 import { EditorView } from '@codemirror/view'
 import { config, MdEditor } from 'md-editor-v3'
-import { NAlert, NButton, NDrawer, NDrawerContent, NDynamicTags, NForm, NFormItem, NInput, NInputNumber, NPopconfirm, NRadio, NRadioGroup, NSelect, NSpace, NSwitch, NTag } from 'naive-ui'
+import { NAlert, NButton, NDatePicker, NDrawer, NDrawerContent, NDynamicTags, NForm, NFormItem, NInput, NInputNumber, NPopconfirm, NRadio, NRadioGroup, NSelect, NSpace, NSwitch, NTag } from 'naive-ui'
 import { computed, h, nextTick, onActivated, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import api from '@/api'
@@ -121,6 +121,8 @@ const modalVisible = ref(false)
 // 发布弹窗里选中的发布形式: 草稿的 status=3 不在「公开 / 私密」两个选项里,
 // 原来单选框直接绑 formModel.status, 打开时一个都不选中, 不点就保存会继续按草稿存
 const publishStatus = ref(1)
+// 定时发布时间(毫秒时间戳, NDatePicker 的口径); 只在发布形式为 4 时使用
+const publishAt = ref(null)
 const newTag = ref(null) // 新增标签
 
 // 监听已选标签, 实时更新可选择的标签
@@ -140,6 +142,7 @@ function formSnapshot(form = formModel.value) {
     img: form.img ?? '',
     type: form.type,
     status: form.status,
+    publish_at: form.publish_at ?? null,
     is_top: !!form.is_top,
     original_url: form.original_url ?? '',
     series: form.series ?? '',
@@ -223,7 +226,8 @@ async function handleDraft() {
   const title = formModel.value.title?.trim() ?? ''
   // 占位标题只放进本次请求, 不提前改表单: 请求失败时标题会莫名变成
   // 「无标题草稿」, 用户再点「发布文章」就按这个占位标题发布出去
-  const payload = { ...formModel.value, status: 3, title: title || '无标题草稿' }
+  // 存草稿同时清掉定时时间: 已定时的文章改存草稿后不能到点又自己上线
+  const payload = { ...formModel.value, status: 3, publish_at: null, title: title || '无标题草稿' }
   // 请求在途时还能继续编辑, 基准要在发请求前取: 成功后读实时表单会把
   // 没发出去的新内容也记成已保存。status=3 只进请求体不回写表单,
   // 基准按保存后界面上的样子算, 否则一存草稿就一直提示有改动
@@ -385,8 +389,10 @@ function handlePublish() {
     $message.info('请输入正文')
     return
   }
-  // 草稿(3)打开发布弹窗时默认公开, 用户仍可改成私密
-  publishStatus.value = [1, 2].includes(formModel.value.status) ? formModel.value.status : 1
+  // 草稿(3)打开发布弹窗时默认公开, 用户仍可改成私密 / 定时;
+  // 已定时的文章打开时保持定时和原来的时间点
+  publishStatus.value = [1, 2, 4].includes(formModel.value.status) ? formModel.value.status : 1
+  publishAt.value = formModel.value.publish_at ? new Date(formModel.value.publish_at).getTime() : null
   modalVisible.value = true
 }
 
@@ -410,8 +416,26 @@ async function handleSave() {
       btnLoading.value = false
       return
     }
-    // 发布形式只在确认发布时写回: 草稿的 status=3 不进表单, 改成用户选的公开 / 私密
+    // 发布形式只在确认发布时写回: 草稿的 status=3 不进表单, 改成用户选的公开 / 私密 / 定时
     formModel.value.status = publishStatus.value
+    if (formModel.value.status === 4) {
+      const when = publishAt.value ? new Date(publishAt.value) : null
+      if (!when) {
+        btnLoading.value = false
+        $message.info('请选择定时发布时间')
+        return
+      }
+      if (when.getTime() <= Date.now()) {
+        btnLoading.value = false
+        $message.info('定时发布时间必须晚于当前时间')
+        return
+      }
+      formModel.value.publish_at = when.toISOString()
+    }
+    else {
+      // 公开 / 私密不再携带时间, 否则后端会按旧的排期把它当成定时文章
+      formModel.value.publish_at = null
+    }
     // 请求在途时编辑框仍可输入, 基准取发出去的那一份
     const payload = { ...formModel.value }
     const snapshot = formSnapshot(payload)
@@ -637,8 +661,19 @@ function renderTag(tag, index) {
                 <NRadio :value="2">
                   私密
                 </NRadio>
+                <NRadio :value="4">
+                  定时发布
+                </NRadio>
               </NSpace>
             </NRadioGroup>
+          </NFormItem>
+          <NFormItem v-if="publishStatus === 4" label="发布时间">
+            <NDatePicker
+              v-model:value="publishAt"
+              type="datetime"
+              clearable
+              placeholder="选择发布的时间"
+            />
           </NFormItem>
         </NForm>
       </CrudModal>

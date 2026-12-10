@@ -59,9 +59,11 @@ type AddOrEditArticleReq struct {
 	Content     string `json:"content"` // 草稿允许为空, 发布时在 handler 里校验
 	Img         string `json:"img"`
 	Type        int    `json:"type" binding:"required,min=1,max=3"`   // 类型: 1-原创 2-转载 3-翻译
-	Status      int    `json:"status" binding:"required,min=1,max=3"` // 状态: 1-公开 2-私密 3-草稿
+	Status      int    `json:"status" binding:"required,min=1,max=4"` // 状态: 1-公开 2-私密 3-草稿 4-定时
 	IsTop       bool   `json:"is_top"`
 	OriginalUrl string `json:"original_url"`
+	// 定时发布时间, 只有 status=4 时使用; 到点前前台看不到这篇文章
+	PublishAt *time.Time `json:"publish_at"`
 	// 专栏名称留空表示不属于专栏; 序号决定同专栏里的阅读顺序
 	Series      string `json:"series"`
 	SeriesOrder int    `json:"series_order"`
@@ -121,12 +123,21 @@ func (*Article) SaveOrUpdate(c *gin.Context) {
 		return
 	}
 	// 草稿可以先不写正文: 新建一篇空草稿是正常用法。
-	// 发布(公开/私密)则必须有正文, 否则前台会出现一张空文章
+	// 发布(公开/私密/定时)则必须有正文, 否则前台会出现一张空文章
 	if req.Status != model.STATUS_DRAFT {
 		if err := requireNotBlank("正文", req.Content); err != nil {
 			ReturnError(c, g.ErrRequest, err)
 			return
 		}
+	}
+	// 定时发布必须有未来的时间点; 其他状态清掉时间, 免得之后误转成定时
+	if req.Status == model.STATUS_SCHEDULED {
+		if req.PublishAt == nil || !req.PublishAt.After(time.Now()) {
+			ReturnError(c, g.ErrRequest, userErr("定时发布时间必须晚于当前时间"))
+			return
+		}
+	} else {
+		req.PublishAt = nil
 	}
 	// 分类 / 标签 / 专栏按名称关联, 带首尾空白会造出「前端」和「前端 」两个
 	req.CategoryName = strings.TrimSpace(req.CategoryName)
@@ -178,6 +189,7 @@ func (*Article) SaveOrUpdate(c *gin.Context) {
 		Type:        req.Type,
 		Status:      req.Status,
 		OriginalUrl: req.OriginalUrl,
+		PublishAt:   req.PublishAt,
 		Series:      req.Series,
 		SeriesOrder: req.SeriesOrder,
 		IsTop:       req.IsTop,

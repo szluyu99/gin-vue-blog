@@ -363,6 +363,64 @@ describe('写文章', () => {
     expect(wrapper.vm.publishStatus).toBe(2)
   })
 
+  // 定时发布: 带上未来时间存成 status=4; 编辑已定时的文章时回填原时间
+  it('定时发布保存未来时间, 再改公开时清空', async () => {
+    api.saveOrUpdateArticle.mockResolvedValue({ code: 0, data: { id: 22 } })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getCategoryOption).toHaveBeenCalled())
+
+    wrapper.vm.formModel.title = '定时标题'
+    wrapper.vm.formModel.content = '正文'
+    wrapper.vm.handlePublish()
+    wrapper.vm.publishStatus = 4
+    const when = Date.now() + 3600_000
+    wrapper.vm.publishAt = when
+    wrapper.vm.formRef = { validate: cb => cb(null) }
+    await wrapper.vm.handleSave()
+
+    expect(api.saveOrUpdateArticle).toHaveBeenCalledWith(expect.objectContaining({
+      status: 4,
+      publish_at: new Date(when).toISOString(),
+    }))
+
+    // 已定时的文章再打开发布弹窗: 保持定时并回填时间
+    wrapper.vm.formModel.publish_at = new Date(when).toISOString()
+    wrapper.vm.handlePublish()
+    expect(wrapper.vm.publishStatus).toBe(4)
+    expect(wrapper.vm.publishAt).toBe(when)
+
+    // 改成公开后不能再带旧的排期
+    api.saveOrUpdateArticle.mockClear()
+    wrapper.vm.publishStatus = 1
+    wrapper.vm.formRef = { validate: cb => cb(null) }
+    await wrapper.vm.handleSave()
+    expect(api.saveOrUpdateArticle).toHaveBeenCalledWith(expect.objectContaining({
+      status: 1,
+      publish_at: null,
+    }))
+  })
+
+  it('定时发布没选时间或时间已过去时不提交', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getCategoryOption).toHaveBeenCalled())
+
+    wrapper.vm.formModel.title = '定时标题'
+    wrapper.vm.formModel.content = '正文'
+    wrapper.vm.handlePublish()
+    wrapper.vm.publishStatus = 4
+    wrapper.vm.formRef = { validate: cb => cb(null) }
+
+    wrapper.vm.publishAt = null
+    await wrapper.vm.handleSave()
+    expect(api.saveOrUpdateArticle).not.toHaveBeenCalled()
+    expect(window.$message.info).toHaveBeenCalledWith('请选择定时发布时间')
+
+    wrapper.vm.publishAt = Date.now() - 60_000
+    await wrapper.vm.handleSave()
+    expect(api.saveOrUpdateArticle).not.toHaveBeenCalled()
+    expect(window.$message.info).toHaveBeenCalledWith('定时发布时间必须晚于当前时间')
+  })
+
   // 回归: 正文为空时以前直接打开发布弹窗, 保存后返回一长串
   // "Field validation for 'Content' failed"; 保存草稿则整个失败
   it('正文为空时不打开发布弹窗', async () => {
