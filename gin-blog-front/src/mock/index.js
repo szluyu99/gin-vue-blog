@@ -506,6 +506,16 @@ const handlers = [
 ]
 
 /**
+ * 路由表里是否有能处理这个请求的条目。
+ * 单独暴露给一致性测试: api.js 新增接口却忘了补 mock 时, 演示站会 404,
+ * 只有真的点到那个功能才会发现。
+ */
+export function matchMockRoute(method, path) {
+  const upper = String(method).toUpperCase()
+  return handlers.some(([m, re]) => m === upper && re.test(path))
+}
+
+/**
  * axios 适配器: 命中 mock 路由则返回假数据, 未命中返回 404
  * @param {import('axios').InternalAxiosRequestConfig} config
  */
