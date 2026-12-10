@@ -153,6 +153,7 @@ func registerAdminHandler(r *gin.Engine) {
 	auth.GET("/home", blogInfoAPI.GetHomeInfo)      // 后台首页信息
 	auth.POST("/upload", uploadAPI.UploadFile)      // 文件上传
 	auth.GET("/upload/list", uploadAPI.GetList)     // 媒体库列表
+	auth.GET("/upload/usage", uploadAPI.GetUsage)   // 媒体库用量
 	auth.DELETE("/upload", uploadAPI.Delete)        // 删除媒体文件
 	auth.PATCH("/config", blogInfoAPI.UpdateConfig) // 更新配置
 

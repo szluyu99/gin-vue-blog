@@ -84,6 +84,7 @@ export default {
   // 媒体库相关接口
   getUploads: (params = {}) => request.get('/upload/list', { params }),
   deleteUploads: (data = []) => request.delete('/upload', { data }),
+  getUploadUsage: () => request.get('/upload/usage'), // 媒体库总用量
   addAlbumPhotos: uploadIds => request.put('/album', { upload_ids: uploadIds }), // 图片加入相册
   removeAlbumPhotos: uploadIds => request.delete('/album', { data: { upload_ids: uploadIds } }), // 图片移出相册
   getAlbums: (params = {}) => request.get('/album/list', { params }), // 相册列表(后台)

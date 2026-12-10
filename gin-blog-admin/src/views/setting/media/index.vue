@@ -1,7 +1,7 @@
 <script setup>
 import { useClipboard } from '@vueuse/core'
 import { NAlert, NButton, NCheckbox, NEmpty, NImage, NInput, NPagination, NPopconfirm, NTag } from 'naive-ui'
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 
 import api from '@/api'
 import CommonPage from '@/components/common/CommonPage.vue'
@@ -23,6 +23,33 @@ const loading = ref(false)
 const loadError = ref(false)
 // 快速改关键词 / 翻页时, 慢回来的旧请求不能把别的条件下的结果填进来
 const latest = latestOnly()
+
+// 媒体库总用量: 条数与占用空间, 跟着删除操作刷新
+const usage = ref({ count: 0, total_size: 0 })
+async function fetchUsage() {
+  try {
+    const resp = await api.getUploadUsage()
+    usage.value = resp.data ?? { count: 0, total_size: 0 }
+  }
+  catch (err) {
+    // 用量只是辅助信息, 拉不到不影响列表
+    console.error(err)
+  }
+}
+
+const usageText = computed(() => {
+  const bytes = usage.value.total_size ?? 0
+  if (bytes < 1024) {
+    return `${bytes} B`
+  }
+  if (bytes < 1024 * 1024) {
+    return `${(bytes / 1024).toFixed(0)} KB`
+  }
+  if (bytes < 1024 * 1024 * 1024) {
+    return `${(bytes / 1024 / 1024).toFixed(1)} MB`
+  }
+  return `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GB`
+})
 
 async function fetchList() {
   const isLatest = latest()
@@ -101,7 +128,7 @@ async function handleDelete(id) {
     window.$message?.success('已删除')
     // 是否退页交给 fetchList 按返回结果判断: 并发删掉两条时, 两个请求
     // 看到的都是请求发出前的旧长度, 按旧长度各退一次会落到空页
-    await fetchList()
+    await Promise.all([fetchList(), fetchUsage()])
   }
   catch (err) {
     console.error(err)
@@ -200,7 +227,10 @@ function sizeText(bytes) {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`
 }
 
-onMounted(fetchList)
+onMounted(() => {
+  fetchList()
+  fetchUsage()
+})
 </script>
 
 <template>
@@ -217,7 +247,9 @@ onMounted(fetchList)
       <NButton type="primary" @click="handleSearch">
         搜索
       </NButton>
-      <span class="text-sm text-gray-500">共 {{ loadError ? '—' : total }} 个文件</span>
+      <span class="text-sm text-gray-500">
+        共 {{ loadError ? '—' : total }} 个文件<template v-if="!loadError && !keyword"> · 占用 {{ usageText }}</template>
+      </span>
       <!-- 勾选多张后批量加/移出相册 -->
       <template v-if="selected.size">
         <span class="text-sm text-primary">已选 {{ selected.size }} 张</span>

@@ -86,3 +86,17 @@ func DeleteUploads(db *gorm.DB, ids []int) (int64, error) {
 	result := db.Delete(&Upload{}, ids)
 	return result.RowsAffected, result.Error
 }
+
+// 媒体库用量: 记录条数与总字节数, 后台展示「共多少、占多少空间」
+type UploadUsageVO struct {
+	Count     int64 `json:"count"`
+	TotalSize int64 `json:"total_size"`
+}
+
+func GetUploadUsage(db *gorm.DB) (UploadUsageVO, error) {
+	var usage UploadUsageVO
+	err := db.Model(&Upload{}).
+		Select("COUNT(*) AS count, COALESCE(SUM(size), 0) AS total_size").
+		Scan(&usage).Error
+	return usage, err
+}

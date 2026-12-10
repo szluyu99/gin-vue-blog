@@ -1786,6 +1786,19 @@ definitions:
         description: 响应消息
         type: string
     type: object
+  handle.Response-model_UploadUsageVO:
+    properties:
+      code:
+        description: 业务状态码
+        type: integer
+      data:
+        allOf:
+        - $ref: '#/definitions/model.UploadUsageVO'
+        description: 响应数据
+      message:
+        description: 响应消息
+        type: string
+    type: object
   handle.Response-model_UserInfoVO:
     properties:
       code:
@@ -2910,6 +2923,13 @@ definitions:
         description: 访问地址
         type: string
       user_id:
+        type: integer
+    type: object
+  model.UploadUsageVO:
+    properties:
+      count:
+        type: integer
+      total_size:
         type: integer
     type: object
   model.UserAuth:
@@ -6223,6 +6243,21 @@ paths:
       security:
       - ApiKeyAuth: []
       summary: 媒体库列表
+      tags:
+      - Upload
+  /upload/usage:
+    get:
+      description: 返回上传记录总数与占用字节数, 供后台展示
+      produces:
+      - application/json
+      responses:
+        "0":
+          description: ""
+          schema:
+            $ref: '#/definitions/handle.Response-model_UploadUsageVO'
+      security:
+      - ApiKeyAuth: []
+      summary: 媒体库用量
       tags:
       - Upload
   /user:

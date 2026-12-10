@@ -482,6 +482,10 @@ const handlers = [
     return ok(paginate(filtered, params))
   }],
   ['DELETE', /^\/upload$/, (params, body) => removeByIds(state.uploads, body)],
+  ['GET', /^\/upload\/usage$/, () => ok({
+    count: state.uploads.length,
+    total_size: state.uploads.reduce((sum, e) => sum + (e.size ?? 0), 0),
+  })],
   // 相册: 维护 state.album 与媒体库的 in_album 标记, 演示站里和后台行为一致
   ['GET', /^\/album\/list$/, params => ok(paginate(state.album, params))],
   ['GET', /^\/album\/collections$/, () => ok(
