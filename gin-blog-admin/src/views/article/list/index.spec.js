@@ -564,6 +564,24 @@ describe('文章列表', () => {
     expect(window.$message.success).toHaveBeenCalledWith('导入 3 篇，跳过 1 篇')
   })
 
+  // 演示站只有 mock 适配器 (拦 axios), 导出 / 导入是原生 fetch 和 NUpload,
+  // 点下去只会打到静态站吃 404; 提前提示不可用
+  it('mock 演示站里导出与导入直接提示不可用', async () => {
+    vi.stubEnv('VITE_USE_MOCK', 'true')
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    const wrapper = mountPage()
+
+    await wrapper.vm.exportArticles([3])
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(window.$message.info).toHaveBeenCalledWith('演示站没有后端，导出功能不可用')
+
+    expect(wrapper.vm.beforeUpload({ file: { name: 'a.md' } })).toBe(false)
+    expect(window.$message.info).toHaveBeenCalledWith('演示站没有后端，导入功能不可用')
+
+    vi.unstubAllEnvs()
+  })
+
   // 批量导出走后端 zip: 以前每篇触发一次下载, 选几十篇时会被浏览器拦截
   it('批量导出下载后端返回的 zip', async () => {
     const blob = new Blob(['zip'])

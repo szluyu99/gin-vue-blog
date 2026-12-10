@@ -9,6 +9,12 @@ import { IMAGE_TOO_LARGE_TEXT, imageTooLarge, uploadErrorText } from './upload-l
  * 否则用户在编辑器里看不到任何图片, 而那几张其实已经存在服务器上了。
  */
 export async function uploadEditorImages(files, callback) {
+  // 演示站没有后端, 上传走原生 fetch 也拦不到; 直接说清楚, 别让用户看到失败提示
+  if (import.meta.env.VITE_USE_MOCK === 'true') {
+    window.$message?.info('演示站不支持上传图片')
+    callback([])
+    return
+  }
   if (files.some(imageTooLarge)) {
     window.$message?.error(IMAGE_TOO_LARGE_TEXT)
     callback([])
