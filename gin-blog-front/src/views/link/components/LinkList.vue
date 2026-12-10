@@ -55,7 +55,9 @@ function linkAttrs(link) {
           <p class="truncate text-lg font-bold transition-300 group-hover:text-primary">
             {{ link.name }}
           </p>
-          <p class="truncate text-sm text-muted"> {{ link.intro }} </p>
+          <p class="truncate text-sm text-muted">
+            {{ link.intro }}
+          </p>
         </div>
         <!-- 明确"跳外站"的语义, 平时淡, 悬停才清晰 -->
         <span class="i-mdi:open-in-new shrink-0 text-muted opacity-40 transition-300 group-hover:text-primary group-hover:opacity-100" />

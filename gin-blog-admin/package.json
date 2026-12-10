@@ -6,7 +6,7 @@
     "build": "vite build",
     "build:mock": "vite build --mode mock",
     "preview": "vite preview",
-    "lint": "eslint .",
+    "lint": "eslint . --max-warnings=0",
     "test": "vitest run",
     "test:watch": "vitest",
     "up": "taze major -I"

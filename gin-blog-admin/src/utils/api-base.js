@@ -7,7 +7,7 @@
  * 单独一个模块是为了让 error-report 能直接引它: error-report 被 utils/index
  * 再导出, 反过来再 import '@/utils' 会形成循环依赖, 模块初始化时 apiUrl 还没定义。
  * @param {string} path 接口路径, 带不带前导 / 都行
- * @returns {string}
+ * @returns {string} 带 API 前缀的完整地址
  */
 export function apiUrl(path) {
   const base = (import.meta.env.VITE_BASE_API || '/api').replace(/\/+$/, '')
