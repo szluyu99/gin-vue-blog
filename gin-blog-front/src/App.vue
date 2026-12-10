@@ -1,6 +1,7 @@
 <script setup>
 import { onMounted, ref } from 'vue'
 
+import AmbientLight from '@/components/effects/AmbientLight.vue'
 import AppHeader from '@/components/layout/AppHeader.vue'
 import GlobalModal from '@/components/modal/index.vue'
 import DeskPet from '@/components/pet/DeskPet.vue'
@@ -43,7 +44,10 @@ onMounted(() => {
   <!-- 键盘用户按第一下 Tab 就能跳过导航, 不用把几十个链接挨个走一遍 -->
   <a href="#main-content" class="skip-link">跳到正文</a>
 
-  <div class="h-full w-full flex flex-col">
+  <!-- 氛围光: 纯装饰, 在内容之下; 关掉特效时由 CSS 隐藏 -->
+  <AmbientLight />
+
+  <div class="relative z-10 h-full w-full flex flex-col">
     <!-- 顶部导航栏 -->
     <AppHeader />
     <!-- 中间内容(包含底部信息): 整站唯一的主内容地标, 页面内部不再嵌 main -->

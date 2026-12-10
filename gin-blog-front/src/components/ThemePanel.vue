@@ -135,6 +135,35 @@ function swatch(item) {
           </p>
         </button>
       </div>
+      <!-- 特效开关: 只影响装饰层, 关掉后主题色与排版完全不变 -->
+      <p class="mb-2 mt-4 text-xs color-muted tracking-wide">
+        特效
+      </p>
+      <button
+        type="button"
+        role="switch"
+        :aria-checked="appStore.effects"
+        data-effects-toggle
+        class="w-full flex items-center justify-between rounded-xl bg-surface-soft px-3 py-2 text-sm transition-colors hover:bg-line"
+        @click="appStore.toggleEffects()"
+      >
+        <span class="flex items-center gap-2">
+          <span class="i-mdi:creation-outline text-primary" aria-hidden="true" /> 氛围光效
+        </span>
+        <span
+          class="relative h-5 w-9 shrink-0 rounded-full transition-colors"
+          :class="appStore.effects ? 'bg-primary' : 'bg-line'"
+          aria-hidden="true"
+        >
+          <span
+            class="absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-white transition-transform"
+            :class="appStore.effects ? 'translate-x-4' : ''"
+          />
+        </span>
+      </button>
+      <p class="mt-1 text-xs color-muted">
+        跟随指针的柔光与缓慢漂移的背景光，关闭后只保留静态主题色
+      </p>
     </section>
   </Transition>
 </template>

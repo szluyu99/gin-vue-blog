@@ -11,6 +11,7 @@ describe('主题面板', () => {
     setActivePinia(createPinia())
     localStorage.clear()
     document.documentElement.classList.remove('dark')
+    delete document.documentElement.dataset.effects
   })
 
   function mountOpen() {
@@ -47,6 +48,21 @@ describe('主题面板', () => {
     await dark.trigger('click')
     expect(store.theme).toBe('dark')
     expect(document.documentElement.classList.contains('dark')).toBe(true)
+    wrapper.unmount()
+  })
+
+  // 特效开关: 关掉后只隐藏装饰层, 主题色与排版不变; 状态同步到根元素供 CSS 使用
+  it('特效开关切换 store 与根元素', async () => {
+    const { store, wrapper } = mountOpen()
+    await wrapper.vm.$nextTick()
+
+    const toggle = wrapper.find('[data-effects-toggle]')
+    expect(toggle.attributes('aria-checked')).toBe('true')
+
+    await toggle.trigger('click')
+    expect(store.effects).toBe(false)
+    expect(document.documentElement.dataset.effects).toBe('off')
+    expect(wrapper.find('[data-effects-toggle]').attributes('aria-checked')).toBe('false')
     wrapper.unmount()
   })
 

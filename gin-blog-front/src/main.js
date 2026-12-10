@@ -19,6 +19,7 @@ import './styles/index.css'
 import './styles/common.css'
 
 import './styles/animate.css'
+import './styles/ambient.css'
 // unocss
 import 'uno.css'
 
@@ -35,6 +36,7 @@ async function bootstrap() {
   const appStore = useAppStore(pinia)
   appStore.initTheme() // index.html 已经加过 class, 这里把 store 状态对齐
   appStore.initFontSize()
+  appStore.initEffects()
   app.mount('#app')
 }
 
