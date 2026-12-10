@@ -278,7 +278,7 @@ func ReviewComments(db *gorm.DB, ids []int, isReview bool) (rows int64, approved
 }
 
 // 获取后台评论列表
-func GetCommentList(db *gorm.DB, page, size, typ int, isReview *bool, nickname string) (data []Comment, total int64, err error) {
+func GetCommentList(db *gorm.DB, page, size, typ int, isReview *bool, nickname, articleTitle string) (data []Comment, total int64, err error) {
 
 	// 按昵称模糊查评论: 一个昵称可能对应多个账号, 必须用子查询
 	// 原来 Pluck 到单个 int 只会留下最后一个 id, 同名用户只查到一个人的评论;
@@ -289,6 +289,17 @@ func GetCommentList(db *gorm.DB, page, size, typ int, isReview *bool, nickname s
 			Where("user_info.nickname LIKE ? ESCAPE '!'", containsLike(nickname)).
 			Select("user_auth.id")
 		db = db.Where("user_id IN (?)", uids)
+	}
+
+	// 按文章标题找评论: topic_id 只有文章评论才对应 article.id,
+	// 说说 / 友链的 topic_id 是别的表, 一并限定 type
+	if articleTitle != "" {
+		// 用独立的 session 建子查询: 直接复用 db 会把上面已加的条件带进来,
+		// 还会把外层查询的 Model 改成 Article
+		articleIDs := db.Session(&gorm.Session{NewDB: true}).Model(&Article{}).
+			Where("title LIKE ? ESCAPE '!'", containsLike(articleTitle)).
+			Select("id")
+		db = db.Where("type = ? AND topic_id IN (?)", TYPE_ARTICLE, articleIDs)
 	}
 
 	if typ != 0 {
