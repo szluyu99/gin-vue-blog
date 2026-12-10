@@ -1,6 +1,6 @@
 <script setup>
 import dayjs from 'dayjs'
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import api from '@/api'
@@ -231,6 +231,34 @@ function tryWord(word) {
   router.push({ path: '/search', query: { keyword: word } })
 }
 
+/*
+按 / 直接聚焦搜索框, 和多数文档站一致。
+焦点已经在输入框 / 可编辑区域时不抢, 否则用户想在框里打斜杠会被吞掉;
+带了 Cmd/Ctrl/Alt 的组合键也放行, 浏览器快捷键优先。
+*/
+const searchInput = ref(null)
+
+function isTypingTarget(target) {
+  if (!(target instanceof HTMLElement)) {
+    return false
+  }
+  return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)
+}
+
+function onSlashFocus(event) {
+  if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) {
+    return
+  }
+  if (isTypingTarget(event.target)) {
+    return
+  }
+  event.preventDefault()
+  searchInput.value?.focus()
+}
+
+onMounted(() => document.addEventListener('keydown', onSlashFocus))
+onBeforeUnmount(() => document.removeEventListener('keydown', onSlashFocus))
+
 function clearAllHistory() {
   clearHistory()
   history.value = []
@@ -246,6 +274,7 @@ function clearAllHistory() {
     </h1>
     <form class="mb-6 flex gap-2" role="search" @submit.prevent="handleSubmit">
       <input
+        ref="searchInput"
         v-model="input"
         :maxlength="FIELD_LIMITS.searchKeyword"
         class="block w-full border-0 rounded-full bg-surface px-4 py-2 text-main outline-none ring-1 ring-line ring-inset placeholder:text-muted focus:ring-2 focus:ring-primary/60"

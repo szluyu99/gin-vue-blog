@@ -23,9 +23,10 @@ vi.mock('@/api', () => ({
   },
 }))
 
-function mountPage() {
+function mountPage(options = {}) {
   return mount(SearchPage, {
     global: { stubs: { RouterLink: { template: '<a><slot /></a>' } } },
+    ...options,
   })
 }
 
@@ -201,6 +202,23 @@ describe('搜索页', () => {
     const pushed = routerMock.push.mock.calls.at(-1)[0]
     expect(pushed.query.date_from).toBeUndefined()
     expect(pushed.query.date_to).toBeUndefined()
+  })
+
+  // 按 / 聚焦搜索框; 焦点已经在输入框里时不再抢斜杠
+  it('按 / 聚焦搜索框, 输入时不被拦截', async () => {
+    routeState.query = {}
+    const wrapper = mountPage({ attachTo: document.body })
+    await wrapper.vm.$nextTick()
+    const input = wrapper.find('input[aria-label="搜索文章标题或内容"]')
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: '/', bubbles: true }))
+    expect(document.activeElement).toBe(input.element)
+
+    const typing = document.createElement('input')
+    document.body.appendChild(typing)
+    typing.focus()
+    typing.dispatchEvent(new KeyboardEvent('keydown', { key: '/', bubbles: true }))
+    expect(document.activeElement).toBe(typing)
   })
 
   // 结果数量通过 status 区域播报, 读屏才能知道新结果
