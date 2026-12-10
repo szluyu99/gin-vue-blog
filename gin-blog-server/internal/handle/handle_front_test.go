@@ -613,6 +613,48 @@ func TestFrontSearchArticlePage(t *testing.T) {
 	assert.Equal(t, int64(0), page.Total)
 }
 
+// 归档年份入口: 年份倒序, 并给出该年第一篇文章落在第几页
+func TestFrontArchiveYears(t *testing.T) {
+	env := newTestEnv(t)
+	env.engine.GET("/front/article/archive/years", (&Front{}).GetArchiveYears)
+
+	mk := func(title string, at time.Time, status int, isDelete bool) {
+		a := &model.Article{Title: title, Status: status, IsDelete: isDelete}
+		assert.Nil(t, env.db.Create(a).Error)
+		assert.Nil(t, env.db.Model(a).UpdateColumn("created_at", at).Error)
+	}
+	at := func(year, month int) time.Time {
+		return time.Date(year, time.Month(month), 1, 12, 0, 0, 0, time.Local)
+	}
+	// 2026 三篇, 2025 两篇, 2024 一篇; 每页 2 条时 2025 从第 2 页开始, 2024 从第 3 页
+	mk("2026 a", at(2026, 5), model.STATUS_PUBLIC, false)
+	mk("2026 b", at(2026, 4), model.STATUS_PUBLIC, false)
+	mk("2026 c", at(2026, 3), model.STATUS_PUBLIC, false)
+	mk("2025 a", at(2025, 9), model.STATUS_PUBLIC, false)
+	mk("2025 b", at(2025, 8), model.STATUS_PUBLIC, false)
+	mk("2024 a", at(2024, 1), model.STATUS_PUBLIC, false)
+	mk("2026 私密", at(2026, 1), model.STATUS_SECRET, false)
+	mk("2025 回收站", at(2025, 1), model.STATUS_PUBLIC, true)
+
+	var years []ArchiveYearVO
+	decodeData(t, env.do(t, http.MethodGet, "/front/article/archive/years?page_size=2", nil).Data, &years)
+	assert.Equal(t, []ArchiveYearVO{
+		{Year: "2026", Count: 3, PageNum: 1},
+		{Year: "2025", Count: 2, PageNum: 2},
+		{Year: "2024", Count: 1, PageNum: 3},
+	}, years)
+
+	// 不传 page_size 用默认 50: 所有年份都在第 1 页
+	decodeData(t, env.do(t, http.MethodGet, "/front/article/archive/years", nil).Data, &years)
+	assert.Equal(t, 1, years[0].PageNum)
+	assert.Equal(t, 1, years[2].PageNum)
+
+	for _, raw := range []string{"0", "-1", "101", "abc"} {
+		resp := env.do(t, http.MethodGet, "/front/article/archive/years?page_size="+raw, nil)
+		assert.Equal(t, g.ErrRequest.Code(), resp.Code, raw)
+	}
+}
+
 // 搜索排序: sort=new 按发布时间倒序, 不传时标题命中优先
 func TestFrontSearchArticlePageSortNew(t *testing.T) {
 	env := newTestEnv(t)

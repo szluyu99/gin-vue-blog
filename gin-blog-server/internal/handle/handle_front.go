@@ -180,6 +180,13 @@ type ArchivePageVO struct {
 	LastMonthContinued  bool        `json:"last_month_continued"`  // 最后一个月份分组是否跨页
 }
 
+// ArchiveYearVO 归档年份入口: 该年公开文章数, 以及它的第一篇文章落在第几页
+type ArchiveYearVO struct {
+	Year    string `json:"year"`
+	Count   int64  `json:"count"`
+	PageNum int    `json:"page_num"`
+}
+
 type ArticleSearchVO struct {
 	ID      int    `json:"id"`
 	Title   string `json:"title"`
@@ -1002,6 +1009,45 @@ func (*Front) GetArchiveList(c *gin.Context) {
 		FirstMonthContinued: firstContinued,
 		LastMonthContinued:  lastContinued,
 	})
+}
+
+// @Summary 前台归档年份
+// @Description 每个年份的公开文章数, 以及第一篇文章所在的页码; 归档页据此提供按年跳转
+// @Tags Front
+// @Produce json
+// @Param page_size query int false "归档每页条数, 默认 50, 用来算年份所在页码"
+// @Success 0 {object} Response[[]ArchiveYearVO]
+// @Router /front/article/archive/years [get]
+func (*Front) GetArchiveYears(c *gin.Context) {
+	size := 50
+	if raw := c.Query("page_size"); raw != "" {
+		n, err := strconv.Atoi(raw)
+		if err != nil || n <= 0 || n > 100 {
+			ReturnError(c, g.ErrRequest, userErr("每页条数需在 1 到 100 之间"))
+			return
+		}
+		size = n
+	}
+
+	counts, err := model.GetArchiveYearCounts(GetDB(c))
+	if err != nil {
+		ReturnError(c, g.ErrDbOp, err)
+		return
+	}
+
+	years := make([]ArchiveYearVO, 0, len(counts))
+	// counts 已按年份倒序: 比当前年份新的文章数就是前面几项之和
+	newer := 0
+	for _, row := range counts {
+		years = append(years, ArchiveYearVO{
+			Year:    row.Year,
+			Count:   row.Count,
+			PageNum: newer/size + 1,
+		})
+		newer += int(row.Count)
+	}
+
+	ReturnSuccess(c, years)
 }
 
 // @Summary 点赞文章

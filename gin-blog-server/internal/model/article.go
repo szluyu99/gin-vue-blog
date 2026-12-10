@@ -239,6 +239,27 @@ func GetBlogArticleArchiveList(db *gorm.DB, page, size int) (data []Article, tot
 	return data, total, result.Error
 }
 
+// 归档年份: 每个年份的公开文章数, 最近的年份在前; 归档页据此提供按年跳转
+type ArchiveYearCount struct {
+	Year  string `gorm:"column:year"`
+	Count int64  `gorm:"column:count"`
+}
+
+func GetArchiveYearCounts(db *gorm.DB) (list []ArchiveYearCount, err error) {
+	// 取年份的写法两边不一样; 只影响显示用的聚合, 不拼任何用户输入
+	yearExpr := "strftime('%Y', created_at)"
+	if db.Dialector.Name() == "mysql" {
+		yearExpr = "DATE_FORMAT(created_at, '%Y')"
+	}
+	err = db.Model(&Article{}).
+		Select(yearExpr+" AS year, COUNT(*) AS count").
+		Where("is_delete = 0 AND status = ?", STATUS_PUBLIC).
+		Group("year").
+		Order("year DESC").
+		Scan(&list).Error
+	return list, err
+}
+
 /*
 归档页第一组 / 最后一组是否和相邻页属于同一个月
 

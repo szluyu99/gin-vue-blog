@@ -1057,6 +1057,34 @@ const docTemplate = `{
                 }
             }
         },
+        "/front/article/archive/years": {
+            "get": {
+                "description": "每个年份的公开文章数, 以及第一篇文章所在的页码; 归档页据此提供按年跳转",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Front"
+                ],
+                "summary": "前台归档年份",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "归档每页条数, 默认 50, 用来算年份所在页码",
+                        "name": "page_size",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "0": {
+                        "description": "",
+                        "schema": {
+                            "$ref": "#/definitions/handle.Response-array_handle_ArchiveYearVO"
+                        }
+                    }
+                }
+            }
+        },
         "/front/article/hot": {
             "get": {
                 "description": "按阅读量倒序返回公开文章; 阅读量只在 Redis 里, 新部署还没有数据时返回空列表",
@@ -4977,6 +5005,20 @@ const docTemplate = `{
                 }
             }
         },
+        "handle.ArchiveYearVO": {
+            "type": "object",
+            "properties": {
+                "count": {
+                    "type": "integer"
+                },
+                "page_num": {
+                    "type": "integer"
+                },
+                "year": {
+                    "type": "string"
+                }
+            }
+        },
         "handle.ArticleSearchVO": {
             "type": "object",
             "properties": {
@@ -5908,6 +5950,26 @@ const docTemplate = `{
                 },
                 "data": {
                     "description": "响应数据"
+                },
+                "message": {
+                    "description": "响应消息",
+                    "type": "string"
+                }
+            }
+        },
+        "handle.Response-array_handle_ArchiveYearVO": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "description": "业务状态码",
+                    "type": "integer"
+                },
+                "data": {
+                    "description": "响应数据",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/handle.ArchiveYearVO"
+                    }
                 },
                 "message": {
                     "description": "响应消息",

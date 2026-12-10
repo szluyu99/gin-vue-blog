@@ -8,6 +8,7 @@ import ArchivePage from './index.vue'
 vi.mock('@/api', () => ({
   default: {
     getArchives: vi.fn(),
+    getArchiveYears: vi.fn(),
   },
 }))
 
@@ -46,6 +47,39 @@ describe('归档', () => {
     routeState.query = {}
     routerMock.replace.mockReset()
     api.getArchives.mockReset().mockResolvedValue({ code: 0, data: { ...page1 } })
+    api.getArchiveYears.mockReset().mockResolvedValue({ code: 0, data: [] })
+  })
+
+  // 归档一页 50 条, 老文章要翻很多页; 年份入口直接落到该年第一篇所在的页
+  it('年份入口列出全部年份, 点击跳到该年所在页', async () => {
+    api.getArchiveYears.mockResolvedValue({
+      code: 0,
+      data: [
+        { year: '2026', count: 40, page_num: 1 },
+        { year: '2025', count: 20, page_num: 2 },
+      ],
+    })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.years).toHaveLength(2))
+
+    expect(api.getArchiveYears).toHaveBeenCalledWith({ page_size: 50 })
+    const chips = wrapper.findAll('button').filter(b => b.text().includes('年'))
+    expect(chips.map(c => c.text().replace(/\s+/g, ''))).toEqual(['2026年40', '2025年20'])
+
+    await chips[1].trigger('click')
+    await vi.waitFor(() => expect(api.getArchives).toHaveBeenLastCalledWith({ page_num: 2, page_size: 50 }))
+  })
+
+  // 年份只是辅助入口, 接口挂了不能影响归档本身
+  it('年份接口失败不影响归档列表', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    api.getArchiveYears.mockRejectedValue(new Error('boom'))
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.archiveList).toHaveLength(2))
+
+    expect(wrapper.vm.years).toEqual([])
+    expect(wrapper.text()).toContain('第一篇')
+    consoleError.mockRestore()
   })
 
   it('挂载后按第一页拉取并渲染', async () => {
