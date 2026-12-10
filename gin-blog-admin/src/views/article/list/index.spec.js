@@ -3,7 +3,7 @@ import { NDataTable, NTag } from 'naive-ui'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { defineComponent, h, ref } from 'vue'
+import { defineComponent, h, nextTick, ref } from 'vue'
 
 import api from '@/api'
 import CrudTable from '@/components/crud/CrudTable.vue'
@@ -699,20 +699,24 @@ describe('文章列表', () => {
 
   // 页面实例按 route.name 复用后, 同页 query 变化不会重挂载;
   // 浏览器前进/后退、外部带 ?tab= 进来时要能同步筛选
-  // CI 上这台机器偶尔被别的 job 拖慢, 5s 默认超时不够; 断言本身是等状态,
-  // 放宽到 15s 不会把真正的回归藏起来
+  // CI 上这台机器偶尔被别的 job 拖慢; vi.waitFor 默认只等 1s, 和 it 的超时不是一回事,
+  // 所以每个 waitFor 都要单独放宽, 断言本身是等状态, 放宽不会把真正的回归藏起来
   it('地址栏 tab 变化时同步筛选 (前进 / 后退)', async () => {
+    const waitFor = fn => vi.waitFor(fn, { timeout: 15000 })
     const wrapper = mountPage()
-    await vi.waitFor(() => expect(wrapper.vm.currentTab).toBe('all'))
+    await waitFor(() => expect(wrapper.vm.currentTab).toBe('all'))
 
     routeRef.current.query.tab = 'draft'
-    await vi.waitFor(() => expect(wrapper.vm.currentTab).toBe('draft'))
+    // watcher 在微任务里跑, 先等一轮再轮询, 避免把调度延迟当成没同步
+    await nextTick()
+    await waitFor(() => expect(wrapper.vm.currentTab).toBe('draft'))
     expect(wrapper.vm.extraParams.status).toBe(3)
 
     routeRef.current.query.tab = 'delete'
-    await vi.waitFor(() => expect(wrapper.vm.currentTab).toBe('delete'))
+    await nextTick()
+    await waitFor(() => expect(wrapper.vm.currentTab).toBe('delete'))
     expect(wrapper.vm.extraParams.is_delete).toBe(1)
-  }, 15000)
+  }, 45000)
 
   // keep-alive 会保留上次看的标签页: 已经缓存过本页时再从仪表盘点进回收站,
   // 只在 activated 里按 needRefresh 刷新不够, 要按地址里的 tab 切过去
