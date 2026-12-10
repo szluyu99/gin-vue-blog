@@ -495,12 +495,38 @@ describe('文章详情', () => {
     expect(img.attributes('role')).toBe('button')
     expect(img.attributes('aria-label')).toBe('查看大图：架构图')
 
-    await img.trigger('click')
-    await wrapper.vm.$nextTick()
+    // 拦截预加载的原图, 手动触发 onload 验证「先缩略图、后原图」的切换
+    const OriginalImage = window.Image
+    let preloader
+    window.Image = class {
+      get src() {
+        return this.currentSrc
+      }
 
-    const dialog = document.body.querySelector('[role="dialog"][aria-label="查看大图"]')
-    expect(dialog).not.toBeNull()
-    expect(dialog.querySelector('img').getAttribute('src')).toContain('/public/uploaded/a.png')
+      set src(value) {
+        this.currentSrc = value
+        preloader = this
+      }
+    }
+
+    try {
+      await img.trigger('click')
+      await wrapper.vm.$nextTick()
+
+      const dialog = document.body.querySelector('[role="dialog"][aria-label="查看大图"]')
+      expect(dialog).not.toBeNull()
+      // 原图还没到, 先显示正文里已经缓存的缩略图, 不是黑屏
+      expect(dialog.querySelector('img').getAttribute('src')).toContain('/api/thumb')
+
+      // 原图加载完成后换成原图
+      expect(preloader).toBeTruthy()
+      preloader.onload()
+      await wrapper.vm.$nextTick()
+      expect(dialog.querySelector('img').getAttribute('src')).toContain('/public/uploaded/a.png')
+    }
+    finally {
+      window.Image = OriginalImage
+    }
     wrapper.unmount()
   })
 

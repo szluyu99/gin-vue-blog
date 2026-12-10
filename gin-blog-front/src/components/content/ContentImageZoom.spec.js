@@ -53,6 +53,41 @@ describe('正文图片放大层', () => {
     wrapper.unmount()
   })
 
+  // 原图较大时先用正文里的缩略图顶上, 原图下载完再替换
+  it('打开时先显示预览图, 原图加载后再替换', async () => {
+    const OriginalImage = window.Image
+    let preloader
+    window.Image = class {
+      get src() {
+        return this.currentSrc
+      }
+
+      set src(value) {
+        this.currentSrc = value
+        preloader = this
+      }
+    }
+
+    try {
+      const wrapper = mountZoom()
+      wrapper.vm.show('/public/uploaded/big.png', '架构图', [
+        { src: '/public/uploaded/big.png', alt: '架构图', preview: '/api/thumb?name=big.png&w=1280' },
+      ])
+      await wrapper.vm.$nextTick()
+
+      const img = dialog().querySelector('img')
+      expect(img.getAttribute('src')).toBe('/api/thumb?name=big.png&w=1280')
+
+      preloader.onload()
+      await wrapper.vm.$nextTick()
+      expect(img.getAttribute('src')).toBe('/public/uploaded/big.png')
+      wrapper.unmount()
+    }
+    finally {
+      window.Image = OriginalImage
+    }
+  })
+
   // 正文多图: 打开任意一张都能按方向键 / 按钮切换, 首尾循环
   it('多图时可以左右切换', async () => {
     const wrapper = mountZoom()

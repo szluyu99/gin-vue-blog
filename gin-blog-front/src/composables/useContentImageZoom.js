@@ -27,9 +27,11 @@ export function useContentImageZoom() {
     const root = img.closest('.article-content')
     const nodes = root ? [...root.querySelectorAll('img.content-img-zoom')] : [img]
     const index = Math.max(nodes.indexOf(img), 0)
+    // preview 是正文里已经渲染 / 缓存过的缩略图, 放大层先显示它, 原图到了再替换
     const gallery = nodes.map(node => ({
       src: imageSource(node),
       alt: node.getAttribute('alt') ?? '',
+      preview: node.currentSrc || node.getAttribute('src') || '',
     }))
     imageZoom.value?.show(gallery[index].src, gallery[index].alt, gallery, index)
   }
