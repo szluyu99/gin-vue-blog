@@ -339,6 +339,17 @@ function handleTabChange(value) {
         </template>
         批量通过
       </NButton>
+      <NButton
+        type="warning"
+        :loading="reviewing.size > 0"
+        :disabled="!$table?.selections.length || reviewing.size > 0"
+        @click="handleUpdateReview($table.selections, false)"
+      >
+        <template #icon>
+          <span class="i-mi:circle-error" />
+        </template>
+        批量撤下
+      </NButton>
     </template>
     <NTabs
       type="line"

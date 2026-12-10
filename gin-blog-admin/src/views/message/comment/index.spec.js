@@ -67,6 +67,17 @@ describe('评论管理', () => {
     })))
   })
 
+  // 批量审核: 通过和撤下都有入口, 撤下走 is_review=false
+  it('批量撤下和批量通过都能调用审核接口', async () => {
+    const wrapper = mountPage()
+    const buttons = wrapper.findAll('button').map(b => b.text())
+    expect(buttons).toContain('批量通过')
+    expect(buttons).toContain('批量撤下')
+
+    await wrapper.vm.handleUpdateReview([1, 2], false)
+    expect(api.updateCommentReview).toHaveBeenCalledWith([1, 2], false)
+  })
+
   // 回归 A16: 「评论类型」和「来源」渲染的是同一个 type 字段, 前者 key 还是空串
   it('评论类型只有一列', () => {
     const wrapper = mountPage()

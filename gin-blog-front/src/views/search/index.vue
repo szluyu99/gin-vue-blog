@@ -59,6 +59,8 @@ onMounted(async () => {
   }
 })
 const pageCount = computed(() => Math.ceil(total.value / PAGE_SIZE))
+// 有会缩小结果集的筛选: 空结果时给一个「清除筛选」的出口
+const hasFilters = computed(() => !!(categoryId.value || tagId.value || dateFrom.value || dateTo.value))
 
 // 快速翻页、前进后退换关键字时, 慢回来的旧请求不能盖掉新结果, 见 utils/latest.js
 const latest = latestOnly()
@@ -346,6 +348,15 @@ function clearAllHistory() {
           回首页
         </RouterLink> 看看最近的文章
       </p>
+      <!-- 分类、标签、日期都可能把结果筛没, 只提示换关键字会让人一直在词上打转 -->
+      <button
+        v-if="hasFilters"
+        type="button"
+        class="mt-3 text-primary hover:underline"
+        @click="clearFilters"
+      >
+        清除筛选后重试
+      </button>
     </UEmpty>
     <div v-else class="space-y-8">
       <!-- 没输入关键字时给出最近搜过的词, 和搜索弹窗共用一份历史 -->
