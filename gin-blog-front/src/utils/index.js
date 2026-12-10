@@ -22,6 +22,9 @@ export function installImageFallback(target = document) {
       return
     }
     img.dataset.fallbackApplied = '1'
+    // 有 srcset 时浏览器不再看 src, 先把候选摘掉, 否则占位图不会生效
+    img.removeAttribute('srcset')
+    img.removeAttribute('sizes')
     img.src = IMG_PLACEHOLDER
     // 正文里换成占位图的图片不能再点开放大: 放大的只是一张占位图
     if (img.classList.contains('content-img-zoom')) {
