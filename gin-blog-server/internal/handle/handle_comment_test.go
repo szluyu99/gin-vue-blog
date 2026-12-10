@@ -403,4 +403,24 @@ func TestFrontMyCommentsAPI(t *testing.T) {
 	assert.Len(t, page.List, 1)
 	assert.Equal(t, first.ID, page.List[0].ID)
 	assert.Equal(t, "公开文章", page.List[0].ArticleTitle)
+
+	// 按文章标题 / 评论内容搜自己的评论
+	for _, tc := range []struct {
+		keyword string
+		want    int64
+	}{
+		{"公开", 1},
+		{"第一条", 1},
+		{"不存在的词", 0},
+	} {
+		resp = env.do(t, http.MethodGet, "/api/front/comment/my?keyword="+url.QueryEscape(tc.keyword), nil)
+		assert.Equal(t, g.SUCCESS, resp.Code, tc.keyword)
+		decodeData(t, resp.Data, &page)
+		assert.Equal(t, tc.want, page.Total, tc.keyword)
+	}
+
+	// 关键字和别的列表筛选口径一致, 超长直接拒绝
+	tooLong := url.QueryEscape(strings.Repeat("a", filterKeywordMaxRunes+1))
+	resp = env.do(t, http.MethodGet, "/api/front/comment/my?keyword="+tooLong, nil)
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
 }

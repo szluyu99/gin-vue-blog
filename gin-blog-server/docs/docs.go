@@ -1573,6 +1573,12 @@ const docTemplate = `{
                 "summary": "我的评论",
                 "parameters": [
                     {
+                        "type": "string",
+                        "description": "按文章标题或评论内容搜索",
+                        "name": "keyword",
+                        "in": "query"
+                    },
+                    {
                         "type": "integer",
                         "description": "页码",
                         "name": "page_num",

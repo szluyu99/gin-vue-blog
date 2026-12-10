@@ -457,11 +457,17 @@ type MyCommentVO struct {
 
 // GetMyArticleCommentList 取用户在公开文章下审核通过的评论和回复, 按 id 倒序。
 // 文章转私密 / 删除后评论不再展示, 点进去也只会 404。
-func GetMyArticleCommentList(db *gorm.DB, userId, page, size int) (list []MyCommentVO, total int64, err error) {
+func GetMyArticleCommentList(db *gorm.DB, userId int, keyword string, page, size int) (list []MyCommentVO, total int64, err error) {
 	list = make([]MyCommentVO, 0)
 	filter := func(d *gorm.DB) *gorm.DB {
-		return d.Where("c.user_id = ? AND c.type = ? AND c.is_review = ? AND a.is_delete = 0 AND a.status = ?",
+		d = d.Where("c.user_id = ? AND c.type = ? AND c.is_review = ? AND a.is_delete = 0 AND a.status = ?",
 			userId, TYPE_ARTICLE, true, STATUS_PUBLIC)
+		// 按文章标题或评论内容搜自己的评论
+		if keyword != "" {
+			like := containsLike(keyword)
+			d = d.Where("(a.title LIKE ? ESCAPE '!' OR c.content LIKE ? ESCAPE '!')", like, like)
+		}
+		return d
 	}
 	if err = db.Table("comment c").Joins("JOIN article a ON a.id = c.topic_id").
 		Scopes(filter).Count(&total).Error; err != nil {
