@@ -47,13 +47,28 @@ describe('搜索页', () => {
     api.searchArticlesPage.mockReset().mockResolvedValue({
       code: 0,
       data: {
-        page_data: [{ id: 1, title: '<span>并发</span>', content: '正文' }],
+        page_data: [{
+          id: 1,
+          title: '<span>并发</span>',
+          content: '正文',
+          created_at: '2026-03-05T08:00:00Z',
+          category: { id: 1, name: 'Go' },
+        }],
         total: 12,
         page_num: 1,
         page_size: 10,
       },
     })
     window.scrollTo = vi.fn()
+  })
+
+  // 搜索结果带发布日期与分类: 只有标题和摘要时分不清新旧、看不出归属
+  it('结果项显示发布日期与分类', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(1))
+
+    expect(wrapper.text()).toContain('2026-03-05')
+    expect(wrapper.text()).toContain('Go')
   })
 
   it('按地址栏关键字加载第一页', async () => {

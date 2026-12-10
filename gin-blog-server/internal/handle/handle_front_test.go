@@ -13,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // 点赞文章: 同一用户重复点赞是取消, 计数与用户集合要同步变化
@@ -635,6 +636,26 @@ func TestFrontSearchArticlePage(t *testing.T) {
 	decodeData(t, env.do(t, http.MethodGet, "/front/article/search/page", nil).Data, &page)
 	assert.Empty(t, page.List)
 	assert.Equal(t, int64(0), page.Total)
+}
+
+// 搜索结果带发布日期与分类: 结果列表里只有标题和摘要时分不清新旧、看不出归属
+func TestFrontSearchArticlePageCarriesMeta(t *testing.T) {
+	env := newTestEnv(t)
+	env.engine.GET("/front/article/search/page", (&Front{}).SearchArticlePage)
+
+	category := model.Category{Name: "后端"}
+	assert.Nil(t, env.db.Create(&category).Error)
+	createdAt := time.Date(2026, 3, 5, 15, 0, 0, 0, time.Local)
+	article := &model.Article{Title: "元信息关键字", Content: "内容", Status: model.STATUS_PUBLIC, CategoryId: category.ID}
+	assert.Nil(t, env.db.Create(article).Error)
+	assert.Nil(t, env.db.Model(article).UpdateColumn("created_at", createdAt).Error)
+
+	var page PageResult[ArticleSearchVO]
+	decodeData(t, env.do(t, http.MethodGet, "/front/article/search/page?keyword=元信息", nil).Data, &page)
+	require.Len(t, page.List, 1)
+	assert.Equal(t, createdAt.Unix(), page.List[0].CreatedAt.Unix())
+	require.NotNil(t, page.List[0].Category)
+	assert.Equal(t, "后端", page.List[0].Category.Name)
 }
 
 // 归档年份入口: 年份倒序, 并给出该年第一篇文章落在第几页

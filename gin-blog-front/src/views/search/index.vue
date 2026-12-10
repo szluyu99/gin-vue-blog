@@ -1,4 +1,5 @@
 <script setup>
+import dayjs from 'dayjs'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -7,6 +8,7 @@ import LoadFailed from '@/components/ui/LoadFailed.vue'
 import UEmpty from '@/components/ui/UEmpty.vue'
 import UPagination from '@/components/ui/UPagination.vue'
 import { clampPage, usePageQuery } from '@/composables/usePageQuery'
+import { categoryArticlesPath } from '@/utils'
 import { latestOnly } from '@/utils/latest'
 import { FIELD_LIMITS } from '@/utils/limits'
 import { setPageMeta } from '@/utils/meta'
@@ -334,8 +336,19 @@ function clearAllHistory() {
         >
           <span v-html="sanitizeHtml(item.title)" />
         </RouterLink>
+        <!-- 结果里带上日期和分类: 只有标题和摘要时分不清新旧, 也看不出归属 -->
+        <div class="mt-2 flex flex-wrap items-center gap-x-3 text-xs color-muted">
+          <span class="tabular-nums">{{ dayjs(item.created_at).format('YYYY-MM-DD') }}</span>
+          <RouterLink
+            v-if="item.category?.name"
+            :to="categoryArticlesPath(item.category)"
+            class="transition-colors hover:text-primary"
+          >
+            {{ item.category.name }}
+          </RouterLink>
+        </div>
         <!-- 后端已经在正文里插了 <mark>, 这里只做消毒, 不再二次高亮 -->
-        <p class="mt-2 text-sm color-muted" v-html="sanitizeHtml(item.content)" />
+        <p class="mt-1 text-sm color-muted" v-html="sanitizeHtml(item.content)" />
       </li>
     </ul>
     <!-- 空状态给一个图标和下一步提示: 以前只有一行灰字, 大片留白看起来像页面没加载完 -->

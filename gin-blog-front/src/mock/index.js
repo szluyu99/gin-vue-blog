@@ -219,6 +219,8 @@ const handlers = [
         id: e.id,
         title: highlight(e.title, keyword),
         content: highlight(e.content, keyword),
+        created_at: e.created_at,
+        category: categories.find(c => c.id === e.category_id) ?? null,
       })))
   }],
 
@@ -233,6 +235,8 @@ const handlers = [
         id: e.id,
         title: highlight(e.title, keyword),
         content: highlight(e.content, keyword),
+        created_at: e.created_at,
+        category: categories.find(c => c.id === e.category_id) ?? null,
       }))
     return ok(paginate(list, params))
   }],
