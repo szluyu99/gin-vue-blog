@@ -48,6 +48,37 @@ func TestArticleSaveScheduled(t *testing.T) {
 	assert.Nil(t, detail.PublishAt)
 }
 
+// 立即发布: 定时文章立刻公开, 混进来的草稿原样不动, 返回实际发布与跳过的数量
+func TestArticlePublishNow(t *testing.T) {
+	env := newArticleEnv(t)
+
+	when := time.Now().Add(3 * time.Hour)
+	scheduled := model.Article{Title: "定时", Content: "正文", Status: model.STATUS_SCHEDULED, PublishAt: &when}
+	draft := model.Article{Title: "草稿", Content: "正文", Status: model.STATUS_DRAFT}
+	assert.Nil(t, env.db.Create(&scheduled).Error)
+	assert.Nil(t, env.db.Create(&draft).Error)
+
+	resp := env.do(t, http.MethodPut, "/article/publish-now", map[string]any{
+		"ids": []int{scheduled.ID, draft.ID},
+	})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	var result PublishArticlesNowVO
+	decodeData(t, resp.Data, &result)
+	assert.Equal(t, int64(1), result.Published)
+	assert.Equal(t, int64(1), result.Skipped)
+
+	var got model.Article
+	assert.Nil(t, env.db.First(&got, scheduled.ID).Error)
+	assert.Equal(t, model.STATUS_PUBLIC, got.Status)
+	assert.Nil(t, got.PublishAt)
+
+	// 空 ids / 不带 ids 都是参数错误
+	resp = env.do(t, http.MethodPut, "/article/publish-now", map[string]any{"ids": []int{}})
+	assert.NotEqual(t, g.SUCCESS, resp.Code)
+	resp = env.do(t, http.MethodPut, "/article/publish-now", map[string]any{})
+	assert.NotEqual(t, g.SUCCESS, resp.Code)
+}
+
 // 定时发布必须有未来时间: 缺失或已经过去都直接拒绝
 func TestArticleSaveScheduledRequiresFutureTime(t *testing.T) {
 	env := newArticleEnv(t)

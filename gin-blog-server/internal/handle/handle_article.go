@@ -546,6 +546,51 @@ func (*Article) BatchUpdateStatus(c *gin.Context) {
 	ReturnSuccess(c, rows)
 }
 
+type PublishArticlesNowReq struct {
+	Ids []int `json:"ids" binding:"required"`
+}
+
+// PublishArticlesNowVO 实际发布了几篇、跳过了几篇 (不是定时 / 已删除 / 空正文)
+type PublishArticlesNowVO struct {
+	Published int64 `json:"published"`
+	Skipped   int64 `json:"skipped"`
+}
+
+// @Summary 立即发布定时文章
+// @Description 把选中的定时文章立刻转成公开, 不等预约时间; 非定时 / 已删除 / 空正文的会跳过
+// @Tags Article
+// @Accept json
+// @Produce json
+// @Param form body PublishArticlesNowReq true "要发布的作品 id"
+// @Success 0 {object} Response[PublishArticlesNowVO]
+// @Security ApiKeyAuth
+// @Router /article/publish-now [put]
+func (*Article) PublishNow(c *gin.Context) {
+	var req PublishArticlesNowReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		ReturnError(c, g.ErrRequest, err)
+		return
+	}
+	if len(req.Ids) == 0 {
+		ReturnError(c, g.ErrRequest, userErr("请选择要发布的文章"))
+		return
+	}
+	if tooManyBatchIds(c, len(req.Ids)) {
+		return
+	}
+
+	rows, err := model.PublishArticlesNow(GetDB(c), req.Ids, time.Now())
+	if err != nil {
+		ReturnError(c, g.ErrDbOp, err)
+		return
+	}
+
+	ReturnSuccess(c, PublishArticlesNowVO{
+		Published: rows,
+		Skipped:   int64(len(req.Ids)) - rows,
+	})
+}
+
 type BatchUpdateArticleCategoryReq struct {
 	Ids        []int `json:"ids" binding:"required"`
 	CategoryId int   `json:"category_id" binding:"min=0"` // 0 表示移到未分类

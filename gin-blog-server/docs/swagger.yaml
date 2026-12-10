@@ -784,6 +784,22 @@ definitions:
         description: 总条数
         type: integer
     type: object
+  handle.PublishArticlesNowReq:
+    properties:
+      ids:
+        items:
+          type: integer
+        type: array
+    required:
+    - ids
+    type: object
+  handle.PublishArticlesNowVO:
+    properties:
+      published:
+        type: integer
+      skipped:
+        type: integer
+    type: object
   handle.ReadNotificationReq:
     properties:
       ids:
@@ -1402,6 +1418,19 @@ definitions:
       data:
         allOf:
         - $ref: '#/definitions/handle.PageResult-model_UserAuth'
+        description: 响应数据
+      message:
+        description: 响应消息
+        type: string
+    type: object
+  handle.Response-handle_PublishArticlesNowVO:
+    properties:
+      code:
+        description: 业务状态码
+        type: integer
+      data:
+        allOf:
+        - $ref: '#/definitions/handle.PublishArticlesNowVO'
         description: 响应数据
       message:
         description: 响应消息
@@ -2973,6 +3002,30 @@ paths:
       security:
       - ApiKeyAuth: []
       summary: 条件查询文章列表
+      tags:
+      - Article
+  /article/publish-now:
+    put:
+      consumes:
+      - application/json
+      description: 把选中的定时文章立刻转成公开, 不等预约时间; 非定时 / 已删除 / 空正文的会跳过
+      parameters:
+      - description: 要发布的作品 id
+        in: body
+        name: form
+        required: true
+        schema:
+          $ref: '#/definitions/handle.PublishArticlesNowReq'
+      produces:
+      - application/json
+      responses:
+        "0":
+          description: ""
+          schema:
+            $ref: '#/definitions/handle.Response-handle_PublishArticlesNowVO'
+      security:
+      - ApiKeyAuth: []
+      summary: 立即发布定时文章
       tags:
       - Article
   /article/revision/{id}:

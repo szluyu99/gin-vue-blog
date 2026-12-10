@@ -653,6 +653,21 @@ func PublishScheduledArticles(db *gorm.DB, now time.Time) (int64, error) {
 	return result.RowsAffected, result.Error
 }
 
+// 把选中的定时文章立即转成公开, 不等 publish_at。
+// 只动定时状态的: 传进来的 id 里混了草稿 / 已发布文章时原样不动, 由调用方
+// 按 RowsAffected 告知用户跳过了几篇。空正文的定时文章也不发 —— 和批量接口
+// 不放行公开是同一个理由, 不能绕开正文校验。
+func PublishArticlesNow(db *gorm.DB, ids []int, now time.Time) (int64, error) {
+	result := db.Model(&Article{}).
+		Where("id IN ? AND status = ? AND is_delete = ? AND content <> ''", ids, STATUS_SCHEDULED, 0).
+		Updates(map[string]any{
+			"status":     STATUS_PUBLIC,
+			"created_at": now,
+			"publish_at": nil,
+		})
+	return result.RowsAffected, result.Error
+}
+
 // 批量修改文章分类: categoryID 传 0 表示移到「未分类」
 func UpdateArticleCategory(db *gorm.DB, ids []int, categoryID int) (int64, error) {
 	result := db.Model(Article{}).
