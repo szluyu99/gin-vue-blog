@@ -31,4 +31,18 @@ describe('添加到主屏幕', () => {
       expect(statSync(publicFile(icon.src)).size).toBeGreaterThan(1024)
     }
   })
+
+  // 长按主屏图标可以直接进常用的几个页面; 地址必须站内, 声明的图标要真的存在
+  it('manifest 声明了主屏快捷方式', () => {
+    expect(manifest.shortcuts).toHaveLength(3)
+    for (const shortcut of manifest.shortcuts) {
+      expect(shortcut.name).toBeTruthy()
+      expect(shortcut.url.startsWith('/')).toBe(true)
+      for (const icon of shortcut.icons ?? []) {
+        expect(existsSync(publicFile(icon.src)), icon.src).toBe(true)
+      }
+    }
+    const urls = manifest.shortcuts.map(shortcut => shortcut.url)
+    expect(new Set(urls).size).toBe(urls.length)
+  })
 })
