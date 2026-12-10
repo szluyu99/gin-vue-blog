@@ -4931,7 +4931,12 @@ paths:
       - Role
   /rss.xml:
     get:
-      description: 最新 20 篇公开文章的 RSS 2.0 订阅源
+      description: 最新 20 篇公开文章的 RSS 2.0 订阅源; 传 series 时只输出该专栏的文章
+      parameters:
+      - description: 专栏名称
+        in: query
+        name: series
+        type: string
       produces:
       - application/rss+xml
       responses:

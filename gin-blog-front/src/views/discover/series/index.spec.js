@@ -74,6 +74,10 @@ describe('专栏页', () => {
     expect(items).toHaveLength(2)
     expect(items[0].text()).toContain('系列一')
     expect(items[1].text()).toContain('系列二')
+    // 单专栏 RSS: 地址带 series, 读者可以只订这个系列
+    const feed = wrapper.find('a[href="/rss.xml?series=Go%20%E8%BF%9B%E9%98%B6"]')
+    expect(feed.exists()).toBe(true)
+    expect(feed.text()).toContain('订阅本专栏')
   })
 
   it('同一页内切换专栏会重新加载', async () => {

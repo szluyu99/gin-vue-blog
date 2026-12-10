@@ -14,6 +14,9 @@ const route = useRoute()
 // 地址上用 ?name= 而不是路径参数: 专栏名里可能有斜杠、空格等字符
 const name = computed(() => String(route.query.name ?? '').trim())
 
+// 单专栏 RSS 由后端生成, mock 演示站点过去是 404
+const showFeed = import.meta.env.VITE_USE_MOCK !== 'true'
+
 const loading = ref(true)
 const loadError = ref(false)
 const seriesList = ref([])
@@ -64,9 +67,19 @@ watch(name, load)
           {{ detail.articles.length }} 篇
         </span>
       </div>
-      <RouterLink to="/series" class="mb-5 inline-flex items-center gap-1 text-sm text-primary hover:underline">
-        <span class="i-mdi:arrow-left" aria-hidden="true" />全部专栏
-      </RouterLink>
+      <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <RouterLink to="/series" class="inline-flex items-center gap-1 text-sm text-primary hover:underline">
+          <span class="i-mdi:arrow-left" aria-hidden="true" />全部专栏
+        </RouterLink>
+        <a
+          v-if="showFeed"
+          :href="`/rss.xml?series=${encodeURIComponent(detail.name || name)}`"
+          type="application/rss+xml"
+          class="inline-flex items-center gap-1 text-sm color-muted transition-opacity hover:text-main hover:opacity-80"
+        >
+          <span class="i-mdi:rss" aria-hidden="true" />订阅本专栏
+        </a>
+      </div>
       <!-- 按专栏序号排好的阅读顺序, 序号让读者知道从哪篇开始 -->
       <ol class="space-y-3">
         <li v-for="(item, index) in detail.articles" :key="item.id">

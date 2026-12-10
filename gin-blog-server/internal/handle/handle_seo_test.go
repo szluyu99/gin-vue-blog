@@ -115,6 +115,35 @@ func TestSEORSS(t *testing.T) {
 	assert.NotContains(t, body, "<script>")
 }
 
+// 单专栏 RSS: 只输出该专栏的公开文章, self 链接和 channel 链接都带专栏
+func TestSEORSSBySeries(t *testing.T) {
+	t.Setenv("SITE_URL", "https://blog.example.com")
+	env := newTestEnv(t)
+	env.engine.GET("/rss.xml", (&SEO{}).RSS)
+	env.db.Create(&model.Config{Key: "website_name", Value: "我的博客"})
+
+	env.db.Create(&model.Article{Title: "系列文", Status: model.STATUS_PUBLIC, Series: "Go 进阶", SeriesOrder: 1})
+	env.db.Create(&model.Article{Title: "系列草稿", Status: model.STATUS_DRAFT, Series: "Go 进阶", SeriesOrder: 2})
+	env.db.Create(&model.Article{Title: "别的文章", Status: model.STATUS_PUBLIC})
+
+	path := "/rss.xml?series=" + url.QueryEscape("Go 进阶")
+	w := seoRequest(t, env, path)
+	assert.Equal(t, http.StatusOK, w.Code)
+	body := w.Body.String()
+
+	assert.Contains(t, body, "<title>Go 进阶 - 我的博客</title>")
+	assert.Contains(t, body, "https://blog.example.com/rss.xml?series="+url.QueryEscape("Go 进阶"))
+	assert.Contains(t, body, "<link>https://blog.example.com/series?name="+url.QueryEscape("Go 进阶")+"</link>")
+	assert.Contains(t, body, "系列文")
+	assert.NotContains(t, body, "系列草稿")
+	assert.NotContains(t, body, "别的文章")
+
+	// 不传 series 时仍是全站订阅, 不受影响
+	all := seoRequest(t, env, "/rss.xml").Body.String()
+	assert.Contains(t, all, "系列文")
+	assert.Contains(t, all, "别的文章")
+}
+
 // RSS / sitemap 支持条件请求: 内容没变时回 304, 阅读器轮询不用每次重传全文。
 // lastBuildDate 必须取内容的更新时间; 用 time.Now() 会让每次响应都不同,
 // ETag 永远匹配不上。

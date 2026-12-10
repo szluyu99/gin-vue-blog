@@ -3688,7 +3688,7 @@ const docTemplate = `{
         },
         "/rss.xml": {
             "get": {
-                "description": "最新 20 篇公开文章的 RSS 2.0 订阅源",
+                "description": "最新 20 篇公开文章的 RSS 2.0 订阅源; 传 series 时只输出该专栏的文章",
                 "produces": [
                     "application/rss+xml"
                 ],
@@ -3696,6 +3696,14 @@ const docTemplate = `{
                     "SEO"
                 ],
                 "summary": "RSS 订阅",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "专栏名称",
+                        "name": "series",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "rss.xml",
