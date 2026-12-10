@@ -312,6 +312,7 @@
 
 ### 改进
 
+- 分享卡片补上图片说明与语言：`og:image:alt` / `twitter:image:alt` 使用页面标题，没有封面时一并移除；固定声明 `og:locale=zh_CN`。社交平台和读屏在展示分享图时能读到说明
 - 后台主题的「跟随系统」不再依赖整个 vueuse：`usePreferredDark` 换成一个几行的 `matchMedia` 监听，`@vueuse/core` 不再跟着入口 chunk 进登录页；入口 332KB → 323KB（gzip 101.7 → 98.2）
 - 省流量模式下跳过预取：浏览器开启 `saveData` 或当前是 2G / slow-2G 时，不再为悬停链接预取页面代码、也不预取相册相邻原图；正常网络行为不变，不支持 Network Information API 的浏览器按正常处理
 - 后台图标渲染拆成按需模块：`renderIcon` 从 `utils/index` 移到 `utils/icon`，`@iconify/vue` 不再跟着入口 chunk 进登录页，只在加载布局 / 图标选择器时才下载；入口 351KB → 332KB（gzip 108.8 → 101.7）
