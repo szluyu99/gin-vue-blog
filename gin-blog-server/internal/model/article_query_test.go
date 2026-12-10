@@ -741,6 +741,50 @@ func TestSearchArticleTitleMatchFirst(t *testing.T) {
 	assert.Equal(t, []int{newBody, newTitle, oldBody, oldTitle}, got)
 }
 
+// 多词搜索: 每个词都要命中 (标题或正文), 顺序不限; 标题里命中的词越多越靠前
+func TestSearchArticleMultipleTerms(t *testing.T) {
+	db := newModelDB(t)
+	now := time.Now()
+	mk := func(title, content string, ago time.Duration) int {
+		a := Article{Title: title, Content: content, Status: STATUS_PUBLIC}
+		assert.Nil(t, db.Create(&a).Error)
+		assert.Nil(t, db.Model(&a).UpdateColumn("created_at", now.Add(-ago)).Error)
+		return a.ID
+	}
+	// 发布时间故意和标题命中数相反: 标题两个词都中的最老, 也要排最前
+	bothInTitle := mk("Gin 路由详解", "中间件", 72*time.Hour)
+	oneInTitle := mk("Gin 入门", "路由注册", time.Hour)
+	bothInBody := mk("随笔", "gin 和 路由 都提到", 48*time.Hour)
+	onlyOne := mk("Gin 笔记", "和第二个词无关", 2*time.Hour)
+
+	ids := func(list []Article) []int {
+		out := make([]int, 0, len(list))
+		for _, a := range list {
+			out = append(out, a.ID)
+		}
+		return out
+	}
+
+	list, err := SearchArticle(db, "gin 路由", 10)
+	assert.Nil(t, err)
+	assert.Equal(t, []int{bothInTitle, oneInTitle, bothInBody}, ids(list))
+
+	// 词序反过来结果一样
+	list, err = SearchArticle(db, "路由 gin", 10)
+	assert.Nil(t, err)
+	assert.Equal(t, []int{bothInTitle, oneInTitle, bothInBody}, ids(list))
+
+	// 只命中一个词的文章不出现
+	for _, a := range list {
+		assert.NotEqual(t, onlyOne, a.ID)
+	}
+
+	page, total, err := SearchArticlePage(db, "gin 路由", 0, 0, "", time.Time{}, time.Time{}, 1, 10)
+	assert.Nil(t, err)
+	assert.Equal(t, int64(3), total)
+	assert.Equal(t, []int{bothInTitle, oneInTitle, bothInBody}, ids(page))
+}
+
 // 搜索按发布日期过滤: dateFrom 含当天, dateTo 是次日零点开区间, 起止都能单独用
 func TestSearchArticleDateRange(t *testing.T) {
 	db := newModelDB(t)

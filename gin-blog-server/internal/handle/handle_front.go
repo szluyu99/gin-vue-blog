@@ -40,26 +40,41 @@ const searchResultLimit = 20
 结果里显示成 "&amp;" 原文而不是 "&"。
 */
 func highlightKeyword(text, keyword string) string {
-	src, kw := []rune(text), foldRunes([]rune(keyword))
-	if len(kw) == 0 {
+	src := []rune(text)
+	folded := foldRunes(src)
+	patterns := make([][]rune, 0)
+	for _, term := range utils.SplitSearchTerms(keyword) {
+		if termRunes := foldRunes([]rune(term)); len(termRunes) > 0 {
+			patterns = append(patterns, termRunes)
+		}
+	}
+	if len(patterns) == 0 {
 		return template.HTMLEscapeString(text)
 	}
+	// 长的词优先: 同时命中 "golang" 和 "go" 时整个词一起高亮, 而不是被短词先切开
+	sort.SliceStable(patterns, func(i, j int) bool { return len(patterns[i]) > len(patterns[j]) })
 	// 用语义标签 <mark>, 颜色交给前台主题 (原来写死 #f47466, 白底上只有 2.8:1, 深色模式也不跟着变)
 	// 不区分大小写: 数据库 LIKE 搜 "go" 会命中 "Go", 高亮也要跟上, 并保留原文大小写
-	folded := foldRunes(src)
 	var b strings.Builder
 	last := 0
-	for i := 0; i+len(kw) <= len(src); {
-		if runesEqual(folded[i:i+len(kw)], kw) {
-			b.WriteString(template.HTMLEscapeString(string(src[last:i])))
-			b.WriteString("<mark>")
-			b.WriteString(template.HTMLEscapeString(string(src[i : i+len(kw)])))
-			b.WriteString("</mark>")
-			i += len(kw)
-			last = i
+	for i := 0; i < len(src); {
+		matched := 0
+		for _, pattern := range patterns {
+			if i+len(pattern) <= len(src) && runesEqual(folded[i:i+len(pattern)], pattern) {
+				matched = len(pattern)
+				break
+			}
+		}
+		if matched == 0 {
+			i++
 			continue
 		}
-		i++
+		b.WriteString(template.HTMLEscapeString(string(src[last:i])))
+		b.WriteString("<mark>")
+		b.WriteString(template.HTMLEscapeString(string(src[i : i+matched])))
+		b.WriteString("</mark>")
+		i += matched
+		last = i
 	}
 	b.WriteString(template.HTMLEscapeString(string(src[last:])))
 	return b.String()
@@ -113,7 +128,15 @@ const (
 */
 func searchSnippet(content, keyword string) string {
 	rs := []rune(content)
-	start := foldIndex(rs, []rune(keyword))
+	// 多个词时取正文里最早出现的那个词做窗口: 多数情况下会把别的词也带进窗口,
+	// 用户一眼能看到几个词是怎么共同命中的
+	start, matchLen := -1, 0
+	for _, term := range utils.SplitSearchTerms(keyword) {
+		termRunes := []rune(term)
+		if i := foldIndex(rs, termRunes); i >= 0 && (start < 0 || i < start) {
+			start, matchLen = i, len(termRunes)
+		}
+	}
 	if start < 0 {
 		if len(rs) > snippetFallback {
 			return string(rs[:snippetFallback])
@@ -121,7 +144,7 @@ func searchSnippet(content, keyword string) string {
 		return content
 	}
 	from := max(start-snippetBefore, 0)
-	to := min(start+len([]rune(keyword))+snippetAfter, len(rs))
+	to := min(start+matchLen+snippetAfter, len(rs))
 	return string(rs[from:to])
 }
 
