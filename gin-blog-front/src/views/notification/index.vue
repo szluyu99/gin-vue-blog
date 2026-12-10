@@ -29,9 +29,24 @@ const total = ref(0)
 // 只看未读: 后端列表接口本来就有 is_read 过滤, 前台一直没暴露;
 // 通知多的时候找没看过的要靠一条条扫
 const unreadOnly = ref(false)
+// 类型筛选: reply 回复我的, comment 评论我的 (文章 / 说说)
+const kind = ref('')
 // 页码写进地址栏: 从通知点进文章再后退, 回到原来那一页, 而不是从头翻
 const current = usePageQuery()
 const pageCount = computed(() => Math.ceil(total.value / PAGE_SIZE))
+
+function setKind(value) {
+  if (value === kind.value) {
+    return
+  }
+  kind.value = value
+  // 换筛选条件回到第 1 页; 本来就在第 1 页时 watch(current) 不会触发
+  const wasFirst = current.value === 1
+  current.value = 1
+  if (wasFirst) {
+    getNotifications()
+  }
+}
 
 function setUnread(value) {
   if (value === unreadOnly.value) {
@@ -79,6 +94,9 @@ async function getNotifications() {
     const params = { page_num: current.value, page_size: PAGE_SIZE }
     if (unreadOnly.value) {
       params.is_read = false
+    }
+    if (kind.value) {
+      params.kind = kind.value
     }
     const resp = await api.getNotifications(params)
     if (!isLatest()) {
@@ -271,6 +289,24 @@ watch(() => userStore.userId, (id, prevId) => {
           未读
           <span v-if="notificationStore.unreadCount" class="ml-1 tabular-nums">{{ notificationStore.unreadCount }}</span>
         </button>
+        <!-- 类型: 通知多的时候把「回复我的」和「评论我的」分开看 -->
+        <label for="notify-kind" class="ml-auto text-sm color-muted">类型</label>
+        <select
+          id="notify-kind"
+          :value="kind"
+          class="border-0 rounded-full bg-surface px-3 py-1 text-sm text-main outline-none ring-1 ring-line ring-inset focus:ring-2 focus:ring-primary/60"
+          @change="setKind($event.target.value)"
+        >
+          <option value="">
+            全部类型
+          </option>
+          <option value="reply">
+            回复我的
+          </option>
+          <option value="comment">
+            评论我的
+          </option>
+        </select>
       </div>
       <!-- 0 条时下面已经是「还没有通知」, 上面再写「共 0 条通知」是重复 -->
       <div v-if="!loadError && total > 0" class="flex items-center justify-between pb-4">

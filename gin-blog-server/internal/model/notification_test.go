@@ -31,7 +31,7 @@ func TestNotificationList(t *testing.T) {
 		ArticleId: article.ID, CommentId: 2, Content: "多谢",
 	}))
 
-	list, total, err := GetNotificationList(db, me.ID, 1, 10, nil)
+	list, total, err := GetNotificationList(db, me.ID, 1, 10, nil, "")
 	assert.Nil(t, err)
 	assert.Equal(t, int64(1), total)
 	assert.Len(t, list, 1)
@@ -39,6 +39,34 @@ func TestNotificationList(t *testing.T) {
 	assert.Equal(t, "a.png", list[0].FromAvatar)
 	assert.Equal(t, "被评论的文章", list[0].ArticleTitle)
 	assert.False(t, list[0].IsRead)
+}
+
+// 按类型筛选: reply 只含回复, comment 只含评论, 空 / 未知为全部
+func TestNotificationListFilterByKind(t *testing.T) {
+	db := newModelDB(t)
+	me := seedNotifyUser(t, db, "me")
+	other := seedNotifyUser(t, db, "other")
+
+	for _, typ := range []int{NOTIFY_COMMENT_REPLY, NOTIFY_ARTICLE_COMMENT, NOTIFY_TALK_REPLY, NOTIFY_TALK_COMMENT} {
+		assert.Nil(t, AddNotification(db, &Notification{
+			UserId: me.ID, FromUserId: other.ID, Type: typ, Content: "x",
+		}))
+	}
+
+	for _, tc := range []struct {
+		kind string
+		want int64
+	}{
+		{"", 4},
+		{"reply", 2},
+		{"comment", 2},
+		{"unknown", 4},
+	} {
+		list, total, err := GetNotificationList(db, me.ID, 1, 10, nil, tc.kind)
+		assert.Nil(t, err)
+		assert.Equal(t, tc.want, total, tc.kind)
+		assert.Len(t, list, int(tc.want), tc.kind)
+	}
 }
 
 func TestNotificationUnreadAndRead(t *testing.T) {
@@ -69,7 +97,7 @@ func TestNotificationUnreadAndRead(t *testing.T) {
 
 	// 只看未读
 	unread := false
-	list, total, err := GetNotificationList(db, me.ID, 1, 10, &unread)
+	list, total, err := GetNotificationList(db, me.ID, 1, 10, &unread, "")
 	assert.Nil(t, err)
 	assert.Equal(t, int64(2), total)
 	assert.Len(t, list, 2)
@@ -305,7 +333,7 @@ func TestNotificationListDoesNotJoinArticleForTalk(t *testing.T) {
 	n := Notification{UserId: talker.ID, Type: NOTIFY_TALK_COMMENT, ArticleId: talk.ID, Content: "评论了说说"}
 	assert.Nil(t, AddNotification(db, &n))
 
-	list, _, err := GetNotificationList(db, talker.ID, 1, 10, nil)
+	list, _, err := GetNotificationList(db, talker.ID, 1, 10, nil, "")
 	assert.Nil(t, err)
 	assert.Len(t, list, 1)
 	assert.Empty(t, list[0].ArticleTitle, "说说通知不能显示成同号文章的标题")
@@ -313,7 +341,7 @@ func TestNotificationListDoesNotJoinArticleForTalk(t *testing.T) {
 	// 文章通知照常带标题
 	n2 := Notification{UserId: talker.ID, Type: NOTIFY_ARTICLE_COMMENT, ArticleId: article.ID, Content: "评论了文章"}
 	assert.Nil(t, AddNotification(db, &n2))
-	list, _, err = GetNotificationList(db, talker.ID, 1, 10, nil)
+	list, _, err = GetNotificationList(db, talker.ID, 1, 10, nil, "")
 	assert.Nil(t, err)
 	assert.Equal(t, "文章标题", list[0].ArticleTitle)
 

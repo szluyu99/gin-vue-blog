@@ -62,6 +62,25 @@ func TestNotificationListAndRead(t *testing.T) {
 	assert.Equal(t, int64(2), page.Total)
 	assert.Len(t, page.List, 2)
 
+	// 按类型筛选: 再补一条已读的「评论了你的文章」, 不影响后面的未读断言
+	assert.Nil(t, model.AddNotification(env.db, &model.Notification{
+		UserId: me.ID, FromUserId: other.ID, Type: model.NOTIFY_ARTICLE_COMMENT, Content: "评论你了", IsRead: true,
+	}))
+	for _, tc := range []struct {
+		kind string
+		want int64
+	}{
+		{"", 3},
+		{"reply", 2},
+		{"comment", 1},
+		{"unknown", 3},
+	} {
+		resp = env.do(t, http.MethodGet, "/notification/list?kind="+tc.kind, nil)
+		assert.Equal(t, g.SUCCESS, resp.Code, tc.kind)
+		decodeData(t, resp.Data, &page)
+		assert.Equal(t, tc.want, page.Total, tc.kind)
+	}
+
 	resp = env.do(t, http.MethodGet, "/notification/unread", nil)
 	assert.Equal(t, g.SUCCESS, resp.Code)
 	assert.EqualValues(t, 2, resp.Data)
