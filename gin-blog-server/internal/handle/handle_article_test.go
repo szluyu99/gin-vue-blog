@@ -26,6 +26,7 @@ func newArticleEnv(t *testing.T) *testEnv {
 	env.engine.POST("/article", api.SaveOrUpdate)
 	env.engine.PUT("/article/soft-delete", api.UpdateSoftDelete)
 	env.engine.PUT("/article/top", api.UpdateTop)
+	env.engine.PUT("/article/batch/status", api.BatchUpdateStatus)
 	env.engine.POST("/article/export", api.Export)
 	env.engine.DELETE("/article", api.Delete)
 	env.engine.POST("/article/import", api.Import)
@@ -938,4 +939,56 @@ func TestArticleListOverflowPageReturnsEmpty(t *testing.T) {
 	assert.Equal(t, g.SUCCESS, last.Code)
 	decodeData(t, last.Data, &page)
 	assert.Empty(t, page.List)
+}
+
+// 批量改状态: 一次把多篇转私密 / 草稿; 公开不允许走批量, 免得空草稿被直接发出去
+func TestBatchUpdateArticleStatus(t *testing.T) {
+	env := newArticleEnv(t)
+
+	articles := []model.Article{
+		{Title: "甲", Content: "内容", Status: model.STATUS_PUBLIC},
+		{Title: "乙", Content: "内容", Status: model.STATUS_PUBLIC},
+		{Title: "丙", Content: "内容", Status: model.STATUS_PUBLIC},
+	}
+	for i := range articles {
+		assert.Nil(t, env.db.Create(&articles[i]).Error)
+	}
+
+	resp := env.do(t, http.MethodPut, "/article/batch/status", map[string]any{
+		"ids":    []int{articles[0].ID, articles[1].ID},
+		"status": model.STATUS_DRAFT,
+	})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	assert.Equal(t, float64(2), resp.Data)
+
+	var got []model.Article
+	assert.Nil(t, env.db.Order("id").Find(&got).Error)
+	assert.Equal(t, model.STATUS_DRAFT, got[0].Status)
+	assert.Equal(t, model.STATUS_DRAFT, got[1].Status)
+	// 没选中的那篇不受影响
+	assert.Equal(t, model.STATUS_PUBLIC, got[2].Status)
+
+	// 公开不在批量范围内: 空草稿也能被直接发出去
+	resp = env.do(t, http.MethodPut, "/article/batch/status", map[string]any{
+		"ids":    []int{articles[2].ID},
+		"status": model.STATUS_PUBLIC,
+	})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+
+	// 空 id 数组给明确提示, 不是静默成功
+	resp = env.do(t, http.MethodPut, "/article/batch/status", map[string]any{
+		"ids":    []int{},
+		"status": model.STATUS_SECRET,
+	})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+
+	// 转私密
+	resp = env.do(t, http.MethodPut, "/article/batch/status", map[string]any{
+		"ids":    []int{articles[2].ID},
+		"status": model.STATUS_SECRET,
+	})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	var one model.Article
+	assert.Nil(t, env.db.First(&one, articles[2].ID).Error)
+	assert.Equal(t, model.STATUS_SECRET, one.Status)
 }

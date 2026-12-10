@@ -94,6 +94,45 @@ const docTemplate = `{
                 }
             }
         },
+        "/article/batch/status": {
+            "put": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "把选中的文章批量设为私密或草稿; 公开需要走编辑器, 以便校验正文",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Article"
+                ],
+                "summary": "批量修改文章状态",
+                "parameters": [
+                    {
+                        "description": "批量修改状态",
+                        "name": "form",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/handle.BatchUpdateArticleStatusReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "0": {
+                        "description": "",
+                        "schema": {
+                            "$ref": "#/definitions/handle.Response-int64"
+                        }
+                    }
+                }
+            }
+        },
         "/article/export": {
             "post": {
                 "security": [
@@ -5176,6 +5215,27 @@ const docTemplate = `{
                 },
                 "view_count": {
                     "type": "integer"
+                }
+            }
+        },
+        "handle.BatchUpdateArticleStatusReq": {
+            "type": "object",
+            "required": [
+                "ids",
+                "status"
+            ],
+            "properties": {
+                "ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "status": {
+                    "description": "2-私密 3-草稿, 公开走编辑器",
+                    "type": "integer",
+                    "maximum": 3,
+                    "minimum": 2
                 }
             }
         },

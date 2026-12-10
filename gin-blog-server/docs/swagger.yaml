@@ -236,6 +236,21 @@ definitions:
       view_count:
         type: integer
     type: object
+  handle.BatchUpdateArticleStatusReq:
+    properties:
+      ids:
+        items:
+          type: integer
+        type: array
+      status:
+        description: 2-私密 3-草稿, 公开走编辑器
+        maximum: 3
+        minimum: 2
+        type: integer
+    required:
+    - ids
+    - status
+    type: object
   handle.BlogHomeVO:
     properties:
       article_count:
@@ -2761,6 +2776,30 @@ paths:
       security:
       - ApiKeyAuth: []
       summary: 获取文章详情
+      tags:
+      - Article
+  /article/batch/status:
+    put:
+      consumes:
+      - application/json
+      description: 把选中的文章批量设为私密或草稿; 公开需要走编辑器, 以便校验正文
+      parameters:
+      - description: 批量修改状态
+        in: body
+        name: form
+        required: true
+        schema:
+          $ref: '#/definitions/handle.BatchUpdateArticleStatusReq'
+      produces:
+      - application/json
+      responses:
+        "0":
+          description: ""
+          schema:
+            $ref: '#/definitions/handle.Response-int64'
+      security:
+      - ApiKeyAuth: []
+      summary: 批量修改文章状态
       tags:
       - Article
   /article/export:

@@ -45,6 +45,8 @@ const seriesError = ref(false)
 const $table = ref(null)
 // 批量恢复 / 导出在途: 防止确认后又快速点一次, 重复发同一批请求
 const restoring = ref(false)
+// 批量转私密 / 转草稿在途: 防止连点重复提交同一批
+const statusUpdating = ref(false)
 const exporting = ref(false)
 
 const queryItems = ref({
@@ -434,6 +436,33 @@ async function handleBatchRestore(ids = []) {
   }
 }
 
+// 批量改状态: 一次把多篇设为私密 / 草稿。
+// 公开不在批量范围内 —— 发布要校验正文, 只能走编辑器
+async function handleBatchStatus(status, ids = []) {
+  const keys = ids?.length ? ids : ($table.value?.selections ?? [])
+  if (!keys.length) {
+    $message?.info('请选择要修改的数据')
+    return
+  }
+  if (statusUpdating.value) {
+    return
+  }
+  statusUpdating.value = true
+  try {
+    await api.batchUpdateArticleStatus(keys, status)
+    $message?.success(status === 3
+      ? `已把 ${keys.length} 篇文章转为草稿`
+      : `已把 ${keys.length} 篇文章设为私密`)
+    await $table.value?.refresh(false)
+  }
+  catch (err) {
+    console.error(err)
+  }
+  finally {
+    statusUpdating.value = false
+  }
+}
+
 // 导出文章: 后端把选中的文章打成一个 zip, 避免一次触发几十个下载被浏览器拦截
 async function exportArticles(ids) {
   if (!ids?.length) {
@@ -610,6 +639,45 @@ function afterUploadError({ event }) {
         </template>
         批量恢复
       </NButton>
+      <!-- 批量改状态只对未删除的文章有意义; 公开需要走编辑器, 不放进批量入口 -->
+      <NPopconfirm
+        v-if="!extraParams.is_delete"
+        :disabled="!$table?.selections.length"
+        @positive-click="handleBatchStatus(2, $table?.selections)"
+      >
+        <template #trigger>
+          <NButton
+            secondary
+            :disabled="!$table?.selections.length"
+            :loading="statusUpdating"
+          >
+            <template #icon>
+              <i class="i-mdi:lock-outline" />
+            </template>
+            批量私密
+          </NButton>
+        </template>
+        确定把选中的文章设为私密吗？
+      </NPopconfirm>
+      <NPopconfirm
+        v-if="!extraParams.is_delete"
+        :disabled="!$table?.selections.length"
+        @positive-click="handleBatchStatus(3, $table?.selections)"
+      >
+        <template #trigger>
+          <NButton
+            secondary
+            :disabled="!$table?.selections.length"
+            :loading="statusUpdating"
+          >
+            <template #icon>
+              <i class="i-mdi:file-document-edit-outline" />
+            </template>
+            批量转草稿
+          </NButton>
+        </template>
+        确定把选中的文章转为草稿吗？
+      </NPopconfirm>
       <NButton
         type="error"
         secondary

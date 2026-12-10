@@ -20,6 +20,7 @@ vi.mock('@/api', () => ({
     deleteArticle: vi.fn().mockResolvedValue({ code: 0 }),
     softDeleteArticle: vi.fn().mockResolvedValue({ code: 0 }),
     updateArticleTop: vi.fn().mockResolvedValue({ code: 0 }),
+    batchUpdateArticleStatus: vi.fn().mockResolvedValue({ code: 0 }),
   },
 }))
 
@@ -271,6 +272,55 @@ describe('文章列表', () => {
     expect(refresh).toHaveBeenLastCalledWith(false)
     await wrapper.vm.handleBatchRestore([3, 4])
     expect(refresh).toHaveBeenLastCalledWith(false)
+  })
+
+  // 批量转私密 / 草稿: 一次处理一批, 提示里带篇数, 成功后留在当前页
+  it('批量私密 / 转草稿调用批量状态接口并提示篇数', async () => {
+    const refresh = vi.fn()
+    const CrudTableStub = defineComponent({
+      setup(_, { expose }) {
+        expose({ refresh, handleSearch: vi.fn(), selections: [], tableData: [], exporting: false })
+        return () => h('div')
+      },
+    })
+    const wrapper = mount(ArticleList, {
+      global: {
+        stubs: {
+          CommonPage: { template: '<div><slot name="action" /><slot /></div>' },
+          CrudTable: CrudTableStub,
+        },
+      },
+    })
+
+    await wrapper.vm.handleBatchStatus(2, [3, 4])
+    expect(api.batchUpdateArticleStatus).toHaveBeenCalledWith([3, 4], 2)
+    expect(window.$message.success).toHaveBeenCalledWith('已把 2 篇文章设为私密')
+    expect(refresh).toHaveBeenLastCalledWith(false)
+
+    await wrapper.vm.handleBatchStatus(3, [5])
+    expect(api.batchUpdateArticleStatus).toHaveBeenLastCalledWith([5], 3)
+    expect(window.$message.success).toHaveBeenLastCalledWith('已把 1 篇文章转为草稿')
+  })
+
+  it('批量改状态未选择时只提示不发请求', async () => {
+    const wrapper = mountPage()
+
+    await wrapper.vm.handleBatchStatus(2, [])
+
+    expect(api.batchUpdateArticleStatus).not.toHaveBeenCalled()
+    expect(window.$message.info).toHaveBeenCalled()
+  })
+
+  // 公开要校验正文, 不进批量入口; 两个批量改状态按钮只在未删除列表里出现
+  it('未删除列表提供批量私密 / 批量转草稿入口, 回收站没有', async () => {
+    const wrapper = mountPage()
+    expect(wrapper.text()).toContain('批量私密')
+    expect(wrapper.text()).toContain('批量转草稿')
+
+    wrapper.vm.handleChangeTab('delete')
+    await wrapper.vm.$nextTick()
+    expect(wrapper.text()).not.toContain('批量私密')
+    expect(wrapper.text()).not.toContain('批量转草稿')
   })
 
   it('恢复失败不抛出未捕获的 rejection', async () => {
