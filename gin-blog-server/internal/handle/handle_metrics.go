@@ -80,6 +80,9 @@ func (*Metrics) Serve(c *gin.Context) {
 			"status = ? AND is_delete = ?", model.STATUS_PUBLIC, false)
 		writeCountMetric(c, db, "gvb_scheduled_articles", "等待到点发布的定时文章数", model.Article{},
 			"status = ? AND is_delete = ?", model.STATUS_SCHEDULED, false)
+		// 已到点却还没转公开: 正常应在 30 秒内清空, 持续大于 0 说明定时任务没跑
+		writeCountMetric(c, db, "gvb_scheduled_overdue", "已过定时发布时间但仍未公开的文章数", model.Article{},
+			"status = ? AND publish_at IS NOT NULL AND publish_at <= ?", model.STATUS_SCHEDULED, time.Now())
 		var comments, users int64
 		if err := db.Model(&model.Comment{}).Count(&comments).Error; err == nil {
 			fmt.Fprintln(c.Writer, "# HELP gvb_comments_total 评论总数 (含待审核)")

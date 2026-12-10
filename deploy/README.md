@@ -272,6 +272,8 @@ scrape_configs:
 
 `metrics-token` 留空时端点返回 404，不会暴露它的存在；数据库不通时 `gvb_db_up` 为 0，端点本身仍可抓取，便于区分「进程挂了」和「数据库挂了」。
 
+`deploy/monitoring/alerts.yml` 提供了一组告警规则示例（后端不可达、数据库不可用、定时文章过点未发布、堆内存偏高），在 Prometheus 的 `rule_files` 里引用即可；`gvb_scheduled_overdue` 正常应恒为 0，持续大于 0 说明定时发布任务没在跑。
+
 ## 修改源码后，进行运行
 
 修改 gin-blog-server 后端源码，不需要额外做什么，因为后端构建镜像时直接依赖 gin-blog-server 中的 Dockerfile

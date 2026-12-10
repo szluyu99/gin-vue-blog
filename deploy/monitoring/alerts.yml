@@ -1,0 +1,47 @@
+# gin-vue-blog 的 Prometheus 告警规则示例
+#
+# 前提: 按 deploy/README.md 配好 Server.metrics-token, 并在 prometheus.yml
+# 里加上 job_name: gin-vue-blog 的抓取任务 (metrics_path: /api/metrics)。
+# 用法: 在 prometheus.yml 的 rule_files 下引用本文件, 路径按实际部署调整。
+groups:
+  - name: gin-vue-blog
+    rules:
+      # 抓取本身失败: 进程挂了、网络不通或被防火墙挡了
+      - alert: GvbDown
+        expr: up{job="gin-vue-blog"} == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "博客后端不可达"
+          description: "Prometheus 连续 5 分钟抓不到 {{ $labels.instance }} 的 /api/metrics"
+
+      # 进程活着但数据库连不上: 看 gvb-server 日志里的数据库错误
+      - alert: GvbDatabaseDown
+        expr: gvb_db_up == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "博客数据库不可用"
+          description: "gvb-server 进程存活, 但数据库 ping 失败超过 2 分钟"
+
+      # 已过点但仍未发布: 正常情况下到点后 30 秒内会转公开
+      - alert: GvbScheduledOverdue
+        expr: gvb_scheduled_overdue > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "有定时文章过了发布时间仍未公开"
+          description: "{{ $value }} 篇定时文章已过点 5 分钟仍未转公开, 检查后台定时发布任务"
+
+      # 堆内存持续偏高: 先看访问量和 goroutine 数, 再考虑重启或查泄漏
+      - alert: GvbHighHeapMemory
+        expr: go_memstats_heap_alloc_bytes > 512 * 1024 * 1024
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "博客进程堆内存偏高"
+          description: "堆上已用内存超过 512MB 持续 10 分钟 ({{ $value | humanize1024 }}B)"
