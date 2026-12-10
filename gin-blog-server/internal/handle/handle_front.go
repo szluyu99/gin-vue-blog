@@ -1184,11 +1184,34 @@ const searchKeywordMaxRunes = 100
 这里返回 400 而不是悄悄截断, 否则用户看到的搜索结果和输入的关键字对不上。
 */
 func normalizeSearchKeyword(raw string) (string, error) {
-	keyword := strings.TrimSpace(raw)
+	keyword := strings.TrimSpace(foldFullWidth(raw))
 	if utf8.RuneCountInString(keyword) > searchKeywordMaxRunes {
 		return "", userErr(fmt.Sprintf("搜索关键字不能超过 %d 个字", searchKeywordMaxRunes))
 	}
 	return keyword, nil
+}
+
+/*
+把全角 ASCII 和全角空格折成半角。
+
+中文输入法在中文状态下打英文 / 数字会得到全角字符 ("ｇｉｎ"、"１２３"),
+数据库里存的是半角, 直接 LIKE 永远搜不到。全角空格也顺手折成普通空格,
+SplitSearchTerms 才能按词拆开。
+*/
+func foldFullWidth(s string) string {
+	var b strings.Builder
+	b.Grow(len(s))
+	for _, r := range s {
+		switch {
+		case r == 0x3000: // 全角空格
+			b.WriteRune(' ')
+		case r >= 0xFF01 && r <= 0xFF5E: // 全角 ASCII 区
+			b.WriteRune(r - 0xFEE0)
+		default:
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
 }
 
 // @Summary 搜索文章
