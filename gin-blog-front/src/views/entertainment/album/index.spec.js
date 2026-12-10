@@ -133,6 +133,26 @@ describe('相册页', () => {
     expect(document.body.style.overflow).toBe('')
   })
 
+  // 弹层里给的是 1600 宽缩略图, 想看细节 / 保存要能打开原图
+  it('大图里能打开原图, 切换照片后链接跟着变', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.photos).toHaveLength(2))
+    await wrapper.findAll('button')[0].trigger('click')
+    await flushPromises()
+
+    const link = () => document.querySelector('[role="dialog"] a[aria-label="在新窗口查看原图"]')
+    expect(link()).not.toBeNull()
+    expect(link().getAttribute('href')).toBe('/public/uploaded/1.png')
+    expect(link().getAttribute('target')).toBe('_blank')
+    expect(link().getAttribute('rel')).toContain('noopener')
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }))
+    await flushPromises()
+    expect(link().getAttribute('href')).toBe('/public/uploaded/2.png')
+
+    wrapper.unmount()
+  })
+
   // 手机左右滑动切换大图; 滑动松手补发的 click 不能把刚翻到的大图关掉
   it('触屏左右滑动切换大图, 滑动后的点击不误关闭', async () => {
     const wrapper = mountPage()

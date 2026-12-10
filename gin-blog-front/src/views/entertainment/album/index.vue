@@ -8,7 +8,7 @@ import LoadFailed from '@/components/ui/LoadFailed.vue'
 import UEmpty from '@/components/ui/UEmpty.vue'
 import UPagination from '@/components/ui/UPagination.vue'
 import { clampPage, usePageQuery } from '@/composables/usePageQuery'
-import { imageUrl } from '@/utils'
+import { convertImgUrl, imageUrl } from '@/utils'
 import { focusFirstWithin, trapTabKey } from '@/utils/focus-trap'
 import { latestOnly } from '@/utils/latest'
 import { scrollBehavior } from '@/utils/motion'
@@ -453,6 +453,21 @@ function onKeydown(event) {
         >
           <span class="i-mdi:close text-2xl" />
         </button>
+        <!--
+          看原图: 弹层里给的是 1600 宽的缩略图, 手机上放大后细节糊;
+          给一个新窗口打开原图的入口, 想保存的话右键 / 长按即可。
+          放在关闭按钮之后, 打开大图时焦点仍然先落在「关闭」上。
+        -->
+        <a
+          :href="convertImgUrl(viewerPhoto.url)"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="viewer-btn viewer-link absolute left-4 top-4"
+          aria-label="在新窗口查看原图"
+        >
+          <span class="i-mdi:open-in-new text-lg" aria-hidden="true" />
+          原图
+        </a>
         <img
           :src="imageUrl(viewerPhoto.url, 1600)"
           :alt="viewerPhoto.caption || '相册照片'"
@@ -494,5 +509,14 @@ function onKeydown(event) {
 
 .viewer-btn:hover {
   background: rgba(255, 255, 255, 0.3);
+}
+
+/* 「原图」是带文字的链接: 不定宽, 留出图标和文字的间距 */
+.viewer-link {
+  width: auto;
+  gap: 4px;
+  padding: 0 14px;
+  font-size: 14px;
+  text-decoration: none;
 }
 </style>
