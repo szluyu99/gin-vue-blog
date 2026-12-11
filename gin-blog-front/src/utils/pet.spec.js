@@ -25,8 +25,8 @@ describe('桌宠行为层', () => {
     expect(lineForEvent({ type: 'article', payload: { minutes: 'x' } }, 10).text).toContain('1 分钟')
   })
 
-  it('点赞 / 读完 / 评论都开心, 未知事件不说话', () => {
-    for (const type of ['like', 'finish', 'comment'])
+  it('点赞 / 读完 / 评论 / 开始放歌都开心, 未知事件不说话', () => {
+    for (const type of ['like', 'finish', 'comment', 'music'])
       expect(lineForEvent({ type }, 10).mood).toBe('happy')
     expect(lineForEvent({ type: 'nope' }, 10)).toBeNull()
     expect(lineForEvent(null, 10)).toBeNull()
@@ -35,7 +35,7 @@ describe('桌宠行为层', () => {
   it('所有台词的表情都是皮肤认识的', () => {
     const lines = [
       ...[0, 8, 12, 15, 20].map(h => greeting(h)),
-      ...['article', 'finish', 'like', 'unlike', 'comment'].map(type => lineForEvent({ type, payload: { minutes: 5 } }, 10)),
+      ...['article', 'finish', 'like', 'unlike', 'comment', 'music'].map(type => lineForEvent({ type, payload: { minutes: 5 } }, 10)),
       randomLine(() => 0),
       randomLine(() => 0.999),
     ]

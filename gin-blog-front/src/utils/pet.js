@@ -153,6 +153,8 @@ export function lineForEvent(event, hour) {
       return { text: '诶…取消了吗', mood: 'idle' }
     case 'comment':
       return { text: '谢谢你的评论～', mood: 'happy' }
+    case 'music':
+      return { text: '这首歌真好听，跟着一起晃～ ♪', mood: 'happy' }
     default:
       return null
   }

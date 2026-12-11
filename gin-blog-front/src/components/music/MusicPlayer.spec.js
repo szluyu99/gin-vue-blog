@@ -1,7 +1,11 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { petEmit } from '@/utils/pet'
+
 import MusicPlayer from './MusicPlayer.vue'
+
+vi.mock('@/utils/pet', () => ({ petEmit: vi.fn() }))
 
 function mockFetch(list, ok = true) {
   globalThis.fetch = vi.fn().mockResolvedValue({
@@ -19,6 +23,7 @@ async function mountPlayer() {
 describe('音乐播放器', () => {
   beforeEach(() => {
     localStorage.clear()
+    petEmit.mockClear()
     vi.spyOn(window.HTMLMediaElement.prototype, 'play').mockResolvedValue()
     vi.spyOn(window.HTMLMediaElement.prototype, 'pause').mockImplementation(() => {})
     vi.spyOn(window.HTMLMediaElement.prototype, 'load').mockImplementation(() => {})
@@ -74,8 +79,17 @@ describe('音乐播放器', () => {
     await playBtn.trigger('click')
     await flushPromises()
     expect(window.HTMLMediaElement.prototype.play).toHaveBeenCalled()
-    // 播放中按钮变成暂停
+    // 播放中按钮变成暂停, 并出现小频谱; 桌宠收到一次「开始放歌」
     expect(wrapper.findAll('button').some(b => b.attributes('title') === '暂停')).toBe(true)
+    expect(wrapper.find('.music-eq').exists()).toBe(true)
+    expect(petEmit).toHaveBeenCalledWith('music')
+
+    // 暂停后再播不重复通知桌宠
+    await wrapper.findAll('button').find(b => b.attributes('title') === '暂停').trigger('click')
+    expect(wrapper.find('.music-eq').exists()).toBe(false)
+    await wrapper.findAll('button').find(b => b.attributes('title') === '播放').trigger('click')
+    await flushPromises()
+    expect(petEmit).toHaveBeenCalledTimes(1)
   })
 
   it('播放模式按 列表循环 → 单曲循环 → 播完即停 轮换并记住', async () => {
