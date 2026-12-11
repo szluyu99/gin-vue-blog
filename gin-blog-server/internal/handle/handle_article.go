@@ -286,6 +286,9 @@ func (*Article) Delete(c *gin.Context) {
 	deleteCounterSnapshots(db, g.ARTICLE_VIEW_COUNT, ids)
 	deleteCounterSnapshots(db, g.ARTICLE_LIKE_COUNT, ids)
 	deleteCounterSnapshots(db, g.COMMENT_LIKE_COUNT, commentIds)
+	// 用户的点赞集合备份里也有这些 id, 同样不能留
+	deleteCounterSnapshotSetMembers(db, g.ARTICLE_USER_LIKE_SET, ids)
+	deleteCounterSnapshotSetMembers(db, g.COMMENT_USER_LIKE_SET, commentIds)
 
 	ReturnSuccess(c, rows)
 }
@@ -301,6 +304,20 @@ func deleteCounterSnapshots(db *gorm.DB, key string, ids []int) {
 	}
 	if err := model.DeleteCounterSnapshots(db, key, members); err != nil {
 		slog.Warn("清理计数备份失败", "key", key, "ids", ids, "err", err)
+	}
+}
+
+// 按 id 清理 Set 类备份行 (点赞集合按用户存, key 是动态前缀)
+func deleteCounterSnapshotSetMembers(db *gorm.DB, keyPrefix string, ids []int) {
+	if len(ids) == 0 {
+		return
+	}
+	members := make([]string, 0, len(ids))
+	for _, id := range ids {
+		members = append(members, strconv.Itoa(id))
+	}
+	if err := model.DeleteCounterSnapshotSetMembers(db, keyPrefix, members); err != nil {
+		slog.Warn("清理集合备份失败", "prefix", keyPrefix, "ids", ids, "err", err)
 	}
 }
 

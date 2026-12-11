@@ -169,6 +169,10 @@ func TestCommentDeleteCleansRepliesAndRedis(t *testing.T) {
 		{Key: g.COMMENT_LIKE_COUNT, Member: itoa(reply.ID)},
 		{Key: g.COMMENT_LIKE_COUNT, Member: itoa(other.ID)},
 		{Key: g.COMMENT_LIKE_COUNT, Member: itoa(otherReply.ID)},
+		{Key: likeKey, Member: itoa(top.ID), Count: 1},
+		{Key: likeKey, Member: itoa(reply.ID), Count: 1},
+		{Key: likeKey, Member: itoa(other.ID), Count: 1},
+		{Key: likeKey, Member: itoa(otherReply.ID), Count: 1},
 	}))
 
 	// 只删顶级评论, 它的回复应该一起消失
@@ -202,6 +206,15 @@ func TestCommentDeleteCleansRepliesAndRedis(t *testing.T) {
 		members = append(members, snap.Member)
 	}
 	assert.ElementsMatch(t, []string{itoa(other.ID), itoa(otherReply.ID)}, members)
+
+	// 用户点赞集合的备份同理
+	setSnaps, err := model.GetCounterSnapshots(env.db, likeKey)
+	assert.Nil(t, err)
+	setMembers := make([]string, 0, len(setSnaps))
+	for _, snap := range setSnaps {
+		setMembers = append(setMembers, snap.Member)
+	}
+	assert.ElementsMatch(t, []string{itoa(other.ID), itoa(otherReply.ID)}, setMembers)
 }
 
 func TestMessageAPI(t *testing.T) {

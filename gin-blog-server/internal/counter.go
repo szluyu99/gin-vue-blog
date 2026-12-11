@@ -31,6 +31,19 @@ var (
 	counterHashes  = []string{g.ARTICLE_LIKE_COUNT, g.COMMENT_LIKE_COUNT, g.VISITOR_AREA}
 	counterZSets   = []string{g.ARTICLE_VIEW_COUNT}
 	counterStrings = []string{g.VIEW_COUNT}
+
+	/*
+		点赞关系与独立访客集合也要一起备份。
+
+		只备份计数的话, Redis 丢过一次, 老用户在页面里看到「没点过赞」,
+		再点一次 SAdd 又是新成员, 计数在恢复出来的 5 上再加到 6; 老访客同样
+		会被当成新访客再算一次。下一次落库把虚高的值写成新快照, 错误就固化了。
+		集合恢复之后, 同样的操作只会命中已有成员, 计数不再变。
+
+		counterSetKeys 是固定名字的集合; counterSetPrefixes 是按用户 id 后缀动态命名的。
+	*/
+	counterSetKeys     = []string{g.KEY_UNIQUE_VISITOR_SET}
+	counterSetPrefixes = []string{g.ARTICLE_USER_LIKE_SET, g.COMMENT_USER_LIKE_SET}
 )
 
 // FlushCounters 把 Redis 里的计数抄一份进数据库
@@ -82,7 +95,69 @@ func FlushCounters(ctx context.Context, rdb *redis.Client, db *gorm.DB) error {
 	if err := model.SaveCounterSnapshots(db, items); err != nil {
 		return err
 	}
-	slog.Debug("Redis 计数已落库", "rows", len(items))
+
+	// 集合单独处理: 覆盖式替换而不是 upsert, 取消掉的点赞 / 已过期的访客
+	// 不能永远留在备份里。替换在事务里完成, 读到的要么是旧集合要么是新集合
+	setItems := make(map[string][]model.CounterSnapshot, len(counterSetKeys)+16)
+	addSet := func(key string) error {
+		members, err := rdb.SMembers(ctx, key).Result()
+		if err != nil && err != redis.Nil {
+			return err
+		}
+		rows := make([]model.CounterSnapshot, 0, len(members))
+		for _, member := range members {
+			rows = append(rows, model.CounterSnapshot{Key: key, Member: member, Count: 1})
+		}
+		setItems[key] = rows
+		return nil
+	}
+
+	for _, key := range counterSetKeys {
+		if err := addSet(key); err != nil {
+			return err
+		}
+	}
+
+	// 前缀命名的集合从 Redis 里扫出来; 同时记下还活着的 key,
+	// 已经整个消失的 (最后一个成员被移除) 要把备份里的旧成员清掉
+	live := make(map[string]struct{}, 16)
+	for _, prefix := range counterSetPrefixes {
+		var cursor uint64
+		for {
+			keys, next, err := rdb.Scan(ctx, cursor, prefix+"*", 500).Result()
+			if err != nil {
+				return err
+			}
+			for _, key := range keys {
+				live[key] = struct{}{}
+				if err := addSet(key); err != nil {
+					return err
+				}
+			}
+			cursor = next
+			if cursor == 0 {
+				break
+			}
+		}
+
+		stored, err := model.GetCounterSnapshotKeysLike(db, prefix)
+		if err != nil {
+			return err
+		}
+		for _, key := range stored {
+			if _, ok := live[key]; !ok {
+				setItems[key] = nil
+			}
+		}
+	}
+
+	for key, rows := range setItems {
+		if err := model.ReplaceCounterSnapshots(db, key, rows); err != nil {
+			return err
+		}
+	}
+
+	slog.Debug("Redis 计数已落库", "rows", len(items), "sets", len(setItems))
 	return nil
 }
 
@@ -144,6 +219,46 @@ func RestoreCounters(ctx context.Context, rdb *redis.Client, db *gorm.DB) error 
 			return err
 		}
 		slog.Info("从备份恢复计数", "key", key, "count", rows[0].Count)
+	}
+
+	restoreSet := func(key string) error {
+		rows, err := missingKeyRows(ctx, rdb, db, key)
+		if err != nil {
+			return err
+		}
+		if len(rows) == 0 {
+			return nil
+		}
+		members := make([]any, 0, len(rows))
+		for _, row := range rows {
+			members = append(members, row.Member)
+		}
+		// 分批 SAdd: 独立访客集合可能很大, 一次塞进去会把命令包撑得太长
+		for start := 0; start < len(members); start += 500 {
+			end := min(start+500, len(members))
+			if err := rdb.SAdd(ctx, key, members[start:end]...).Err(); err != nil {
+				return err
+			}
+		}
+		slog.Info("从备份恢复集合", "key", key, "members", len(members))
+		return nil
+	}
+
+	for _, key := range counterSetKeys {
+		if err := restoreSet(key); err != nil {
+			return err
+		}
+	}
+	for _, prefix := range counterSetPrefixes {
+		keys, err := model.GetCounterSnapshotKeysLike(db, prefix)
+		if err != nil {
+			return err
+		}
+		for _, key := range keys {
+			if err := restoreSet(key); err != nil {
+				return err
+			}
+		}
 	}
 
 	return nil

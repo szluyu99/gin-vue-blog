@@ -88,6 +88,12 @@ func TestRestoreCountersFillsEmptyRedis(t *testing.T) {
 	rdb.ZIncrBy(ctx, g.ARTICLE_VIEW_COUNT, 12, "2")
 	rdb.Set(ctx, g.VIEW_COUNT, 66, 0)
 	rdb.HSet(ctx, g.VISITOR_AREA, "江苏", 4)
+	// 点赞关系和独立访客集合也要一起备份, 否则恢复计数后老用户会被再算一次
+	articleLikeKey := g.ARTICLE_USER_LIKE_SET + "7"
+	commentLikeKey := g.COMMENT_USER_LIKE_SET + "7"
+	rdb.SAdd(ctx, articleLikeKey, "1", "2")
+	rdb.SAdd(ctx, commentLikeKey, "9")
+	rdb.SAdd(ctx, g.KEY_UNIQUE_VISITOR_SET, "visitor-a", "visitor-b")
 	assert.Nil(t, FlushCounters(ctx, rdb, db))
 
 	mr.FlushAll() // 模拟清了 Redis / 换台机器部署
@@ -99,6 +105,74 @@ func TestRestoreCountersFillsEmptyRedis(t *testing.T) {
 	assert.Equal(t, float64(12), rdb.ZScore(ctx, g.ARTICLE_VIEW_COUNT, "2").Val())
 	assert.Equal(t, "66", rdb.Get(ctx, g.VIEW_COUNT).Val())
 	assert.Equal(t, "4", rdb.HGet(ctx, g.VISITOR_AREA, "江苏").Val())
+
+	// 集合也回来了: 老用户再点赞不会重复计数
+	assert.ElementsMatch(t, []string{"1", "2"}, rdb.SMembers(ctx, articleLikeKey).Val())
+	assert.ElementsMatch(t, []string{"9"}, rdb.SMembers(ctx, commentLikeKey).Val())
+	assert.ElementsMatch(t, []string{"visitor-a", "visitor-b"}, rdb.SMembers(ctx, g.KEY_UNIQUE_VISITOR_SET).Val())
+}
+
+// 取消的点赞 / 已经整个消失的集合不能永远留在备份里, 否则恢复时会复活
+func TestFlushCountersPrunesRemovedSetMembers(t *testing.T) {
+	db, rdb, mr := newCounterEnv(t)
+	ctx := context.Background()
+
+	articleLikeKey := g.ARTICLE_USER_LIKE_SET + "7"
+	commentLikeKey := g.COMMENT_USER_LIKE_SET + "7"
+	rdb.SAdd(ctx, articleLikeKey, "1", "2")
+	rdb.SAdd(ctx, commentLikeKey, "9")
+	assert.Nil(t, FlushCounters(ctx, rdb, db))
+
+	// 取消一个点赞; 另一个用户把集合里最后一项也取消了(key 随之消失)
+	rdb.SRem(ctx, articleLikeKey, "1")
+	rdb.SRem(ctx, commentLikeKey, "9")
+	assert.Nil(t, FlushCounters(ctx, rdb, db))
+
+	rows, err := model.GetCounterSnapshots(db, articleLikeKey)
+	assert.Nil(t, err)
+	assert.Len(t, rows, 1)
+	assert.Equal(t, "2", rows[0].Member)
+
+	rows, err = model.GetCounterSnapshots(db, commentLikeKey)
+	assert.Nil(t, err)
+	assert.Empty(t, rows, "整个集合没了, 备份里的旧成员也要清掉")
+
+	mr.FlushAll()
+	assert.Nil(t, RestoreCounters(ctx, rdb, db))
+	assert.ElementsMatch(t, []string{"2"}, rdb.SMembers(ctx, articleLikeKey).Val())
+	assert.Zero(t, rdb.Exists(ctx, commentLikeKey).Val())
+}
+
+// Redis 里集合还在时, 备份不能覆盖它
+func TestRestoreCountersKeepsLiveSets(t *testing.T) {
+	db, rdb, _ := newCounterEnv(t)
+	ctx := context.Background()
+
+	likeKey := g.ARTICLE_USER_LIKE_SET + "7"
+	rdb.SAdd(ctx, likeKey, "1")
+	assert.Nil(t, FlushCounters(ctx, rdb, db))
+
+	rdb.SAdd(ctx, likeKey, "2")
+	assert.Nil(t, RestoreCounters(ctx, rdb, db))
+
+	assert.ElementsMatch(t, []string{"1", "2"}, rdb.SMembers(ctx, likeKey).Val())
+}
+
+// 删除文章 / 评论时, 集合备份里指向它们的成员也要清
+func TestDeleteCounterSnapshotSetMembers(t *testing.T) {
+	db, _, _ := newCounterEnv(t)
+
+	likeKey := g.ARTICLE_USER_LIKE_SET + "7"
+	assert.Nil(t, model.ReplaceCounterSnapshots(db, likeKey, []model.CounterSnapshot{
+		{Key: likeKey, Member: "1", Count: 1},
+		{Key: likeKey, Member: "2", Count: 1},
+	}))
+	assert.Nil(t, model.DeleteCounterSnapshotSetMembers(db, g.ARTICLE_USER_LIKE_SET, []string{"1"}))
+
+	rows, err := model.GetCounterSnapshots(db, likeKey)
+	assert.Nil(t, err)
+	assert.Len(t, rows, 1)
+	assert.Equal(t, "2", rows[0].Member)
 }
 
 /*
