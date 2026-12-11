@@ -17,6 +17,9 @@ export default defineConfig({
     // 每个测试文件建一次 jsdom 很贵; vmThreads 让每个 worker 只建一次环境,
     // 仍按文件隔离模块与全局状态 (run 本地 32s -> 18s)
     pool: 'vmThreads',
+    // 默认 5 秒在 2 核 CI runner 上跑「挂载整页 + 多轮请求」的用例偶尔会被挤爆,
+    // 表现为 TestTimeoutError 而不是断言失败; 放宽到 15 秒, 真挂住仍然会失败
+    testTimeout: 15000,
     include: ['src/**/*.spec.js'],
     /*
       只保留失败用例的 console 输出
