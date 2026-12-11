@@ -47,7 +47,9 @@ function go(page) {
 </script>
 
 <template>
-  <nav class="flex select-none items-center gap-2" aria-label="分页">
+  <!-- flex-wrap: 页码多时(首尾页 + 省略号 + 窗口页 + 两个箭头)在手机上会超出
+       卡片宽度, 以前右半边被裁掉也没有横向滚动; 放不下就让整体折成两行居中 -->
+  <nav class="flex flex-wrap select-none items-center justify-center gap-2" aria-label="分页">
     <button
       :class="arrowClass(page <= 1)" :disabled="page <= 1"
       aria-label="上一页" @click="go(page - 1)"

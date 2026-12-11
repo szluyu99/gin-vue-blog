@@ -60,4 +60,11 @@ describe('前台分页器', () => {
     expect(labels(mountPager({ page: 20, pageCount: 20, window: 5 })))
       .toEqual(['1', '16', '17', '18', '19', '20'])
   })
+
+  // 回归: 页码多时整行在手机上超出卡片宽度, 右半边(下一页)被直接裁掉
+  it('页码多时允许折行并居中, 不横向溢出', () => {
+    const wrapper = mountPager({ page: 10, pageCount: 20 })
+    const nav = wrapper.find('nav')
+    expect(nav.classes()).toEqual(expect.arrayContaining(['flex-wrap', 'justify-center']))
+  })
 })
