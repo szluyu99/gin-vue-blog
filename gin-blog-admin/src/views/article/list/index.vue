@@ -127,12 +127,13 @@ const initialTab = TAB_NAMES.includes(route.query.tab) ? route.query.tab : 'all'
 const currentTab = ref(initialTab)
 
 // 后台列表排序: 不传为置顶优先, created / updated 按对应时间倒序, favorite 按收藏量;
-// 定时页签多一个「发布时间」, 最近要上线的排最前
+// 定时页签看的是排期, 只保留「发布时间」, 收藏排序在这一页没有意义
 const sortOptions = computed(() => [
   { label: '最新创建', value: 'created' },
   { label: '最近更新', value: 'updated' },
-  { label: '收藏最多', value: 'favorite' },
-  ...(currentTab.value === 'scheduled' ? [{ label: '发布时间', value: 'publish' }] : []),
+  ...(currentTab.value === 'scheduled'
+    ? [{ label: '发布时间', value: 'publish' }]
+    : [{ label: '收藏最多', value: 'favorite' }]),
 ])
 
 const baseColumns = createColumns({
