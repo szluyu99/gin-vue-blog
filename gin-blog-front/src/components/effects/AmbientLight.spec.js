@@ -25,6 +25,17 @@ describe('氛围光', () => {
     expect(layer.find('.ambient-spot').exists()).toBe(true)
   })
 
+  it('渲染一层错开延迟的漂浮光点', () => {
+    const wrapper = mountLayer()
+    const motes = wrapper.findAll('.ambient-mote')
+
+    expect(motes).toHaveLength(12)
+    // 每颗的横向位置都不同, 不会叠成一条线
+    const styles = new Set(motes.map(m => m.attributes('style')))
+    expect(styles.size).toBe(12)
+    expect(motes[0].attributes('style')).toContain('left: 6%')
+  })
+
   it('关闭特效后不再跟随指针', async () => {
     const store = useAppStore()
     store.setEffects(false)
