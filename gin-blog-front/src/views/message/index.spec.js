@@ -63,6 +63,21 @@ describe('留言板', () => {
     expect(input.classes()).toEqual(expect.arrayContaining(['focus:ring-2', 'focus:ring-white/70']))
   })
 
+  // 回归: 首次加载时弹幕区只有作者欢迎语, 和「还没人留言」长得一样
+  it('留言加载中给出提示, 加载完消失', async () => {
+    let resolve
+    api.getMessages.mockReturnValue(new Promise((r) => {
+      resolve = r
+    }))
+    const wrapper = mountPage()
+    await wrapper.vm.$nextTick()
+    expect(wrapper.text()).toContain('留言加载中…')
+
+    resolve({ code: 0, data: messages })
+    await vi.waitFor(() => expect(wrapper.vm.danmus).toHaveLength(2))
+    expect(wrapper.text()).not.toContain('留言加载中…')
+  })
+
   it('接口返回空数据时只保留默认弹幕', async () => {
     api.getMessages.mockResolvedValue({ code: 0, data: null })
     const wrapper = mountPage()
