@@ -1,7 +1,9 @@
 <script setup>
+import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import BannerPage from '@/components/BannerPage.vue'
+import { openRandomArticle } from '@/utils/random-article'
 
 const router = useRouter()
 
@@ -12,6 +14,21 @@ function goBack() {
   }
   else {
     router.push('/')
+  }
+}
+
+// 迷路时不想再翻目录: 直接交给骰子跳一篇公开文章
+const randomizing = ref(false)
+async function goRandom() {
+  if (randomizing.value) {
+    return
+  }
+  randomizing.value = true
+  try {
+    await openRandomArticle(router)
+  }
+  finally {
+    randomizing.value = false
   }
 }
 </script>
@@ -35,6 +52,15 @@ function goBack() {
         </button>
         <button type="button" class="btn-primary px-5 py-2" @click="router.push('/')">
           回到首页
+        </button>
+        <button
+          type="button"
+          class="border border-line rounded-full px-5 py-2 transition-colors hover:border-primary/40 hover:text-primary disabled:opacity-60"
+          :disabled="randomizing"
+          @click="goRandom"
+        >
+          <span class="i-mdi:dice-multiple-outline mr-1 inline-block align-[-2px]" aria-hidden="true" />
+          {{ randomizing ? '正在挑…' : '随便逛逛' }}
         </button>
         <RouterLink to="/search" class="px-5 py-2 text-primary hover:underline">
           搜索文章
