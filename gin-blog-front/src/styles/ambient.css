@@ -19,6 +19,38 @@
   display: none;
 }
 
+/* 深色模式的星点: 缓慢明灭, 大多数时候只是很淡的一点光 */
+.ambient-star {
+  position: absolute;
+  width: var(--star-size, 2px);
+  height: var(--star-size, 2px);
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 6px rgb(255 255 255 / 0.45);
+  opacity: 0.2;
+  animation: ambient-star-twinkle var(--star-duration, 5s) ease-in-out infinite;
+  animation-delay: var(--star-delay, 0s);
+}
+
+/* 隔一颗带一点主色调, 白点里不至于全是一个颜色 */
+.ambient-star:nth-of-type(even) {
+  background: rgb(var(--c-primary) / 0.9);
+  box-shadow: 0 0 7px rgb(var(--c-primary) / 0.4);
+}
+
+@keyframes ambient-star-twinkle {
+  0%,
+  100% {
+    opacity: 0.18;
+    transform: scale(0.8);
+  }
+
+  50% {
+    opacity: 0.85;
+    transform: scale(1.15);
+  }
+}
+
 .ambient-blob {
   position: absolute;
   border-radius: 50%;
@@ -181,7 +213,8 @@
 
   .ambient-spot,
   .ambient-mote,
-  .ambient-petal {
+  .ambient-petal,
+  .ambient-star {
     display: none;
   }
 }
@@ -195,7 +228,8 @@
 
   .ambient-spot,
   .ambient-mote,
-  .ambient-petal {
+  .ambient-petal,
+  .ambient-star {
     display: none;
   }
 }
