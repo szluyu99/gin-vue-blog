@@ -22,7 +22,7 @@ const isLoop = ref(false) // 循环播放
 
 // 作者的欢迎弹幕: 重试加载时从它开始重建列表, 不能一条条往上叠
 const WELCOME_DANMU = {
-  avatar: 'https://raw.githubusercontent.com/szluyu99/gin-vue-blog/main/images/config/user_avatar.webp',
+  avatar: '/images/config/user_avatar.webp',
   content: '大家好，我是作者，欢迎给我点一颗 Star!',
   nickname: '阵、雨',
 }
@@ -107,9 +107,9 @@ async function send(event) {
 
 watch(isHide, val => val ? dmRef.value.hide() : dmRef.value.show())
 
-// 根据后端配置动态获取封面, 没配置时用兜底图; 都交给 BannerCover 按屏幕宽度取缩略图。
-// 图片挂了时露出下面的渐变底色
-const DEFAULT_BANNER = 'https://raw.githubusercontent.com/szluyu99/gin-vue-blog/main/images/page/message.webp'
+// 根据后端配置动态获取封面, 没配置时用同源兜底图 (随前端一起发布, 不依赖 GitHub 能否访问);
+// 都交给 BannerCover 按屏幕宽度取缩略图。图片挂了时露出下面的渐变底色
+const DEFAULT_BANNER = '/images/page/message.webp'
 const messageBannerGradient = 'linear-gradient(135deg, rgb(var(--c-primary)), rgb(var(--c-accent))) center center / cover no-repeat'
 const coverSrc = computed(() => pageList.value.find(e => e.label === 'message')?.cover || DEFAULT_BANNER)
 const coverStyle = computed(() => ({ background: messageBannerGradient }))

@@ -199,7 +199,8 @@ describe('留言板', () => {
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.vm.danmus).toHaveLength(2))
 
-    expect(wrapper.vm.coverSrc).toContain('/images/page/message.webp')
+    // 兜底图随前端一起发布: 以前是 GitHub raw 外链, 国内网络下首屏加载不出来
+    expect(wrapper.vm.coverSrc).toBe('/images/page/message.webp')
 
     const appStore = useAppStore()
     appStore.page_list = [{ id: 1, label: 'message', cover: '/images/page/custom.jpg' }]
