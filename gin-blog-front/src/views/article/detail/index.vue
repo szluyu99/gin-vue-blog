@@ -15,7 +15,7 @@ import UDrawer from '@/components/ui/UDrawer.vue'
 import USkeleton from '@/components/ui/USkeleton.vue'
 import { useContentImageZoom } from '@/composables/useContentImageZoom'
 import { useAppStore, useUserStore } from '@/store'
-import { convertImgUrl } from '@/utils'
+import { convertImgUrl, stripMarkdown } from '@/utils'
 import { enhanceContentImagesInHtml, lazyLoadImagesInHtml, wrapWideTablesInHtml } from '@/utils/article-content'
 import { addCopyButtons } from '@/utils/code-block'
 import { highlightCodeBlocks } from '@/utils/highlight'
@@ -74,6 +74,17 @@ function onCommentCountChange(count) {
   data.value.comment_count = count
 }
 
+// 没填摘要的文章: 分享卡片和搜索结果里至少带一段正文开头, 不能只剩一行标题。
+// 详情里的 content 已经是解析后的 HTML: 先去掉代码块 (和列表摘要同口径),
+// 再按 stripMarkdown 的规则去标签、折叠空白
+function articleDescription(article) {
+  if (article.desc) {
+    return article.desc
+  }
+  const text = (article.content ?? '').replace(/<pre[\s\S]*?<\/pre>/gi, ' ')
+  return stripMarkdown(text).slice(0, 120)
+}
+
 // JSON-LD: 让搜索引擎把详情页识别成文章, 并给出「首页 > 分类 > 文章」的面包屑
 function articleStructuredData(article) {
   const site = appStore.blogConfig ?? {}
@@ -88,7 +99,7 @@ function articleStructuredData(article) {
     '@context': 'https://schema.org',
     '@type': 'BlogPosting',
     'headline': article.title,
-    'description': article.desc || '',
+    'description': articleDescription(article),
     'image': cover ? [cover] : undefined,
     'datePublished': article.created_at,
     'dateModified': article.updated_at || article.created_at,
@@ -138,7 +149,7 @@ function applyArticleMeta() {
   }
   setPageMeta({
     title: `${article.title} - ${import.meta.env.VITE_APP_TITLE}`,
-    description: article.desc || '',
+    description: articleDescription(article),
     image: article.img || '',
     type: 'article',
     // 标签名做关键词, 比分类更能描述文章内容
