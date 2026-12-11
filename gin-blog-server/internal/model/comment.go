@@ -258,23 +258,43 @@ func ReviewComments(db *gorm.DB, ids []int, isReview bool) (rows int64, approved
 		return 0, approved, nil
 	}
 
-	if isReview {
-		if err := db.Where("id IN ? AND is_review = ?", ids, false).Find(&approved).Error; err != nil {
-			return 0, nil, err
+	// 整个审核过程放进事务: 先查出待审核、再逐条按旧状态做条件更新。
+	// 以前两处分开、更新不带旧状态, 两个并发「通过」会各自查出同一条评论、
+	// 各发一次通知; 条件更新保证同一条只有一次能真正从 false 翻成 true
+	err = db.Transaction(func(tx *gorm.DB) error {
+		if !isReview {
+			// 撤下不需要通知, 批量更新即可
+			result := tx.Model(Comment{}).Where("id IN ?", ids).Update("is_review", false)
+			rows = result.RowsAffected
+			return result.Error
 		}
-	}
 
-	result := db.Model(Comment{}).Where("id IN ?", ids).Update("is_review", isReview)
-	if result.Error != nil {
-		return 0, nil, result.Error
+		var pending []Comment
+		if err := tx.Where("id IN ? AND is_review = ?", ids, false).Find(&pending).Error; err != nil {
+			return err
+		}
+		for i := range pending {
+			result := tx.Model(Comment{}).
+				Where("id = ? AND is_review = ?", pending[i].ID, false).
+				Update("is_review", true)
+			if result.Error != nil {
+				return result.Error
+			}
+			if result.RowsAffected == 0 {
+				// 并发请求已经先把它翻成通过了, 不能重复通知
+				continue
+			}
+			// NotifyOnComment 会认这个字段
+			pending[i].IsReview = true
+			approved = append(approved, pending[i])
+			rows += result.RowsAffected
+		}
+		return nil
+	})
+	if err != nil {
+		return 0, nil, err
 	}
-
-	// 查出来时还是待审核状态, 这里补上新状态, NotifyOnComment 才会认
-	for i := range approved {
-		approved[i].IsReview = true
-	}
-
-	return result.RowsAffected, approved, nil
+	return rows, approved, nil
 }
 
 // 获取后台评论列表
