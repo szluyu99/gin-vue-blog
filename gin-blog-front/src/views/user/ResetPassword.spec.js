@@ -78,3 +78,20 @@ describe('重置密码页', () => {
     expect(wrapper.find('form').exists()).toBe(false)
   })
 })
+
+describe('重置密码页的密码可见切换', () => {
+  it('点显示密码后两格都变成明文', async () => {
+    const wrapper = mountPage()
+    const inputs = () => wrapper.findAll('input')
+    expect(inputs()[0].attributes('type')).toBe('password')
+
+    await wrapper.findAll('button').find(b => b.text() === '显示密码').trigger('click')
+
+    expect(inputs()[0].attributes('type')).toBe('text')
+    expect(inputs()[1].attributes('type')).toBe('text')
+    // 提交仍然正常: 只是改 type, 不影响 v-model
+    await fill(wrapper, 'newpass6', 'newpass6')
+    await wrapper.find('form').trigger('submit')
+    await vi.waitFor(() => expect(api.resetPassword).toHaveBeenCalledWith({ code: 'abc123', password: 'newpass6' }))
+  })
+})

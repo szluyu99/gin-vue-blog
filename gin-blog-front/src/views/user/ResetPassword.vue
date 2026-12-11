@@ -14,6 +14,8 @@ const userStore = useUserStore()
 const code = computed(() => String(route.query.code ?? '').trim())
 const form = ref({ password: '', confirm: '' })
 const loading = ref(false)
+// 两格密码共用一个「显示 / 隐藏」, 和登录 / 注册 / 个人中心一致
+const showPassword = ref(false)
 
 async function submit() {
   if (!form.value.password || form.value.password.length < 4) {
@@ -64,21 +66,29 @@ async function submit() {
       </template>
 
       <template v-else>
-        <p class="mb-6 text-sm color-muted">
-          设置一个新密码，重置后之前登录的设备都会退出。
+        <p class="mb-6 flex flex-wrap items-center justify-between gap-2 text-sm color-muted">
+          <span>设置一个新密码，重置后之前登录的设备都会退出。</span>
+          <button
+            type="button"
+            class="text-muted transition-colors hover:text-main"
+            :aria-pressed="showPassword"
+            @click="showPassword = !showPassword"
+          >
+            {{ showPassword ? '隐藏密码' : '显示密码' }}
+          </button>
         </p>
         <form class="space-y-4" @submit.prevent="submit">
           <label class="flex items-center">
             <span class="mr-4 inline-block w-16 text-right"> 新密码 </span>
             <input
-              v-model="form.password" type="password" required :maxlength="FIELD_LIMITS.password" autocomplete="new-password" placeholder="至少 4 位"
+              v-model="form.password" :type="showPassword ? 'text' : 'password'" required :maxlength="FIELD_LIMITS.password" autocomplete="new-password" placeholder="至少 4 位"
               class="block w-full border-0 rounded-md p-2 text-main shadow-sm outline-none ring-1 ring-line ring-inset placeholder:text-muted focus:ring-2 focus:ring-emerald"
             >
           </label>
           <label class="flex items-center">
             <span class="mr-4 inline-block w-16 text-right"> 确认 </span>
             <input
-              v-model="form.confirm" type="password" required :maxlength="FIELD_LIMITS.password" autocomplete="new-password" placeholder="再输一次"
+              v-model="form.confirm" :type="showPassword ? 'text' : 'password'" required :maxlength="FIELD_LIMITS.password" autocomplete="new-password" placeholder="再输一次"
               class="block w-full border-0 rounded-md p-2 text-main shadow-sm outline-none ring-1 ring-line ring-inset placeholder:text-muted focus:ring-2 focus:ring-emerald"
             >
           </label>
