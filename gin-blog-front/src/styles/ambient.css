@@ -129,6 +129,50 @@
   }
 }
 
+/* 樱花风格的花瓣: 从顶部缓缓飘落, 边落边转, 左右轻轻打摆 */
+.ambient-petal {
+  position: absolute;
+  top: -7vh;
+  width: var(--petal-size, 11px);
+  height: calc(var(--petal-size, 11px) * 1.2);
+  border-radius: 80% 0 70% 0;
+  background: linear-gradient(135deg, #ffe0ea, #ff9fbe 62%, #f4789f);
+  box-shadow: 0 0 6px rgb(255 170 200 / 0.35);
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: ambient-petal-fall var(--petal-duration, 21s) linear infinite;
+  animation-delay: var(--petal-delay, 0s);
+}
+
+:root.dark .ambient-petal {
+  background: linear-gradient(135deg, #ffd3e3, #f38db2 62%, #d6678f);
+  box-shadow: 0 0 8px rgb(255 150 190 / 0.28);
+}
+
+@keyframes ambient-petal-fall {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+
+  10% {
+    opacity: 0.8;
+  }
+
+  50% {
+    transform: translate3d(var(--petal-drift, 5vw), 54vh, 0) rotate(calc(var(--petal-spin, 240deg) * 0.55));
+  }
+
+  88% {
+    opacity: 0.55;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate3d(calc(var(--petal-drift, 5vw) * -0.7), 108vh, 0) rotate(var(--petal-spin, 240deg));
+  }
+}
+
 /* 减少动效: 保留静态柔光, 停掉漂移和指针跟随 */
 @media (prefers-reduced-motion: reduce) {
   .ambient-blob {
@@ -136,7 +180,8 @@
   }
 
   .ambient-spot,
-  .ambient-mote {
+  .ambient-mote,
+  .ambient-petal {
     display: none;
   }
 }
@@ -149,7 +194,8 @@
   }
 
   .ambient-spot,
-  .ambient-mote {
+  .ambient-mote,
+  .ambient-petal {
     display: none;
   }
 }

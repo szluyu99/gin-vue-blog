@@ -36,6 +36,21 @@ describe('氛围光', () => {
     expect(motes[0].attributes('style')).toContain('left: 6%')
   })
 
+  it('樱花风格额外飘落花瓣, 换成别的风格就收掉', async () => {
+    const store = useAppStore()
+    store.$patch({ style: 'sakura' })
+    const wrapper = mountLayer()
+
+    const petals = wrapper.findAll('.ambient-petal')
+    expect(petals).toHaveLength(10)
+    // 每片的起点 / 周期 / 摆动都错开, 不会同步成一排雨点
+    expect(new Set(petals.map(p => p.attributes('style'))).size).toBe(10)
+
+    store.$patch({ style: 'sky' })
+    await wrapper.vm.$nextTick()
+    expect(wrapper.findAll('.ambient-petal')).toHaveLength(0)
+  })
+
   it('关闭特效后不再跟随指针', async () => {
     const store = useAppStore()
     store.setEffects(false)
