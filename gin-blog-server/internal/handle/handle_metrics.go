@@ -109,7 +109,7 @@ func (*Metrics) Serve(c *gin.Context) {
 		// 口径必须和任务一致 (排除回收站): 回收站里的定时文章永远不会被转公开,
 		// 算进来会让告警一直响
 		writeCountMetric(c, db, "gvb_scheduled_overdue", "已过定时发布时间但仍未公开的文章数", model.Article{},
-			"status = ? AND is_delete = ? AND publish_at IS NOT NULL AND publish_at <= ?",
+			"status = ? AND is_delete = ? AND publish_at IS NOT NULL AND "+model.PublishAtDueExpr(db),
 			model.STATUS_SCHEDULED, false, time.Now())
 		var comments, users int64
 		if err := db.Model(&model.Comment{}).Count(&comments).Error; err == nil {

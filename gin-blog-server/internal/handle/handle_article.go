@@ -137,6 +137,11 @@ func (*Article) SaveOrUpdate(c *gin.Context) {
 			ReturnError(c, g.ErrRequest, userErr("定时发布时间必须晚于当前时间"))
 			return
 		}
+		// 后台提交的是 UTC 时间; SQLite 按带偏移的文本存时间, 若这里原样保存,
+		// 到点判断是字符串比较, +00:00 会比 +08:00 的本地时间早 8 小时命中。
+		// 统一转成本地时区再入库, 和 created_at 的存储习惯一致
+		local := req.PublishAt.In(time.Local)
+		req.PublishAt = &local
 	} else {
 		req.PublishAt = nil
 	}
