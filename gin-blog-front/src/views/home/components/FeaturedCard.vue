@@ -3,6 +3,7 @@ import dayjs from 'dayjs'
 import { computed } from 'vue'
 
 import { categoryArticlesPath, imageUrl, seriesPagePath, tagArticlesPath } from '@/utils'
+import { articleReadingMinutes } from '@/utils/reading'
 
 const props = defineProps({
   article: {
@@ -53,6 +54,10 @@ const date = computed(() => dayjs(props.article.created_at))
         >
           #{{ tag.name }}
         </RouterLink>
+        <!-- 和封面故事 / 列表卡片保持一致: 挑文章时能看出大概要读多久 -->
+        <span class="flex items-center tabular-nums">
+          <span class="i-mdi-book-clock-outline mr-1" aria-hidden="true" />约 {{ articleReadingMinutes(article) }} 分钟
+        </span>
       </div>
       <RouterLink :to="`/article/${article.id}`">
         <h3 class="font-heading text-xl font-bold leading-snug transition-300 group-hover:text-primary">
