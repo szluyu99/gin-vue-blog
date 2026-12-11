@@ -2,6 +2,7 @@ import { mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import api from '@/api'
+import { resetHotArticlesCache } from '@/composables/useHotArticles'
 import HotList from './HotList.vue'
 
 vi.mock('@/api', () => ({
@@ -23,6 +24,7 @@ const hotList = [
 
 describe('热门文章', () => {
   beforeEach(() => {
+    resetHotArticlesCache()
     api.getHotArticles.mockReset()
   })
 
@@ -48,6 +50,17 @@ describe('热门文章', () => {
     await wrapper.vm.$nextTick()
 
     expect(wrapper.find('.card-view').exists()).toBe(false)
+  })
+
+  // 榜单在同一会话里是同一份: 连续读几篇文章不该每篇都请求
+  it('同一会话里多次挂载只请求一次', async () => {
+    api.getHotArticles.mockResolvedValue({ code: 0, data: hotList })
+    const first = mountList()
+    await vi.waitFor(() => expect(first.findAll('li')).toHaveLength(2))
+
+    const second = mountList()
+    await vi.waitFor(() => expect(second.findAll('li')).toHaveLength(2))
+    expect(api.getHotArticles).toHaveBeenCalledTimes(1)
   })
 
   // 新部署 / 接口挂了: 侧栏少一个卡片, 不能因为榜单把文章页弄崩

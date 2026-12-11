@@ -1,23 +1,14 @@
 <script setup>
-import { onMounted, ref } from 'vue'
+import { onMounted } from 'vue'
 
-import api from '@/api'
+import { useHotArticles } from '@/composables/useHotArticles'
 
 /*
-热门文章: 阅读量只在 Redis 排行榜里, 和详情接口分开拉。
-拿不到(新部署没有阅读数据 / 接口失败)就整块不渲染, 侧栏少一个卡片不影响阅读。
+热门文章: 拿不到(新部署没有阅读数据 / 接口失败)就整块不渲染, 侧栏少一个卡片不影响阅读。
+榜单在一次会话里只拉一次, 连续读几篇文章不会每篇都请求, 见 composable。
 */
-const list = ref([])
-
-onMounted(async () => {
-  try {
-    const resp = await api.getHotArticles({ limit: 5 })
-    list.value = resp.data ?? []
-  }
-  catch (err) {
-    console.error(err)
-  }
-})
+const { list, load } = useHotArticles()
+onMounted(load)
 </script>
 
 <template>
