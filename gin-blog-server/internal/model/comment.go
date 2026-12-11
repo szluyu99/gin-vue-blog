@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 const (
@@ -226,25 +227,43 @@ func AddComment(db *gorm.DB, userId, typ, topicId int, content string, isReview 
 	return &comment, result.Error
 }
 
-// 回复评论
-func ReplyComment(db *gorm.DB, userId, replyUserId, parentId int, content string, isReview bool) (*Comment, error) {
-	var parent Comment
-	result := db.First(&parent, parentId)
-	if result.Error != nil {
-		return nil, result.Error
+// 行锁只在 MySQL 上加: SQLite 不支持 FOR UPDATE, 测试环境靠事务串行
+func withRowLock(db *gorm.DB) *gorm.DB {
+	if db.Dialector.Name() == "mysql" {
+		return db.Clauses(clause.Locking{Strength: "UPDATE"})
 	}
+	return db
+}
 
-	comment := Comment{
-		UserId:      userId,
-		Content:     content,
-		ReplyUserId: replyUserId,
-		ParentId:    parentId,
-		IsReview:    isReview,
-		TopicId:     parent.TopicId, // 主题和父评论一样
-		Type:        parent.Type,    // 类型和父评论一样
+// 回复评论
+//
+// 读父评论和写回复放在同一个事务里并锁住父评论: 后台删除这条评论的事务也在
+// 删之前锁父评论, 两个事务按父评论串行。否则删除方查完「有没有回复」之后、
+// 删除提交之前, 这里还能插入一条回复, 父评论没了而回复留下 —— 前台按父评论
+// 读不到它, 后台列表和「我的评论」里却还在。
+func ReplyComment(db *gorm.DB, userId, replyUserId, parentId int, content string, isReview bool) (*Comment, error) {
+	var comment Comment
+	err := db.Transaction(func(tx *gorm.DB) error {
+		var parent Comment
+		if err := withRowLock(tx.Where("id = ?", parentId)).First(&parent).Error; err != nil {
+			return err
+		}
+
+		comment = Comment{
+			UserId:      userId,
+			Content:     content,
+			ReplyUserId: replyUserId,
+			ParentId:    parentId,
+			IsReview:    isReview,
+			TopicId:     parent.TopicId, // 主题和父评论一样
+			Type:        parent.Type,    // 类型和父评论一样
+		}
+		return tx.Create(&comment).Error
+	})
+	if err != nil {
+		return nil, err
 	}
-	result = db.Create(&comment)
-	return &comment, result.Error
+	return &comment, nil
 }
 
 /*
@@ -274,8 +293,9 @@ func ReviewComments(db *gorm.DB, ids []int, isReview bool) (rows int64, approved
 			return result.Error
 		}
 
+		// 按 id 顺序锁行: 两个管理员并发审核有交集的评论时, 固定加锁顺序不会互相等死
 		var pending []Comment
-		if err := tx.Where("id IN ? AND is_review = ?", ids, false).Find(&pending).Error; err != nil {
+		if err := tx.Where("id IN ? AND is_review = ?", ids, false).Order("id").Find(&pending).Error; err != nil {
 			return err
 		}
 		for i := range pending {
@@ -643,9 +663,19 @@ func DeleteComments(db *gorm.DB, ids []int) (rows int64, deletedIds []int, err e
 	}
 
 	err = db.Transaction(func(tx *gorm.DB) error {
+		// 先锁住要删的父评论, 和 ReplyComment 的锁读串行: 回复要么在查子回复
+		// 之前已经提交 (这次一起删掉), 要么等删除提交后发现父评论没了而失败,
+		// 不会留下指向已删除评论的孤儿回复。按 id 排序, 并发删除同一批时不互相死锁
+		var locked []Comment
+		if err := withRowLock(tx.Select("id").Where("id IN ?", ids).Order("id")).
+			Find(&locked).Error; err != nil {
+			return err
+		}
+
 		var replyIds []int
 		if err := tx.Model(&Comment{}).
 			Where("parent_id IN ?", ids).
+			Order("id").
 			Pluck("id", &replyIds).Error; err != nil {
 			return err
 		}
