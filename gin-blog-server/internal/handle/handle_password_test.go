@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
+	"gorm.io/gorm"
 )
 
 // 邮件服务配置齐了才会真的走发信流程; 测试里指向本机 1 端口,
@@ -284,4 +285,41 @@ func TestForgotPasswordDailyQuota(t *testing.T) {
 	// 超限和冷却一样静默成功, 不暴露账号是否存在
 	assert.Equal(t, g.SUCCESS, resp.Code)
 	assert.Zero(t, countKeysWithPrefix(env, g.PASSWORD_RESET), "超限后不能再生成一次性 code")
+}
+
+// MySQL 的 username 列不区分重音 / 大小写, 请求里的变体地址也能匹配到账号;
+// 验证码必须发给账号登记时保存的地址, 不能发给请求方自己输入的字符串
+func TestForgotPasswordSendsToStoredAddress(t *testing.T) {
+	withEmailConf(t)
+
+	sent := make(chan string, 1)
+	oldMail := sendMail
+	sendMail = func(email string, _ *utils.EmailData) error {
+		sent <- email
+		return nil
+	}
+	t.Cleanup(func() { sendMail = oldMail })
+
+	// 模拟 ci collation 匹配: 输入是带重音的变体, 匹配到的是登记账号
+	oldLookup := getUserAuthForReset
+	getUserAuthForReset = func(_ *gorm.DB, _ string) (*model.UserAuth, error) {
+		return &model.UserAuth{
+			Model:    model.Model{ID: 42},
+			Username: "admin@example.com",
+		}, nil
+	}
+	t.Cleanup(func() { getUserAuthForReset = oldLookup })
+
+	env := newTestEnv(t)
+	env.engine.POST("/password/forgot", (&UserAuth{}).ForgotPassword)
+
+	resp := env.do(t, http.MethodPost, "/password/forgot", map[string]any{"email": "ádmin@example.com"})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+
+	select {
+	case email := <-sent:
+		assert.Equal(t, "admin@example.com", email, "收件人必须是账号登记地址")
+	case <-time.After(5 * time.Second):
+		t.Fatal("重置邮件没有发出")
+	}
 }

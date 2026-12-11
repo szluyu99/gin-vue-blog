@@ -84,7 +84,7 @@ func (*UserAuth) ForgotPassword(c *gin.Context) {
 	email := utils.Format(req.Email)
 	db, rdb := GetDB(c), GetRDB(c)
 
-	auth, err := model.GetUserAuthInfoByName(db, email)
+	auth, err := getUserAuthForReset(db, email)
 	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 		ReturnError(c, g.ErrDbOp, err)
 		return
@@ -94,6 +94,11 @@ func (*UserAuth) ForgotPassword(c *gin.Context) {
 		ReturnSuccess(c, nil)
 		return
 	}
+
+	// 收件人用账号登记时保存的地址, 不用请求里输入的字符串:
+	// 查询用的 collation 不区分重音/大小写, "ádmin@example.com" 也能匹配到
+	// "admin@example.com", 但验证码不能发给请求方自己拼的变体地址
+	email = auth.Username
 
 	cooldownKey := g.PASSWORD_RESET_COOLDOWN + strconv.Itoa(auth.ID)
 	sent, err := rdb.SetNX(rctx, cooldownKey, true, passwordResetCooldown).Result()
@@ -141,6 +146,10 @@ func (*UserAuth) ForgotPassword(c *gin.Context) {
 
 // 发邮件 (重置密码、注册验证); 测试里替换成慢速 / 记录调用的实现
 var sendMail = utils.SendEmail
+
+// 按邮箱查账号; 测试里替换成固定账号, 用来验证"收件人用账号登记地址"的行为
+// (SQLite 的大小写 / 重音比较和 MySQL 的 ci collation 不同, 没法直接造出匹配)
+var getUserAuthForReset = model.GetUserAuthInfoByName
 
 // @Summary 重置密码
 // @Description 用邮件里的一次性 code 设置新密码, 成功后该用户已签发的 token 全部失效
