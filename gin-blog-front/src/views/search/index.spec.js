@@ -400,6 +400,8 @@ describe('搜索页', () => {
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.vm.total).toBe(12))
     expect(wrapper.text()).toContain('共找到 12 篇与「并发」相关的文章')
+    // 结果是异步替换的, 条数放进 live region 让读屏主动播报
+    expect(wrapper.findAll('[role="status"]').map(el => el.text()).join()).toContain('共找到 12 篇')
 
     let resolve
     api.searchArticlesPage.mockImplementationOnce(() => new Promise((r) => {
