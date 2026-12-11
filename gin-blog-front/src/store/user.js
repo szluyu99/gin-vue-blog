@@ -2,8 +2,8 @@ import { defineStore } from 'pinia'
 import api from '@/api'
 import { safeStorage } from '@/utils/safe-storage'
 
-// 默认头像: 原来是 bing 的一张外链图, 换成本仓库 images/ 下的图片
-const DEFAULT_AVATAR = 'https://raw.githubusercontent.com/szluyu99/gin-vue-blog/main/images/config/user_avatar.webp'
+// 默认头像: 和页面头图一样放在前端 public 里随构建发布, 不依赖 GitHub 能不能访问
+const DEFAULT_AVATAR = '/images/config/user_avatar.webp'
 
 // 退出中: 头和移动端侧边栏都能触发, 连点以前会发两次 logout,
 // 第二次还会在已经清空登录态之后再弹一次提示
