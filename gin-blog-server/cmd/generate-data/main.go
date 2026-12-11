@@ -513,13 +513,12 @@ func generateDefaultResources(db *gorm.DB, firstInit bool) {
 	}
 
 	// guest 只读演示角色的权限只在空库初始化时挂一次。
-	// 每次启动都补回来等于管理员在后台撤销的权限重启就复原, 新接口也会自动给到它。
-	// 已有库里要补, 用空库重跑或直接在后台给角色授权。
+	// 不能因为「当前一条关联都没有」就补回来: 管理员把 guest 权限全部撤销
+	// 之后关联数也是 0, 重启一次权限就全复原了。已有库里要补, 用空库重跑
+	// 或直接在后台给角色授权。
 	var guestRole model.Role
 	if err := db.Where("name", "guest").First(&guestRole).Error; err == nil {
-		var count int64
-		db.Model(&model.RoleResource{}).Where("role_id = ?", guestRole.ID).Count(&count)
-		if firstInit || count == 0 {
+		if firstInit {
 			bindRoleResources(db, guestRole, all, func(r model.Resource) bool { return r.Method == "GET" })
 		}
 	}
@@ -626,12 +625,11 @@ func generateDefaultMenus(db *gorm.DB, firstInit bool) {
 		bindRoleMenus(db, adminRole, menus)
 	}
 
-	// guest 的菜单只在空库初始化时给一次, 之后不再补(理由同 guest 的接口权限)
+	// guest 的菜单只在空库初始化时给一次, 之后不再补(理由同 guest 的接口权限:
+	// 全部撤销后关联数也是 0, 不能据此判断「从没发过」)
 	var guestRole model.Role
 	if err := db.Where("name", "guest").First(&guestRole).Error; err == nil {
-		var count int64
-		db.Model(&model.RoleMenu{}).Where("role_id = ?", guestRole.ID).Count(&count)
-		if firstInit || count == 0 {
+		if firstInit {
 			bindRoleMenus(db, guestRole, menus)
 		}
 	}

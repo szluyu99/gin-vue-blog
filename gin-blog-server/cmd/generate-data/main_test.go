@@ -66,6 +66,39 @@ func TestGenerateDefaultPagesOnlySeedsEmptyTable(t *testing.T) {
 	assert.Equal(t, "新首页", home.Name, "改名后的页面不能被改回去")
 }
 
+// 回归: 管理员把 guest 的权限 / 菜单全部撤销后, 关联数也是 0;
+// 旧代码用 `firstInit || count == 0` 判断, 重启一次就把权限全补回来了
+func TestGuestPermissionsStayRevokedAfterRestart(t *testing.T) {
+	db := newSeedDB(t)
+	assert.Nil(t, db.AutoMigrate(&model.Menu{}, &model.RoleMenu{}))
+	assert.Nil(t, db.Create(&model.Role{Name: "admin", Label: "管理员"}).Error)
+	assert.Nil(t, db.Create(&model.Role{Name: "guest", Label: "游客"}).Error)
+
+	generateDefaultResources(db, true)
+	generateDefaultMenus(db, true)
+
+	var guest model.Role
+	assert.Nil(t, db.Where("name", "guest").First(&guest).Error)
+	var count int64
+	assert.Nil(t, db.Model(&model.RoleResource{}).Where("role_id = ?", guest.ID).Count(&count).Error)
+	assert.Greater(t, count, int64(0))
+	assert.Nil(t, db.Model(&model.RoleMenu{}).Where("role_id = ?", guest.ID).Count(&count).Error)
+	assert.Greater(t, count, int64(0))
+
+	// 管理员在后台把 guest 的授权全部撤销
+	assert.Nil(t, db.Where("role_id = ?", guest.ID).Delete(&model.RoleResource{}).Error)
+	assert.Nil(t, db.Where("role_id = ?", guest.ID).Delete(&model.RoleMenu{}).Error)
+
+	// 再次启动(非空库): 不能补回来
+	generateDefaultResources(db, false)
+	generateDefaultMenus(db, false)
+
+	assert.Nil(t, db.Model(&model.RoleResource{}).Where("role_id = ?", guest.ID).Count(&count).Error)
+	assert.Zero(t, count)
+	assert.Nil(t, db.Model(&model.RoleMenu{}).Where("role_id = ?", guest.ID).Count(&count).Error)
+	assert.Zero(t, count)
+}
+
 // 降级到旧版本时, 新版本加的接口会被判成「代码里不存在」。如果它已经被
 // 自定义角色授权, 清理时不能连授权一起删: 再升级回来只重建资源, 不恢复授权
 func TestResourceReconcileKeepsGrantsForDowngrade(t *testing.T) {
