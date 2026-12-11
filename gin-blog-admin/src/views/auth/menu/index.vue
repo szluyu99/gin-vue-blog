@@ -247,7 +247,8 @@ async function handleUpdateKeepAlive(row) {
   row.keep_alive = !row.keep_alive
   try {
     await api.saveOrUpdateMenu(row)
-    $message?.success(row.keep_alive ? '已保活' : '已取消保活')
+    // 侧栏菜单和路由 meta 是登录时按后端数据构建的, 这里改了要刷新页面才生效
+    $message?.success(`${row.keep_alive ? '已保活' : '已取消保活'}，刷新页面后生效`)
   }
   catch (err) {
     row.keep_alive = !row.keep_alive
@@ -266,7 +267,8 @@ async function handleUpdateHidden(row) {
   row.is_hidden = !row.is_hidden
   try {
     await api.saveOrUpdateMenu(row)
-    $message?.success(row.is_hidden ? '已隐藏' : '已取消隐藏')
+    // 侧栏菜单是登录时构建的, 隐藏 / 显示同样要刷新页面才生效
+    $message?.success(`${row.is_hidden ? '已隐藏' : '已取消隐藏'}，刷新页面后生效`)
   }
   catch (err) {
     row.is_hidden = !row.is_hidden
