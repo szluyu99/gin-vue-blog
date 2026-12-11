@@ -145,6 +145,8 @@ function applyArticleMeta() {
     keywords: (article.tags ?? []).map(tag => tag.name).filter(Boolean).join(','),
     publishedTime: article.created_at,
     modifiedTime: article.updated_at,
+    section: article.category?.name || '',
+    articleTags: (article.tags ?? []).map(tag => tag.name).filter(Boolean),
     structuredData: articleStructuredData(article),
   })
 }

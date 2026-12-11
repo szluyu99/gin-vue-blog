@@ -97,6 +97,16 @@ describe('文章详情', () => {
     expect(heading.find('h1').exists()).toBe(true)
   })
 
+  // 分享卡片里能看出文章属于哪个分类、打了什么标签
+  it('文章分类与标签写进分享元信息', async () => {
+    mountPage()
+    await vi.waitFor(() => expect(api.getArticleDetail).toHaveBeenCalled())
+    await flushPromises()
+
+    expect(document.head.querySelector('meta[property="article:section"]')?.getAttribute('content')).toBe('项目')
+    expect([...document.head.querySelectorAll('meta[property="article:tag"]')].map(el => el.getAttribute('content'))).toEqual(['Go'])
+  })
+
   it('markdown 正文被解析成 HTML', async () => {
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))

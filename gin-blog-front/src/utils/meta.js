@@ -36,6 +36,20 @@ function upsertLink(rel, href) {
   el.setAttribute('href', href)
 }
 
+// article:tag 允许重复出现, upsertMeta 只维护一份, 这里单独处理
+function setArticleTags(tags) {
+  document.head.querySelectorAll('meta[property="article:tag"]').forEach(el => el.remove())
+  for (const tag of tags ?? []) {
+    if (!tag) {
+      continue
+    }
+    const el = document.createElement('meta')
+    el.setAttribute('property', 'article:tag')
+    el.setAttribute('content', tag)
+    document.head.appendChild(el)
+  }
+}
+
 export function absoluteUrl(url) {
   if (!url) {
     return ''
@@ -73,7 +87,7 @@ function setStructuredData(data) {
  * @param {{title?: string, description?: string, image?: string, type?: string, keywords?: string,
  *   robots?: string, publishedTime?: string, modifiedTime?: string, structuredData?: object | object[]}} meta
  */
-export function setPageMeta({ title, description, image, type = 'website', keywords = '', robots = '', publishedTime = '', modifiedTime = '', structuredData = null } = {}) {
+export function setPageMeta({ title, description, image, type = 'website', keywords = '', robots = '', publishedTime = '', modifiedTime = '', section = '', articleTags = [], structuredData = null } = {}) {
   if (title) {
     document.title = title
   }
@@ -102,6 +116,9 @@ export function setPageMeta({ title, description, image, type = 'website', keywo
   // 文章的发布时间/更新时间: 分享卡片和搜索结果里能显示出时效
   upsertMeta('property', 'article:published_time', publishedTime)
   upsertMeta('property', 'article:modified_time', modifiedTime)
+  // 所属分类与标签: article:tag 可以重复出现, 每次先清掉上一篇留下的
+  upsertMeta('property', 'article:section', section)
+  setArticleTags(articleTags)
   // 规范化链接: 去掉查询串和 hash, 避免 ?from=xxx 这类参数被当成不同页面收录
   upsertLink('canonical', window.location.origin + window.location.pathname)
   // 每页最多一份结构化数据; 没有传就清掉上一篇留下的

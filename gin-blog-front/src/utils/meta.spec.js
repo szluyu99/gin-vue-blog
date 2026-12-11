@@ -10,6 +10,19 @@ describe('setPageMeta', () => {
     document.head.innerHTML = '<title>旧标题</title>'
   })
 
+  // 分享卡片和部分阅读器会展示文章所属分类与标签
+  it('写入文章分类与多个标签, 换页时清掉', () => {
+    setPageMeta({ title: '文章', type: 'article', section: '后端', articleTags: ['Go', '并发'] })
+
+    expect(metaContent('property', 'article:section')).toBe('后端')
+    const tags = () => [...document.head.querySelectorAll('meta[property="article:tag"]')].map(el => el.getAttribute('content'))
+    expect(tags()).toEqual(['Go', '并发'])
+
+    setPageMeta({ title: '另一篇' })
+    expect(metaContent('property', 'article:section')).toBeUndefined()
+    expect(tags()).toEqual([])
+  })
+
   it('设置标题、描述与 og 标签', () => {
     setPageMeta({
       title: '文章标题',
