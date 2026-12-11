@@ -399,6 +399,7 @@ func TestArticleBatchTags(t *testing.T) {
 		{"ids": []int{}, "tag_ids": []int{goTag.ID}, "mode": "add"},
 		{"ids": []int{first.ID}, "tag_ids": []int{}, "mode": "add"},
 		{"ids": []int{first.ID}, "tag_ids": []int{9999}, "mode": "add"},
+		{"ids": []int{9999}, "tag_ids": []int{goTag.ID}, "mode": "add"},
 		{"ids": []int{first.ID}, "tag_ids": []int{goTag.ID}, "mode": "other"},
 	} {
 		resp = env.do(t, http.MethodPut, "/article/batch/tags", payload)

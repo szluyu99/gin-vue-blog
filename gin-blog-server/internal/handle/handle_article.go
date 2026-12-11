@@ -701,6 +701,16 @@ func (*Article) BatchUpdateTags(c *gin.Context) {
 
 	switch req.Mode {
 	case "add":
+		// 文章或标签被删 / 编号写错时报错: 否则会往关联表里写一批找不到文章的行
+		articleCount, err := model.CountArticlesByIDs(GetDB(c), articleIds)
+		if err != nil {
+			ReturnError(c, g.ErrDbOp, err)
+			return
+		}
+		if articleCount != int64(len(articleIds)) {
+			ReturnError(c, g.ErrRequest, userErr("文章不存在"))
+			return
+		}
 		// 标签被删 / 编号写错时报错, 不能把一批文章挂到一个不存在的标签上
 		count, err := model.CountTagsByIDs(GetDB(c), tagIds)
 		if err != nil {

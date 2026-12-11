@@ -744,6 +744,13 @@ func UpdateArticleCategory(db *gorm.DB, ids []int, categoryID int) (int64, error
 	return result.RowsAffected, nil
 }
 
+// 统计给定 id 里真实存在的文章数, 批量加标签前校验用 (回收站里的也算存在)
+func CountArticlesByIDs(db *gorm.DB, ids []int) (int64, error) {
+	var count int64
+	err := db.Model(&Article{}).Where("id IN ?", ids).Count(&count).Error
+	return count, err
+}
+
 /*
 批量加 / 删文章标签
 
