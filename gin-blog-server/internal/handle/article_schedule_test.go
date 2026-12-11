@@ -48,6 +48,32 @@ func TestArticleSaveScheduled(t *testing.T) {
 	assert.Nil(t, detail.PublishAt)
 }
 
+// 回归: 后台按 UTC 提交时间, 保存后到点判断必须按真实时刻,
+// 不能因为 SQLite 文本比较忽略偏移而提前 8 小时发布
+func TestArticleSaveScheduledUTCTimeNotPublishedEarly(t *testing.T) {
+	env := newArticleEnv(t)
+
+	when := time.Now().Add(2 * time.Hour).UTC().Truncate(time.Second)
+	resp := env.do(t, http.MethodPost, "/article", map[string]any{
+		"title":      "UTC 定时文章",
+		"content":    "内容",
+		"type":       model.TYPE_ORIGINAL,
+		"status":     model.STATUS_SCHEDULED,
+		"publish_at": when.Format(time.RFC3339),
+	})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+
+	var created model.Article
+	decodeData(t, resp.Data, &created)
+	assert.NotNil(t, created.PublishAt)
+	assert.WithinDuration(t, when, *created.PublishAt, time.Second)
+
+	// 还差 2 小时: 到点任务不能把它转公开
+	rows, err := model.PublishScheduledArticles(env.db, time.Now())
+	assert.Nil(t, err)
+	assert.Zero(t, rows)
+}
+
 // 立即发布: 定时文章立刻公开, 混进来的草稿原样不动, 返回实际发布与跳过的数量
 func TestArticlePublishNow(t *testing.T) {
 	env := newArticleEnv(t)

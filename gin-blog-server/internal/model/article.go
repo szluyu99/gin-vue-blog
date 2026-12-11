@@ -713,13 +713,24 @@ func UpdateArticleStatus(db *gorm.DB, ids []int, status int) (int64, error) {
 	return result.RowsAffected, nil
 }
 
+// PublishAtDueExpr 返回「publish_at 已到点」的 SQL 片段。
+// SQLite 把时间存成带时区偏移的文本, 直接 publish_at <= ? 是字符串比较:
+// 库里是 +00:00(后台提交的 UTC), 参数是本地 +08:00 时墙钟相同就会提前 8 小时命中。
+// datetime() 把两边都换算成 UTC 再比; MySQL 用 loc=Local 存储, 保持原样。
+func PublishAtDueExpr(db *gorm.DB) string {
+	if db.Dialector.Name() == "sqlite" {
+		return "datetime(publish_at) <= datetime(?)"
+	}
+	return "publish_at <= ?"
+}
+
 // 把到点的定时文章转成公开: created_at 用 publish_at 覆盖, 前台按发布日期
 // 排序时它就排在"刚发布"的位置; publish_at 清空, 之后不会被重复命中。
 // 回收站里的不处理: 软删除只改 is_delete, status 仍是定时, 不排除的话
 // 被删掉的文章会在回收站里悄悄变成公开, 恢复出来时直接上线, 违背原来的排期。
 func PublishScheduledArticles(db *gorm.DB, now time.Time) (int64, error) {
 	result := db.Model(&Article{}).
-		Where("status = ? AND is_delete = ? AND publish_at IS NOT NULL AND publish_at <= ?",
+		Where("status = ? AND is_delete = ? AND publish_at IS NOT NULL AND "+PublishAtDueExpr(db),
 			STATUS_SCHEDULED, false, now).
 		Updates(map[string]any{
 			"status":     STATUS_PUBLIC,

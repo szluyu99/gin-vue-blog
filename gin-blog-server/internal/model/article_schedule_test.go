@@ -63,6 +63,30 @@ func TestPublishScheduledArticles(t *testing.T) {
 	assert.Zero(t, rows)
 }
 
+// 回归: 后台提交的是 UTC 时间, SQLite 按带偏移的文本比较会忽略时区,
+// 东八区部署下 publish_at 会提前 8 小时命中。这里手工写一条 UTC 文本模拟。
+func TestPublishScheduledArticlesRespectsUTCOffset(t *testing.T) {
+	db := newModelDB(t)
+	now := time.Now()
+
+	article := Article{Title: "UTC 定时", Status: STATUS_SCHEDULED}
+	assert.Nil(t, db.Create(&article).Error)
+	// 入库时刻比 now 晚 2 小时, 但按 UTC 墙钟存 (和旧版本/后台直接提交一致)
+	utcWall := now.UTC().Add(2 * time.Hour).Format("2006-01-02 15:04:05-07:00")
+	assert.Nil(t, db.Exec("UPDATE article SET publish_at = ? WHERE id = ?", utcWall, article.ID).Error)
+
+	rows, err := PublishScheduledArticles(db, now)
+	assert.Nil(t, err)
+	assert.Zero(t, rows, "还差 2 小时, 不能提前发布")
+
+	// 同一格式改成 1 小时前: 应该正常转公开
+	pastWall := now.UTC().Add(-time.Hour).Format("2006-01-02 15:04:05-07:00")
+	assert.Nil(t, db.Exec("UPDATE article SET publish_at = ? WHERE id = ?", pastWall, article.ID).Error)
+	rows, err = PublishScheduledArticles(db, now)
+	assert.Nil(t, err)
+	assert.Equal(t, int64(1), rows)
+}
+
 // 立即发布: 只动定时文章, 草稿 / 已发布的混进来原样不动, 空正文的不发
 func TestPublishArticlesNow(t *testing.T) {
 	db := newModelDB(t)
