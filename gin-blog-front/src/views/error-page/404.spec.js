@@ -1,5 +1,7 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import api from '@/api'
 
 import NotFound from './404.vue'
 
@@ -9,6 +11,9 @@ const back = vi.fn()
 vi.mock('vue-router', async importOriginal => ({
   ...await importOriginal(),
   useRouter: () => ({ push, back }),
+}))
+vi.mock('@/api', () => ({
+  default: { getRandomArticle: vi.fn() },
 }))
 
 function mountPage() {
@@ -32,6 +37,7 @@ describe('404 页面', () => {
   beforeEach(() => {
     push.mockReset()
     back.mockReset()
+    api.getRandomArticle.mockReset()
     vi.restoreAllMocks()
   })
 
@@ -59,5 +65,16 @@ describe('404 页面', () => {
     const wrapper = mountPage()
     await wrapper.findAll('button').find(b => b.text().includes('回到首页')).trigger('click')
     expect(push).toHaveBeenCalledWith('/')
+  })
+
+  // 迷路时不必再翻目录: 骰子随机送一篇公开文章
+  it('点「随便逛逛」拉到随机 id 后跳文章', async () => {
+    api.getRandomArticle.mockResolvedValue({ data: { id: 12 } })
+    const wrapper = mountPage()
+    await wrapper.findAll('button').find(b => b.text().includes('随便逛逛')).trigger('click')
+    await flushPromises()
+
+    expect(api.getRandomArticle).toHaveBeenCalledTimes(1)
+    expect(push).toHaveBeenCalledWith('/article/12')
   })
 })
