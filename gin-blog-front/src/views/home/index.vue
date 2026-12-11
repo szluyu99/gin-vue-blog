@@ -163,8 +163,9 @@ function backTop() {
             @infinite="getArticlesInfinite"
           >
             <template #spinner>
-              <span class="animate-pulse text-xl">
-                loading...
+              <!-- role=status: 读屏用户滚动到底部继续加载时能听到状态变化 -->
+              <span class="animate-pulse text-xl" role="status">
+                加载中…
               </span>
             </template>
             <template #complete>
