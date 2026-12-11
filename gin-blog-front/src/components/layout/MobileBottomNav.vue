@@ -2,6 +2,8 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 
+import { useNotificationStore } from '@/store'
+
 /*
 手机底部导航
 
@@ -9,6 +11,16 @@ import { useRoute } from 'vue-router'
 这里放一条常驻底栏, 五个入口一眼能看到; 桌面端隐藏, 顶部导航保持不变。
 */
 const route = useRoute()
+const notificationStore = useNotificationStore()
+
+// 手机上顶部导航不显示铃铛: 未读通知数挂在「我的」入口上, 不用点进个人中心才发现
+const unreadText = computed(() => {
+  const count = notificationStore.unreadCount
+  if (!count) {
+    return ''
+  }
+  return count > 99 ? '99+' : String(count)
+})
 
 const items = [
   { text: '首页', icon: 'i-mdi:home-variant-outline', path: '/', match: ['Home', 'Article', 'CategoryArticles', 'TagArticles'] },
@@ -37,8 +49,20 @@ const activePath = computed(() => {
       class="flex flex-1 flex-col items-center justify-center gap-0.5 py-1.5 text-xs transition-colors"
       :class="activePath === item.path ? 'text-primary font-bold' : 'color-muted hover:text-main'"
       :aria-current="activePath === item.path ? 'page' : undefined"
+      :aria-label="item.path === '/user' && unreadText
+        ? `${item.text}，${unreadText} 条未读通知`
+        : undefined"
     >
-      <span :class="item.icon" class="text-xl" aria-hidden="true" />
+      <span class="relative">
+        <span :class="item.icon" class="text-xl" aria-hidden="true" />
+        <span
+          v-if="item.path === '/user' && unreadText"
+          class="absolute h-4 min-w-4 flex items-center justify-center rounded-full bg-accent px-1 text-[10px] text-on-accent -right-2 -top-1"
+          aria-hidden="true"
+        >
+          {{ unreadText }}
+        </span>
+      </span>
       <span>{{ item.text }}</span>
     </RouterLink>
   </nav>
