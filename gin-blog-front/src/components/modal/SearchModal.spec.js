@@ -27,6 +27,7 @@ async function mountModal(base = '', { flagFirst = false } = {}) {
     routes: [
       { path: '/', component: { template: '<div />' } },
       { path: '/article/:id', component: { template: '<div />' } },
+      { path: '/search', component: { template: '<div />' } },
     ],
   })
   const appStore = useAppStore()
@@ -151,6 +152,20 @@ describe('搜索弹窗', () => {
     expect(wrapper.findAll('button').find(b => b.text() === '重试')).toBeUndefined()
   })
 
+  // 回归: 输入框不在 form 里, 回车只在有选中项时才有反应; 其余时候按了没反应
+  it('没有选中项时回车跳到搜索页', async () => {
+    const { wrapper, router } = await mountModal()
+    await wrapper.find('input').setValue('Go')
+    await flushPromises()
+
+    await wrapper.find('input').trigger('keydown', { key: 'Enter' })
+    await flushPromises()
+
+    expect(router.currentRoute.value.path).toBe('/search')
+    expect(router.currentRoute.value.query.keyword).toBe('Go')
+    expect(useAppStore().searchFlag).toBe(false)
+  })
+
   it('关闭时在途的搜索请求不会写进重新打开的弹窗', async () => {
     const { wrapper } = await mountModal()
     const appStore = useAppStore()
@@ -266,10 +281,7 @@ describe('搜索弹窗', () => {
     await search(wrapper)
     const input = wrapper.find('input')
 
-    // 还没选中时回车不跳转
-    await input.trigger('keydown', { key: 'Enter' })
-    expect(router.currentRoute.value.path).toBe('/')
-
+    // 没选中时回车去搜索页, 选中后回车才直接打开这篇文章
     await input.trigger('keydown', { key: 'ArrowDown' })
     await input.trigger('keydown', { key: 'ArrowDown' })
     await input.trigger('keydown', { key: 'Enter' })
@@ -280,7 +292,7 @@ describe('搜索弹窗', () => {
   })
 
   it('没有结果时方向键和回车都不报错', async () => {
-    const { wrapper } = await mountModal()
+    const { wrapper, router } = await mountModal()
     api.searchArticles.mockResolvedValue({ code: 0, data: [] })
     wrapper.vm.keyword = 'nothing'
     await wrapper.vm.handleSearch()
@@ -288,10 +300,13 @@ describe('搜索弹窗', () => {
 
     await input.trigger('keydown', { key: 'ArrowDown' })
     await input.trigger('keydown', { key: 'ArrowUp' })
-    await input.trigger('keydown', { key: 'Enter' })
-
     expect(wrapper.vm.activeIndex).toBe(-1)
     expect(wrapper.text()).toContain('找不到您查询的内容')
+
+    // 没有结果可打开时, 回车带着关键词去搜索页, 不是静默无反应也不报错
+    await input.trigger('keydown', { key: 'Enter' })
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/search')
   })
 
   // 找不到时只有一行字, 和独立搜索页的空状态不一致
@@ -396,16 +411,15 @@ describe('搜索弹窗', () => {
     expect(wrapper.text()).toContain('搜索中')
     expect(wrapper.text()).not.toContain('找不到')
 
+    // 回车只会带着新关键词去搜索页, 不会打开旧结果里的文章
     await input.trigger('keydown', { key: 'Enter' })
-    expect(router.currentRoute.value.path).toBe('/')
-    expect(wrapper.vm.searchFlag).toBe(true)
-
-    // 新关键词的结果回来后才允许打开
-    resolveSearch({ code: 0, data: [{ id: 9, title: 'Vue 组合式 API', content: 'setup' }] })
-    await wrapper.vm.handleSearch()
     await flushPromises()
-    expect(wrapper.findAll('#article-search-results li')).toHaveLength(1)
-    expect(wrapper.text()).toContain('Vue 组合式 API')
+    expect(router.currentRoute.value.path).toBe('/search')
+    expect(router.currentRoute.value.query.keyword).toBe('Vue')
+    expect(wrapper.vm.searchFlag).toBe(false)
+    // 在途的旧关键词请求回来也不再影响: 弹窗已经关了
+    resolveSearch({ code: 0, data: [{ id: 9, title: 'Vue 组合式 API', content: 'setup' }] })
+    await flushPromises()
   })
 })
 
