@@ -9,6 +9,9 @@
        (iOS 不认 SVG 图标, 没有这个的话主屏图标会是网页截图) -->
   <link rel="manifest" href="/site.webmanifest">
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <!-- Chrome 对 apple-mobile-web-app-capable 会报弃用警告, 标准写法是 mobile-web-app-capable;
+       两个都留着: 标准写法给安卓 / Chrome, apple 的给老 iOS -->
+  <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="阵、雨">
   <!-- 手机浏览器地址栏颜色: 默认晴空浅色, /js/theme.js 和切换主题时会按当前风格改 -->
