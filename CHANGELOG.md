@@ -725,6 +725,7 @@
 
 ### 工程化
 
+- 去掉每次打开前台都会出现的 Chrome 弃用警告：`apple-mobile-web-app-capable` 换成标准写法 `mobile-web-app-capable`（apple 的保留给老 iOS），控制台干净了，主屏安装的独立窗口行为不变
 - 部署 CI 不再偶发红在端口占用：`WEB_TLS_BIND` 原来只设在「Bring up」那一步，后面的备份 / 恢复会重新 `compose up`，恢复后的 nginx 退回默认 443 而 runner 上偶发被外部进程占用；现在按 job 级环境变量传递，两个 compose 冒烟 job 都覆盖到
 - 修正 vendor 拆分的依赖识别：pnpm 的真实路径是 `node_modules/.pnpm/<包>@<版本>/node_modules/<包>`，原来取第一个 `node_modules` 后面的段，所有依赖都被识别成 `.pnpm`；vue-router / vueuse / nprogress 一直没进框架 chunk。现在取最后一段路径，前台入口从 96KB 降到 67KB（gzip 35.5 → 23.7），框架 chunk 单独缓存。后台暂不动，避免把按路由懒加载的 naive-ui 组件提前到首屏
 - 用一个后端测试锁住部署模板的上传缓存策略：四个 nginx 模板的 `/public/uploaded` 与 `/admin/public/uploaded` 必须是一年长缓存，且不能用 `add_header`（会切断 server 级安全响应头的继承）；以后有人把缓存改回几天或加 add_header 会直接让 CI 变红
