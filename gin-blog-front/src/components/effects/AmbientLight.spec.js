@@ -45,10 +45,13 @@ describe('氛围光', () => {
     expect(stars).toHaveLength(22)
     // 位置 / 周期 / 大小错开, 不会同时亮同时灭
     expect(new Set(stars.map(s => s.attributes('style'))).size).toBe(22)
+    // 隔一阵划过一颗流星, 同一层只放一颗
+    expect(wrapper.findAll('.ambient-meteor')).toHaveLength(1)
 
     store.$patch({ theme: 'light' })
     await wrapper.vm.$nextTick()
     expect(wrapper.findAll('.ambient-star')).toHaveLength(0)
+    expect(wrapper.findAll('.ambient-meteor')).toHaveLength(0)
   })
 
   it('森林风格飘落黄绿两色树叶, 换成别的风格就收掉', async () => {
