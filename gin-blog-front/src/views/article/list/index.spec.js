@@ -76,6 +76,19 @@ describe('前台文章列表', () => {
     expect(wrapper.find('a[href="/rss.xml?tag_id=7"]').exists()).toBe(true)
   })
 
+  // 订阅自动发现: 浏览器扩展 / 阅读器按当前页面的订阅声明发现 RSS
+  it('把当前分类 / 标签的订阅写进自动发现声明', async () => {
+    document.head.innerHTML = '<link rel="alternate" type="application/rss+xml" href="/rss.xml">'
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.articleList).toHaveLength(2))
+
+    const link = () => document.head.querySelector('link[rel="alternate"][type="application/rss+xml"]')
+    expect(link()?.getAttribute('href')).toBe('/rss.xml?category_id=1')
+
+    wrapper.unmount()
+    expect(link()?.getAttribute('href')).toBe('/rss.xml')
+  })
+
   it('显示阅读时长', async () => {
     api.getArticles.mockResolvedValue({
       code: 0,

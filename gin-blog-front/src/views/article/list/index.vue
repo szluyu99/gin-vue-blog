@@ -1,6 +1,6 @@
 <script setup>
 import dayjs from 'dayjs'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import api from '@/api'
@@ -11,7 +11,7 @@ import UPagination from '@/components/ui/UPagination.vue'
 import { clampPage, usePageQuery } from '@/composables/usePageQuery'
 import { categoryArticlesPath, imageUrl, seriesPagePath, stripMarkdown, tagArticlesPath } from '@/utils'
 import { latestOnly } from '@/utils/latest'
-import { setPageMeta } from '@/utils/meta'
+import { setFeedLink, setPageMeta } from '@/utils/meta'
 import { scrollBehavior } from '@/utils/motion'
 import { articleReadingMinutes } from '@/utils/reading'
 
@@ -124,6 +124,12 @@ const feedHref = computed(() => {
   }
   return ''
 })
+
+// 订阅自动发现: 当前页的订阅地址写进 <link rel=alternate>, 离开时改回全站
+watch(feedHref, (href) => {
+  setFeedLink(href || '/rss.xml', route.meta?.title ? `${route.meta.title}订阅` : 'RSS')
+}, { immediate: true })
+onBeforeUnmount(() => setFeedLink('/rss.xml'))
 
 const pageTitle = computed(() => {
   if (notFound.value) {

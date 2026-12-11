@@ -1,9 +1,37 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { setPageMeta } from './meta'
+import { setFeedLink, setPageMeta } from './meta'
+
+function feedLink() {
+  return document.head.querySelector('link[rel="alternate"][type="application/rss+xml"]')
+}
 
 function metaContent(attr, key) {
   return document.head.querySelector(`meta[${attr}="${key}"]`)?.getAttribute('content')
 }
+
+describe('setFeedLink', () => {
+  beforeEach(() => {
+    document.head.innerHTML = '<link rel="alternate" type="application/rss+xml" title="RSS" href="/rss.xml">'
+  })
+
+  // 分类 / 标签页把自动发现改成当前范围的订阅, 离开时改回全站
+  it('改写订阅声明并在离开时恢复全站', () => {
+    setFeedLink('/rss.xml?tag_id=7', '标签订阅')
+    expect(feedLink()?.getAttribute('href')).toBe('/rss.xml?tag_id=7')
+    expect(feedLink()?.getAttribute('title')).toBe('标签订阅')
+
+    setFeedLink('/rss.xml')
+    expect(feedLink()?.getAttribute('href')).toBe('/rss.xml')
+  })
+
+  it('页面里没有订阅声明时补一条', () => {
+    document.head.innerHTML = ''
+    setFeedLink('/rss.xml?category_id=3')
+
+    expect(feedLink()?.getAttribute('href')).toBe('/rss.xml?category_id=3')
+    expect(feedLink()?.getAttribute('title')).toBe('RSS')
+  })
+})
 
 describe('setPageMeta', () => {
   beforeEach(() => {

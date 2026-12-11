@@ -50,6 +50,25 @@ function setArticleTags(tags) {
   }
 }
 
+/*
+订阅源自动发现
+
+index.html 里声明的是全站 RSS (由 nginx 直接输出)。分类 / 标签文章页展示的
+是某个范围的文章, 这里把同一份声明改成对应范围的订阅地址, 浏览器扩展和
+阅读器自动发现时拿到的是当前页面的订阅; 离开时改回全站。
+*/
+export function setFeedLink(href, title = 'RSS') {
+  let el = document.head.querySelector('link[rel="alternate"][type="application/rss+xml"]')
+  if (!el) {
+    el = document.createElement('link')
+    el.setAttribute('rel', 'alternate')
+    el.setAttribute('type', 'application/rss+xml')
+    document.head.appendChild(el)
+  }
+  el.setAttribute('href', href || '/rss.xml')
+  el.setAttribute('title', title)
+}
+
 export function absoluteUrl(url) {
   if (!url) {
     return ''
