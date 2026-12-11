@@ -13,9 +13,10 @@ import api from '@/api'
  * @param {() => number[]} deps.getSelections 当前勾选的 id
  * @param {(resetPage?: boolean) => Promise<void> | void} deps.refresh 刷新列表
  * @param {import('vue').Ref<Array<{label: string, value: number}>>} deps.categoryOptions 分类下拉选项
+ * @param {import('vue').Ref<Array<{label: string, value: string}>>} deps.seriesOptions 专栏下拉选项
  * @param {import('vue').Ref<Array<{label: string, value: number}>>} deps.tagOptions 标签下拉选项
  */
-export function useArticleBatch({ getSelections, refresh, categoryOptions, tagOptions }) {
+export function useArticleBatch({ getSelections, refresh, categoryOptions, seriesOptions, tagOptions }) {
   // 批量恢复在途
   const restoring = ref(false)
   // 批量转私密 / 转草稿在途
@@ -29,6 +30,15 @@ export function useArticleBatch({ getSelections, refresh, categoryOptions, tagOp
   const batchCategoryOptions = computed(() => [
     { label: '未分类', value: 0 },
     ...categoryOptions.value,
+  ])
+
+  // 批量改专栏: 选一个已有专栏名, 或选「移出专栏」(空串)
+  const seriesModalVisible = ref(false)
+  const batchSeries = ref(null)
+  const seriesUpdating = ref(false)
+  const batchSeriesOptions = computed(() => [
+    { label: '移出专栏', value: '' },
+    ...seriesOptions.value,
   ])
 
   // 批量改标签: 一个弹窗里选「加 / 移除」和标签, 避免工具栏再堆两个按钮
@@ -206,6 +216,48 @@ export function useArticleBatch({ getSelections, refresh, categoryOptions, tagOp
     }
   }
 
+  function openBatchSeries() {
+    if (!getSelections().length) {
+      $message?.info('请选择要修改的数据')
+      return
+    }
+    batchSeries.value = null
+    seriesModalVisible.value = true
+  }
+
+  async function handleBatchSeries() {
+    const keys = getSelections()
+    if (!keys.length) {
+      $message?.info('请选择要修改的数据')
+      return
+    }
+    if (batchSeries.value === null) {
+      $message?.info('请选择目标专栏')
+      return
+    }
+    if (seriesUpdating.value) {
+      return
+    }
+    seriesUpdating.value = true
+    try {
+      await api.batchUpdateArticleSeries(keys, batchSeries.value)
+      if (batchSeries.value) {
+        $message?.success(`已把 ${keys.length} 篇文章归到专栏「${batchSeries.value}」`)
+      }
+      else {
+        $message?.success(`已把 ${keys.length} 篇文章移出专栏`)
+      }
+      seriesModalVisible.value = false
+      await refresh(false)
+    }
+    catch (err) {
+      console.error(err)
+    }
+    finally {
+      seriesUpdating.value = false
+    }
+  }
+
   function openBatchTags() {
     if (!getSelections().length) {
       $message?.info('请选择要修改的数据')
@@ -260,6 +312,12 @@ export function useArticleBatch({ getSelections, refresh, categoryOptions, tagOp
     handlePublishNow,
     openBatchCategory,
     handleBatchCategory,
+    seriesModalVisible,
+    batchSeries,
+    seriesUpdating,
+    batchSeriesOptions,
+    openBatchSeries,
+    handleBatchSeries,
     tagModalVisible,
     batchTagIds,
     batchTagMode,

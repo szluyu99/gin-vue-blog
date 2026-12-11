@@ -219,6 +219,7 @@ func registerAdminHandler(r *gin.Engine) {
 		articles.PUT("/soft-delete", articleAPI.UpdateSoftDelete)       // 软删除文章
 		articles.PUT("/batch/status", articleAPI.BatchUpdateStatus)     // 批量修改文章状态
 		articles.PUT("/batch/category", articleAPI.BatchUpdateCategory) // 批量修改文章分类
+		articles.PUT("/batch/series", articleAPI.BatchUpdateSeries)     // 批量修改文章专栏
 		articles.PUT("/batch/tags", articleAPI.BatchUpdateTags)         // 批量加 / 删文章标签
 		articles.PUT("/publish-now", articleAPI.PublishNow)             // 立即发布定时文章
 		articles.DELETE("", articleAPI.Delete)                          // 物理删除文章

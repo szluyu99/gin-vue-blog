@@ -22,6 +22,7 @@ vi.mock('@/api', () => ({
     updateArticleTop: vi.fn().mockResolvedValue({ code: 0 }),
     batchUpdateArticleStatus: vi.fn().mockResolvedValue({ code: 0 }),
     batchUpdateArticleCategory: vi.fn().mockResolvedValue({ code: 0 }),
+    batchUpdateArticleSeries: vi.fn().mockResolvedValue({ code: 0, data: 2 }),
     batchUpdateArticleTags: vi.fn().mockResolvedValue({ code: 0 }),
     publishArticlesNow: vi.fn().mockResolvedValue({ code: 0, data: { published: 2, skipped: 0 } }),
   },
@@ -440,12 +441,14 @@ describe('文章列表', () => {
     expect(wrapper.text()).toContain('批量私密')
     expect(wrapper.text()).toContain('批量转草稿')
     expect(wrapper.text()).toContain('批量改分类')
+    expect(wrapper.text()).toContain('批量改专栏')
 
     wrapper.vm.handleChangeTab('delete')
     await wrapper.vm.$nextTick()
     expect(wrapper.text()).not.toContain('批量私密')
     expect(wrapper.text()).not.toContain('批量转草稿')
     expect(wrapper.text()).not.toContain('批量改分类')
+    expect(wrapper.text()).not.toContain('批量改专栏')
   })
 
   // 批量改分类: 整理文章时一次把几篇移到同一个分类, 0 表示未分类
@@ -501,6 +504,69 @@ describe('文章列表', () => {
 
     expect(api.batchUpdateArticleCategory).not.toHaveBeenCalled()
     expect(window.$message.info).toHaveBeenCalledWith('请选择目标分类')
+  })
+
+  // 批量改专栏: 一次把几篇归到同一个专栏, 「移出专栏」传空串
+  it('批量改专栏选专栏后调用接口并提示', async () => {
+    const refresh = vi.fn()
+    const CrudTableStub = defineComponent({
+      setup(_, { expose }) {
+        const selections = ref([3, 4])
+        expose({ refresh, handleSearch: vi.fn(), selections, tableData: [], exporting: false })
+        return () => h('div')
+      },
+    })
+    const wrapper = mount(ArticleList, {
+      global: {
+        stubs: {
+          CommonPage: { template: '<div><slot name="action" /><slot /></div>' },
+          CrudTable: CrudTableStub,
+        },
+      },
+    })
+
+    wrapper.vm.openBatchSeries()
+    expect(wrapper.vm.seriesModalVisible).toBe(true)
+
+    wrapper.vm.batchSeries = 'Go 进阶'
+    await wrapper.vm.handleBatchSeries()
+
+    expect(api.batchUpdateArticleSeries).toHaveBeenCalledWith([3, 4], 'Go 进阶')
+    expect(window.$message.success).toHaveBeenCalledWith('已把 2 篇文章归到专栏「Go 进阶」')
+    expect(refresh).toHaveBeenLastCalledWith(false)
+    expect(wrapper.vm.seriesModalVisible).toBe(false)
+
+    // 移出专栏: 空串
+    routerMock.replace.mockClear()
+    wrapper.vm.openBatchSeries()
+    wrapper.vm.batchSeries = ''
+    await wrapper.vm.handleBatchSeries()
+    expect(api.batchUpdateArticleSeries).toHaveBeenLastCalledWith([3, 4], '')
+    expect(window.$message.success).toHaveBeenLastCalledWith('已把 2 篇文章移出专栏')
+  })
+
+  it('批量改专栏未选专栏时只提示不发请求', async () => {
+    const CrudTableStub = defineComponent({
+      setup(_, { expose }) {
+        const selections = ref([3])
+        expose({ refresh: vi.fn(), handleSearch: vi.fn(), selections, tableData: [], exporting: false })
+        return () => h('div')
+      },
+    })
+    const wrapper = mount(ArticleList, {
+      global: {
+        stubs: {
+          CommonPage: { template: '<div><slot name="action" /><slot /></div>' },
+          CrudTable: CrudTableStub,
+        },
+      },
+    })
+    wrapper.vm.openBatchSeries()
+
+    await wrapper.vm.handleBatchSeries()
+
+    expect(api.batchUpdateArticleSeries).not.toHaveBeenCalled()
+    expect(window.$message.info).toHaveBeenCalledWith('请选择目标专栏')
   })
 
   // 批量改标签: 加 / 移除共用一个弹窗

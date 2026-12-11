@@ -94,6 +94,12 @@ const {
   handlePublishNow,
   openBatchCategory,
   handleBatchCategory,
+  seriesModalVisible,
+  batchSeries,
+  seriesUpdating,
+  batchSeriesOptions,
+  openBatchSeries,
+  handleBatchSeries,
   tagModalVisible,
   batchTagIds,
   batchTagMode,
@@ -105,6 +111,7 @@ const {
   getSelections: () => $table.value?.selections ?? [],
   refresh: resetPage => $table.value?.refresh(resetPage),
   categoryOptions,
+  seriesOptions,
   tagOptions,
 })
 
@@ -324,6 +331,17 @@ function handleTabChange(value) {
           <i class="i-mdi:folder-move-outline" />
         </template>
         批量改分类
+      </NButton>
+      <NButton
+        v-if="!extraParams.is_delete"
+        secondary
+        :disabled="!$table?.selections.length"
+        @click="openBatchSeries"
+      >
+        <template #icon>
+          <i class="i-mdi:bookshelf" />
+        </template>
+        批量改专栏
       </NButton>
       <NButton
         v-if="!extraParams.is_delete"
@@ -558,6 +576,25 @@ function handleTabChange(value) {
             v-model:value="batchCategoryId"
             :options="batchCategoryOptions"
             placeholder="请选择分类"
+          />
+        </NFormItem>
+      </NForm>
+    </CrudModal>
+    <!-- 批量改专栏: 一次把几篇归到同一个专栏, 或移出专栏 -->
+    <CrudModal
+      v-model:visible="seriesModalVisible"
+      title="批量修改专栏"
+      width="420px"
+      :loading="seriesUpdating"
+      @save="handleBatchSeries"
+    >
+      <NForm label-placement="left" :label-width="80">
+        <NFormItem label="目标专栏">
+          <NSelect
+            v-model:value="batchSeries"
+            :options="batchSeriesOptions"
+            filterable
+            placeholder="请选择专栏，选「移出专栏」清空"
           />
         </NFormItem>
       </NForm>

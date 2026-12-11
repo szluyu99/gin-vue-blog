@@ -273,6 +273,18 @@ definitions:
     required:
     - ids
     type: object
+  handle.BatchUpdateArticleSeriesReq:
+    properties:
+      ids:
+        items:
+          type: integer
+        type: array
+      series:
+        description: 空串表示移出专栏
+        type: string
+    required:
+    - ids
+    type: object
   handle.BatchUpdateArticleStatusReq:
     properties:
       ids:
@@ -3384,6 +3396,30 @@ paths:
       security:
       - ApiKeyAuth: []
       summary: 批量修改文章分类
+      tags:
+      - Article
+  /article/batch/series:
+    put:
+      consumes:
+      - application/json
+      description: 把选中的文章归到同一个专栏; series 传空串表示移出专栏
+      parameters:
+      - description: 批量修改专栏
+        in: body
+        name: form
+        required: true
+        schema:
+          $ref: '#/definitions/handle.BatchUpdateArticleSeriesReq'
+      produces:
+      - application/json
+      responses:
+        "0":
+          description: ""
+          schema:
+            $ref: '#/definitions/handle.Response-int64'
+      security:
+      - ApiKeyAuth: []
+      summary: 批量修改文章专栏
       tags:
       - Article
   /article/batch/status:
