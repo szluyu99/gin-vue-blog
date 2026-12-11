@@ -417,6 +417,27 @@ describe('站内通知页', () => {
     expect(wrapper.text()).not.toContain('共 0 条通知')
   })
 
+  // 回归: 有通知但都被筛掉时, 空状态还写「还没有通知」, 看起来像消息丢了
+  it('筛选后为空时说明原因, 并可以一键清除筛选', async () => {
+    login()
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(2))
+
+    api.getNotifications.mockResolvedValue({ code: 0, data: { page_data: [], total: 0 } })
+    await wrapper.findAll('button').find(b => b.text().startsWith('未读')).trigger('click')
+    await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
+    await wrapper.vm.$nextTick()
+
+    const empty = wrapper.find('[data-empty="notifications"]')
+    expect(empty.text()).toContain('没有未读通知')
+    expect(empty.text()).not.toContain('还没有通知')
+
+    await empty.find('button').trigger('click')
+    await vi.waitFor(() => expect(api.getNotifications).toHaveBeenLastCalledWith({ page_num: 1, page_size: 10 }))
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find('[data-empty="notifications"]').text()).toContain('还没有通知')
+  })
+
   it('接口失败时 loading 复位, 列表保持空数组', async () => {
     login()
     api.getNotifications.mockRejectedValue(new Error('boom'))

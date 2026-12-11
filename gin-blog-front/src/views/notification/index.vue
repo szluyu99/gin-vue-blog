@@ -35,6 +35,32 @@ const kind = ref('')
 const current = usePageQuery()
 const pageCount = computed(() => Math.ceil(total.value / PAGE_SIZE))
 
+// 空状态跟着筛选走: 通知都在但一条未读都没有时, 还写「还没有通知」会让人
+// 以为消息丢了; 给出对应的说明和一个清除筛选的出口
+const filtersActive = computed(() => unreadOnly.value || kind.value !== '')
+const emptyState = computed(() => {
+  if (unreadOnly.value) {
+    return { title: '没有未读通知', description: '全部通知都已经读过了，关掉「只看未读」可以回看以前的消息' }
+  }
+  if (kind.value === 'reply') {
+    return { title: '没有回复通知', description: '有人在评论里回复你时，会出现在这里' }
+  }
+  if (kind.value === 'comment') {
+    return { title: '没有评论通知', description: '有人评论你的文章或说说时，会出现在这里' }
+  }
+  return { title: '还没有通知', description: '有人评论或回复你时，会出现在这里' }
+})
+
+function clearFilters() {
+  unreadOnly.value = false
+  kind.value = ''
+  const wasFirst = current.value === 1
+  current.value = 1
+  if (wasFirst) {
+    getNotifications()
+  }
+}
+
 function setKind(value) {
   if (value === kind.value) {
     return
@@ -378,9 +404,18 @@ watch(() => userStore.userId, (id, prevId) => {
       </div>
       <UEmpty
         v-else-if="!loading && !loadError" data-empty="notifications"
-        icon="i-mdi:bell-outline" title="还没有通知"
-        description="有人评论或回复你时，会出现在这里"
-      />
+        icon="i-mdi:bell-outline" :title="emptyState.title"
+        :description="emptyState.description"
+      >
+        <button
+          v-if="filtersActive"
+          type="button"
+          class="mt-3 rounded-full bg-surface-soft px-4 py-1.5 text-sm text-primary transition-colors hover:bg-primary hover:text-on-primary"
+          @click="clearFilters"
+        >
+          清除筛选
+        </button>
+      </UEmpty>
 
       <div v-if="!loadError && pageCount > 1" class="mt-8 flex justify-center">
         <UPagination v-model:page="current" :page-count="pageCount" />
