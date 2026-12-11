@@ -36,6 +36,21 @@ describe('氛围光', () => {
     expect(motes[0].attributes('style')).toContain('left: 6%')
   })
 
+  it('深色模式铺一层星点, 切回浅色就收掉', async () => {
+    const store = useAppStore()
+    store.$patch({ theme: 'dark' })
+    const wrapper = mountLayer()
+
+    const stars = wrapper.findAll('.ambient-star')
+    expect(stars).toHaveLength(22)
+    // 位置 / 周期 / 大小错开, 不会同时亮同时灭
+    expect(new Set(stars.map(s => s.attributes('style'))).size).toBe(22)
+
+    store.$patch({ theme: 'light' })
+    await wrapper.vm.$nextTick()
+    expect(wrapper.findAll('.ambient-star')).toHaveLength(0)
+  })
+
   it('樱花风格额外飘落花瓣, 换成别的风格就收掉', async () => {
     const store = useAppStore()
     store.$patch({ style: 'sakura' })

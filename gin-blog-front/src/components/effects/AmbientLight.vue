@@ -51,6 +51,35 @@ const PETALS = [
   { left: '84%', delay: '-17s', duration: '25s', size: '12px', drift: '4vw', spin: '-180deg' },
   { left: '93%', delay: '-3s', duration: '21s', size: '9px', drift: '-6vw', spin: '280deg' },
 ]
+/*
+深色模式的星点: 铺在氛围光最下面, 缓慢明灭。
+只在暗色主题渲染 (浅色下白点看不见, 也没必要占 DOM);
+关特效、减少动效、窄屏时由 CSS 隐藏。
+*/
+const STARS = [
+  { left: '3%', top: '12%', delay: '-1.2s', duration: '3.8s', size: '2px' },
+  { left: '8%', top: '34%', delay: '-2.6s', duration: '5.1s', size: '1px' },
+  { left: '13%', top: '68%', delay: '-0.4s', duration: '4.4s', size: '2px' },
+  { left: '18%', top: '22%', delay: '-3.1s', duration: '6.2s', size: '1px' },
+  { left: '24%', top: '84%', delay: '-1.8s', duration: '4.9s', size: '2px' },
+  { left: '29%', top: '47%', delay: '-4.2s', duration: '5.6s', size: '1px' },
+  { left: '35%', top: '9%', delay: '-0.9s', duration: '3.5s', size: '2px' },
+  { left: '41%', top: '73%', delay: '-2.2s', duration: '6.4s', size: '1px' },
+  { left: '47%', top: '29%', delay: '-3.7s', duration: '4.2s', size: '3px' },
+  { left: '52%', top: '58%', delay: '-1.1s', duration: '5.3s', size: '1px' },
+  { left: '58%', top: '15%', delay: '-2.9s', duration: '4.7s', size: '2px' },
+  { left: '63%', top: '88%', delay: '-0.6s', duration: '5.9s', size: '1px' },
+  { left: '68%', top: '41%', delay: '-3.4s', duration: '3.9s', size: '2px' },
+  { left: '73%', top: '7%', delay: '-1.5s', duration: '6.1s', size: '1px' },
+  { left: '78%', top: '63%', delay: '-2.4s', duration: '4.5s', size: '2px' },
+  { left: '83%', top: '26%', delay: '-4.6s', duration: '5.4s', size: '1px' },
+  { left: '88%', top: '79%', delay: '-0.8s', duration: '4.1s', size: '3px' },
+  { left: '92%', top: '38%', delay: '-3.2s', duration: '6.3s', size: '1px' },
+  { left: '96%', top: '67%', delay: '-1.9s', duration: '5.2s', size: '2px' },
+  { left: '11%', top: '88%', delay: '-3.9s', duration: '4.8s', size: '1px' },
+  { left: '56%', top: '91%', delay: '-2.1s', duration: '6.0s', size: '2px' },
+  { left: '86%', top: '52%', delay: '-4.4s', duration: '3.6s', size: '1px' },
+]
 const finePointer = useMediaQuery('(hover: hover) and (pointer: fine)')
 const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
 
@@ -102,6 +131,19 @@ onBeforeUnmount(() => {
 
 <template>
   <div ref="layer" class="ambient-layer" aria-hidden="true">
+    <template v-if="appStore.isDark">
+      <span
+        v-for="(star, i) in STARS" :key="`star-${i}`"
+        class="ambient-star"
+        :style="{
+          'left': star.left,
+          'top': star.top,
+          '--star-delay': star.delay,
+          '--star-duration': star.duration,
+          '--star-size': star.size,
+        }"
+      />
+    </template>
     <span class="ambient-blob ambient-blob-a" />
     <span class="ambient-blob ambient-blob-b" />
     <span class="ambient-spot" />
