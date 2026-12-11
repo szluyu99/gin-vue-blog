@@ -10,6 +10,7 @@ import UEmpty from '@/components/ui/UEmpty.vue'
 import { resetSkipUnsavedGuard, skipUnsavedGuard, useUnsavedGuard } from '@/composables/useUnsavedGuard'
 
 import { useAppStore, useUserStore } from '@/store'
+import { isCapsLockOn } from '@/utils/capsLock'
 import { latestOnly } from '@/utils/latest'
 import { FIELD_LIMITS } from '@/utils/limits'
 import UploadOne from './UploadOne.vue'
@@ -291,6 +292,8 @@ const pwd = reactive({
 })
 // 三格密码共用一个「显示 / 隐藏」: 手机上输错看不见, 只能删掉重来
 const showPassword = ref(false)
+// 三格共用一个大写锁定提示: 任何一格检测到就提示, 免得逐格判断
+const capsLock = ref(false)
 
 // 未保存提醒: 资料和改密都是手填的, 切菜单 / 关页签前提醒一句。
 // 改密只要填过任何一格就算有输入; 改成功后会清空 (并直接退出登录), 不会误拦
@@ -440,9 +443,15 @@ async function updatePassword() {
               :autocomplete="PASSWORD_AUTOCOMPLETE[item.key]"
               :placeholder="`请输入${item.label}`"
               class="block w-full border-0 rounded-md p-2 text-main shadow-sm outline-none ring-1 ring-line ring-inset placeholder:text-muted focus:ring-2 focus:ring-emerald"
+              @keydown="capsLock = isCapsLockOn($event)"
+              @keyup="capsLock = isCapsLockOn($event)"
+              @blur="capsLock = false"
             >
           </label>
         </div>
+        <p v-if="capsLock" class="mt-2 text-xs text-amber-600 dark:text-amber-400" role="status">
+          大写锁定已开启
+        </p>
         <p class="mt-2 text-xs color-muted">
           修改成功后所有设备都需要用新密码重新登录。
         </p>

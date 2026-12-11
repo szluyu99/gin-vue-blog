@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 import api from '@/api'
 import { useAppStore, useUserStore } from '@/store'
+import { isCapsLockOn } from '@/utils/capsLock'
 import { FIELD_LIMITS } from '@/utils/limits'
 
 const route = useRoute()
@@ -16,6 +17,8 @@ const form = ref({ password: '', confirm: '' })
 const loading = ref(false)
 // 两格密码共用一个「显示 / 隐藏」, 和登录 / 注册 / 个人中心一致
 const showPassword = ref(false)
+// 两格共用一个大写锁定提示
+const capsLock = ref(false)
 
 async function submit() {
   if (!form.value.password || form.value.password.length < 4) {
@@ -83,6 +86,9 @@ async function submit() {
             <input
               v-model="form.password" :type="showPassword ? 'text' : 'password'" required :maxlength="FIELD_LIMITS.password" autocomplete="new-password" placeholder="至少 4 位"
               class="block w-full border-0 rounded-md p-2 text-main shadow-sm outline-none ring-1 ring-line ring-inset placeholder:text-muted focus:ring-2 focus:ring-emerald"
+              @keydown="capsLock = isCapsLockOn($event)"
+              @keyup="capsLock = isCapsLockOn($event)"
+              @blur="capsLock = false"
             >
           </label>
           <label class="flex items-center">
@@ -90,8 +96,14 @@ async function submit() {
             <input
               v-model="form.confirm" :type="showPassword ? 'text' : 'password'" required :maxlength="FIELD_LIMITS.password" autocomplete="new-password" placeholder="再输一次"
               class="block w-full border-0 rounded-md p-2 text-main shadow-sm outline-none ring-1 ring-line ring-inset placeholder:text-muted focus:ring-2 focus:ring-emerald"
+              @keydown="capsLock = isCapsLockOn($event)"
+              @keyup="capsLock = isCapsLockOn($event)"
+              @blur="capsLock = false"
             >
           </label>
+          <p v-if="capsLock" class="text-xs text-amber-600 dark:text-amber-400" role="status">
+            大写锁定已开启
+          </p>
           <button
             type="submit" :disabled="loading"
             class="w-full rounded-lg bg-primary py-2 text-on-primary disabled:opacity-60 hover:brightness-95"
