@@ -74,7 +74,8 @@ function formatDate(date) {
       <span class="px-2">|</span>
       <span class="i-mdi:update mr-1" /> 更新于 {{ formatDate(article.updated_at) }}
     </div>
-    <div class="flex gap-2">
+    <!-- flex-wrap: 标签多或名字长时, 不折行会被横幅的 overflow:hidden 从右边裁掉 -->
+    <div data-mobile-tags class="flex flex-wrap items-center gap-2">
       <div v-if="article.category?.name" class="f-c-c">
         <RouterLink :to="categoryArticlesPath(article.category)">
           <span class="i-material-symbols:menu mr-1" /> {{ article.category.name }}
