@@ -4,6 +4,7 @@ import api from '@/api'
 
 import UModal from '@/components/ui/UModal.vue'
 import { useAppStore } from '@/store'
+import { isCapsLockOn } from '@/utils/capsLock'
 import { FIELD_LIMITS } from '@/utils/limits'
 
 const appStore = useAppStore()
@@ -24,6 +25,9 @@ const registering = ref(false)
 // 密码默认隐藏, 给一个「显示 / 隐藏」切换: 手机上输错看不见, 只能删掉重来
 const showPassword = ref(false)
 
+// 密码框开着大写锁定: 用户看不到输入内容, 只会看到「密码错误」, 给一句提示
+const capsLock = ref(false)
+
 // 每次打开都清空: 不重置的话关闭后重新打开还留着上一个人填的邮箱和密码,
 // 共用浏览器时会泄露, 点「注册」还会直接拿那个密码建号
 // immediate: 和其余弹窗一致, flag 先置 true 再挂载本组件, 第一次打开也要跑一次
@@ -34,6 +38,7 @@ watch(registerFlag, (open) => {
   form.value = { email: '', password: '' }
   // 关闭再打开时回到隐藏状态
   showPassword.value = false
+  capsLock.value = false
 }, { immediate: true })
 
 // 只排除明显的非邮箱: local part 允许 . / +, 域名允许多级, TLD 不限制 2-4 位。
@@ -120,6 +125,9 @@ function openLogin() {
               v-model="form.password" required :type="showPassword ? 'text' : 'password'" :maxlength="FIELD_LIMITS.password"
               placeholder="请输入密码" autocomplete="new-password"
               class="block w-full border-0 rounded-md p-2 pr-10 text-main shadow-sm outline-none ring-1 ring-line ring-inset placeholder:text-muted focus:ring-2 focus:ring-emerald"
+              @keydown="capsLock = isCapsLockOn($event)"
+              @keyup="capsLock = isCapsLockOn($event)"
+              @blur="capsLock = false"
             >
             <button
               type="button"
@@ -130,6 +138,14 @@ function openLogin() {
             >
               <span :class="showPassword ? 'i-mdi:eye-off-outline' : 'i-mdi:eye-outline'" class="text-lg" aria-hidden="true" />
             </button>
+            <!-- 绝对定位放在输入框下方, 不撑开下一行的间距 -->
+            <p
+              v-if="capsLock"
+              class="absolute left-1 top-full mt-1 text-xs text-amber-600 dark:text-amber-400"
+              role="status"
+            >
+              大写锁定已开启
+            </p>
           </div>
         </label>
         <div class="my-2 text-center">
