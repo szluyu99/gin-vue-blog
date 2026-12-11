@@ -43,6 +43,12 @@ export const THEME_STYLES = [
     swatch: { light: ['#f7f5ff', '#6d28d9', '#a21caf'], dark: ['#08070f', '#67e8f9', '#f0abfc'] },
   },
   {
+    key: 'seasalt',
+    name: '海盐',
+    desc: '薄荷青 + 珊瑚橙，清透潮湿',
+    swatch: { light: ['#f3fbf9', '#0f766e', '#c2410c'], dark: ['#08110f', '#5eead4', '#fdba74'] },
+  },
+  {
     key: 'press',
     name: '印刷',
     desc: '暖纸朱红，书刊版式',
