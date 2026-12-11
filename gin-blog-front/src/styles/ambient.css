@@ -38,6 +38,44 @@
   box-shadow: 0 0 7px rgb(var(--c-primary) / 0.4);
 }
 
+/* 流星: 大部分时间藏着, 每 18 秒左右往左下划一条很淡的尾迹 */
+.ambient-meteor {
+  position: absolute;
+  top: 12%;
+  left: 74%;
+  width: 150px;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.9));
+  box-shadow: 0 0 6px rgb(255 255 255 / 0.35);
+  opacity: 0;
+  transform: rotate(140deg);
+  transform-origin: right center;
+  animation: ambient-meteor-fall 18s ease-in var(--meteor-delay, -5s) infinite;
+}
+
+@keyframes ambient-meteor-fall {
+  0%,
+  88% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) rotate(140deg);
+  }
+
+  90% {
+    opacity: 0.9;
+  }
+
+  96% {
+    opacity: 0.55;
+    transform: translate3d(-18vw, 16vh, 0) rotate(140deg);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate3d(-26vw, 23vh, 0) rotate(140deg);
+  }
+}
+
 @keyframes ambient-star-twinkle {
   0%,
   100% {
@@ -258,7 +296,8 @@
   .ambient-mote,
   .ambient-petal,
   .ambient-leaf,
-  .ambient-star {
+  .ambient-star,
+  .ambient-meteor {
     display: none;
   }
 }
@@ -274,7 +313,8 @@
   .ambient-mote,
   .ambient-petal,
   .ambient-leaf,
-  .ambient-star {
+  .ambient-star,
+  .ambient-meteor {
     display: none;
   }
 }

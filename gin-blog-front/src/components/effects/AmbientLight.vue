@@ -158,6 +158,8 @@ onBeforeUnmount(() => {
           '--star-size': star.size,
         }"
       />
+      <!-- 隔一阵划过一颗流星; 同一层里只放一颗, 不和星点抢注意力 -->
+      <span class="ambient-meteor" />
     </template>
     <span class="ambient-blob ambient-blob-a" />
     <span class="ambient-blob ambient-blob-b" />
