@@ -79,13 +79,64 @@
   }
 }
 
+/* 上浮光点: 小亮点从底部缓慢飘到顶部, 只动 transform / opacity */
+.ambient-mote {
+  position: absolute;
+  bottom: -6vh;
+  width: var(--mote-size, 5px);
+  height: var(--mote-size, 5px);
+  border-radius: 50%;
+  background: rgb(var(--c-primary) / 0.5);
+  box-shadow: 0 0 8px rgb(var(--c-primary) / 0.35);
+  opacity: 0;
+  animation: ambient-mote-rise var(--mote-duration, 28s) linear infinite;
+  animation-delay: var(--mote-delay, 0s);
+}
+
+/* 一半用强调色, 别像一堆同色噪点 */
+.ambient-mote:nth-of-type(even) {
+  background: rgb(var(--c-accent) / 0.42);
+  box-shadow: 0 0 8px rgb(var(--c-accent) / 0.3);
+}
+
+:root.dark .ambient-mote {
+  background: rgb(var(--c-primary) / 0.38);
+  box-shadow: 0 0 10px rgb(var(--c-primary) / 0.28);
+}
+
+:root.dark .ambient-mote:nth-of-type(even) {
+  background: rgb(var(--c-accent) / 0.34);
+  box-shadow: 0 0 10px rgb(var(--c-accent) / 0.24);
+}
+
+@keyframes ambient-mote-rise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0);
+  }
+
+  12% {
+    opacity: 0.65;
+  }
+
+  78% {
+    opacity: 0.45;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--mote-drift, 2vw), -108vh, 0);
+  }
+}
+
 /* 减少动效: 保留静态柔光, 停掉漂移和指针跟随 */
 @media (prefers-reduced-motion: reduce) {
   .ambient-blob {
     animation: none;
   }
 
-  .ambient-spot {
+  .ambient-spot,
+  .ambient-mote {
     display: none;
   }
 }
@@ -97,7 +148,8 @@
     opacity: 0.2;
   }
 
-  .ambient-spot {
+  .ambient-spot,
+  .ambient-mote {
     display: none;
   }
 }
