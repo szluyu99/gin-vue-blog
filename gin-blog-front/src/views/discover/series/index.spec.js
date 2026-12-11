@@ -77,7 +77,7 @@ describe('专栏页', () => {
     expect(items[0].text()).toContain('系列一')
     expect(items[1].text()).toContain('系列二')
     // 单专栏 RSS: 地址带 series, 读者可以只订这个系列
-    const feed = wrapper.find('a[href="/rss.xml?series=Go%20%E8%BF%9B%E9%98%B6"]')
+    const feed = wrapper.find('a[href="/rss.xml?series=Go+%E8%BF%9B%E9%98%B6"]')
     expect(feed.exists()).toBe(true)
     expect(feed.text()).toContain('订阅本专栏')
   })
@@ -94,7 +94,8 @@ describe('专栏页', () => {
     expect(document.head.querySelector('link[rel="canonical"]')?.getAttribute('href'))
       .toBe(`${window.location.origin}/series?name=Go+%E8%BF%9B%E9%98%B6`)
     const feed = document.head.querySelector('link[rel="alternate"][type="application/rss+xml"]')
-    expect(feed?.getAttribute('href')).toBe('/rss.xml?series=Go%20%E8%BF%9B%E9%98%B6')
+    // 订阅地址同样用 + 编码, 和后端 sitemap / RSS self 链接一致
+    expect(feed?.getAttribute('href')).toBe('/rss.xml?series=Go+%E8%BF%9B%E9%98%B6')
     expect(feed?.getAttribute('title')).toBe('Go 进阶订阅')
 
     wrapper.unmount()
