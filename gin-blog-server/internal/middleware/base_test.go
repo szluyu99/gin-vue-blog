@@ -235,3 +235,15 @@ func TestIsBrokenPipe(t *testing.T) {
 	assert.False(t, isBrokenPipe("boom"))
 	assert.False(t, isBrokenPipe(fmt.Errorf("other")))
 }
+
+// 注册验证的 info / 重置密码的 code 是一次性凭证, 拿到就能用; 访问日志不能明文打印
+func TestRedactQuery(t *testing.T) {
+	assert.Equal(t, "", redactQuery(""))
+	assert.Equal(t, "page=2", redactQuery("page=2"))
+	assert.Equal(t, "info=%2A%2A%2A", redactQuery("info=abc123"))
+	assert.Equal(t, "UID=42&code=%2A%2A%2A", redactQuery("UID=42&code=xyz"))
+	// 普通参数原样保留, 不做额外编码
+	assert.Equal(t, "keyword=%E5%B9%B6%E5%8F%91", redactQuery("keyword=%E5%B9%B6%E5%8F%91"))
+	// 解析不了时不能把原串(可能含凭证)打出来
+	assert.Equal(t, "<unparsable>", redactQuery("%zz=1"))
+}
