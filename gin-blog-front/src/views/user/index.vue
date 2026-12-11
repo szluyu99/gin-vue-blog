@@ -289,6 +289,8 @@ const pwd = reactive({
   new_password: '',
   confirm: '',
 })
+// 三格密码共用一个「显示 / 隐藏」: 手机上输错看不见, 只能删掉重来
+const showPassword = ref(false)
 
 // 未保存提醒: 资料和改密都是手填的, 切菜单 / 关页签前提醒一句。
 // 改密只要填过任何一格就算有输入; 改成功后会清空 (并直接退出登录), 不会误拦
@@ -410,8 +412,16 @@ async function updatePassword() {
       </form>
 
       <form class="mt-12 max-w-[600px]" novalidate @submit.prevent="updatePassword">
-        <p class="mb-6 text-xl font-bold">
+        <p class="mb-6 flex flex-wrap items-center justify-between gap-2 text-xl font-bold">
           修改密码
+          <button
+            type="button"
+            class="text-sm text-muted font-normal transition-colors hover:text-main"
+            :aria-pressed="showPassword"
+            @click="showPassword = !showPassword"
+          >
+            {{ showPassword ? '隐藏密码' : '显示密码' }}
+          </button>
         </p>
         <div class="space-y-3">
           <label
@@ -426,7 +436,8 @@ async function updatePassword() {
               {{ item.label }}
             </span>
             <input
-              v-model="pwd[item.key]" type="password" required :maxlength="FIELD_LIMITS.password" :autocomplete="PASSWORD_AUTOCOMPLETE[item.key]"
+              v-model="pwd[item.key]" :type="showPassword ? 'text' : 'password'" required :maxlength="FIELD_LIMITS.password"
+              :autocomplete="PASSWORD_AUTOCOMPLETE[item.key]"
               :placeholder="`请输入${item.label}`"
               class="block w-full border-0 rounded-md p-2 text-main shadow-sm outline-none ring-1 ring-line ring-inset placeholder:text-muted focus:ring-2 focus:ring-emerald"
             >

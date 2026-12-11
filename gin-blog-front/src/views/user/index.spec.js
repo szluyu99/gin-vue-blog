@@ -705,3 +705,30 @@ describe('个人中心', () => {
     expect(window.confirm).toHaveBeenCalledTimes(1)
   })
 })
+
+// 手机上改密码输错看不见, 三格共用一个「显示 / 隐藏」
+describe('个人中心的密码可见切换', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    api.getUser.mockResolvedValue({ code: 0, data: userData })
+    api.getFavorites.mockResolvedValue({ code: 0, data: { page_data: [] } })
+    window.$message = { success: vi.fn(), error: vi.fn(), warning: vi.fn() }
+  })
+
+  it('点显示密码后三格都变成明文, 再点回到密文', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const oldPwd = () => wrapper.find('input[autocomplete="current-password"]')
+    const newPwd = () => wrapper.find('input[autocomplete="new-password"]')
+    expect(oldPwd().attributes('type')).toBe('password')
+    expect(newPwd().attributes('type')).toBe('password')
+
+    await wrapper.findAll('button').find(b => b.text() === '显示密码').trigger('click')
+    expect(oldPwd().attributes('type')).toBe('text')
+    expect(newPwd().attributes('type')).toBe('text')
+
+    await wrapper.findAll('button').find(b => b.text() === '隐藏密码').trigger('click')
+    expect(oldPwd().attributes('type')).toBe('password')
+  })
+})
