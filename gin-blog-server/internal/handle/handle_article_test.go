@@ -28,6 +28,7 @@ func newArticleEnv(t *testing.T) *testEnv {
 	env.engine.PUT("/article/top", api.UpdateTop)
 	env.engine.PUT("/article/batch/status", api.BatchUpdateStatus)
 	env.engine.PUT("/article/batch/category", api.BatchUpdateCategory)
+	env.engine.PUT("/article/batch/series", api.BatchUpdateSeries)
 	env.engine.PUT("/article/batch/tags", api.BatchUpdateTags)
 	env.engine.PUT("/article/publish-now", api.PublishNow)
 	env.engine.POST("/article/export", api.Export)
@@ -1150,6 +1151,64 @@ func TestBatchUpdateArticleCategory(t *testing.T) {
 	resp = env.do(t, http.MethodPut, "/article/batch/category", map[string]any{
 		"ids":         []int{},
 		"category_id": category.ID,
+	})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+}
+
+// 批量改专栏: 一次把几篇归到同一个专栏, 空串表示移出专栏; 超长名字直接报错不写库
+func TestBatchUpdateArticleSeries(t *testing.T) {
+	env := newArticleEnv(t)
+
+	articles := []model.Article{
+		{Title: "甲", Content: "内容", Status: model.STATUS_PUBLIC},
+		{Title: "乙", Content: "内容", Status: model.STATUS_PUBLIC},
+	}
+	for i := range articles {
+		assert.Nil(t, env.db.Create(&articles[i]).Error)
+	}
+
+	load := func(id int) model.Article {
+		var a model.Article
+		assert.Nil(t, env.db.First(&a, id).Error)
+		return a
+	}
+
+	resp := env.do(t, http.MethodPut, "/article/batch/series", map[string]any{
+		"ids":    []int{articles[0].ID, articles[1].ID},
+		"series": "  Go 进阶  ",
+	})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	assert.Equal(t, float64(2), resp.Data)
+	// 前后空白去掉, 和编辑器里保存专栏时的口径一致
+	assert.Equal(t, "Go 进阶", load(articles[0].ID).Series)
+	assert.Equal(t, "Go 进阶", load(articles[1].ID).Series)
+
+	// 空串移出专栏: 只动选中的那篇
+	resp = env.do(t, http.MethodPut, "/article/batch/series", map[string]any{
+		"ids":    []int{articles[0].ID},
+		"series": "",
+	})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	assert.Equal(t, "", load(articles[0].ID).Series)
+	assert.Equal(t, "Go 进阶", load(articles[1].ID).Series)
+
+	// 超过 varchar(50): 报参数错误, 文章保持原样
+	resp = env.do(t, http.MethodPut, "/article/batch/series", map[string]any{
+		"ids":    []int{articles[1].ID},
+		"series": strings.Repeat("专", 51),
+	})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+	assert.Equal(t, "Go 进阶", load(articles[1].ID).Series)
+
+	// 空 id 数组 / 只有非法 id
+	resp = env.do(t, http.MethodPut, "/article/batch/series", map[string]any{
+		"ids":    []int{},
+		"series": "Go 进阶",
+	})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+	resp = env.do(t, http.MethodPut, "/article/batch/series", map[string]any{
+		"ids":    []int{0, -1},
+		"series": "Go 进阶",
 	})
 	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
 }

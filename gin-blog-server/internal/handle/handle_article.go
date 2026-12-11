@@ -643,6 +643,53 @@ func (*Article) BatchUpdateCategory(c *gin.Context) {
 	ReturnSuccess(c, rows)
 }
 
+type BatchUpdateArticleSeriesReq struct {
+	Ids    []int  `json:"ids" binding:"required"`
+	Series string `json:"series"` // 空串表示移出专栏
+}
+
+// @Summary 批量修改文章专栏
+// @Description 把选中的文章归到同一个专栏; series 传空串表示移出专栏
+// @Tags Article
+// @Accept json
+// @Produce json
+// @Param form body BatchUpdateArticleSeriesReq true "批量修改专栏"
+// @Success 0 {object} Response[int64]
+// @Security ApiKeyAuth
+// @Router /article/batch/series [put]
+func (*Article) BatchUpdateSeries(c *gin.Context) {
+	var req BatchUpdateArticleSeriesReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		ReturnError(c, g.ErrRequest, err)
+		return
+	}
+	if len(req.Ids) == 0 {
+		ReturnError(c, g.ErrRequest, userErr("请选择要修改的文章"))
+		return
+	}
+	if tooManyBatchIds(c, len(req.Ids)) {
+		return
+	}
+	articleIds := positiveUniqueIds(req.Ids)
+	if len(articleIds) == 0 {
+		ReturnError(c, g.ErrRequest, userErr("请选择要修改的文章"))
+		return
+	}
+	series := strings.TrimSpace(req.Series)
+	// 和 articles.series 的 varchar(50) 对齐: 超长时 MySQL 严格模式会让整批更新失败
+	if len([]rune(series)) > 50 {
+		ReturnError(c, g.ErrRequest, userErr("专栏名称最多 50 个字"))
+		return
+	}
+
+	rows, err := model.UpdateArticleSeries(GetDB(c), articleIds, series)
+	if err != nil {
+		ReturnError(c, g.ErrDbOp, err)
+		return
+	}
+	ReturnSuccess(c, rows)
+}
+
 type BatchUpdateArticleTagsReq struct {
 	Ids    []int  `json:"ids"`
 	TagIds []int  `json:"tag_ids"`

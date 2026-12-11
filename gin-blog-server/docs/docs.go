@@ -531,6 +531,45 @@ const docTemplate = `{
                 }
             }
         },
+        "/article/batch/series": {
+            "put": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "把选中的文章归到同一个专栏; series 传空串表示移出专栏",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Article"
+                ],
+                "summary": "批量修改文章专栏",
+                "parameters": [
+                    {
+                        "description": "批量修改专栏",
+                        "name": "form",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/handle.BatchUpdateArticleSeriesReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "0": {
+                        "description": "",
+                        "schema": {
+                            "$ref": "#/definitions/handle.Response-int64"
+                        }
+                    }
+                }
+            }
+        },
         "/article/batch/status": {
             "put": {
                 "security": [
@@ -6001,6 +6040,24 @@ const docTemplate = `{
                     "items": {
                         "type": "integer"
                     }
+                }
+            }
+        },
+        "handle.BatchUpdateArticleSeriesReq": {
+            "type": "object",
+            "required": [
+                "ids"
+            ],
+            "properties": {
+                "ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "series": {
+                    "description": "空串表示移出专栏",
+                    "type": "string"
                 }
             }
         },

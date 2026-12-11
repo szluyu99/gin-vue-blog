@@ -752,6 +752,17 @@ func UpdateArticleCategory(db *gorm.DB, ids []int, categoryID int) (int64, error
 	return result.RowsAffected, nil
 }
 
+// 批量修改文章专栏: series 传空串表示移出专栏
+func UpdateArticleSeries(db *gorm.DB, ids []int, series string) (int64, error) {
+	result := db.Model(Article{}).
+		Where("id IN ?", ids).
+		Update("series", series)
+	if result.Error != nil {
+		return 0, result.Error
+	}
+	return result.RowsAffected, nil
+}
+
 // 统计给定 id 里真实存在的文章数, 批量加标签前校验用 (回收站里的也算存在)
 func CountArticlesByIDs(db *gorm.DB, ids []int) (int64, error) {
 	var count int64
