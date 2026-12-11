@@ -167,6 +167,9 @@ describe('前台评论列表', () => {
     expect(wrapper.vm.loadMoreError).toBe(true)
     expect(wrapper.text()).toContain('加载失败，点此重试')
     expect(wrapper.text()).toContain('用户1')
+    // 按钮要有按钮的样子: 以前误写成 text 属性, 只有一段裸文字, 用户找不到入口
+    const retryButton = wrapper.findAll('button').find(b => b.text().includes('点此重试'))
+    expect(retryButton.classes()).toContain('text-primary')
 
     api.getComments.mockResolvedValueOnce({
       code: 0,

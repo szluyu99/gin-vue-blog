@@ -759,13 +759,15 @@ const isLike = computed(() => id => userStore.commentLikeSet.includes(id))
       <div class="m-4 f-c-c">
         <button
           v-if="loadMoreError && !listLoading"
-          text @click="getComments"
+          class="rounded-full px-4 py-1.5 text-sm text-primary transition-colors hover:bg-primary/8"
+          @click="getComments"
         >
           加载失败，点此重试
         </button>
         <button
           v-else-if="commentCount > commentList.length && !listLoading"
-          text @click="getComments"
+          class="rounded-full px-4 py-1.5 text-sm text-primary transition-colors hover:bg-primary/8"
+          @click="getComments"
         >
           点击加载更多...
         </button>

@@ -157,7 +157,7 @@ onBeforeUnmount(() => {
         >
           <button
             v-if="dismissButton"
-            class="absolute right-5 top-5 h-6 w-6 rounded-full bg-surface-soft p-1 text-main hover:bg-line focus:outline-none focus:ring-2 focus:ring-primary/60"
+            class="absolute right-4 top-4 h-10 w-10 rounded-full bg-surface-soft p-2.5 text-main hover:bg-line focus:outline-none focus:ring-2 focus:ring-primary/60"
             aria-label="关闭"
             @click="close"
           >

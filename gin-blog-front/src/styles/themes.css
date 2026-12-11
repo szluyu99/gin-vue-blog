@@ -29,6 +29,7 @@
   --c-nav-bg: rgb(255 255 255 / 0.72);
   --c-nav-text: #1f2328;
   --c-footer-bg: linear-gradient(120deg, #3b9be0, #49b1f5 40%, #6cc3f7 70%, #ff9a6b);
+  --c-footer-text: #0b1220;
   --c-banner-overlay: linear-gradient(180deg, rgb(0 0 0 / 0.25) 0%, rgb(0 0 0 / 0.05) 40%, rgb(0 0 0 / 0.35) 100%);
   --card-radius: 16px;
   --card-border: 1px solid rgb(255 255 255 / 0.6);
@@ -56,6 +57,7 @@
   --c-nav-bg: rgb(20 23 28 / 0.75);
   --c-nav-text: #dbe1e8;
   --c-footer-bg: linear-gradient(120deg, #123048, #1b4a6b 50%, #4a2d24);
+  --c-footer-text: #fff;
   --card-border: 1px solid rgb(255 255 255 / 0.04);
   --card-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px -12px rgb(0 0 0 / 0.6);
   --card-shadow-hover: 0 2px 4px rgb(0 0 0 / 0.35), 0 20px 40px -16px rgb(0 0 0 / 0.75);
@@ -81,6 +83,7 @@
   --c-nav-bg: rgb(255 255 255 / 0.6);
   --c-nav-text: #1e1b2e;
   --c-footer-bg: linear-gradient(120deg, #5b3df5, #7c5cff 35%, #14b8a6 75%, #22d3ee);
+  --c-footer-text: #0b1220;
   --c-banner-overlay: linear-gradient(160deg, rgb(91 61 245 / 0.35) 0%, rgb(0 0 0 / 0.05) 45%, rgb(20 184 166 / 0.30) 100%);
   --card-radius: 20px;
   --card-border: 1px solid rgb(255 255 255 / 0.7);
@@ -107,6 +110,7 @@
   --c-nav-bg: rgb(14 12 26 / 0.6);
   --c-nav-text: #e7e4f7;
   --c-footer-bg: linear-gradient(120deg, #23185e, #3a2a9a 40%, #0f6b63 80%);
+  --c-footer-text: #fff;
   --card-border: 1px solid rgb(255 255 255 / 0.08);
   --card-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px -16px rgb(0 0 0 / 0.7);
   --card-shadow-hover: 0 0 0 1px rgb(157 134 255 / 0.25), 0 24px 48px -18px rgb(124 92 255 / 0.45);
@@ -131,6 +135,7 @@
   --c-nav-bg: rgb(255 248 251 / 0.75);
   --c-nav-text: #3b2530;
   --c-footer-bg: linear-gradient(120deg, #f472b6, #ec4899 40%, #fb923c);
+  --c-footer-text: #0b1220;
   --c-banner-overlay: linear-gradient(180deg, rgb(131 24 67 / 0.25) 0%, rgb(0 0 0 / 0) 45%, rgb(131 24 67 / 0.35) 100%);
   --card-radius: 24px;
   --card-border: 1px solid #fce7f0;
@@ -156,6 +161,7 @@
   --c-nav-bg: rgb(26 19 22 / 0.75);
   --c-nav-text: #f3e3ea;
   --c-footer-bg: linear-gradient(120deg, #5a1f3d, #831843 50%, #7c3a1a);
+  --c-footer-text: #fff;
   --card-border: 1px solid rgb(244 114 182 / 0.08);
   --card-shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 10px 28px -14px rgb(0 0 0 / 0.7);
   --card-shadow-hover: 0 0 0 1px rgb(244 114 182 / 0.2), 0 22px 44px -18px rgb(0 0 0 / 0.8);
@@ -180,6 +186,7 @@
   --c-nav-bg: rgb(246 244 236 / 0.78);
   --c-nav-text: #1f2a24;
   --c-footer-bg: linear-gradient(120deg, #0f5132, #10966e 55%, #a16207);
+  --c-footer-text: #fff;
   --c-banner-overlay: linear-gradient(180deg, rgb(6 46 30 / 0.3) 0%, rgb(0 0 0 / 0.05) 45%, rgb(6 46 30 / 0.4) 100%);
   --card-radius: 14px;
   --card-border: 1px solid #ebe7da;
@@ -205,6 +212,7 @@
   --c-nav-bg: rgb(18 24 20 / 0.78);
   --c-nav-text: #dfe7e1;
   --c-footer-bg: linear-gradient(120deg, #0b2e20, #0f5132 55%, #5c3a06);
+  --c-footer-text: #fff;
   --card-border: 1px solid rgb(255 255 255 / 0.04);
   --card-shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 8px 22px -14px rgb(0 0 0 / 0.7);
   --card-shadow-hover: 0 2px 4px rgb(0 0 0 / 0.4), 0 18px 36px -16px rgb(0 0 0 / 0.8);
@@ -226,6 +234,7 @@
   --c-nav-bg: rgb(248 246 241 / 0.9);
   --c-nav-text: #1c1b19;
   --c-footer-bg: #1c1b19;
+  --c-footer-text: #fff;
   --c-banner-overlay: linear-gradient(180deg, rgb(0 0 0 / 0.35), rgb(0 0 0 / 0.45));
   --card-radius: 6px;
   --card-border: 1px solid #e3dfd6;
@@ -248,6 +257,7 @@
   --c-nav-bg: rgb(20 19 17 / 0.9);
   --c-nav-text: #e6e2da;
   --c-footer-bg: #0d0c0b;
+  --c-footer-text: #fff;
   --card-border: 1px solid #2c2a27;
   --card-shadow: none;
   --card-shadow-hover: 0 1px 0 #3a3733, 0 12px 24px -18px rgb(0 0 0 / 0.8);
@@ -278,6 +288,7 @@
   --c-nav-bg: rgb(247 242 232 / 0.88);
   --c-nav-text: #1a1815;
   --c-footer-bg: #1a1815;
+  --c-footer-text: #fff;
   --c-banner-overlay: linear-gradient(180deg, rgb(0 0 0 / 0.30) 0%, rgb(0 0 0 / 0.12) 45%, rgb(0 0 0 / 0.55) 100%);
   --card-radius: 4px;
   --card-border: 1px solid #e6ded0;
@@ -303,6 +314,7 @@
   --c-nav-bg: rgb(20 18 16 / 0.9);
   --c-nav-text: #e9e3d6;
   --c-footer-bg: #0f0e0c;
+  --c-footer-text: #fff;
   --card-border: 1px solid #2e2a25;
   --card-shadow: none;
   --card-shadow-hover: 0 10px 24px -18px rgb(0 0 0 / 0.7);

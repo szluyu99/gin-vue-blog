@@ -35,6 +35,15 @@ describe('页脚', () => {
     expect(wrapper.text()).not.toContain(' - ')
   })
 
+  // 浅色主题的页脚是亮色渐变, 写死白字只有 2.2~2.4:1; 文字色要跟主题 token 走
+  it('页脚文字使用主题文字色而不是写死白色', () => {
+    const wrapper = mountFooter()
+    const box = wrapper.find('.footer-wrap')
+
+    expect(box.classes()).toContain('footer-text')
+    expect(box.classes()).not.toContain('text-white/90')
+  })
+
   it('配了备案号时显示链接', () => {
     const store = useAppStore()
     store.blogInfo = { ...store.blogInfo, blog_config: { website_record: '粤ICP备123号' } }

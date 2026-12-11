@@ -95,7 +95,14 @@ function selectCollection(id) {
 }
 
 // 合集或页码变化都重新拉; 两个值同时改时 Vue 会把回调合并成一次
-watch([current, collection], () => {
+watch([current, collection], ([, nextCollection], [, prevCollection]) => {
+  // 换合集时先清空旧照片: 慢网络下标签已经切了, 网格还挂着上一个合集的照片,
+  // 看起来像筛选没生效, 还可能点开不属于当前合集的图
+  if (nextCollection !== prevCollection) {
+    photos.value = []
+    total.value = 0
+    loadError.value = false
+  }
   getAlbum()
   window.scrollTo({ behavior: scrollBehavior(), top: 0 })
 })
@@ -368,7 +375,7 @@ function onKeydown(event) {
             role="tab"
             :aria-selected="collection === 0"
             class="rounded-full px-3 py-1 text-sm transition-colors"
-            :class="collection === 0 ? 'bg-primary text-white' : 'bg-surface-soft color-muted hover:text-primary'"
+            :class="collection === 0 ? 'bg-primary text-on-primary' : 'bg-surface-soft color-muted hover:text-primary'"
             @click="selectCollection(0)"
           >
             全部
@@ -380,7 +387,7 @@ function onKeydown(event) {
             role="tab"
             :aria-selected="collection === item.id"
             class="rounded-full px-3 py-1 text-sm transition-colors"
-            :class="collection === item.id ? 'bg-primary text-white' : 'bg-surface-soft color-muted hover:text-primary'"
+            :class="collection === item.id ? 'bg-primary text-on-primary' : 'bg-surface-soft color-muted hover:text-primary'"
             @click="selectCollection(item.id)"
           >
             {{ item.name }}

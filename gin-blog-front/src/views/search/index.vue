@@ -362,7 +362,7 @@ function clearAllHistory() {
       >
         <span class="i-mdi:tune-variant text-base color-muted" aria-hidden="true" />
         <span>筛选</span>
-        <span v-if="activeFilterCount" class="rounded-full bg-primary px-1.5 text-xs text-white" data-filter-count>
+        <span v-if="activeFilterCount" class="rounded-full bg-primary px-1.5 text-xs text-on-primary" data-filter-count>
           {{ activeFilterCount }}
         </span>
         <span

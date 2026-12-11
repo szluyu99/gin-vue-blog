@@ -341,6 +341,27 @@ describe('相册页', () => {
     expect(wrapper.text()).toContain('海边')
   })
 
+  // 慢网络下切合集: 旧合集的照片要先清掉, 不能挂着不动的图让人误以为筛选没生效
+  it('切合集时清空旧照片, 新数据回来前显示加载中', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.photos).toHaveLength(2))
+
+    let resolvePage
+    const pending = new Promise((resolve) => {
+      resolvePage = resolve
+    })
+    api.getAlbum.mockReturnValueOnce(pending)
+    wrapper.vm.selectCollection(3)
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.vm.photos).toHaveLength(0)
+    expect(wrapper.vm.loading).toBe(true)
+
+    resolvePage(page([photo(7)], 1))
+    await flushPromises()
+    await vi.waitFor(() => expect(wrapper.vm.photos).toHaveLength(1))
+  })
+
   // 分享 / 刷新后地址里还带着合集, 打开时要停在同一个合集
   it('地址里的合集 id 在打开时生效', async () => {
     routeState.query = { collection: '3' }
