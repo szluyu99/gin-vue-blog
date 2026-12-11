@@ -3,6 +3,7 @@
 import InfiniteLoading from 'v3-infinite-loading'
 
 import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 
 import api from '@/api'
 import AppFooter from '@/components/layout/AppFooter.vue'
@@ -12,6 +13,7 @@ import { useAppStore } from '@/store'
 import { stripMarkdown } from '@/utils'
 import { setPageMeta } from '@/utils/meta'
 import { scrollBehavior } from '@/utils/motion'
+import { openRandomArticle } from '@/utils/random-article'
 import ArticleCard from './components/ArticleCard.vue'
 import FeaturedCard from './components/FeaturedCard.vue'
 import HomeBanner from './components/HomeBanner.vue'
@@ -20,6 +22,22 @@ import SiteInfoCard from './components/SiteInfoCard.vue'
 import TalkingCarousel from './components/TalkingCarousel.vue'
 
 const appStore = useAppStore()
+const router = useRouter()
+
+// 首页底部的「随便逛逛」: 请求在途时忽略连点, 免得一次打开好几篇
+const randomizing = ref(false)
+async function openRandom() {
+  if (randomizing.value) {
+    return
+  }
+  randomizing.value = true
+  try {
+    await openRandomArticle(router)
+  }
+  finally {
+    randomizing.value = false
+  }
+}
 
 // 首页的分享摘要用站点名和站点简介; 配置是异步来的, 拿到后再补一次。
 // 分享卡片没有图时多数平台只显示一行文字, 用首页横幅封面(没有就头像)补上
@@ -187,6 +205,26 @@ function backTop() {
             </template>
           </InfiniteLoading>
         </div>
+        <!-- 不知道看哪篇时交给骰子: 和工具条上的入口共用同一段随机逻辑 -->
+        <button
+          v-if="articleList.length"
+          type="button"
+          class="random-walk group w-full flex items-center gap-4 border-2 border-color-divider rounded-xl border-dashed bg-surface/60 p-4 text-left transition-colors hover:border-primary hover:bg-primary/5 disabled:opacity-60"
+          :disabled="randomizing"
+          data-random-walk
+          @click="openRandom"
+        >
+          <span
+            class="i-mdi:dice-multiple-outline text-2xl text-primary transition-transform duration-300"
+            :class="randomizing ? 'animate-spin' : 'group-hover:rotate-12 group-hover:scale-110'"
+            aria-hidden="true"
+          />
+          <span class="min-w-0 flex-1">
+            <span class="block text-base font-bold">{{ randomizing ? '正在挑一篇…' : '不知道看什么？' }}</span>
+            <span class="block text-sm color-muted">让骰子带你随便逛逛</span>
+          </span>
+          <span class="i-mdi:arrow-right text-xl text-primary transition-transform group-hover:translate-x-1" aria-hidden="true" />
+        </button>
       </div>
       <!-- 侧边信息: 窄屏下也要能看到, 所以占满一行落到文章流下方, 而不是整列隐藏 -->
       <div class="col-span-12 lg:col-span-3">
