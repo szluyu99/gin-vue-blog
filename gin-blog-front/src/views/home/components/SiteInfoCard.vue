@@ -4,6 +4,7 @@ import duration from 'dayjs/plugin/duration'
 import { storeToRefs } from 'pinia'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 
+import CountUp from '@/components/ui/CountUp.vue'
 import { useAppStore } from '@/store'
 import { avatarUrl } from '@/utils'
 
@@ -87,7 +88,7 @@ function addToFavorites() {
           {{ item.label }}
         </p>
         <p class="text-xl font-bold">
-          {{ item.value }}
+          <CountUp :value="item.value" />
         </p>
       </RouterLink>
     </div>
@@ -115,7 +116,7 @@ function addToFavorites() {
       </p>
       <p class="flex justify-between text-sm">
         <span class="color-muted">总访问量</span>
-        <span>{{ viewCount }}</span>
+        <CountUp :value="viewCount" />
       </p>
     </div>
 
