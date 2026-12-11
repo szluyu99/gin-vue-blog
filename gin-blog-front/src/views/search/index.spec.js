@@ -545,6 +545,22 @@ describe('搜索页', () => {
     expect(api.getTags).toHaveBeenCalledTimes(1)
   })
 
+  // 回归: filtersLoaded 只置一次, 一次网络抖动会让筛选行整个会话都不出现
+  it('筛选项加载失败后再次搜索会重试', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    api.getCategorys.mockRejectedValueOnce(new Error('boom'))
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getCategorys).toHaveBeenCalledTimes(1))
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find('#search-category').exists()).toBe(false)
+
+    await wrapper.vm.loadFilters()
+    await vi.waitFor(() => expect(api.getCategorys).toHaveBeenCalledTimes(2))
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find('#search-category').exists()).toBe(true)
+    consoleError.mockRestore()
+  })
+
   // 搜索弹窗有「最近搜索」, 独立搜索页以前没有, 两边历史也不互通
   it('没输入关键字时列出最近搜索, 点击直接搜', async () => {
     localStorage.setItem(SEARCH_HISTORY_KEY, JSON.stringify(['vue', 'gin']))
