@@ -214,9 +214,20 @@ function handleKeydown(e) {
     e.preventDefault()
     moveActive(-1)
   }
-  else if (e.key === 'Enter' && activeIndex.value >= 0) {
+  else if (e.key === 'Enter') {
     e.preventDefault()
-    openArticle(articleList.value[activeIndex.value])
+    if (activeIndex.value >= 0) {
+      openArticle(articleList.value[activeIndex.value])
+      return
+    }
+    // 没有选中项时回车和「查看全部」一样去搜索页: 以前输入框不在 form 里,
+    // 回车完全没反应, 和独立搜索页的行为也不一致
+    if (!trimmedKeyword.value) {
+      return
+    }
+    rememberKeyword()
+    searchFlag.value = false
+    router.push({ path: '/search', query: { keyword: trimmedKeyword.value } })
   }
 }
 </script>
