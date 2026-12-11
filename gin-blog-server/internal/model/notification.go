@@ -187,6 +187,18 @@ func NotifyOnComment(db *gorm.DB, comment *Comment) (*Notification, error) {
 		return nil, nil
 	}
 
+	// 同一条评论只通知一次: 管理员把它退回待审后又重新通过时, 不该再发一条同样的
+	// 「有人回复了你」; 通知是按评论 id 唯一的, 新评论有自己的 id
+	var exists int64
+	if err := db.Model(&Notification{}).
+		Where("user_id = ? AND type = ? AND comment_id = ?", receiver, typ, comment.ID).
+		Count(&exists).Error; err != nil {
+		return nil, err
+	}
+	if exists > 0 {
+		return nil, nil
+	}
+
 	n := &Notification{
 		UserId:     receiver,
 		FromUserId: comment.UserId,
