@@ -23,12 +23,13 @@ const registering = ref(false)
 
 // 每次打开都清空: 不重置的话关闭后重新打开还留着上一个人填的邮箱和密码,
 // 共用浏览器时会泄露, 点「注册」还会直接拿那个密码建号
+// immediate: 和其余弹窗一致, flag 先置 true 再挂载本组件, 第一次打开也要跑一次
 watch(registerFlag, (open) => {
   if (!open) {
     return
   }
   form.value = { email: '', password: '' }
-})
+}, { immediate: true })
 
 // 只排除明显的非邮箱: local part 允许 . / +, 域名允许多级, TLD 不限制 2-4 位。
 // 原来的正则把 john.doe@example.com、user+tag@example.com、user@mail.example.com

@@ -18,13 +18,15 @@ const email = ref('')
 const loading = ref(false)
 
 // 每次打开都带上上次登录用的用户名, 大多数人填的就是注册邮箱
+// immediate: 弹窗是 flag 先置 true 再挂载的, 第一次打开时 watch 还没建立,
+// 不加 immediate 就填不上上次登录的用户名
 watch(forgotFlag, (open) => {
   if (!open) {
     return
   }
   email.value = userStore.lastUsername || ''
   loading.value = false
-})
+}, { immediate: true })
 
 async function submit() {
   const value = email.value.trim()

@@ -58,6 +58,19 @@ describe('登录框的用户名回填', () => {
     expect(await openModal(wrapper, appStore)).toEqual({ username: '', password: '' })
   })
 
+  // 回归: GlobalModal 是先把 flag 置 true 再挂载弹窗的, 第一次打开时
+  // 不带 immediate 的 watch 根本不会跑, 上次登录的用户名填不上
+  it('第一次打开(挂载时 flag 已是 true)也回填上次登录的用户名', async () => {
+    userStore.lastUsername = 'old@example.com'
+    // 刚注册的邮箱优先级最高, 也只有在打开时的 watch 里才会写进去
+    appStore.setPrefillUsername('new@example.com')
+    appStore.setLoginFlag(true)
+    mount(LoginModal, { attachTo: document.body })
+
+    const [username] = inputs()
+    expect(username.value).toBe('new@example.com')
+  })
+
   it('登录按钮用主题主色, 不再写死浅蓝 (白字只有 2.5:1)', async () => {
     const wrapper = mount(LoginModal, { attachTo: document.body })
     await openModal(wrapper, appStore)

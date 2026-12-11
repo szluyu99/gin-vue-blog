@@ -30,6 +30,8 @@ const form = ref({
 密码一律不填也不存。用户名是刚注册 / 登录成功过才有, 没成功过的话
 prefillUsername 只活在内存里, 刷新就是空的 —— 不会再出现写死的示例账号。
 */
+// immediate: 弹窗是 flag 先置 true 再挂载的, 第一次打开时 watch 还没建立,
+// 不加 immediate 就不会回填上次登录的用户名
 watch(loginFlag, (open) => {
   if (!open) {
     return
@@ -38,7 +40,7 @@ watch(loginFlag, (open) => {
     username: appStore.prefillUsername || userStore.lastUsername || '',
     password: '',
   }
-})
+}, { immediate: true })
 
 // 登录中: 连点「登录」以前会发出两次请求, 第二次带着已经被换掉的旧凭据
 const loggingIn = ref(false)

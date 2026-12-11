@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import api from '@/api'
-import { useAppStore } from '@/store'
+import { useAppStore, useUserStore } from '@/store'
 import ForgotPasswordModal from './ForgotPasswordModal.vue'
 
 vi.mock('@/api', () => ({
@@ -36,6 +36,18 @@ beforeEach(() => {
 })
 
 describe('找回密码弹窗', () => {
+  // 回归: 弹窗是 flag 先置 true 再挂载的, 第一次打开时不带 immediate 的
+  // watch 不跑, 上次登录的用户名填不进邮箱框
+  it('第一次打开(挂载时 flag 已是 true)也回填上次登录的用户名', async () => {
+    const appStore = useAppStore()
+    useUserStore().lastUsername = 'me@example.com'
+    appStore.setForgotFlag(true)
+    mount(ForgotPasswordModal, { attachTo: document.body })
+
+    const [email] = inputs()
+    expect(email.value).toBe('me@example.com')
+  })
+
   it('提交注册邮箱后调用接口并关闭弹窗', async () => {
     const appStore = useAppStore()
     const wrapper = mount(ForgotPasswordModal, { attachTo: document.body })
