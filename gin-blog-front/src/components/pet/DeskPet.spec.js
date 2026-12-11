@@ -86,6 +86,10 @@ describe('桌宠', () => {
     expect(wrapper.find('.pet-bubble').text()).toMatch(/喵～$/)
     wrapper.unmount()
 
+    wrapper = mountPet({ desk_pet_skin: 'ghost' })
+    expect(wrapper.find('svg.pet-ghost').exists()).toBe(true)
+    expect(wrapper.find('svg.pet-girl').exists()).toBe(false)
+
     wrapper = mountPet({ desk_pet_skin: 'dragon' })
     expect(wrapper.find('svg.pet-girl').exists()).toBe(true)
   })
@@ -412,9 +416,12 @@ describe('桌宠细节打磨', () => {
     expect(wrapper.find('.desk-pet').exists()).toBe(true)
     expect(wrapper.find('svg.pet-girl').exists()).toBe(true)
 
-    // 访客换装跳过坏掉的 Live2D: 看板娘 -> 小猫 -> 看板娘, 不会喊「换成 Live2D 啦」
+    // 访客换装跳过坏掉的 Live2D: 看板娘 -> 小猫 -> 小幽灵 -> 看板娘, 不会喊「换成 Live2D 啦」
     await wrapper.find('button[aria-label="换个形象"]').trigger('click')
     expect(wrapper.vm.skinName).toBe('cat')
+    await wrapper.find('button[aria-label="换个形象"]').trigger('click')
+    expect(wrapper.vm.skinName).toBe('ghost')
+    expect(wrapper.find('.pet-bubble').text()).toBe('换成小幽灵啦')
     await wrapper.find('button[aria-label="换个形象"]').trigger('click')
     expect(wrapper.vm.skinName).toBe('girl')
     expect(wrapper.find('.pet-bubble').text()).toBe('换成看板娘啦')

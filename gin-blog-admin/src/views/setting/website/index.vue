@@ -356,6 +356,9 @@ function handleSave(formInst) {
               <NRadio value="cat">
                 小猫
               </NRadio>
+              <NRadio value="ghost">
+                小幽灵
+              </NRadio>
               <NRadio value="live2d">
                 Live2D
               </NRadio>

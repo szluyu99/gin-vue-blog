@@ -17,7 +17,7 @@ export const PET_POS_KEY = 'desk-pet-pos'
 export const PET_SKIN_KEY = 'desk-pet-skin'
 export const PET_MUTE_KEY = 'desk-pet-muted'
 
-export const PET_SKIN_NAMES = { girl: '看板娘', cat: '小猫', live2d: 'Live2D' }
+export const PET_SKIN_NAMES = { girl: '看板娘', cat: '小猫', ghost: '小幽灵', live2d: 'Live2D' }
 export const PET_SCALES = { s: 0.8, m: 1, l: 1.25 }
 // 自定义台词的上限: 防止后台贴进一大段文章把气泡撑爆
 export const PET_LINE_MAX = 60
@@ -33,10 +33,10 @@ export function petSettings(config = {}) {
   const size = pick(c.desk_pet_size, Object.keys(PET_SCALES), 'm')
   const live2dModel = String(c.live2d_model ?? '').trim()
   // Live2D 没配模型地址时不算可选形象, 访客换装也不会轮到它
-  const skins = live2dModel ? ['girl', 'cat', 'live2d'] : ['girl', 'cat']
+  const skins = live2dModel ? ['girl', 'cat', 'ghost', 'live2d'] : ['girl', 'cat', 'ghost']
   return {
     enabled: c.is_desk_pet !== 'false',
-    skin: pick(c.desk_pet_skin, ['girl', 'cat', 'live2d'], 'girl'),
+    skin: pick(c.desk_pet_skin, ['girl', 'cat', 'ghost', 'live2d'], 'girl'),
     skins,
     live2dModel,
     size,
