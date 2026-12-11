@@ -47,6 +47,24 @@ onMounted(() => {
   $table.value?.handleSearch()
 })
 
+// 导出全部筛选结果: 表格每页 10 条, 只导当前页会漏掉后面的友链。
+// 后端 page_size 上限 100, 按 100 一页循环取到 total 为止
+async function fetchAllForExport() {
+  const rows = []
+  for (let page = 1; ; page++) {
+    const resp = await api.getLinks({
+      ...queryItems.value,
+      page_num: page,
+      page_size: 100,
+    })
+    const data = resp.data?.page_data ?? []
+    rows.push(...data)
+    if (!data.length || rows.length >= (resp.data?.total ?? 0)) {
+      return rows
+    }
+  }
+}
+
 const columns = [
   { type: 'selection', width: 15, fixed: 'left' },
   {
@@ -54,6 +72,8 @@ const columns = [
     key: 'avatar',
     width: 40,
     align: 'center',
+    // 图片地址对导出的友链台账没意义
+    hideInExcel: true,
     render(row) {
       return h(NImage, {
         'height': 40,
@@ -108,6 +128,7 @@ const columns = [
   {
     title: '创建日期',
     key: 'created_at',
+    exportValue: row => formatDate(row.created_at),
     width: 80,
     align: 'center',
     render(row) {
@@ -127,6 +148,7 @@ const columns = [
     width: 100,
     align: 'center',
     fixed: 'right',
+    hideInExcel: true,
     render(row) {
       return [
         h(
@@ -159,6 +181,12 @@ const columns = [
 <template>
   <CommonPage title="友链管理">
     <template #action>
+      <NButton type="primary" secondary :loading="$table?.exporting" @click="$table?.handleExport()">
+        <template #icon>
+          <i class="i-mdi:download" />
+        </template>
+        导出
+      </NButton>
       <NButton type="primary" @click="handleAdd">
         <template #icon>
           <span class="i-material-symbols:add" />
@@ -182,6 +210,7 @@ const columns = [
       ref="$table"
       v-model:query-items="queryItems"
       :columns="columns"
+      :export-all="fetchAllForExport"
       :get-data="api.getLinks"
     >
       <template #queryBar>
