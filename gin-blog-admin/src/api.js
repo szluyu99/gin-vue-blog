@@ -18,6 +18,7 @@ export default {
   updateArticleTop: (id, is_top) => request.put('/article/top', { id, is_top }), // 修改文章置顶
   batchUpdateArticleStatus: (ids, status) => request.put('/article/batch/status', { ids, status }), // 批量修改文章状态(私密/草稿)
   batchUpdateArticleCategory: (ids, category_id) => request.put('/article/batch/category', { ids, category_id }), // 批量修改文章分类
+  batchUpdateArticleTags: (ids, tag_ids, mode) => request.put('/article/batch/tags', { ids, tag_ids, mode }), // 批量加 / 删文章标签
   publishArticlesNow: ids => request.put('/article/publish-now', { ids }), // 立即发布定时文章
   exportArticles: (data = []) => request.post('/article/export', data), // 导出文章
   importArticles: data => request.post('/article/import', data), // 导入文章

@@ -27,6 +27,7 @@ var AdminResources = []ResourceModule{
 			{Name: "更新文章软删除", Url: "/article/soft-delete", Method: "PUT"},
 			{Name: "批量修改文章状态", Url: "/article/batch/status", Method: "PUT"},
 			{Name: "批量修改文章分类", Url: "/article/batch/category", Method: "PUT"},
+			{Name: "批量修改文章标签", Url: "/article/batch/tags", Method: "PUT"},
 			{Name: "立即发布定时文章", Url: "/article/publish-now", Method: "PUT"},
 			{Name: "删除文章", Url: "/article", Method: "DELETE"},
 			{Name: "修改文章置顶", Url: "/article/top", Method: "PUT"},

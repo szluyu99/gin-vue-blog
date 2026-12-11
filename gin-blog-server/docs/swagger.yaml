@@ -288,6 +288,20 @@ definitions:
     - ids
     - status
     type: object
+  handle.BatchUpdateArticleTagsReq:
+    properties:
+      ids:
+        items:
+          type: integer
+        type: array
+      mode:
+        description: add | remove
+        type: string
+      tag_ids:
+        items:
+          type: integer
+        type: array
+    type: object
   handle.BlogHomeVO:
     properties:
       article_count:
@@ -3394,6 +3408,30 @@ paths:
       security:
       - ApiKeyAuth: []
       summary: 批量修改文章状态
+      tags:
+      - Article
+  /article/batch/tags:
+    put:
+      consumes:
+      - application/json
+      description: mode=add 给选中文章加标签 (已有关联不重复), mode=remove 移除这些标签; 标签不存在时 add 直接报错
+      parameters:
+      - description: 批量标签
+        in: body
+        name: form
+        required: true
+        schema:
+          $ref: '#/definitions/handle.BatchUpdateArticleTagsReq'
+      produces:
+      - application/json
+      responses:
+        "0":
+          description: ""
+          schema:
+            $ref: '#/definitions/handle.Response-any'
+      security:
+      - ApiKeyAuth: []
+      summary: 批量修改文章标签
       tags:
       - Article
   /article/export:

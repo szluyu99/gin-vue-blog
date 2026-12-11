@@ -22,6 +22,7 @@ vi.mock('@/api', () => ({
     updateArticleTop: vi.fn().mockResolvedValue({ code: 0 }),
     batchUpdateArticleStatus: vi.fn().mockResolvedValue({ code: 0 }),
     batchUpdateArticleCategory: vi.fn().mockResolvedValue({ code: 0 }),
+    batchUpdateArticleTags: vi.fn().mockResolvedValue({ code: 0 }),
     publishArticlesNow: vi.fn().mockResolvedValue({ code: 0, data: { published: 2, skipped: 0 } }),
   },
 }))
@@ -481,6 +482,62 @@ describe('文章列表', () => {
 
     expect(api.batchUpdateArticleCategory).not.toHaveBeenCalled()
     expect(window.$message.info).toHaveBeenCalledWith('请选择目标分类')
+  })
+
+  // 批量改标签: 加 / 移除共用一个弹窗
+  it('批量改标签按所选模式调用接口并刷新', async () => {
+    const refresh = vi.fn()
+    const CrudTableStub = defineComponent({
+      setup(_, { expose }) {
+        const selections = ref([3, 4])
+        expose({ refresh, handleSearch: vi.fn(), selections, tableData: [], exporting: false })
+        return () => h('div')
+      },
+    })
+    const wrapper = mount(ArticleList, {
+      global: {
+        stubs: {
+          CommonPage: { template: '<div><slot name="action" /><slot /></div>' },
+          CrudTable: CrudTableStub,
+        },
+      },
+    })
+
+    wrapper.vm.openBatchTags()
+    expect(wrapper.vm.tagModalVisible).toBe(true)
+
+    wrapper.vm.batchTagIds = [7, 8]
+    wrapper.vm.batchTagMode = 'remove'
+    await wrapper.vm.handleBatchTags()
+
+    expect(api.batchUpdateArticleTags).toHaveBeenCalledWith([3, 4], [7, 8], 'remove')
+    expect(window.$message.success).toHaveBeenCalledWith('已为 2 篇文章移除 2 个标签')
+    expect(refresh).toHaveBeenLastCalledWith(false)
+    expect(wrapper.vm.tagModalVisible).toBe(false)
+  })
+
+  it('批量改标签未选标签时只提示不发请求', async () => {
+    const CrudTableStub = defineComponent({
+      setup(_, { expose }) {
+        const selections = ref([3])
+        expose({ refresh: vi.fn(), handleSearch: vi.fn(), selections, tableData: [], exporting: false })
+        return () => h('div')
+      },
+    })
+    const wrapper = mount(ArticleList, {
+      global: {
+        stubs: {
+          CommonPage: { template: '<div><slot name="action" /><slot /></div>' },
+          CrudTable: CrudTableStub,
+        },
+      },
+    })
+    wrapper.vm.openBatchTags()
+
+    await wrapper.vm.handleBatchTags()
+
+    expect(api.batchUpdateArticleTags).not.toHaveBeenCalled()
+    expect(window.$message.info).toHaveBeenCalledWith('请选择标签')
   })
 
   it('恢复失败不抛出未捕获的 rejection', async () => {

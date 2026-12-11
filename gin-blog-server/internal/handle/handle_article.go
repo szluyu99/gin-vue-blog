@@ -643,6 +643,91 @@ func (*Article) BatchUpdateCategory(c *gin.Context) {
 	ReturnSuccess(c, rows)
 }
 
+type BatchUpdateArticleTagsReq struct {
+	Ids    []int  `json:"ids"`
+	TagIds []int  `json:"tag_ids"`
+	Mode   string `json:"mode"` // add | remove
+}
+
+// 去掉非法 / 重复的 id: 批量关联按 (文章, 标签) 组合插入, 重复项只会白占参数
+func positiveUniqueIds(ids []int) []int {
+	seen := make(map[int]bool, len(ids))
+	out := make([]int, 0, len(ids))
+	for _, id := range ids {
+		if id > 0 && !seen[id] {
+			seen[id] = true
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
+// @Summary 批量修改文章标签
+// @Description mode=add 给选中文章加标签 (已有关联不重复), mode=remove 移除这些标签; 标签不存在时 add 直接报错
+// @Tags Article
+// @Accept json
+// @Produce json
+// @Param form body BatchUpdateArticleTagsReq true "批量标签"
+// @Success 0 {object} Response[any]
+// @Security ApiKeyAuth
+// @Router /article/batch/tags [put]
+func (*Article) BatchUpdateTags(c *gin.Context) {
+	var req BatchUpdateArticleTagsReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		ReturnError(c, g.ErrRequest, err)
+		return
+	}
+	if len(req.Ids) == 0 {
+		ReturnError(c, g.ErrRequest, userErr("请选择要修改的文章"))
+		return
+	}
+	if tooManyBatchIds(c, len(req.Ids)) {
+		return
+	}
+	articleIds := positiveUniqueIds(req.Ids)
+	tagIds := positiveUniqueIds(req.TagIds)
+	if len(articleIds) == 0 {
+		ReturnError(c, g.ErrRequest, userErr("请选择要修改的文章"))
+		return
+	}
+	if len(tagIds) == 0 {
+		ReturnError(c, g.ErrRequest, userErr("请选择标签"))
+		return
+	}
+	if len(tagIds) > 100 {
+		ReturnError(c, g.ErrRequest, userErr("一次最多选择 100 个标签"))
+		return
+	}
+
+	switch req.Mode {
+	case "add":
+		// 标签被删 / 编号写错时报错, 不能把一批文章挂到一个不存在的标签上
+		count, err := model.CountTagsByIDs(GetDB(c), tagIds)
+		if err != nil {
+			ReturnError(c, g.ErrDbOp, err)
+			return
+		}
+		if count != int64(len(tagIds)) {
+			ReturnError(c, g.ErrRequest, userErr("标签不存在"))
+			return
+		}
+		if err := model.BatchAddArticleTags(GetDB(c), articleIds, tagIds); err != nil {
+			ReturnError(c, g.ErrDbOp, err)
+			return
+		}
+		ReturnSuccess(c, nil)
+	case "remove":
+		rows, err := model.BatchRemoveArticleTags(GetDB(c), articleIds, tagIds)
+		if err != nil {
+			ReturnError(c, g.ErrDbOp, err)
+			return
+		}
+		ReturnSuccess(c, rows)
+	default:
+		ReturnError(c, g.ErrRequest, userErr("操作类型不合法"))
+	}
+}
+
 type revisionQuery struct {
 	ArticleId int `form:"article_id"`
 }
