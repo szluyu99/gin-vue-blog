@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils'
-import { NDataTable, NTag } from 'naive-ui'
+import { NDataTable, NSelect, NTag } from 'naive-ui'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -527,6 +527,9 @@ describe('文章列表', () => {
 
     wrapper.vm.openBatchSeries()
     expect(wrapper.vm.seriesModalVisible).toBe(true)
+    await nextTick()
+    // 允许直接输入新专栏名 (tag), 整理导入文章时不用先逐篇建专栏
+    expect(wrapper.findAllComponents(NSelect).some(select => select.props('tag'))).toBe(true)
 
     wrapper.vm.batchSeries = 'Go 进阶'
     await wrapper.vm.handleBatchSeries()

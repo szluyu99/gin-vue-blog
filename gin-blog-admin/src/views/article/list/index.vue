@@ -590,11 +590,13 @@ function handleTabChange(value) {
     >
       <NForm label-placement="left" :label-width="80">
         <NFormItem label="目标专栏">
+          <!-- tag: 允许直接输入一个新的专栏名, 整理导入文章时不用先逐篇建专栏 -->
           <NSelect
             v-model:value="batchSeries"
             :options="batchSeriesOptions"
             filterable
-            placeholder="请选择专栏，选「移出专栏」清空"
+            tag
+            placeholder="请选择或输入专栏名，选「移出专栏」清空"
           />
         </NFormItem>
       </NForm>
