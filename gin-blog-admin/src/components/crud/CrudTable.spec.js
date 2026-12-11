@@ -119,6 +119,27 @@ describe('crudTable', () => {
     expect(wrapper.findComponent(NDataTable).exists()).toBe(true)
   })
 
+  // 回归: 所有表格都写死 1200px, 分类管理这类窄表在平板上被撑出横向滚动条
+  it('表格宽度按列宽合计: 窄表自适应, 列多才横向滚动', () => {
+    const narrow = mount(CrudTable, {
+      props: {
+        columns: [{ title: '名称', key: 'name', width: 100 }, { title: '数量', key: 'count', width: 60 }],
+        getData: makeGetData(),
+      },
+      global: { stubs: { NButton: true, NSpace: true } },
+    })
+    expect(narrow.vm.tableScrollX).toBeUndefined()
+
+    const wide = mount(CrudTable, {
+      props: {
+        columns: Array.from({ length: 10 }, (_, i) => ({ title: `列${i}`, key: `k${i}`, width: 120 })),
+        getData: makeGetData(),
+      },
+      global: { stubs: { NButton: true, NSpace: true } },
+    })
+    expect(wide.vm.tableScrollX).toBe(1200)
+  })
+
   // 全局拦截器已经弹过错误提示, 表格再弹一次就是两条一样的 toast
   it('请求失败时只保留常驻错误条, 不重复弹 toast', async () => {
     const error = vi.fn()
