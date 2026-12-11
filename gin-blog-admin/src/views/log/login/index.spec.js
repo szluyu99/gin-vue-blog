@@ -7,6 +7,26 @@ import api from '@/api'
 import CrudTable from '@/components/crud/CrudTable.vue'
 import LoginLogPage from './index.vue'
 
+// 导出会动态 import exceljs: 换成轻量实现, 把表头和行记下来供断言
+const exported = vi.hoisted(() => ({ rows: [] }))
+vi.mock('exceljs', () => ({
+  default: {
+    Workbook: class {
+      constructor() {
+        this.xlsx = { writeBuffer: async () => new ArrayBuffer(8) }
+      }
+
+      addWorksheet() {
+        return {
+          addRows(rows) {
+            exported.rows = rows
+          },
+        }
+      }
+    },
+  },
+}))
+
 vi.mock('@/api', () => ({
   default: {
     getLoginLogs: vi.fn().mockResolvedValue({ code: 0, data: { page_data: [], total: 0 } }),
@@ -28,7 +48,8 @@ describe('登录日志', () => {
     setActivePinia(createPinia())
     api.getLoginLogs.mockReset().mockResolvedValue({ code: 0, data: { page_data: [], total: 0 } })
     api.deleteLoginLogs.mockReset().mockResolvedValue({ code: 0 })
-    window.$message = { success: vi.fn(), error: vi.fn(), info: vi.fn() }
+    window.$message = { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() }
+    exported.rows = []
   })
 
   it('挂载后拉取列表', async () => {
@@ -100,5 +121,48 @@ describe('登录日志', () => {
       date_from: '2026-03-01',
       date_to: '2026-03-10',
     })))
+  })
+})
+
+describe('登录日志导出', () => {
+  const pageRows = (start, count) => Array.from({ length: count }, (_, i) => ({ id: start + i }))
+
+  // 表格每页 10 条, 导出必须把筛选结果全取回来
+  it('按 100 条一页取完全部筛选结果', async () => {
+    api.getLoginLogs.mockImplementation(async ({ page_num }) => ({
+      code: 0,
+      data: {
+        page_data: page_num === 1 ? pageRows(1, 100) : pageRows(101, 30),
+        total: 130,
+      },
+    }))
+    const wrapper = mountPage()
+
+    const rows = await wrapper.vm.fetchAllForExport()
+
+    expect(rows).toHaveLength(130)
+    expect(rows[129].id).toBe(130)
+    expect(api.getLoginLogs).toHaveBeenLastCalledWith(expect.objectContaining({ page_num: 2, page_size: 100 }))
+  })
+
+  // 导出的台账要是文字: 状态不能是 1/2, 时间要按本地格式, 操作列不导出
+  it('状态与时间是文字, 不含操作列', async () => {
+    api.getLoginLogs.mockResolvedValue({
+      code: 0,
+      data: { page_data: [success, failed], total: 2 },
+    })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getLoginLogs).toHaveBeenCalled())
+
+    await wrapper.findAll('button').find(b => b.text() === '导出').trigger('click')
+    await vi.waitFor(() => expect(exported.rows.length).toBeGreaterThan(0))
+
+    const [header, first, second] = exported.rows
+    expect(header).not.toContain('操作')
+    expect(first[header.indexOf('状态')]).toBe('成功')
+    expect(second[header.indexOf('状态')]).toBe('失败')
+    // 时间是格式化后的字符串, 不是原始的 ISO
+    expect(first[header.indexOf('登录时间')]).toContain('2026')
+    expect(first[header.indexOf('登录时间')]).not.toContain('T')
   })
 })
