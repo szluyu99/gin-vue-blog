@@ -206,6 +206,14 @@ describe('留言板', () => {
     expect(hero.classes()).toContain('banner-overlay')
   })
 
+  // 回归: 输入卡片以前是固定 350px, 320px 宽的小屏上左右各被裁掉一截
+  it('输入卡片按视口收缩, 最宽 350px', async () => {
+    const wrapper = mountPage()
+    const card = wrapper.find('[data-message-card]')
+    expect(card.classes()).toContain('w-[90vw]')
+    expect(card.classes()).toContain('max-w-[350px]')
+  })
+
   it('没有配置留言页封面时用兜底图', async () => {
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.vm.danmus).toHaveLength(2))
