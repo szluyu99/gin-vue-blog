@@ -43,11 +43,17 @@ watch([name, () => detail.value.name], () => {
   })
 }, { immediate: true })
 
+// 订阅地址: 和后端 sitemap / RSS self 链接一样用 URLSearchParams,
+// 空格编码成 +, 同一个专栏不会出现两种写法
+function seriesFeedHref(series) {
+  return `/rss.xml?${new URLSearchParams({ series })}`
+}
+
 // RSS 自动发现: 单专栏页写当前系列的订阅地址, 回到专栏列表或离开时改回全站
 watch([name, () => detail.value.name], () => {
   const n = displayName.value
   if (showFeed && n) {
-    setFeedLink(`/rss.xml?series=${encodeURIComponent(n)}`, `${n}订阅`)
+    setFeedLink(seriesFeedHref(n), `${n}订阅`)
     return
   }
   setFeedLink('/rss.xml')
@@ -120,7 +126,7 @@ watch(name, load)
         </RouterLink>
         <a
           v-if="showFeed"
-          :href="`/rss.xml?series=${encodeURIComponent(detail.name || name)}`"
+          :href="seriesFeedHref(detail.name || name)"
           type="application/rss+xml"
           class="inline-flex items-center gap-1 text-sm color-muted transition-opacity hover:text-main hover:opacity-80"
         >
