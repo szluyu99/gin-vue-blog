@@ -81,6 +81,8 @@ describe('菜单管理', () => {
     expect(api.saveOrUpdateMenu).toHaveBeenCalledWith(expect.objectContaining({ id: 3, keep_alive: true }))
     expect(row.keep_alive).toBe(true)
     expect(row.publishing).toBe(false)
+    // 侧栏和路由 meta 要刷新后才重建, 提示里得说清楚
+    expect(window.$message.success).toHaveBeenCalledWith('已保活，刷新页面后生效')
 
     api.saveOrUpdateMenu.mockRejectedValue(new Error('boom'))
     await wrapper.vm.handleUpdateKeepAlive(row)
