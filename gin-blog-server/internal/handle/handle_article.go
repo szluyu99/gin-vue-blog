@@ -324,20 +324,28 @@ func cleanArticleCounters(rdb *redis.Client, ids []int) {
 		slog.Error("清理文章点赞数失败", "ids", ids, "err", err)
 	}
 
-	// 用户点赞记录是按用户存的 Set, 只能扫出来把文章 id 从每个集合里移除
-	if err := scanKeys(rdb, g.ARTICLE_USER_LIKE_SET+"*", func(key string) {
-		rdb.SRem(rctx, key, members...)
-	}); err != nil {
+	// 用户点赞记录是按用户存的 Set, 只能扫出来把文章 id 从每个集合里移除。
+	// 之前每个 key 一次 SRem 往返, 上千用户删一篇文章就是上千次 RTT
+	if err := sremScan(rdb, g.ARTICLE_USER_LIKE_SET+"*", members); err != nil {
 		slog.Error("清理用户点赞记录失败", "ids", ids, "err", err)
 	}
 
-	// 浏览去重的 key 一并删掉, 不然新文章的首次访问会被旧记录挡住
+	// 浏览去重 key 以前按文章 id 各扫一遍 keyspace, 批量删除时就是 N 遍;
+	// 现在只扫一遍, 按 key 里的文章 id 过滤后批量删
+	viewIDs := make(map[string]struct{}, len(ids))
 	for _, id := range ids {
-		if err := scanKeys(rdb, g.ARTICLE_VIEW_VISITOR+strconv.Itoa(id)+":*", func(key string) {
-			rdb.Del(rctx, key)
-		}); err != nil {
-			slog.Error("清理文章浏览去重记录失败", "id", id, "err", err)
+		viewIDs[strconv.Itoa(id)] = struct{}{}
+	}
+	if err := delScannedKeys(rdb, g.ARTICLE_VIEW_VISITOR+"*", func(key string) bool {
+		rest := strings.TrimPrefix(key, g.ARTICLE_VIEW_VISITOR)
+		articleID, _, ok := strings.Cut(rest, ":")
+		if !ok {
+			return false
 		}
+		_, hit := viewIDs[articleID]
+		return hit
+	}); err != nil {
+		slog.Error("清理文章浏览去重记录失败", "ids", ids, "err", err)
 	}
 }
 
@@ -357,11 +365,67 @@ func cleanCommentCounters(rdb *redis.Client, ids []int) {
 	if err := rdb.HDel(rctx, g.COMMENT_LIKE_COUNT, fields...).Err(); err != nil {
 		slog.Error("清理评论点赞数失败", "ids", ids, "err", err)
 	}
-	if err := scanKeys(rdb, g.COMMENT_USER_LIKE_SET+"*", func(key string) {
-		rdb.SRem(rctx, key, members...)
-	}); err != nil {
+	if err := sremScan(rdb, g.COMMENT_USER_LIKE_SET+"*", members); err != nil {
 		slog.Error("清理用户评论点赞记录失败", "ids", ids, "err", err)
 	}
+}
+
+// sremScan 扫描 pattern 命中的所有 Set, 批量移除 members。
+// 命令按 200 条一批走 Pipeline: 逐个 key 等待响应时, 用户多就是几百次 RTT
+func sremScan(rdb *redis.Client, pattern string, members []any) error {
+	pipe := rdb.Pipeline()
+	pending := 0
+	flush := func() {
+		if pending == 0 {
+			return
+		}
+		if _, err := pipe.Exec(rctx); err != nil {
+			slog.Error("批量清理点赞记录失败", "err", err)
+		}
+		pipe = rdb.Pipeline()
+		pending = 0
+	}
+	if err := scanKeys(rdb, pattern, func(key string) {
+		pipe.SRem(rctx, key, members...)
+		pending++
+		if pending >= 200 {
+			flush()
+		}
+	}); err != nil {
+		return err
+	}
+	flush()
+	return nil
+}
+
+// delScannedKeys 扫描 pattern, 对 match 返回 true 的 key 批量 DEL
+func delScannedKeys(rdb *redis.Client, pattern string, match func(key string) bool) error {
+	pipe := rdb.Pipeline()
+	pending := 0
+	flush := func() {
+		if pending == 0 {
+			return
+		}
+		if _, err := pipe.Exec(rctx); err != nil {
+			slog.Error("批量删除 Redis key 失败", "err", err)
+		}
+		pipe = rdb.Pipeline()
+		pending = 0
+	}
+	if err := scanKeys(rdb, pattern, func(key string) {
+		if !match(key) {
+			return
+		}
+		pipe.Del(rctx, key)
+		pending++
+		if pending >= 200 {
+			flush()
+		}
+	}); err != nil {
+		return err
+	}
+	flush()
+	return nil
 }
 
 // 按 pattern 扫描 key 并逐个处理, 用 SCAN 而不是 KEYS, 避免阻塞 Redis
