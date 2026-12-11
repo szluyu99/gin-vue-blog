@@ -1,6 +1,9 @@
 import { mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { reactive } from 'vue'
+
+import { useNotificationStore } from '@/store'
 
 import MobileBottomNav from './MobileBottomNav.vue'
 
@@ -27,7 +30,36 @@ function links(wrapper) {
 
 describe('手机底部导航', () => {
   beforeEach(() => {
+    setActivePinia(createPinia())
     routeState.name = 'Home'
+  })
+
+  // 手机上顶部导航没有铃铛: 未读通知数要挂在「我的」入口上
+  it('把未读通知数显示在「我的」入口上', () => {
+    const store = useNotificationStore()
+    store.unreadCount = 5
+    const wrapper = mountNav()
+
+    const my = links(wrapper).find(a => a.attributes('data-to') === '/user')
+    expect(my.text()).toContain('5')
+    expect(my.attributes('aria-label')).toBe('我的，5 条未读通知')
+  })
+
+  it('未读超过 99 显示 99+', () => {
+    const store = useNotificationStore()
+    store.unreadCount = 120
+    const wrapper = mountNav()
+
+    const my = links(wrapper).find(a => a.attributes('data-to') === '/user')
+    expect(my.text()).toContain('99+')
+  })
+
+  it('没有未读时不显示角标', () => {
+    const wrapper = mountNav()
+
+    const my = links(wrapper).find(a => a.attributes('data-to') === '/user')
+    expect(my.text()).toBe('我的')
+    expect(my.attributes('aria-label')).toBeUndefined()
   })
 
   it('手机底栏给出首页 / 归档 / 说说 / 相册 / 我的五个入口', () => {
