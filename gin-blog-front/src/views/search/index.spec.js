@@ -21,6 +21,7 @@ vi.mock('@/api', () => ({
     searchArticlesPage: vi.fn(),
     getCategorys: vi.fn(),
     getTags: vi.fn(),
+    getSeriesList: vi.fn(),
   },
 }))
 
@@ -46,6 +47,10 @@ describe('搜索页', () => {
     api.getTags.mockReset().mockResolvedValue({
       code: 0,
       data: [{ id: 7, name: '并发' }, { id: 8, name: 'Gin' }],
+    })
+    api.getSeriesList.mockReset().mockResolvedValue({
+      code: 0,
+      data: [{ name: 'Go 进阶', count: 3 }],
     })
     api.searchArticlesPage.mockReset().mockResolvedValue({
       code: 0,
@@ -151,6 +156,24 @@ describe('搜索页', () => {
     await vi.waitFor(() => expect(api.searchArticlesPage).toHaveBeenCalled())
 
     expect(api.searchArticlesPage).toHaveBeenCalledWith(expect.objectContaining({ tag_id: 7 }))
+  })
+
+  it('切换专栏筛选写进地址并传给搜索接口', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.searchArticlesPage).toHaveBeenCalled())
+    await vi.waitFor(() => expect(wrapper.find('#search-series').exists()).toBe(true))
+
+    await wrapper.find('#search-series').setValue('Go 进阶')
+    expect(routerMock.push).toHaveBeenCalledWith(expect.objectContaining({
+      path: '/search',
+      query: expect.objectContaining({ series: 'Go 进阶' }),
+    }))
+  })
+
+  it('地址里的专栏筛选传给搜索接口', async () => {
+    routeState.query = { keyword: '并发', series: 'Go 进阶' }
+    mountPage()
+    await vi.waitFor(() => expect(api.searchArticlesPage).toHaveBeenCalledWith(expect.objectContaining({ series: 'Go 进阶' })))
   })
 
   it('发布日期写进地址并传给搜索接口', async () => {

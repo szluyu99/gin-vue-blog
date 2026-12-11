@@ -585,10 +585,10 @@ func searchOrder(terms []string) clause.OrderBy {
 }
 
 // SearchArticlePage 分页版搜索, 给独立搜索页用; 弹窗仍用上面的前 20 条。
-// categoryID / tagID > 0 时只搜该分类 / 标签下的文章;
+// categoryID / tagID > 0 时只搜该分类 / 标签下的文章, series 非空时只搜该专栏;
 // sort 为 "new" 时按发布时间倒序, 其余按相关度(标题命中优先);
 // dateFrom / dateTo 非零值时按发布时间过滤, dateTo 是开区间上界(调用方传次日零点)。
-func SearchArticlePage(db *gorm.DB, keyword string, categoryID, tagID int, sort string, dateFrom, dateTo time.Time, page, size int) (list []Article, total int64, err error) {
+func SearchArticlePage(db *gorm.DB, keyword string, categoryID, tagID int, series, sort string, dateFrom, dateTo time.Time, page, size int) (list []Article, total int64, err error) {
 	terms := utils.SplitSearchTerms(keyword)
 	if len(terms) == 0 {
 		return list, 0, nil
@@ -609,6 +609,9 @@ func SearchArticlePage(db *gorm.DB, keyword string, categoryID, tagID int, sort 
 		// 一篇多标签时也只按当前标签命中一次, 不会重复
 		query = query.Joins("JOIN article_tag ON article_tag.article_id = article.id").
 			Where("article_tag.tag_id = ?", tagID)
+	}
+	if series != "" {
+		query = query.Where("series = ?", series)
 	}
 
 	if err := query.Count(&total).Error; err != nil {

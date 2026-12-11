@@ -1962,6 +1962,12 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
+                        "description": "只搜该专栏, 不传为全部",
+                        "name": "series",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
                         "description": "排序: new 为最新发布, 不传按相关度",
                         "name": "sort",
                         "in": "query"
