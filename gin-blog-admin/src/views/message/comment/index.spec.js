@@ -8,6 +8,26 @@ import api from '@/api'
 import CrudTable from '@/components/crud/CrudTable.vue'
 import CommentPage from './index.vue'
 
+// 导出会动态 import exceljs: 换成轻量实现, 把表头和行记下来供断言
+const exported = vi.hoisted(() => ({ rows: [] }))
+vi.mock('exceljs', () => ({
+  default: {
+    Workbook: class {
+      constructor() {
+        this.xlsx = { writeBuffer: async () => new ArrayBuffer(8) }
+      }
+
+      addWorksheet() {
+        return {
+          addRows(rows) {
+            exported.rows = rows
+          },
+        }
+      }
+    },
+  },
+}))
+
 vi.mock('@/api', () => ({
   default: {
     getComments: vi.fn().mockResolvedValue({ code: 0, data: { page_data: [], total: 0 } }),
@@ -31,7 +51,13 @@ vi.mock('vue-router', async (importOriginal) => {
 
 function mountPage() {
   return mount(CommentPage, {
-    global: { stubs: { CommonPage: { template: '<div><slot name="action" /><slot /></div>' } } },
+    global: {
+      stubs: {
+        CommonPage: { template: '<div><slot name="action" /><slot /></div>' },
+        // 所属文章那一格用 RouterLink: 不挂真实路由时它取不到 router 实例
+        RouterLink: { props: ['to'], template: '<a><slot /></a>' },
+      },
+    },
   })
 }
 
@@ -42,6 +68,7 @@ describe('评论管理', () => {
     api.getComments.mockReset().mockResolvedValue({ code: 0, data: { page_data: [], total: 0 } })
     api.updateCommentReview.mockReset().mockResolvedValue({ code: 0 })
     window.$message = { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() }
+    exported.rows = []
   })
 
   // naive-ui 2.45.3 的 NTabPane 用 tab prop 渲染不出文字, 标签栏只剩 0 宽的
@@ -310,5 +337,62 @@ describe('评论管理', () => {
     const active = wrapper.findAll('.n-tabs-tab').find(e => e.classes().includes('n-tabs-tab--active'))
     expect(active?.text()).toContain('审核中')
     wrapper.unmount()
+  })
+})
+
+describe('评论导出', () => {
+  const pageRows = (start, count) => Array.from({ length: count }, (_, i) => ({ id: start + i }))
+
+  // 表格每页 10 条, 导出必须把筛选结果全取回来, 不能只导当前页
+  it('按 100 条一页取完全部筛选结果', async () => {
+    api.getComments.mockImplementation(async ({ page_num }) => ({
+      code: 0,
+      data: {
+        page_data: page_num === 1 ? pageRows(1, 100) : pageRows(101, 50),
+        total: 150,
+      },
+    }))
+    const wrapper = mountPage()
+
+    const rows = await wrapper.vm.fetchAllForExport()
+
+    expect(rows).toHaveLength(150)
+    expect(rows[149].id).toBe(150)
+    expect(api.getComments).toHaveBeenLastCalledWith(expect.objectContaining({ page_num: 2, page_size: 100 }))
+  })
+
+  // 导出的列要是给人看的文本: 评论人在 user.info 里, 内容要还原实体, 状态不能是 true/false
+  it('台账列是还原后的可读文本, 不含头像和操作列', async () => {
+    api.getComments.mockResolvedValue({
+      code: 0,
+      data: {
+        page_data: [{
+          id: 7,
+          type: 1,
+          article: { id: 3, title: '并发那点事' },
+          user: { info: { nickname: '小明' } },
+          reply_user: { info: { nickname: '小红' } },
+          content: '&lt;b&gt;写得不错&lt;/b&gt;',
+          created_at: '2026-12-11T10:00:00+08:00',
+          is_review: false,
+        }],
+        total: 1,
+      },
+    })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getComments).toHaveBeenCalled())
+
+    await wrapper.findAll('button').find(b => b.text() === '导出').trigger('click')
+    await vi.waitFor(() => expect(exported.rows.length).toBeGreaterThan(0))
+
+    const [header, row] = exported.rows
+    expect(header).not.toContain('头像')
+    expect(header).not.toContain('操作')
+    expect(row[header.indexOf('评论人')]).toBe('小明')
+    expect(row[header.indexOf('回复对象')]).toBe('小红')
+    expect(row[header.indexOf('所属')]).toBe('并发那点事')
+    expect(row[header.indexOf('评论内容')]).toBe('<b>写得不错</b>')
+    expect(row[header.indexOf('状态')]).toBe('审核中')
+    expect(row[header.indexOf('来源')]).toBe('文章')
   })
 })

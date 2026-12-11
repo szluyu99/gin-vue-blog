@@ -84,6 +84,8 @@ const columns = [
     key: 'avatar',
     width: 40,
     align: 'center',
+    // 图片地址对导出的审核台账没意义, 留一列空的反而碍事
+    hideInExcel: true,
     render(row) {
       return h(NImage, {
         'alt': `${row.nickname ?? '访客'}的头像`,
@@ -109,7 +111,8 @@ const columns = [
     align: 'center',
     // 和评论列表一致: 留言最长 255 字, 不省略会撑成十几行高, 整个审核列表没法扫
     ellipsis: { tooltip: true },
-    // 库里存的是转义过的文本, 列表里还原一下再显示
+    // 库里存的是转义过的文本, 列表和导出都还原一下
+    exportValue: row => decodeHtml(row.content),
     render(row) {
       return h('span', decodeHtml(row.content))
     },
@@ -127,6 +130,7 @@ const columns = [
     width: 70,
     align: 'center',
     ellipsis: { tooltip: true },
+    exportValue: row => row.ip_source || '未知',
     render(row) {
       return h('span', row.ip_source || '未知')
     },
@@ -136,6 +140,7 @@ const columns = [
     key: 'created_at',
     align: 'center',
     width: 80,
+    exportValue: row => formatDate(row.created_at),
     render(row) {
       return h(
         NButton,
@@ -152,6 +157,7 @@ const columns = [
     key: 'is_review',
     width: 50,
     align: 'center',
+    exportValue: row => (row.is_review ? '通过' : '审核中'),
     render(row) {
       return h(
         NTag,
@@ -166,6 +172,7 @@ const columns = [
     width: 100,
     align: 'center',
     fixed: 'right',
+    hideInExcel: true,
     render(row) {
       return [
         row.is_review
@@ -215,6 +222,25 @@ const columns = [
     },
   },
 ]
+
+// 导出全部筛选结果: 表格每页 10 条, 只导当前页会静默漏掉后面的审核记录。
+// 后端 page_size 上限 100, 按 100 一页循环取到 total 为止
+async function fetchAllForExport() {
+  const rows = []
+  for (let page = 1; ; page++) {
+    const resp = await api.getMessages({
+      ...queryItems.value,
+      ...extraParams.value,
+      page_num: page,
+      page_size: 100,
+    })
+    const data = resp.data?.page_data ?? []
+    rows.push(...data)
+    if (!data.length || rows.length >= (resp.data?.total ?? 0)) {
+      return rows
+    }
+  }
+}
 
 // 修改留言审核
 async function handleUpdateReview(ids, is_review) {
@@ -278,6 +304,12 @@ function handleTabChange(value) {
 <template>
   <CommonPage title="留言管理">
     <template #action>
+      <NButton type="primary" secondary :loading="$table?.exporting" @click="$table?.handleExport()">
+        <template #icon>
+          <i class="i-mdi:download" />
+        </template>
+        导出
+      </NButton>
       <NButton
         type="error"
         :disabled="!$table?.selections.length"
@@ -342,6 +374,7 @@ function handleTabChange(value) {
       v-model:query-items="queryItems"
       :extra-params="extraParams"
       :columns="columns"
+      :export-all="fetchAllForExport"
       :get-data="api.getMessages"
     >
       <template #queryBar>
