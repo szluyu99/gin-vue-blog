@@ -205,10 +205,13 @@ describe('文章列表', () => {
       sort: 'publish',
     })))
     expect(wrapper.vm.sortOptions.map(option => option.value)).toContain('publish')
+    // 定时页签看排期, 不提供按收藏量排
+    expect(wrapper.vm.sortOptions.map(option => option.value)).not.toContain('favorite')
 
     wrapper.vm.handleTabChange('all')
     await vi.waitFor(() => expect(wrapper.vm.queryItems.sort).toBeNull())
     expect(wrapper.vm.sortOptions.map(option => option.value)).not.toContain('publish')
+    expect(wrapper.vm.sortOptions.map(option => option.value)).toContain('favorite')
   })
 
   // 创建日期筛选: 起止写进请求参数, 清掉后不再传
