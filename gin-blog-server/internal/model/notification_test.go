@@ -265,7 +265,8 @@ func TestReviewCommentsApproved(t *testing.T) {
 
 	rows, approved, err := ReviewComments(db, []int{pending.ID, already.ID}, true)
 	assert.Nil(t, err)
-	assert.Equal(t, int64(2), rows)
+	// rows 现在是「真正从待审核翻成通过」的条数, 已经通过的那条不重复计入
+	assert.Equal(t, int64(1), rows)
 	assert.Len(t, approved, 1, "只有原本待审核的那条需要补发通知")
 	assert.Equal(t, pending.ID, approved[0].ID)
 	assert.True(t, approved[0].IsReview, "查出来时是 false, 要补成新状态, 否则 NotifyOnComment 会跳过")
