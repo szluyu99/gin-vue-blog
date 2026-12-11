@@ -1404,3 +1404,26 @@ func TestFrontSeriesAPI(t *testing.T) {
 	assert.Equal(t, "一", page.Articles[0].Title)
 	assert.Equal(t, "二", page.Articles[1].Title)
 }
+
+// 随便逛逛: 返回随机公开文章的 id; 没有公开文章时给出可读的错误
+func TestFrontRandomArticle(t *testing.T) {
+	env := newTestEnv(t)
+	env.engine.GET("/front/article/random", (&Front{}).GetRandomArticle)
+
+	// 空库: 参数错误, 而不是 500
+	resp := env.do(t, http.MethodGet, "/front/article/random", nil)
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+
+	pub := model.Article{Title: "公开", Status: model.STATUS_PUBLIC}
+	secret := model.Article{Title: "私密", Status: model.STATUS_SECRET}
+	assert.Nil(t, env.db.Create(&pub).Error)
+	assert.Nil(t, env.db.Create(&secret).Error)
+
+	resp = env.do(t, http.MethodGet, "/front/article/random", nil)
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	var data struct {
+		ID int `json:"id"`
+	}
+	decodeData(t, resp.Data, &data)
+	assert.Equal(t, pub.ID, data.ID)
+}

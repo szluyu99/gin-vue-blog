@@ -937,3 +937,29 @@ func TestSeriesListAndPage(t *testing.T) {
 	assert.Nil(t, err)
 	assert.Empty(t, gone.Articles)
 }
+
+// 随便逛逛: 只在公开、未删除的文章里随机; 没有公开文章时明确返回不存在
+func TestGetRandomPublicArticleID(t *testing.T) {
+	db := newModelDB(t)
+
+	if _, err := GetRandomPublicArticleID(db); !assert.ErrorIs(t, err, gorm.ErrRecordNotFound) {
+		return
+	}
+
+	secret := Article{Title: "私密", Status: STATUS_SECRET}
+	deleted := Article{Title: "回收站", Status: STATUS_PUBLIC, IsDelete: true}
+	assert.Nil(t, db.Create(&secret).Error)
+	assert.Nil(t, db.Create(&deleted).Error)
+	// 只有私密和回收站时同样当作没有文章
+	_, err := GetRandomPublicArticleID(db)
+	assert.ErrorIs(t, err, gorm.ErrRecordNotFound)
+
+	pub := Article{Title: "公开", Status: STATUS_PUBLIC}
+	assert.Nil(t, db.Create(&pub).Error)
+
+	for i := 0; i < 20; i++ {
+		id, err := GetRandomPublicArticleID(db)
+		assert.Nil(t, err)
+		assert.Equal(t, pub.ID, id, "只可能抽到公开文章")
+	}
+}

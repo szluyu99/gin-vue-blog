@@ -22,6 +22,8 @@ export default {
   getHomeData: () => request.get('/home'),
   /** 首页文章列表 */
   getArticles: params => request.get('/article/list', { params }),
+  /** 随机一篇公开文章 (随便逛逛) */
+  getRandomArticle: () => request.get('/article/random'),
   /** 文章详情 */
   getArticleDetail: id => request.get(`/article/${id}`),
   /** 文章归档 */

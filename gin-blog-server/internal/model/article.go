@@ -227,6 +227,29 @@ func GetBlogArticleList(db *gorm.DB, page, size, categoryId, tagId int) (data []
 	return data, total, result.Error
 }
 
+// 随机取一篇公开文章的 id, 首页「随便逛逛」用。
+// 只返回 id: 前台拿到后直接走正常详情页, 不做第二套展示逻辑。
+func GetRandomPublicArticleID(db *gorm.DB) (int, error) {
+	// 两个库的随机函数名不同; 这里只有固定字符串, 没有拼接用户输入
+	order := "RANDOM()"
+	if db.Dialector.Name() == "mysql" {
+		order = "RAND()"
+	}
+	var id int
+	if err := db.Model(&Article{}).
+		Select("id").
+		Where("is_delete = 0 AND status = ?", STATUS_PUBLIC).
+		Order(order).
+		Limit(1).
+		Scan(&id).Error; err != nil {
+		return 0, err
+	}
+	if id == 0 {
+		return 0, gorm.ErrRecordNotFound
+	}
+	return id, nil
+}
+
 // 前台归档列表: 按发布时间倒序
 //
 // 不复用 GetBlogArticleList: 它按 "is_top DESC, id DESC" 排,

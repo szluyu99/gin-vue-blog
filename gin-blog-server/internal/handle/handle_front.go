@@ -892,6 +892,25 @@ func decrLikeCount(rdb *redis.Client, key string, id int) {
 文章相关接口
 */
 
+// @Summary 随机文章
+// @Description 随机返回一篇公开文章的 id, 前台「随便逛逛」用; 没有公开文章时返回参数错误
+// @Tags Front
+// @Produce json
+// @Success 0 {object} Response[any]
+// @Router /front/article/random [get]
+func (*Front) GetRandomArticle(c *gin.Context) {
+	id, err := model.GetRandomPublicArticleID(GetDB(c))
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			ReturnError(c, g.ErrRequest, userErr("还没有公开文章"))
+			return
+		}
+		ReturnError(c, g.ErrDbOp, err)
+		return
+	}
+	ReturnSuccess(c, gin.H{"id": id})
+}
+
 // @Summary 前台文章列表
 // @Description 只返回公开且不在回收站的文章; content 是去掉代码块后截断的开头部分, 只够做摘要
 // @Tags Front
