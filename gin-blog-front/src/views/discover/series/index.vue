@@ -1,5 +1,6 @@
 <script setup>
 import dayjs from 'dayjs'
+import { storeToRefs } from 'pinia'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
@@ -7,11 +8,19 @@ import api from '@/api'
 import BannerPage from '@/components/BannerPage.vue'
 import LoadFailed from '@/components/ui/LoadFailed.vue'
 import UEmpty from '@/components/ui/UEmpty.vue'
+import { useAppStore } from '@/store'
 import { imageUrl } from '@/utils'
 import { latestOnly } from '@/utils/latest'
 import { setFeedLink, setPageMeta } from '@/utils/meta'
 
 const route = useRoute()
+const { pageList } = storeToRefs(useAppStore())
+
+// 专栏页以前借用分类页的封面; 现在支持单独配置, 老部署的数据库里还没有
+// label=series 的记录, 退回分类封面, 升级后页面不会突然只剩渐变底色
+const coverLabel = computed(() =>
+  pageList.value.some(e => e.label === 'series') ? 'series' : 'category',
+)
 
 // 地址上用 ?name= 而不是路径参数: 专栏名里可能有斜杠、空格等字符
 const name = computed(() => String(route.query.name ?? '').trim())
@@ -109,7 +118,7 @@ watch(name, load)
 </script>
 
 <template>
-  <BannerPage :loading="loading" title="专栏" label="category" card>
+  <BannerPage :loading="loading" title="专栏" :label="coverLabel" card>
     <LoadFailed v-if="loadError" :loading="loading" @retry="load" />
     <template v-else-if="name">
       <div class="mb-4 flex flex-wrap items-baseline justify-between gap-2">

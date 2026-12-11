@@ -126,6 +126,7 @@ export const pages = [
   { id: 2, name: '归档', label: 'archive', cover: `${IMG_BASE}/page/archive.png` },
   { id: 3, name: '分类', label: 'category', cover: `${IMG_BASE}/page/category.webp` },
   { id: 4, name: '标签', label: 'tag', cover: `${IMG_BASE}/page/tag.webp` },
+  { id: 13, name: '专栏', label: 'series', cover: `${IMG_BASE}/page/category.webp` },
   { id: 5, name: '友链', label: 'link', cover: `${IMG_BASE}/page/link.webp` },
   { id: 6, name: '关于', label: 'about', cover: `${IMG_BASE}/page/about.webp` },
   { id: 7, name: '留言', label: 'message', cover: `${IMG_BASE}/page/message.webp` },

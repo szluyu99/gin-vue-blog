@@ -123,6 +123,7 @@ func generateDefaultPages(db *gorm.DB) {
 		{Name: "归档", Label: "archive", Cover: imgBase + "/page/archive.png"},
 		{Name: "分类", Label: "category", Cover: imgBase + "/page/category.webp"},
 		{Name: "标签", Label: "tag", Cover: imgBase + "/page/tag.webp"},
+		{Name: "专栏", Label: "series", Cover: imgBase + "/page/category.webp"},
 		{Name: "友链", Label: "link", Cover: imgBase + "/page/link.webp"},
 		{Name: "关于", Label: "about", Cover: imgBase + "/page/about.webp"},
 		{Name: "留言", Label: "message", Cover: imgBase + "/page/message.webp"},

@@ -27,14 +27,14 @@ func TestGenerateDefaultPagesOnlySeedsEmptyTable(t *testing.T) {
 	generateDefaultPages(db)
 	var count int64
 	assert.Nil(t, db.Model(&model.Page{}).Count(&count).Error)
-	assert.Equal(t, int64(12), count)
+	assert.Equal(t, int64(13), count)
 
 	assert.Nil(t, db.Model(&model.Page{}).Where("label = ?", "home").Update("name", "新首页").Error)
 	assert.Nil(t, db.Where("label = ?", "archive").Delete(&model.Page{}).Error)
 
 	generateDefaultPages(db)
 	assert.Nil(t, db.Model(&model.Page{}).Count(&count).Error)
-	assert.Equal(t, int64(11), count, "删除的页面不能重建")
+	assert.Equal(t, int64(12), count, "删除的页面不能重建")
 
 	var home model.Page
 	assert.Nil(t, db.Where("label = ?", "home").First(&home).Error)
