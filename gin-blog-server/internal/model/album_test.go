@@ -302,3 +302,36 @@ func TestMoveAlbumPhotoWithinCollection(t *testing.T) {
 	assert.Nil(t, err)
 	assert.Len(t, dailyPhotos, 1)
 }
+
+// 上传记录被清理、关联行却留下来时, 合集计数要和前台实际能看到的照片一致
+func TestAlbumCollectionCountIgnoresOrphanPhotos(t *testing.T) {
+	db := newModelDB(t)
+
+	collection, err := CreateAlbumCollection(db, "旅行")
+	assert.Nil(t, err)
+	upload := Upload{Name: "a.png", Key: "k-a", Url: "public/uploaded/a.png"}
+	assert.Nil(t, db.Create(&upload).Error)
+	_, err = AddAlbumPhotos(db, []int{upload.ID})
+	assert.Nil(t, err)
+	assert.Nil(t, SetAlbumPhotoCollection(db, upload.ID, collection.ID))
+
+	// 模拟媒体清理失败: upload 行没了, album_photo 关联还在
+	assert.Nil(t, db.Where("id = ?", upload.ID).Delete(&Upload{}).Error)
+
+	list, err := GetAlbumCollections(db)
+	assert.Nil(t, err)
+	var got AlbumCollectionVO
+	for _, item := range list {
+		if item.Id == collection.ID {
+			got = item
+		}
+	}
+	assert.Equal(t, collection.ID, got.Id)
+	assert.Zero(t, got.Count, "合集计数只算 upload 还在的照片")
+	assert.Empty(t, got.CoverUrl)
+
+	photos, total, err := GetAlbumPhotos(db, collection.ID, 1, 10)
+	assert.Nil(t, err)
+	assert.Zero(t, total)
+	assert.Empty(t, photos)
+}

@@ -212,7 +212,10 @@ func GetAlbumCollections(db *gorm.DB) (list []AlbumCollectionVO, err error) {
 				ORDER BY p2.sort ASC, p2.id DESC
 				LIMIT 1
 			), '') AS cover_url`).
-		Joins("LEFT JOIN album_photo AS ap ON ap.collection_id = c.id").
+		// 只统计前台真的能看到的照片: 上传记录被删、清理又失败时会留下
+		// 没有 upload 的关联行, 不 join 的话合集显示 N 张、点进去 0 张
+		Joins("LEFT JOIN album_photo AS ap ON ap.collection_id = c.id " +
+			"AND EXISTS (SELECT 1 FROM upload AS u WHERE u.id = ap.upload_id)").
 		Group("c.id, c.name, c.sort").
 		Order("c.sort ASC, c.id ASC").
 		Scan(&list).Error
@@ -263,6 +266,11 @@ func RenameAlbumCollection(db *gorm.DB, id int, name string) error {
 // 删除合集: 合集里的照片回到未分组, 不会被一起删掉
 func DeleteAlbumCollection(db *gorm.DB, id int) error {
 	return db.Transaction(func(tx *gorm.DB) error {
+		// 先锁合集行: 和「把照片放进合集」按同一个顺序加锁, 不会互相等成死锁,
+		// 也保证检查到删除之间没有别的事务把照片再挂进来
+		if err := ensureCollectionExists(tx, id); err != nil {
+			return err
+		}
 		if err := tx.Model(&AlbumPhoto{}).Where("collection_id = ?", id).
 			Update("collection_id", 0).Error; err != nil {
 			return err
@@ -280,18 +288,24 @@ func DeleteAlbumCollection(db *gorm.DB, id int) error {
 
 // 把一张照片放进合集; collectionID=0 表示移回未分组。
 // 合集不存在时返回 ErrRecordNotFound, 不会留下一行指向不存在的合集。
+//
+// 存在性检查和更新在同一个事务里, 并且锁住合集行: 原来分成两条语句,
+// 检查通过后合集被并发删掉, 更新仍然会把照片挂到一个已经不存在的合集上,
+// 照片从所有合集筛选里消失, 后台也清不掉。
 func SetAlbumPhotoCollection(db *gorm.DB, uploadId, collectionId int) error {
-	if err := ensureCollectionExists(db, collectionId); err != nil {
-		return err
-	}
-	result := db.Model(&AlbumPhoto{}).Where("upload_id = ?", uploadId).Update("collection_id", collectionId)
-	if result.Error != nil {
-		return result.Error
-	}
-	if result.RowsAffected == 0 {
-		return gorm.ErrRecordNotFound
-	}
-	return nil
+	return db.Transaction(func(tx *gorm.DB) error {
+		if err := ensureCollectionExists(tx, collectionId); err != nil {
+			return err
+		}
+		result := tx.Model(&AlbumPhoto{}).Where("upload_id = ?", uploadId).Update("collection_id", collectionId)
+		if result.Error != nil {
+			return result.Error
+		}
+		if result.RowsAffected == 0 {
+			return gorm.ErrRecordNotFound
+		}
+		return nil
+	})
 }
 
 // 批量放进 / 移出合集, 返回实际更新的照片数
@@ -299,24 +313,38 @@ func SetAlbumPhotosCollection(db *gorm.DB, uploadIds []int, collectionId int) (i
 	if len(uploadIds) == 0 {
 		return 0, nil
 	}
-	if err := ensureCollectionExists(db, collectionId); err != nil {
+	var rows int64
+	err := db.Transaction(func(tx *gorm.DB) error {
+		if err := ensureCollectionExists(tx, collectionId); err != nil {
+			return err
+		}
+		result := tx.Model(&AlbumPhoto{}).
+			Where("upload_id IN ?", uploadIds).
+			Update("collection_id", collectionId)
+		rows = result.RowsAffected
+		return result.Error
+	})
+	if err != nil {
 		return 0, err
 	}
-	result := db.Model(&AlbumPhoto{}).
-		Where("upload_id IN ?", uploadIds).
-		Update("collection_id", collectionId)
-	return result.RowsAffected, result.Error
+	return rows, nil
 }
 
+// 合集存在性检查; 在事务里时锁住这一行 (MySQL), 和删除合集串行。
+// SQLite 不支持 FOR UPDATE, 靠事务本身串行。
 func ensureCollectionExists(db *gorm.DB, collectionId int) error {
 	if collectionId <= 0 {
 		return nil
 	}
-	var count int64
-	if err := db.Model(&AlbumCollection{}).Where("id = ?", collectionId).Count(&count).Error; err != nil {
+	query := db.Model(&AlbumCollection{}).Where("id = ?", collectionId)
+	if db.Dialector.Name() == "mysql" {
+		query = query.Clauses(clause.Locking{Strength: "UPDATE"})
+	}
+	var ids []int
+	if err := query.Limit(1).Pluck("id", &ids).Error; err != nil {
 		return err
 	}
-	if count == 0 {
+	if len(ids) == 0 {
 		return gorm.ErrRecordNotFound
 	}
 	return nil
