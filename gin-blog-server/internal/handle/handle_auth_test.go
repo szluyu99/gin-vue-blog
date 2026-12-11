@@ -636,8 +636,17 @@ func TestLoginFailKeyUsesAccountID(t *testing.T) {
 		loginFailKey(nil, "admin", "10.0.0.1"),
 		"账号存在与不存在用不同的 key 形式")
 
-	// 账号不存在时退回输入串的哈希: 不同输入分开计数
-	assert.NotEqual(t,
+	// 账号不存在时也要把常见变体并到一起: 否则「变体 A 锁了之后变体 B 是否也锁」
+	// 会随账号是否存在而不同, 等于给出用户名枚举接口
+	assert.Equal(t,
 		loginFailKey(nil, "admin", "10.0.0.1"),
 		loginFailKey(nil, "ádmin", "10.0.0.1"))
+	assert.Equal(t,
+		loginFailKey(nil, "admin", "10.0.0.1"),
+		loginFailKey(nil, "ａｄｍｉｎ", "10.0.0.1"),
+		"全角字母也要并到一起")
+	// 不同的名字仍然分开计数
+	assert.NotEqual(t,
+		loginFailKey(nil, "admin", "10.0.0.1"),
+		loginFailKey(nil, "guest", "10.0.0.1"))
 }

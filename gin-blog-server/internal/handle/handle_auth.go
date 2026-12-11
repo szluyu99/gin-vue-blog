@@ -10,9 +10,13 @@ import (
 	"net/http"
 	"net/mail"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
+	"unicode"
 	"unicode/utf8"
+
+	"golang.org/x/text/unicode/norm"
 
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-gonic/gin"
@@ -106,12 +110,30 @@ func saveLoginLog(c *gin.Context, db *gorm.DB, userAuth *model.UserAuth, usernam
 // 账号存在时用账号 id: MySQL 的 username 列默认是 utf8mb4_0900_ai_ci,
 // 不区分重音和大小写, "ádmin" / "a\u0301dmin" 都能匹配到 admin 这条记录。
 // 如果按输入串计数, 每个变体都是一个新计数器, 同一账号+IP 的 5 次锁定就被绕过了。
-// 用户名不存在时没有 id 可用, 退回输入串的哈希 (只限流这个输入本身)。
+//
+// 用户名不存在时没有 id 可用, 用近似 ci collation 的规范形式: 否则「变体 A 失败 5 次
+// 后变体 B 是否也被锁」会随账号是否存在而不同, 等于给出一个用户名枚举接口。
 func loginFailKey(auth *model.UserAuth, username, ip string) string {
 	if auth != nil && auth.ID != 0 {
 		return g.LOGIN_FAIL + "id:" + strconv.Itoa(auth.ID) + "|" + ip
 	}
-	return g.LOGIN_FAIL + utils.MD5(username+"|"+ip)
+	return g.LOGIN_FAIL + utils.MD5(canonicalLoginName(username)+"|"+ip)
+}
+
+// 近似 MySQL utf8mb4_0900_ai_ci 的规范形式:
+// NFKD 兼容分解 (全角 / 连字 / 重音) → 去掉组合记号 → 小写。
+// 只用在「账号不存在」的失败计数上, 不需要和数据库查询完全等价,
+// 但要让常见变体落到同一个计数器。
+func canonicalLoginName(name string) string {
+	decomposed := norm.NFKD.String(name)
+	var b strings.Builder
+	for _, r := range decomposed {
+		if unicode.Is(unicode.Mn, r) {
+			continue
+		}
+		b.WriteRune(r)
+	}
+	return strings.ToLower(b.String())
 }
 
 // 用户名不存在时拿来比对的哈希, 让耗时和密码错误时一样; 首次用到时生成
