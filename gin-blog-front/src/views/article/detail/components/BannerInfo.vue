@@ -2,6 +2,8 @@
 import dayjs from 'dayjs'
 import { onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
+
+import CountUp from '@/components/ui/CountUp.vue'
 import { categoryArticlesPath, tagArticlesPath } from '@/utils'
 import { petEmit } from '@/utils/pet'
 import { readingMinutes } from '@/utils/reading'
@@ -59,7 +61,7 @@ function formatDate(date) {
       <span class="px-2">|</span>
       <span class="i-mdi:timelapse mr-1 text-lg" /> 阅读时长：{{ readTime }}
       <span class="px-2">|</span>
-      <span class="i-mdi:eye mr-1 text-lg" /> 阅读量：{{ article.view_count }}
+      <span class="i-mdi:eye mr-1 text-lg" /> 阅读量：<CountUp :value="article.view_count" />
       <span class="px-2">|</span>
       <span class="i-ic:outline-insert-comment mr-1 text-lg" /> 评论数：{{ article.comment_count }}
     </div>
@@ -91,7 +93,7 @@ function formatDate(date) {
       <span class="i-mdi:timelapse mr-1" /> 阅读时长：{{ readTime }}
     </div>
     <div>
-      <span class="i-mdi:eye mr-1" /> 阅读量：{{ article.view_count }}
+      <span class="i-mdi:eye mr-1" /> 阅读量：<CountUp :value="article.view_count" />
       <span class="px-2">|</span>
       <span class="i-ic:outline-insert-comment mr-1" /> 评论数：{{ article.comment_count }}
     </div>
