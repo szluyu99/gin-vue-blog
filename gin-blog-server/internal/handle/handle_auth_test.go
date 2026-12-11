@@ -617,3 +617,36 @@ func TestRegisterEmailVerifyRequiresTrustedSiteURL(t *testing.T) {
 	assert.Equal(t, g.ErrSiteURLNotConfigured.Code(), resp.Code)
 	assert.Zero(t, countKeysWithPrefix(env, g.REGISTER_VERIFY))
 }
+
+// MySQL 的 username 列不区分重音 / 大小写, "ádmin" 也能匹配到 admin;
+// 失败计数必须按账号 id 落, 否则每个变体一份计数器, 5 次锁定就被绕过了
+func TestLoginFailKeyUsesAccountID(t *testing.T) {
+	auth := &model.UserAuth{Model: model.Model{ID: 7}}
+
+	assert.Equal(t,
+		loginFailKey(auth, "admin", "10.0.0.1"),
+		loginFailKey(auth, "ádmin", "10.0.0.1"),
+		"同一账号的变体必须落到同一个计数器")
+	assert.NotEqual(t,
+		loginFailKey(auth, "admin", "10.0.0.1"),
+		loginFailKey(auth, "admin", "10.0.0.2"),
+		"不同 IP 分开计数")
+	assert.NotEqual(t,
+		loginFailKey(auth, "admin", "10.0.0.1"),
+		loginFailKey(nil, "admin", "10.0.0.1"),
+		"账号存在与不存在用不同的 key 形式")
+
+	// 账号不存在时也要把常见变体并到一起: 否则「变体 A 锁了之后变体 B 是否也锁」
+	// 会随账号是否存在而不同, 等于给出用户名枚举接口
+	assert.Equal(t,
+		loginFailKey(nil, "admin", "10.0.0.1"),
+		loginFailKey(nil, "ádmin", "10.0.0.1"))
+	assert.Equal(t,
+		loginFailKey(nil, "admin", "10.0.0.1"),
+		loginFailKey(nil, "ａｄｍｉｎ", "10.0.0.1"),
+		"全角字母也要并到一起")
+	// 不同的名字仍然分开计数
+	assert.NotEqual(t,
+		loginFailKey(nil, "admin", "10.0.0.1"),
+		loginFailKey(nil, "guest", "10.0.0.1"))
+}

@@ -10,9 +10,13 @@ import (
 	"net/http"
 	"net/mail"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
+	"unicode"
 	"unicode/utf8"
+
+	"golang.org/x/text/unicode/norm"
 
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-gonic/gin"
@@ -101,6 +105,37 @@ func saveLoginLog(c *gin.Context, db *gorm.DB, userAuth *model.UserAuth, usernam
 	}
 }
 
+// 登录失败计数的 Redis key
+//
+// 账号存在时用账号 id: MySQL 的 username 列默认是 utf8mb4_0900_ai_ci,
+// 不区分重音和大小写, "ádmin" / "a\u0301dmin" 都能匹配到 admin 这条记录。
+// 如果按输入串计数, 每个变体都是一个新计数器, 同一账号+IP 的 5 次锁定就被绕过了。
+//
+// 用户名不存在时没有 id 可用, 用近似 ci collation 的规范形式: 否则「变体 A 失败 5 次
+// 后变体 B 是否也被锁」会随账号是否存在而不同, 等于给出一个用户名枚举接口。
+func loginFailKey(auth *model.UserAuth, username, ip string) string {
+	if auth != nil && auth.ID != 0 {
+		return g.LOGIN_FAIL + "id:" + strconv.Itoa(auth.ID) + "|" + ip
+	}
+	return g.LOGIN_FAIL + utils.MD5(canonicalLoginName(username)+"|"+ip)
+}
+
+// 近似 MySQL utf8mb4_0900_ai_ci 的规范形式:
+// NFKD 兼容分解 (全角 / 连字 / 重音) → 去掉组合记号 → 小写。
+// 只用在「账号不存在」的失败计数上, 不需要和数据库查询完全等价,
+// 但要让常见变体落到同一个计数器。
+func canonicalLoginName(name string) string {
+	decomposed := norm.NFKD.String(name)
+	var b strings.Builder
+	for _, r := range decomposed {
+		if unicode.Is(unicode.Mn, r) {
+			continue
+		}
+		b.WriteRune(r)
+	}
+	return strings.ToLower(b.String())
+}
+
 // 用户名不存在时拿来比对的哈希, 让耗时和密码错误时一样; 首次用到时生成
 var dummyPasswordHash = sync.OnceValue(func() string {
 	h, err := utils.BcryptHash("gvb-dummy-password-for-timing")
@@ -133,8 +168,15 @@ func (*UserAuth) Login(c *gin.Context) {
 	db := GetDB(c)
 	rdb := GetRDB(c)
 
-	// 同一 用户名+IP 连续失败太多次就先拒掉, 挡住暴力撞库
-	failKey := g.LOGIN_FAIL + utils.MD5(req.Username+"|"+clientIP(c))
+	// 先把账号查出来: 失败计数要按账号 id 落, 不能按请求里的输入串 (见 loginFailKey)
+	userAuth, err := model.GetUserAuthInfoByName(db, req.Username)
+	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+		ReturnError(c, g.ErrDbOp, err)
+		return
+	}
+
+	// 同一 账号+IP 连续失败太多次就先拒掉, 挡住暴力撞库
+	failKey := loginFailKey(userAuth, req.Username, clientIP(c))
 	if locked, err := loginLocked(rdb, failKey); err != nil {
 		slog.Warn("读取登录失败次数出错, 本次跳过限制", "err", err)
 	} else if locked {
@@ -144,18 +186,13 @@ func (*UserAuth) Login(c *gin.Context) {
 		return
 	}
 
-	userAuth, err := model.GetUserAuthInfoByName(db, req.Username)
 	if err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			// 不能返回"用户不存在", 否则错误码本身就是一个用户名枚举接口。
-			// 也要照样做一次 bcrypt: 不然不存在的用户名几乎立刻返回, 靠耗时就能枚举
-			utils.BcryptCheck(req.Password, dummyPasswordHash())
-			recordLoginFail(rdb, failKey)
-			saveLoginLog(c, db, nil, req.Username, "", "用户名或密码错误")
-			ReturnError(c, g.ErrLoginFail, nil)
-			return
-		}
-		ReturnError(c, g.ErrDbOp, err)
+		// 不能返回"用户不存在", 否则错误码本身就是一个用户名枚举接口。
+		// 也要照样做一次 bcrypt: 不然不存在的用户名几乎立刻返回, 靠耗时就能枚举
+		utils.BcryptCheck(req.Password, dummyPasswordHash())
+		recordLoginFail(rdb, failKey)
+		saveLoginLog(c, db, nil, req.Username, "", "用户名或密码错误")
+		ReturnError(c, g.ErrLoginFail, nil)
 		return
 	}
 
