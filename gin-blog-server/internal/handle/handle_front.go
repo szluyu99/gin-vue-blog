@@ -367,6 +367,7 @@ func (*Front) DeleteMyComment(c *gin.Context) {
 	// 与后台删除保持一致: 点赞计数与备份快照一起清, 否则新评论复用 id 会继承旧数据
 	cleanCommentCounters(GetRDB(c), deletedIds)
 	deleteCounterSnapshots(db, g.COMMENT_LIKE_COUNT, deletedIds)
+	deleteCounterSnapshotSetMembers(db, g.COMMENT_USER_LIKE_SET, deletedIds)
 
 	ReturnSuccess(c, rows)
 }
