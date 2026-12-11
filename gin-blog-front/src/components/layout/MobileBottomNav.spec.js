@@ -54,6 +54,17 @@ describe('手机底部导航', () => {
     expect(active[0].attributes('data-to')).toBe('/talks')
   })
 
+  // 「我赞过的」是个人中心的子页, 底栏同样要点亮「我的」
+  it('个人中心的子页点亮「我的」', () => {
+    for (const name of ['MyLikes', 'MyComments', 'Notification']) {
+      routeState.name = name
+      const wrapper = mountNav()
+      const active = links(wrapper).filter(a => a.attributes('aria-current') === 'page')
+      expect(active).toHaveLength(1)
+      expect(active[0].attributes('data-to')).toBe('/user')
+    }
+  })
+
   it('文章详情的底栏点亮首页', () => {
     routeState.name = 'Article'
     const wrapper = mountNav()

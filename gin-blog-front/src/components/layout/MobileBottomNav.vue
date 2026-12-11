@@ -15,7 +15,7 @@ const items = [
   { text: '归档', icon: 'i-mdi:archive-outline', path: '/archives', match: ['Archive', 'Category', 'Tag', 'Series'] },
   { text: '说说', icon: 'i-mdi:message-text-outline', path: '/talks', match: ['Talk', 'TalkDetail'] },
   { text: '相册', icon: 'i-mdi:image-multiple-outline', path: '/albums', match: ['Album'] },
-  { text: '我的', icon: 'i-mdi:account-outline', path: '/user', match: ['User', 'MyComments', 'Notification', 'ResetPassword'] },
+  { text: '我的', icon: 'i-mdi:account-outline', path: '/user', match: ['User', 'MyComments', 'MyLikes', 'Notification', 'ResetPassword'] },
 ]
 
 // 文章详情 / 说说详情这类子页面也把对应的一级入口点亮
