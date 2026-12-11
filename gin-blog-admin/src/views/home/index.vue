@@ -254,7 +254,7 @@ async function getOneSentence() {
             { icon: 'i-material-symbols:article', color: 'text-info', bg: 'stat-info', label: '文章量', key: 'article_count', to: '/article/list?tab=public' },
             { icon: 'i-mdi:calendar-clock', color: 'text-info', bg: 'stat-info', label: '待发布', key: 'scheduled_count', to: '/article/list?tab=scheduled' },
             { icon: 'i-bxs:comment-dots', color: 'text-warning', bg: 'stat-warning', label: '留言量', key: 'message_count', to: '/message/leave-msg' },
-            { icon: 'i-mdi:bookmark', color: 'text-danger', bg: 'stat-danger', label: '收藏量', key: 'favorite_count' },
+            { icon: 'i-mdi:bookmark', color: 'text-danger', bg: 'stat-danger', label: '收藏量', key: 'favorite_count', to: '/article/list?sort=favorite' },
           ]" :key="item.key"
         >
           <!-- div 带上 undefined 的 to 不会渲染出属性, 不需要再拆一份卡片 -->

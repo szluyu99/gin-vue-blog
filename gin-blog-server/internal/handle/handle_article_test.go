@@ -575,6 +575,35 @@ func TestArticleListSort(t *testing.T) {
 	}
 }
 
+// 按收藏量排序: 收藏多的在前, 没有收藏的按 0 算; 一篇文章多人收藏不能把总数乘出来
+func TestArticleListSortByFavorite(t *testing.T) {
+	env := newArticleEnv(t)
+
+	popular := &model.Article{Title: "收藏最多", Status: model.STATUS_PUBLIC}
+	some := &model.Article{Title: "有人收藏", Status: model.STATUS_PUBLIC}
+	none := &model.Article{Title: "没人收藏", Status: model.STATUS_PUBLIC}
+	for _, article := range []*model.Article{popular, some, none} {
+		assert.Nil(t, env.db.Create(article).Error)
+	}
+	// popular 被两个人收藏, some 被一个人, none 没有
+	assert.Nil(t, model.AddArticleFavorite(env.db, 1, popular.ID))
+	assert.Nil(t, model.AddArticleFavorite(env.db, 2, popular.ID))
+	assert.Nil(t, model.AddArticleFavorite(env.db, 1, some.ID))
+
+	resp := env.do(t, http.MethodGet, "/article/list?sort=favorite", nil)
+	assert.Equal(t, g.SUCCESS, resp.Code)
+
+	var page PageResult[ArticleVO]
+	decodeData(t, resp.Data, &page)
+	// 总数是文章数, 不是收藏关系的行数
+	assert.Equal(t, int64(3), page.Total)
+	titles := make([]string, 0, len(page.List))
+	for _, article := range page.List {
+		titles = append(titles, article.Title)
+	}
+	assert.Equal(t, []string{"收藏最多", "有人收藏", "没人收藏"}, titles)
+}
+
 // 后台筛选下拉: 返回所有文章出现过的专栏名, 草稿 / 私密的也算
 func TestArticleSeriesList(t *testing.T) {
 	env := newArticleEnv(t)

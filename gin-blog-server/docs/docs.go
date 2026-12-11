@@ -748,7 +748,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "排序: created 最新创建, updated 最近更新, 不传为置顶优先",
+                        "description": "排序: created 最新创建, updated 最近更新, favorite 收藏最多, 不传为置顶优先",
                         "name": "sort",
                         "in": "query"
                     },
