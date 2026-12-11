@@ -119,7 +119,7 @@ const coverStyle = computed(() => ({ background: messageBannerGradient }))
   <!-- banner-overlay 除了蒙层, 还提供 isolation: isolate 建立层叠上下文;
        少了它, BannerCover 那张 z-index:-2 的封面会跑到根层叠上下文后面,
        图片加载成功也看不见, 只剩渐变兜底色 -->
-  <div :style="coverStyle" class="banner-overlay hero-height banner-fade-down absolute inset-x-0 overflow-hidden">
+  <div :style="coverStyle" class="hero-full banner-overlay hero-height banner-fade-down absolute inset-x-0 overflow-hidden">
     <BannerCover :src="coverSrc" />
     <!-- 弹幕输入框: 宽度跟着视口收缩 (320px 的小屏上固定 350px 会左右各被裁掉),
          半透明底 + 毛玻璃让白字在任何自定义封面上都读得清, 也压住后面滚过的弹幕 -->

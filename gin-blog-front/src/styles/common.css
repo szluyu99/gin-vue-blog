@@ -157,6 +157,17 @@ html.reading-mode .article-toc-trigger {
   height: 100svh;
 }
 
+/*
+ * 整屏页面(留言板)没有「下面一篇文章」, 不能跟着 press 风格压矮:
+ * 那个风格把 hero-height 压到 74vh, 首页正好露出第一篇的标题, 但留言板封面
+ * 下面没有任何内容, 会露出一大块页面底色, 弹幕区和卡片像没铺满。
+ * 用 .hero-full 显式退出压矮, 其他页面行为不变。
+ */
+:root[data-style='press'] .hero-height.hero-full {
+  height: 100vh;
+  height: 100svh;
+}
+
 .after-hero {
   margin-top: calc(100vh + 12px);
   margin-top: calc(100svh + 12px);

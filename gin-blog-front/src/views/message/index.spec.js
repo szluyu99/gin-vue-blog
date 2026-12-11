@@ -219,6 +219,9 @@ describe('留言板', () => {
     const hero = wrapper.find('.hero-height')
     expect(hero.exists()).toBe(true)
     expect(hero.classes()).toContain('banner-overlay')
+    // press 风格会把 hero-height 压到 74vh, 留给下面的首页第一篇文章;
+    // 留言板下面没有内容, 必须显式退出压矮, 否则封面底下一块空底色
+    expect(hero.classes()).toContain('hero-full')
   })
 
   // 回归: 输入卡片以前是固定 350px, 320px 宽的小屏上左右各被裁掉一截
