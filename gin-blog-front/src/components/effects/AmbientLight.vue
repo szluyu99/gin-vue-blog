@@ -33,6 +33,24 @@ const MOTES = [
   { left: '88%', delay: '-4s', duration: '25s', size: '5px', drift: '2vw' },
   { left: '95%', delay: '-22s', duration: '36s', size: '3px', drift: '-2vw' },
 ]
+
+/*
+樱花风格专属: 从顶部慢慢飘落的花瓣。
+其它风格不渲染这层, 不在 DOM 里留空节点; 关特效 / 减少动效 / 窄屏时由 CSS 隐藏。
+每片大小、下落周期、横向摆动都错开, 看起来才不像一排同步的雨点。
+*/
+const PETALS = [
+  { left: '4%', delay: '-6s', duration: '19s', size: '10px', drift: '6vw', spin: '220deg' },
+  { left: '13%', delay: '-15s', duration: '24s', size: '13px', drift: '-5vw', spin: '-260deg' },
+  { left: '22%', delay: '-2s', duration: '17s', size: '9px', drift: '4vw', spin: '180deg' },
+  { left: '31%', delay: '-11s', duration: '22s', size: '12px', drift: '-6vw', spin: '320deg' },
+  { left: '43%', delay: '-19s', duration: '26s', size: '11px', drift: '5vw', spin: '-200deg' },
+  { left: '54%', delay: '-4s', duration: '18s', size: '9px', drift: '-4vw', spin: '260deg' },
+  { left: '63%', delay: '-13s', duration: '23s', size: '14px', drift: '6vw', spin: '-300deg' },
+  { left: '73%', delay: '-8s', duration: '20s', size: '10px', drift: '-5vw', spin: '240deg' },
+  { left: '84%', delay: '-17s', duration: '25s', size: '12px', drift: '4vw', spin: '-180deg' },
+  { left: '93%', delay: '-3s', duration: '21s', size: '9px', drift: '-6vw', spin: '280deg' },
+]
 const finePointer = useMediaQuery('(hover: hover) and (pointer: fine)')
 const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
 
@@ -98,5 +116,19 @@ onBeforeUnmount(() => {
         '--mote-drift': mote.drift,
       }"
     />
+    <template v-if="appStore.style === 'sakura'">
+      <span
+        v-for="(petal, i) in PETALS" :key="`petal-${i}`"
+        class="ambient-petal"
+        :style="{
+          'left': petal.left,
+          '--petal-delay': petal.delay,
+          '--petal-duration': petal.duration,
+          '--petal-size': petal.size,
+          '--petal-drift': petal.drift,
+          '--petal-spin': petal.spin,
+        }"
+      />
+    </template>
   </div>
 </template>
