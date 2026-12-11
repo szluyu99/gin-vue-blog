@@ -15,7 +15,7 @@ vi.mock('@/api', () => ({
 
 // 无限滚动组件依赖 IntersectionObserver, 测试里用桩
 vi.mock('v3-infinite-loading', () => ({
-  default: { name: 'InfiniteLoading', template: '<div />' },
+  default: { name: 'InfiniteLoading', template: '<div data-infinite><slot name="spinner" /></div>' },
 }))
 
 const articles = [
@@ -253,5 +253,22 @@ describe('前台首页', () => {
 
     expect(state.complete).toHaveBeenCalled()
     expect(state.error).not.toHaveBeenCalled()
+  })
+})
+
+// 加载更多时的文案和整站一致, 读屏也能听到
+describe('无限加载的加载提示', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    api.getArticles.mockReset().mockResolvedValue({ code: 0, data: { page_data: articles, total: 2 } })
+  })
+
+  it('spinner 是中文并带 role=status', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.articleList).toHaveLength(2))
+
+    const spinner = wrapper.find('[data-infinite] [role="status"]')
+    expect(spinner.exists()).toBe(true)
+    expect(spinner.text()).toBe('加载中…')
   })
 })
