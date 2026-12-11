@@ -98,12 +98,32 @@ onActivated(() => {
   $table.value?.refresh(false)
 })
 
+// 导出全部筛选结果: 表格每页 10 条, 只导当前页会漏掉后面的账号。
+// 后端 page_size 上限 100, 按 100 一页循环取到 total 为止
+async function fetchAllForExport() {
+  const rows = []
+  for (let page = 1; ; page++) {
+    const resp = await api.getUsers({
+      ...queryItems.value,
+      page_num: page,
+      page_size: 100,
+    })
+    const data = resp.data?.page_data ?? []
+    rows.push(...data)
+    if (!data.length || rows.length >= (resp.data?.total ?? 0)) {
+      return rows
+    }
+  }
+}
+
 const columns = [
   {
     title: '头像',
     key: 'avatar',
     width: 30,
     align: 'center',
+    // 图片地址对导出的账号台账没意义
+    hideInExcel: true,
     render(row) {
       return h(NImage, {
         'alt': `${row.nickname ?? '用户'}的头像`,
@@ -121,6 +141,7 @@ const columns = [
     width: 60,
     align: 'center',
     ellipsis: { tooltip: true },
+    exportValue: row => row.info?.nickname || '',
     render(row) {
       return h('span', row.info?.nickname)
     },
@@ -130,6 +151,7 @@ const columns = [
     key: 'login_type',
     width: 40,
     align: 'center',
+    exportValue: row => loginTypeMap[row.login_type]?.name ?? '—',
     render(row) {
       // 0 是没登记登录方式的账号 (管理员 / 演示账号), 不是数据异常
       const type = loginTypeMap[row.login_type]
@@ -148,6 +170,7 @@ const columns = [
     key: 'role',
     width: 80,
     align: 'center',
+    exportValue: row => (row.is_super ? '超级管理员' : (row.roles ?? []).map(r => r.name).join(' / ') || '无'),
     render(row) {
       if (row.is_super) {
         return h(NTag, { type: 'error' }, { default: () => '超级管理员' })
@@ -185,6 +208,7 @@ const columns = [
     key: 'created_at',
     align: 'center',
     width: 70,
+    exportValue: row => formatDate(row.created_at),
     render(row) {
       return h(
         NButton,
@@ -201,6 +225,7 @@ const columns = [
     key: 'last_login_time',
     align: 'center',
     width: 70,
+    exportValue: row => (row.last_login_time ? formatDate(row.last_login_time) : '—'),
     render(row) {
       return h(
         NButton,
@@ -218,6 +243,7 @@ const columns = [
     width: 30,
     align: 'center',
     fixed: 'left',
+    exportValue: row => (row.is_disable ? '已禁用' : '正常'),
     render(row) {
       return h(NSwitch, {
         'size': 'small',
@@ -238,6 +264,7 @@ const columns = [
     width: 110,
     align: 'center',
     fixed: 'right',
+    hideInExcel: true,
     render(row) {
       return [
         h(
@@ -335,10 +362,19 @@ async function handleSavePassword() {
 
 <template>
   <CommonPage title="用户列表">
+    <template #action>
+      <NButton type="primary" secondary :loading="$table?.exporting" @click="$table?.handleExport()">
+        <template #icon>
+          <i class="i-mdi:download" />
+        </template>
+        导出
+      </NButton>
+    </template>
     <CrudTable
       ref="$table"
       v-model:query-items="queryItems"
       :columns="columns"
+      :export-all="fetchAllForExport"
       :get-data="api.getUsers"
     >
       <template #queryBar>

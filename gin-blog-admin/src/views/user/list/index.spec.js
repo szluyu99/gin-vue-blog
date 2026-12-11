@@ -8,6 +8,26 @@ import CrudTable from '@/components/crud/CrudTable.vue'
 import { useAuthStore, useUserStore } from '@/store'
 import UserListPage from './index.vue'
 
+// 导出会动态 import exceljs: 换成轻量实现, 把表头和行记下来供断言
+const exported = vi.hoisted(() => ({ rows: [] }))
+vi.mock('exceljs', () => ({
+  default: {
+    Workbook: class {
+      constructor() {
+        this.xlsx = { writeBuffer: async () => new ArrayBuffer(8) }
+      }
+
+      addWorksheet() {
+        return {
+          addRows(rows) {
+            exported.rows = rows
+          },
+        }
+      }
+    },
+  },
+}))
+
 vi.mock('@/api', () => ({
   default: {
     getUsers: vi.fn().mockResolvedValue({ code: 0, data: { page_data: [], total: 0 } }),
@@ -40,6 +60,7 @@ describe('用户列表', () => {
     api.updateUserDisable.mockReset().mockResolvedValue({ code: 0 })
     api.updateUserPassword.mockReset().mockResolvedValue({ code: 0 })
     window.$message = { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() }
+    exported.rows = []
   })
 
   // 邮箱是登录账号, 后台按邮箱找人
@@ -297,5 +318,57 @@ describe('用户列表', () => {
 
     expect(wrapper.vm.roleError).toBe(false)
     expect(wrapper.vm.roleOptions).toEqual([{ value: 2, label: 'guest' }])
+  })
+})
+
+describe('用户列表导出', () => {
+  const pageRows = (start, count) => Array.from({ length: count }, (_, i) => ({ id: start + i }))
+
+  // 表格每页 10 条, 导出必须把筛选结果全取回来
+  it('按 100 条一页取完全部筛选结果', async () => {
+    api.getUsers.mockImplementation(async ({ page_num }) => ({
+      code: 0,
+      data: {
+        page_data: page_num === 1 ? pageRows(1, 100) : pageRows(101, 5),
+        total: 105,
+      },
+    }))
+    const wrapper = mountPage()
+
+    const rows = await wrapper.vm.fetchAllForExport()
+
+    expect(rows).toHaveLength(105)
+    expect(rows[104].id).toBe(105)
+    expect(api.getUsers).toHaveBeenLastCalledWith(expect.objectContaining({ page_num: 2, page_size: 100 }))
+  })
+
+  // 导出的列要是可读文本: 昵称和角色在关联对象里, 状态不能是 true/false
+  it('台账列是还原后的可读文本, 不含头像和操作列', async () => {
+    api.getUsers.mockResolvedValue({
+      code: 0,
+      data: {
+        page_data: [{
+          ...user,
+          login_type: 1,
+          created_at: '2026-09-01T10:00:00Z',
+          last_login_time: null,
+        }],
+        total: 1,
+      },
+    })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getUsers).toHaveBeenCalled())
+
+    await wrapper.findAll('button').find(b => b.text() === '导出').trigger('click')
+    await vi.waitFor(() => expect(exported.rows.length).toBeGreaterThan(0))
+
+    const [header, row] = exported.rows
+    expect(header).not.toContain('头像')
+    expect(header).not.toContain('操作')
+    expect(row[header.indexOf('昵称')]).toBe('游客')
+    expect(row[header.indexOf('登录方式')]).toBe('邮箱')
+    expect(row[header.indexOf('用户角色')]).toBe('guest')
+    expect(row[header.indexOf('禁用')]).toBe('正常')
+    expect(row[header.indexOf('上次登录时间')]).toBe('—')
   })
 })
