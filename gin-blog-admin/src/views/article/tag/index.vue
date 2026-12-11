@@ -70,6 +70,7 @@ const columns = [
     width: 80,
     align: 'center',
     sorter: true,
+    exportValue: row => formatDate(row.created_at),
     render(row) {
       return h(
         NButton,
@@ -87,6 +88,7 @@ const columns = [
     width: 80,
     align: 'center',
     sorter: true,
+    exportValue: row => formatDate(row.updated_at),
     render(row) {
       return h(
         NButton,
@@ -104,6 +106,7 @@ const columns = [
     width: 100,
     align: 'center',
     fixed: 'right',
+    hideInExcel: true,
     render(row) {
       return [
         h(
@@ -132,6 +135,25 @@ const columns = [
   },
 ]
 
+// 导出全部筛选结果: 表格每页 10 条, 只导当前页会漏掉后面的标签。
+// 后端 page_size 上限 100, 按 100 一页循环取到 total 为止
+async function fetchAllForExport() {
+  const rows = []
+  for (let page = 1; ; page++) {
+    const resp = await api.getTags({
+      ...queryItems.value,
+      ...sortParams.value,
+      page_num: page,
+      page_size: 100,
+    })
+    const data = resp.data?.page_data ?? []
+    rows.push(...data)
+    if (!data.length || rows.length >= (resp.data?.total ?? 0)) {
+      return rows
+    }
+  }
+}
+
 async function handleSorterChange(sorter) {
   if (!sorter || !sorter.order) {
     sortParams.value = {}
@@ -151,6 +173,12 @@ async function handleSorterChange(sorter) {
 <template>
   <CommonPage title="标签管理">
     <template #action>
+      <NButton type="primary" secondary :loading="$table?.exporting" @click="$table?.handleExport()">
+        <template #icon>
+          <i class="i-mdi:download" />
+        </template>
+        导出
+      </NButton>
       <NButton type="primary" @click="handleAdd">
         <template #icon>
           <i class="i-material-symbols:add" />
@@ -175,6 +203,7 @@ async function handleSorterChange(sorter) {
       v-model:query-items="queryItems"
       :columns="columns"
       :extra-params="sortParams"
+      :export-all="fetchAllForExport"
       :get-data="api.getTags"
       @sorter-change="handleSorterChange"
     >

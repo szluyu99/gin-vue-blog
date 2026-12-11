@@ -5,6 +5,26 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '@/api'
 import TagPage from './index.vue'
 
+// 导出会动态 import exceljs: 换成轻量实现, 把表头和行记下来供断言
+const exported = vi.hoisted(() => ({ rows: [] }))
+vi.mock('exceljs', () => ({
+  default: {
+    Workbook: class {
+      constructor() {
+        this.xlsx = { writeBuffer: async () => new ArrayBuffer(8) }
+      }
+
+      addWorksheet() {
+        return {
+          addRows(rows) {
+            exported.rows = rows
+          },
+        }
+      }
+    },
+  },
+}))
+
 vi.mock('@/api', () => ({
   default: {
     getTags: vi.fn().mockResolvedValue({ code: 0, data: { page_data: [], total: 0 } }),
@@ -27,8 +47,9 @@ describe('标签管理', () => {
     api.getTags.mockReset().mockResolvedValue({ code: 0, data: { page_data: [], total: 0 } })
     api.saveOrUpdateTag.mockReset().mockResolvedValue({ code: 0 })
     api.deleteTag.mockReset().mockResolvedValue({ code: 0 })
-    window.$message = { success: vi.fn(), error: vi.fn(), info: vi.fn() }
+    window.$message = { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() }
     window.$dialog = { confirm: ({ confirm }) => confirm() }
+    exported.rows = []
   })
 
   it('新增走空表单, 保存调新增接口', async () => {
@@ -105,5 +126,41 @@ describe('标签管理', () => {
     await vi.waitFor(() => expect(api.getTags).toHaveBeenCalledWith(expect.not.objectContaining({
       order_by: 'article_count',
     })))
+  })
+})
+
+describe('标签导出', () => {
+  const pageRows = (start, count) => Array.from({ length: count }, (_, i) => ({ id: start + i }))
+
+  it('按 100 条一页取完全部筛选结果', async () => {
+    api.getTags.mockImplementation(async ({ page_num }) => ({
+      code: 0,
+      data: {
+        page_data: page_num === 1 ? pageRows(1, 100) : pageRows(101, 15),
+        total: 115,
+      },
+    }))
+    const wrapper = mountPage()
+
+    const rows = await wrapper.vm.fetchAllForExport()
+
+    expect(rows).toHaveLength(115)
+    expect(rows[114].id).toBe(115)
+    expect(api.getTags).toHaveBeenLastCalledWith(expect.objectContaining({ page_num: 2, page_size: 100 }))
+  })
+
+  it('日期导成可读文本, 不含操作列', async () => {
+    api.getTags.mockResolvedValue({ code: 0, data: { page_data: [tag], total: 1 } })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getTags).toHaveBeenCalled())
+
+    await wrapper.findAll('button').find(b => b.text() === '导出').trigger('click')
+    await vi.waitFor(() => expect(exported.rows.length).toBeGreaterThan(0))
+
+    const [header, row] = exported.rows
+    expect(header).not.toContain('操作')
+    expect(row[header.indexOf('标签名')]).toBe('Go')
+    expect(row[header.indexOf('创建日期')]).toContain('2026')
+    expect(row[header.indexOf('创建日期')]).not.toContain('T')
   })
 })
