@@ -116,7 +116,10 @@ const coverStyle = computed(() => ({ background: messageBannerGradient }))
 </script>
 
 <template>
-  <div :style="coverStyle" class="hero-height banner-fade-down absolute inset-x-0 overflow-hidden">
+  <!-- banner-overlay 除了蒙层, 还提供 isolation: isolate 建立层叠上下文;
+       少了它, BannerCover 那张 z-index:-2 的封面会跑到根层叠上下文后面,
+       图片加载成功也看不见, 只剩渐变兜底色 -->
+  <div :style="coverStyle" class="banner-overlay hero-height banner-fade-down absolute inset-x-0 overflow-hidden">
     <BannerCover :src="coverSrc" />
     <!-- 弹幕输入框 -->
     <div class="absolute inset-x-1 top-3/10 z-5 mx-auto w-[350px] animate-zoom-in border-1 rounded-3xl px-1 py-5 text-center text-light shadow-2xl lg:w-[420px]">

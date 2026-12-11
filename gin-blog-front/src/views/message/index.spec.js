@@ -195,6 +195,17 @@ describe('留言板', () => {
     expect(wrapper.vm.content).toBe('发不出去的留言')
   })
 
+  // 回归: 横幅容器以前少了 banner-overlay, 没有 isolation 层叠上下文,
+  // 封面图 (z-index:-2) 被画到根层叠上下文后面, 配好的图一直看不见
+  it('横幅容器带 banner-overlay 建立层叠上下文', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.danmus).toHaveLength(2))
+
+    const hero = wrapper.find('.hero-height')
+    expect(hero.exists()).toBe(true)
+    expect(hero.classes()).toContain('banner-overlay')
+  })
+
   it('没有配置留言页封面时用兜底图', async () => {
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.vm.danmus).toHaveLength(2))
