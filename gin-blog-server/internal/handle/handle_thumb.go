@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"image/color"
 	"image/jpeg"
 	"image/png"
 	"log/slog"
@@ -33,9 +34,44 @@ name 必须是上传目录下的单个文件名(系统生成的 md5_时间戳), 
 
 const (
 	thumbDefaultWidth = 480
-	// 解码前先看尺寸, 防止 1 像素的压缩炸弹把内存打满
+
+	// 解码前先看尺寸, 防止压缩炸弹把内存打满。
+	// 像素数只是第一道闸: 同样的像素数, 16 位 PNG 解码后是 8 字节/像素,
+	// 40M 像素就是 320MB, 所以还要按像素格式估算字节数
 	thumbMaxPixels = 40_000_000
+	// 单张图解码后的内存上限; 同时最多两张在解, 最坏约 320MB
+	thumbMaxDecodeBytes = 160 << 20
+
+	// JPEG 编码器拒绝宽或高 >= 65536 的图; 超过就永远编码失败、缓存不下来,
+	// 每次请求都重复解码 + 缩放。超长图按高度截到这个上限
+	thumbMaxJPEGDimension = 65535
 )
+
+// 尺寸 / 解码内存是否超出限制; 用 int64 计算, 声明几万乘几万的尺寸时 int32 会溢出
+func thumbTooLarge(cfg image.Config) bool {
+	pixels := int64(cfg.Width) * int64(cfg.Height)
+	if pixels > thumbMaxPixels {
+		return true
+	}
+	return pixels*int64(thumbBytesPerPixel(cfg.ColorModel)) > thumbMaxDecodeBytes
+}
+
+// 解码后每像素大约占多少字节, 用于在 image.Decode 之前估算内存
+func thumbBytesPerPixel(model color.Model) int {
+	switch model {
+	case color.GrayModel:
+		return 1
+	case color.Gray16Model:
+		return 2
+	case color.NRGBAModel, color.RGBAModel, color.CMYKModel:
+		return 4
+	case color.NRGBA64Model, color.RGBA64Model:
+		return 8
+	default:
+		// YCbCr / 未知格式按最坏情况算
+		return 8
+	}
+}
 
 // 只输出这几档宽度, 请求的宽度向上取整到最近一档。
 // 以前 64~1280 任意宽度都生成一份: 一张图能被刷出上千个缩略图文件, 每次都要整图解码。
@@ -166,7 +202,10 @@ func makeThumbnail(srcPath, dstPath string, width int) error {
 	if err != nil {
 		return err
 	}
-	if cfg.Width <= 0 || cfg.Height <= 0 || cfg.Width*cfg.Height > thumbMaxPixels {
+	if cfg.Width <= 0 || cfg.Height <= 0 {
+		return errors.New("图片尺寸无效")
+	}
+	if thumbTooLarge(cfg) {
 		return errors.New("图片尺寸过大")
 	}
 	if _, err := src.Seek(0, 0); err != nil {
@@ -184,6 +223,12 @@ func makeThumbnail(srcPath, dstPath string, width int) error {
 	targetHeight := bounds.Dy() * targetWidth / bounds.Dx()
 	if targetHeight < 1 {
 		targetHeight = 1
+	}
+	// JPEG 存不下高度 >= 65536 的图: 不截断的话编码必然失败, 缓存永远生成不出来,
+	// 每次请求都重复解码 + 缩放。这种超长图缩略后本来也只剩一条线, 截断不影响阅读
+	jpegOut := strings.EqualFold(filepath.Ext(dstPath), ".jpg")
+	if jpegOut && targetHeight > thumbMaxJPEGDimension {
+		targetHeight = thumbMaxJPEGDimension
 	}
 
 	dst := image.NewRGBA(image.Rect(0, 0, targetWidth, targetHeight))

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	"image/jpeg"
 	"image/png"
 	"net/http"
 	"net/http/httptest"
@@ -15,6 +16,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
+	"golang.org/x/image/bmp"
 )
 
 func serveThumb(t *testing.T, env *testEnv, path string) *httptest.ResponseRecorder {
@@ -157,4 +159,44 @@ func TestThumbnailGenerationQuotaFallsBackToOriginal(t *testing.T) {
 	cfg, err = png.DecodeConfig(bytes.NewReader(w.Body.Bytes()))
 	assert.Nil(t, err)
 	assert.Equal(t, 160, cfg.Width)
+}
+
+// 解码内存要按像素格式估算: 16 位 RGBA(8 字节/像素) 在 4000 万像素上限内就能吃掉 320MB
+func TestThumbTooLarge(t *testing.T) {
+	cases := []struct {
+		name string
+		cfg  image.Config
+		want bool
+	}{
+		{"4000 万像素灰度图", image.Config{Width: 8000, Height: 5000, ColorModel: color.GrayModel}, false},
+		{"像素数超上限", image.Config{Width: 8000, Height: 5001, ColorModel: color.GrayModel}, true},
+		{"像素数没超但 16 位 RGBA 解码后超预算", image.Config{Width: 1, Height: 40_000_000, ColorModel: color.NRGBA64Model}, true},
+		{"16 位 RGBA 在预算以内", image.Config{Width: 1, Height: 20_000_000, ColorModel: color.NRGBA64Model}, false},
+	}
+	for _, c := range cases {
+		assert.Equal(t, c.want, thumbTooLarge(c.cfg), c.name)
+	}
+}
+
+// 高度 >= 65536 的图 JPEG 编码器直接拒绝, 不截断的话每次请求都解码一遍且缓存永远生成不出来
+func TestMakeThumbnailClampsTallJPEG(t *testing.T) {
+	dir := t.TempDir()
+	src := filepath.Join(dir, "tall.bmp")
+	var buf bytes.Buffer
+	assert.Nil(t, bmp.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 1, 70_000))))
+	assert.Nil(t, os.WriteFile(src, buf.Bytes(), 0o600))
+
+	dst := filepath.Join(dir, "thumb.jpg")
+	if !assert.Nil(t, makeThumbnail(src, dst, 160)) {
+		return
+	}
+
+	f, err := os.Open(dst)
+	if !assert.Nil(t, err) {
+		return
+	}
+	defer f.Close()
+	cfg, err := jpeg.DecodeConfig(f)
+	assert.Nil(t, err)
+	assert.Equal(t, thumbMaxJPEGDimension, cfg.Height)
 }
