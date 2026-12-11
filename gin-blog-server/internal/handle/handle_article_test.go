@@ -753,6 +753,32 @@ func TestArticleDeleteCleansRedis(t *testing.T) {
 	assert.True(t, env.rdb.SIsMember(rctx, commentLikeSetKey, itoa(keptComment.ID)).Val())
 }
 
+// 回归: 浏览去重 key 以前按文章 id 各扫一遍 keyspace; 改成一次扫描后
+// 必须按 key 里的文章 id 过滤, 批量删多篇时不能漏删, 也不能误删别的文章
+func TestArticleDeleteCleansVisitorKeysByArticleID(t *testing.T) {
+	env := newArticleEnv(t)
+
+	a := model.Article{Title: "A", Status: model.STATUS_PUBLIC, Type: model.TYPE_ORIGINAL}
+	b := model.Article{Title: "B", Status: model.STATUS_PUBLIC, Type: model.TYPE_ORIGINAL}
+	c := model.Article{Title: "C", Status: model.STATUS_PUBLIC, Type: model.TYPE_ORIGINAL}
+	for _, article := range []*model.Article{&a, &b, &c} {
+		assert.Nil(t, env.db.Create(article).Error)
+	}
+	visitorKey := func(id int, visitor string) string {
+		return g.ARTICLE_VIEW_VISITOR + itoa(id) + ":" + visitor
+	}
+	env.rdb.Set(rctx, visitorKey(a.ID, "f1"), 1, articleViewInterval)
+	env.rdb.Set(rctx, visitorKey(b.ID, "f2"), 1, articleViewInterval)
+	env.rdb.Set(rctx, visitorKey(c.ID, "f3"), 1, articleViewInterval)
+
+	resp := env.do(t, http.MethodDelete, "/article", []int{a.ID, b.ID})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+
+	assert.Equal(t, int64(0), env.rdb.Exists(rctx, visitorKey(a.ID, "f1")).Val())
+	assert.Equal(t, int64(0), env.rdb.Exists(rctx, visitorKey(b.ID, "f2")).Val())
+	assert.Equal(t, int64(1), env.rdb.Exists(rctx, visitorKey(c.ID, "f3")).Val())
+}
+
 func TestArticleImport(t *testing.T) {
 	env := newArticleEnv(t)
 	// auth.ID 与 UserInfoId 故意错开: article.user_id 必须用 user_auth 的主键,
