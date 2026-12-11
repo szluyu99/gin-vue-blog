@@ -59,6 +59,9 @@ let searchSeq = 0
 以前只关不重置, keyword 会一直留着, 下次打开看到的是上次的结果,
 「最近搜索」只在第一次打开时出现过。
 */
+// immediate: GlobalModal 是先把 searchFlag 置 true 再挂载本组件的,
+// 第一次打开时 flag 变化早于 watch 建立, 不加 immediate 就永远不跑,
+// 首次搜索看不到热门标签
 watch(searchFlag, (open) => {
   if (!open)
     return
@@ -74,7 +77,7 @@ watch(searchFlag, (open) => {
   searchError.value = false
   // 空闲时给一个入口; 只拉一次, 之后打开都直接用
   loadPopularTags()
-})
+}, { immediate: true })
 function useHistory(word) {
   keyword.value = word
 }

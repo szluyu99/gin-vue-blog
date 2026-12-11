@@ -21,7 +21,7 @@ const results = [
   { id: 2, title: '<mark>Go</mark> 内存 &amp; 模型', content: '<p>happens-before</p>' },
 ]
 
-async function mountModal(base = '') {
+async function mountModal(base = '', { flagFirst = false } = {}) {
   const router = createRouter({
     history: createMemoryHistory(base),
     routes: [
@@ -29,6 +29,11 @@ async function mountModal(base = '') {
       { path: '/article/:id', component: { template: '<div />' } },
     ],
   })
+  const appStore = useAppStore()
+  // 真实顺序: GlobalModal 先把 searchFlag 置 true, 再把弹窗挂进 DOM
+  if (flagFirst) {
+    appStore.setSearchFlag(true)
+  }
   const wrapper = mount(SearchModal, {
     global: {
       plugins: [router],
@@ -44,8 +49,9 @@ async function mountModal(base = '') {
       },
     },
   })
-  const appStore = useAppStore()
-  appStore.setSearchFlag(true)
+  if (!flagFirst) {
+    appStore.setSearchFlag(true)
+  }
   await wrapper.vm.$nextTick()
   return { wrapper, router }
 }
@@ -88,6 +94,18 @@ describe('搜索弹窗', () => {
     await flushPromises()
     expect(useAppStore().searchFlag).toBe(false)
     expect(router.currentRoute.value.path).toContain('/tags/2')
+  })
+
+  // 回归: GlobalModal 先把 flag 置 true 再挂载弹窗, 首次打开时 watch 还不存在,
+  // 没有 immediate 就永远不拉热门标签
+  it('挂载时 flag 已经为 true 的第一次打开也会拉热门标签', async () => {
+    api.getTags.mockResolvedValue({
+      code: 0,
+      data: [{ id: 1, name: 'Go', article_count: 3 }],
+    })
+    const { wrapper } = await mountModal('', { flagFirst: true })
+    await vi.waitFor(() => expect(wrapper.find('[data-modal-popular-tags]').exists()).toBe(true))
+    expect(wrapper.findAll('[data-modal-popular-tags] button')).toHaveLength(1)
   })
 
   // 失败时不能把上一次的结果留在新关键词下面, 也不能显示成「找不到」
