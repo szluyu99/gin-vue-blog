@@ -104,9 +104,10 @@ function setStructuredData(data) {
 
 /**
  * @param {{title?: string, description?: string, image?: string, type?: string, keywords?: string,
- *   robots?: string, publishedTime?: string, modifiedTime?: string, structuredData?: object | object[]}} meta
+ *   robots?: string, publishedTime?: string, modifiedTime?: string, section?: string, articleTags?: string[],
+ *   canonical?: string, structuredData?: object | object[]}} meta
  */
-export function setPageMeta({ title, description, image, type = 'website', keywords = '', robots = '', publishedTime = '', modifiedTime = '', section = '', articleTags = [], structuredData = null } = {}) {
+export function setPageMeta({ title, description, image, type = 'website', keywords = '', robots = '', publishedTime = '', modifiedTime = '', section = '', articleTags = [], canonical = '', structuredData = null } = {}) {
   if (title) {
     document.title = title
   }
@@ -138,8 +139,9 @@ export function setPageMeta({ title, description, image, type = 'website', keywo
   // 所属分类与标签: article:tag 可以重复出现, 每次先清掉上一篇留下的
   upsertMeta('property', 'article:section', section)
   setArticleTags(articleTags)
-  // 规范化链接: 去掉查询串和 hash, 避免 ?from=xxx 这类参数被当成不同页面收录
-  upsertLink('canonical', window.location.origin + window.location.pathname)
+  // 规范化链接: 默认去掉查询串和 hash, 避免 ?from=xxx 这类参数被当成不同页面收录;
+  // 查询串本身就是页面标识时 (如 /series?name=) 由调用方传入完整的 canonical
+  upsertLink('canonical', canonical ? absoluteUrl(canonical) : window.location.origin + window.location.pathname)
   // 每页最多一份结构化数据; 没有传就清掉上一篇留下的
   setStructuredData(structuredData)
 }
