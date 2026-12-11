@@ -205,6 +205,49 @@
   }
 }
 
+/* 森林风格的落叶: 比樱花飘得慢一点, 黄绿两色交替 */
+.ambient-leaf {
+  position: absolute;
+  top: -7vh;
+  width: var(--leaf-size, 12px);
+  height: calc(var(--leaf-size, 12px) * 1.05);
+  border-radius: 0 72% 0 72%;
+  background: var(--leaf-color, #9ccf7a);
+  box-shadow: 0 0 6px rgb(0 0 0 / 0.12);
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: ambient-leaf-fall var(--leaf-duration, 20s) linear infinite;
+  animation-delay: var(--leaf-delay, 0s);
+}
+
+:root.dark .ambient-leaf {
+  box-shadow: 0 0 8px rgb(0 0 0 / 0.35);
+}
+
+@keyframes ambient-leaf-fall {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+
+  12% {
+    opacity: 0.85;
+  }
+
+  50% {
+    transform: translate3d(var(--leaf-drift, 6vw), 52vh, 0) rotate(calc(var(--leaf-spin, 260deg) * 0.55));
+  }
+
+  88% {
+    opacity: 0.6;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate3d(calc(var(--leaf-drift, 6vw) * -0.65), 108vh, 0) rotate(var(--leaf-spin, 260deg));
+  }
+}
+
 /* 减少动效: 保留静态柔光, 停掉漂移和指针跟随 */
 @media (prefers-reduced-motion: reduce) {
   .ambient-blob {
@@ -214,6 +257,7 @@
   .ambient-spot,
   .ambient-mote,
   .ambient-petal,
+  .ambient-leaf,
   .ambient-star {
     display: none;
   }
@@ -229,6 +273,7 @@
   .ambient-spot,
   .ambient-mote,
   .ambient-petal,
+  .ambient-leaf,
   .ambient-star {
     display: none;
   }

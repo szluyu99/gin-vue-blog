@@ -51,6 +51,23 @@ describe('氛围光', () => {
     expect(wrapper.findAll('.ambient-star')).toHaveLength(0)
   })
 
+  it('森林风格飘落黄绿两色树叶, 换成别的风格就收掉', async () => {
+    const store = useAppStore()
+    store.$patch({ style: 'forest' })
+    const wrapper = mountLayer()
+
+    const leaves = wrapper.findAll('.ambient-leaf')
+    expect(leaves).toHaveLength(8)
+    expect(new Set(leaves.map(l => l.attributes('style'))).size).toBe(8)
+    // 黄绿交替, 不是一色到底
+    const colors = new Set(leaves.map(l => l.attributes('style').match(/--leaf-color: ([^;]+)/)?.[1]))
+    expect(colors.size).toBeGreaterThanOrEqual(5)
+
+    store.$patch({ style: 'sky' })
+    await wrapper.vm.$nextTick()
+    expect(wrapper.findAll('.ambient-leaf')).toHaveLength(0)
+  })
+
   it('樱花风格额外飘落花瓣, 换成别的风格就收掉', async () => {
     const store = useAppStore()
     store.$patch({ style: 'sakura' })
