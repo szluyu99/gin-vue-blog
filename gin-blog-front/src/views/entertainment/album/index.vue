@@ -198,6 +198,7 @@ function unlockScroll() {
 }
 
 function openViewer(index) {
+  resetViewerZoom()
   viewerIndex.value = index
   lastFocused = document.activeElement
   lockScroll()
@@ -206,6 +207,7 @@ function openViewer(index) {
 }
 
 function closeViewer() {
+  resetViewerZoom()
   viewerIndex.value = -1
   unlockScroll()
   // 打开大图的那张缩略图可能已经随翻页消失, 还在文档里才还焦点
@@ -219,6 +221,7 @@ function step(delta) {
   if (viewerIndex.value < 0 || !photos.value.length) {
     return
   }
+  resetViewerZoom()
   // 首尾循环: 最后一张再按右键回到第一张
   viewerIndex.value = (viewerIndex.value + delta + photos.value.length) % photos.value.length
 }
@@ -237,12 +240,73 @@ let swipeMoved = false
 const dragY = ref(0)
 let verticalDrag = false
 
-const viewerImgStyle = computed(() => dragY.value
-  ? {
-      opacity: String(Math.max(0.4, 1 - dragY.value / 400)),
-      transform: `translateY(${dragY.value}px)`,
-    }
-  : null)
+/*
+缩放与平移: 相册同样是手机上的主要浏览入口, 双指捏合 / 双击 / 右上角按钮
+放大到 3 倍, 放大后单指平移; 放大状态下不触发下滑关闭和左右切图。
+相机胶卷式的操作预期, 和正文图片保持一致。
+*/
+const MAX_SCALE = 3
+const scale = ref(1)
+const offsetX = ref(0)
+const offsetY = ref(0)
+const activeTouches = new Map()
+let pinchStartDistance = 0
+let pinchStartScale = 1
+let panStartX = 0
+let panStartY = 0
+let panBaseX = 0
+let panBaseY = 0
+let lastTapAt = 0
+let lastTapX = 0
+let lastTapY = 0
+
+function resetViewerZoom() {
+  scale.value = 1
+  offsetX.value = 0
+  offsetY.value = 0
+  activeTouches.clear()
+  pinchStartDistance = 0
+}
+
+function clampOffsets() {
+  const maxX = window.innerWidth * (scale.value - 1) / 2
+  const maxY = window.innerHeight * (scale.value - 1) / 2
+  offsetX.value = Math.min(maxX, Math.max(-maxX, offsetX.value))
+  offsetY.value = Math.min(maxY, Math.max(-maxY, offsetY.value))
+}
+
+function toggleViewerZoom() {
+  if (scale.value > 1) {
+    resetViewerZoom()
+    return
+  }
+  scale.value = 2
+  offsetX.value = 0
+  offsetY.value = 0
+}
+
+function touchDistance() {
+  const points = [...activeTouches.values()]
+  if (points.length < 2) {
+    return 0
+  }
+  return Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y)
+}
+
+const viewerImgStyle = computed(() => {
+  if (scale.value === 1 && !offsetX.value && !offsetY.value) {
+    return dragY.value
+      ? {
+          opacity: String(Math.max(0.4, 1 - dragY.value / 400)),
+          transform: `translateY(${dragY.value}px)`,
+        }
+      : null
+  }
+  return {
+    transform: `translate3d(${offsetX.value}px, ${offsetY.value}px, 0) scale(${scale.value})`,
+    transition: 'transform 0.18s ease-out',
+  }
+})
 
 function onViewerPointerDown(event) {
   swipeMoved = false
@@ -251,12 +315,40 @@ function onViewerPointerDown(event) {
   if (event.pointerType !== 'touch') {
     return
   }
+  activeTouches.set(event.pointerId, { x: event.clientX, y: event.clientY })
   swipeStartX = event.clientX
   swipeStartY = event.clientY
+  if (activeTouches.size === 2) {
+    pinchStartDistance = touchDistance()
+    pinchStartScale = scale.value
+    return
+  }
+  panStartX = event.clientX
+  panStartY = event.clientY
+  panBaseX = offsetX.value
+  panBaseY = offsetY.value
 }
 
 function onViewerPointerMove(event) {
+  if (event.pointerType === 'touch' && activeTouches.has(event.pointerId)) {
+    activeTouches.set(event.pointerId, { x: event.clientX, y: event.clientY })
+  }
+  if (activeTouches.size >= 2 && pinchStartDistance > 0) {
+    const next = pinchStartScale * touchDistance() / pinchStartDistance
+    scale.value = Math.min(MAX_SCALE, Math.max(1, next))
+    if (scale.value > 1) {
+      clampOffsets()
+    }
+    return
+  }
   if (swipeStartY === null) {
+    return
+  }
+  if (scale.value > 1) {
+    offsetX.value = panBaseX + event.clientX - panStartX
+    offsetY.value = panBaseY + event.clientY - panStartY
+    clampOffsets()
+    swipeMoved = true
     return
   }
   const dx = event.clientX - swipeStartX
@@ -272,6 +364,17 @@ function onViewerPointerMove(event) {
 }
 
 function onViewerPointerUp(event) {
+  const wasPinching = activeTouches.size >= 2
+  activeTouches.delete(event.pointerId)
+  if (wasPinching) {
+    pinchStartDistance = 0
+    if (scale.value < 1.05) {
+      resetViewerZoom()
+    }
+    swipeStartX = null
+    swipeStartY = null
+    return
+  }
   if (swipeStartX === null) {
     return
   }
@@ -292,6 +395,24 @@ function onViewerPointerUp(event) {
     return
   }
 
+  // 双击放大 / 还原
+  if (event.pointerType === 'touch' && Math.abs(dx) < 12 && Math.abs(dy) < 12) {
+    const now = Date.now()
+    if (now - lastTapAt < 300 && Math.hypot(event.clientX - lastTapX, event.clientY - lastTapY) < 40) {
+      lastTapAt = 0
+      swipeMoved = true
+      toggleViewerZoom()
+      return
+    }
+    lastTapAt = now
+    lastTapX = event.clientX
+    lastTapY = event.clientY
+  }
+  if (scale.value > 1) {
+    swipeMoved = true
+    return
+  }
+
   if (Math.abs(dx) < 50 || Math.abs(dx) <= Math.abs(dy)) {
     return
   }
@@ -305,6 +426,8 @@ function resetSwipe() {
   swipeStartY = null
   verticalDrag = false
   dragY.value = 0
+  activeTouches.clear()
+  pinchStartDistance = 0
 }
 
 function onBackdropClick(event) {
@@ -460,7 +583,7 @@ function onKeydown(event) {
       <div
         v-if="viewerPhoto"
         ref="viewerRef"
-        class="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-black/85 p-4"
+        class="fixed inset-0 z-50 flex flex-col touch-none items-center justify-center gap-4 bg-black/85 p-4"
         role="dialog"
         aria-modal="true"
         aria-label="查看大图"
@@ -471,14 +594,25 @@ function onKeydown(event) {
         @click="onBackdropClick"
       >
         <!-- 关闭按钮放在最前面: 打开大图时焦点落在它上面 -->
-        <button
-          type="button"
-          class="viewer-btn absolute right-4 top-4"
-          aria-label="关闭"
-          @click="closeViewer"
-        >
-          <span class="i-mdi:close text-2xl" />
-        </button>
+        <div class="absolute right-4 top-4 flex flex-row-reverse items-center gap-2">
+          <button
+            type="button"
+            class="viewer-btn"
+            aria-label="关闭"
+            @click="closeViewer"
+          >
+            <span class="i-mdi:close text-2xl" />
+          </button>
+          <button
+            type="button"
+            class="viewer-btn"
+            :aria-label="scale > 1 ? '还原图片大小' : '放大图片'"
+            :title="scale > 1 ? '还原' : '放大'"
+            @click="toggleViewerZoom"
+          >
+            <span :class="scale > 1 ? 'i-mdi:magnify-minus-outline' : 'i-mdi:magnify-plus-outline'" class="text-xl" aria-hidden="true" />
+          </button>
+        </div>
         <!--
           看原图: 弹层里给的是 1600 宽的缩略图, 手机上放大后细节糊;
           给一个新窗口打开原图的入口, 想保存的话右键 / 长按即可。
