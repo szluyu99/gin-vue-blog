@@ -36,6 +36,14 @@ const props = defineProps({
     type: Function,
     required: true,
   },
+  /**
+   * 导出时取全部筛选结果（不只是当前页）。不传时导出当前页。
+   * 分页列表的导出按钮必须传: 否则超过一页的数据会被静默漏掉
+   */
+  exportAll: {
+    type: Function,
+    default: null,
+  },
 })
 
 const emit = defineEmits(['update:queryItems', 'checked', 'dataChange', 'sorterChange'])
@@ -185,22 +193,29 @@ function onSorterChange(sorter) {
   emit('sorterChange', sorter)
 }
 
-async function handleExport(columns = props.columns, data = tableData.value) {
+async function handleExport(columns = props.columns, data = null) {
   if (exporting.value) {
     return
   }
-  if (!data?.length) {
+  // 当前页没有数据、也没配置 exportAll 时不用往下走
+  if (!data && !props.exportAll && !tableData.value.length) {
     return window.$message.warning('没有数据')
   }
   exporting.value = true
-  const columnsData = columns.filter(item => !!item.title && !item.hideInExcel)
-  const thData = columnsData.map(item => item.title)
-  // 列上可以给 exportValue(row): 值是对象 (如 article) 时导出成可读文本, 不然表格里是 [object Object]
-  const trData = data.map(row => columnsData.map(col => col.exportValue ? col.exportValue(row) : row[col.key]))
-
   // exceljs 不提供浏览器端下载, 需自行生成 Blob 触发
   // 本函数为 async, 失败时的 rejection 不会被 Vue 的错误处理捕获, 故在此兜住
   try {
+    // 分页列表传了 exportAll: 导出全部筛选结果, 不能只导当前 10 行
+    const rows = data ?? (props.exportAll ? await props.exportAll() : tableData.value)
+    if (!rows?.length) {
+      return window.$message.warning('没有数据')
+    }
+    // 只导出有 key 的数据列: 操作列之类的 exportValue 列保持原样
+    const columnsData = columns.filter(item => !!item.title && !!item.key && !item.hideInExcel)
+    const thData = columnsData.map(item => item.title)
+    // 列上可以给 exportValue(row): 值是对象 (如 article) 时导出成可读文本, 不然表格里是 [object Object]
+    const trData = rows.map(row => columnsData.map(col => col.exportValue ? col.exportValue(row) : row[col.key]))
+
     // exceljs 体积较大(gzip 后约 300KB), 点击导出时才加载, 不进入首屏
     const { default: ExcelJS } = await import('exceljs')
     const workbook = new ExcelJS.Workbook()
