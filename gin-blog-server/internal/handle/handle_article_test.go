@@ -713,6 +713,10 @@ func TestArticleDeleteCleansRedis(t *testing.T) {
 		{Key: g.ARTICLE_LIKE_COUNT, Member: itoa(kept.ID)},
 		{Key: g.COMMENT_LIKE_COUNT, Member: itoa(comment.ID)},
 		{Key: g.COMMENT_LIKE_COUNT, Member: itoa(keptComment.ID)},
+		{Key: likeSetKey, Member: itoa(gone.ID), Count: 1},
+		{Key: likeSetKey, Member: itoa(kept.ID), Count: 1},
+		{Key: commentLikeSetKey, Member: itoa(comment.ID), Count: 1},
+		{Key: commentLikeSetKey, Member: itoa(keptComment.ID), Count: 1},
 	}))
 
 	resp := env.do(t, http.MethodDelete, "/article", []int{gone.ID})
@@ -731,6 +735,16 @@ func TestArticleDeleteCleansRedis(t *testing.T) {
 	assert.Nil(t, err)
 	assert.Len(t, commentLikes, 1)
 	assert.Equal(t, itoa(keptComment.ID), commentLikes[0].Member)
+
+	// 用户点赞集合的备份同样只保留没被删的 id
+	likeSetSnaps, err := model.GetCounterSnapshots(env.db, likeSetKey)
+	assert.Nil(t, err)
+	assert.Len(t, likeSetSnaps, 1)
+	assert.Equal(t, itoa(kept.ID), likeSetSnaps[0].Member)
+	commentSetSnaps, err := model.GetCounterSnapshots(env.db, commentLikeSetKey)
+	assert.Nil(t, err)
+	assert.Len(t, commentSetSnaps, 1)
+	assert.Equal(t, itoa(keptComment.ID), commentSetSnaps[0].Member)
 
 	// 被删文章的痕迹全部清掉
 	assert.Equal(t, float64(0), env.rdb.ZScore(rctx, g.ARTICLE_VIEW_COUNT, itoa(gone.ID)).Val())
