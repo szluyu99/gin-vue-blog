@@ -6,6 +6,9 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -215,17 +218,35 @@ func TestGetOptString(t *testing.T) {
 }
 
 // manager.go 里 auth 组用到的处理函数接收者类型, 每一个都要有中文模块名。
-// 以前友链 (协议是 Link 不是 FriendLink)、说说、登录日志、前端错误都漏了,
-// 这几类操作落库后模块列是空的
+// 以前友链 (协议是 Link 不是 FriendLink)、说说、登录日志、前端错误、相册都漏了,
+// 这几类操作落库后模块列是空的。
+//
+// 类型清单从 registerAdminHandler 的路由注册里现场解析, 不再手写一份:
+// 手写的清单会和 optMap 一起漏 (相册就是两处都漏才一直没红)
 func TestOptMapCoversAdminHandlers(t *testing.T) {
-	types := []string{
-		"Article", "BlogInfo", "Category", "Comment", "ErrorLog", "Link",
-		"LoginLog", "Menu", "Message", "OperationLog", "Page", "Resource",
-		"Role", "Tag", "Talk", "Upload", "User",
+	src, err := os.ReadFile(filepath.Join("..", "manager.go"))
+	assert.NoError(t, err)
+
+	start := strings.Index(string(src), "func registerAdminHandler")
+	assert.GreaterOrEqual(t, start, 0, "manager.go 里找不到 registerAdminHandler")
+	body := string(src[start:])
+	if i := strings.Index(body, "\nfunc "); i >= 0 {
+		body = body[:i]
 	}
-	for _, typ := range types {
-		assert.NotEmpty(t, GetOptString(typ), "缺少模块名: "+typ)
+
+	// 后台路由都写成 xxxAPI.Method, 变量名首字母大写就是接收者类型名
+	re := regexp.MustCompile(`\b([a-z]\w*)API\.`)
+	seen := map[string]bool{}
+	for _, m := range re.FindAllStringSubmatch(body, -1) {
+		name := strings.ToUpper(m[1][:1]) + m[1][1:]
+		if seen[name] {
+			continue
+		}
+		seen[name] = true
+		assert.NotEmpty(t, GetOptString(name), "缺少模块名: "+name)
 	}
+	// 正则或 manager.go 的写法变了导致一个都没解析到时, 不能让测试空跑通过
+	assert.GreaterOrEqual(t, len(seen), 18, "没有从 registerAdminHandler 解析到处理函数类型")
 }
 
 func TestGetOptResource(t *testing.T) {
