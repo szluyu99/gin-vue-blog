@@ -21,6 +21,9 @@ const form = ref({
 // 注册中: 连点「注册」以前会重复建号 / 第二次报"邮箱已存在"
 const registering = ref(false)
 
+// 密码默认隐藏, 给一个「显示 / 隐藏」切换: 手机上输错看不见, 只能删掉重来
+const showPassword = ref(false)
+
 // 每次打开都清空: 不重置的话关闭后重新打开还留着上一个人填的邮箱和密码,
 // 共用浏览器时会泄露, 点「注册」还会直接拿那个密码建号
 // immediate: 和其余弹窗一致, flag 先置 true 再挂载本组件, 第一次打开也要跑一次
@@ -29,6 +32,8 @@ watch(registerFlag, (open) => {
     return
   }
   form.value = { email: '', password: '' }
+  // 关闭再打开时回到隐藏状态
+  showPassword.value = false
 }, { immediate: true })
 
 // 只排除明显的非邮箱: local part 允许 . / +, 域名允许多级, TLD 不限制 2-4 位。
@@ -110,10 +115,22 @@ function openLogin() {
         </label>
         <label class="flex items-center">
           <span class="mr-4 inline-block w-16 text-right"> 密码 </span>
-          <input
-            v-model="form.password" required type="password" :maxlength="FIELD_LIMITS.password" placeholder="请输入密码" autocomplete="new-password"
-            class="block w-full border-0 rounded-md p-2 text-main shadow-sm outline-none ring-1 ring-line ring-inset placeholder:text-muted focus:ring-2 focus:ring-emerald"
-          >
+          <div class="relative w-full">
+            <input
+              v-model="form.password" required :type="showPassword ? 'text' : 'password'" :maxlength="FIELD_LIMITS.password"
+              placeholder="请输入密码" autocomplete="new-password"
+              class="block w-full border-0 rounded-md p-2 pr-10 text-main shadow-sm outline-none ring-1 ring-line ring-inset placeholder:text-muted focus:ring-2 focus:ring-emerald"
+            >
+            <button
+              type="button"
+              class="absolute inset-y-0 right-1 flex items-center px-2 text-muted transition-colors hover:text-main"
+              :aria-label="showPassword ? '隐藏密码' : '显示密码'"
+              :aria-pressed="showPassword"
+              @click.prevent="showPassword = !showPassword"
+            >
+              <span :class="showPassword ? 'i-mdi:eye-off-outline' : 'i-mdi:eye-outline'" class="text-lg" aria-hidden="true" />
+            </button>
+          </div>
         </label>
         <div class="my-2 text-center">
           <button
