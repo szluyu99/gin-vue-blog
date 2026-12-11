@@ -61,6 +61,24 @@ describe('相册管理', () => {
     window.$message = { success: vi.fn(), error: vi.fn() }
   })
 
+  // 回归: 首屏加载时显示「共 0 张」加一片空白, 看起来像相册被清空了
+  it('首屏加载时显示加载中, 不显示「共 0 张」', async () => {
+    let resolve
+    api.getAlbums.mockReturnValue(new Promise((r) => {
+      resolve = r
+    }))
+    const wrapper = mountPage()
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.text()).toContain('加载中…')
+    expect(wrapper.text()).not.toContain('共 0 张')
+
+    resolve(listResp([photo(1, 11, '第一张')]))
+    await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(1))
+    expect(wrapper.text()).not.toContain('加载中…')
+    expect(wrapper.text()).toContain('共 1 张')
+  })
+
   it('拉取相册并按顺序渲染, 保存按钮在没改动时禁用', async () => {
     const wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(2))

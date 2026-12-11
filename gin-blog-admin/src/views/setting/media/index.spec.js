@@ -124,6 +124,25 @@ describe('媒体库', () => {
     expect(wrapper.vm.loading).toBe(false)
   })
 
+  // 回归: 首屏加载时显示「共 0 个文件」+ 空白网格, 看起来像媒体库被清空了
+  it('首屏加载时显示加载中, 不显示「共 0 个文件」', async () => {
+    let resolve
+    api.getUploads.mockReturnValue(new Promise((r) => {
+      resolve = r
+    }))
+    const wrapper = mountPage()
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.text()).toContain('加载中…')
+    expect(wrapper.text()).toContain('共 — 个文件')
+    expect(wrapper.text()).not.toContain('共 0 个文件')
+
+    resolve({ code: 0, data: { page_data: [item], total: 1, page_num: 1, page_size: 12 } })
+    await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(1))
+    expect(wrapper.text()).not.toContain('加载中…')
+    expect(wrapper.text()).toContain('共 1 个文件')
+  })
+
   // 失败时不能显示成「共 0 个文件 / 还没有上传记录」, 会让人以为媒体库被清空了
   it('拉取失败时显示错误提示而不是空状态, 重试成功后恢复', async () => {
     api.getUploads.mockRejectedValue(new Error('boom'))
@@ -255,6 +274,24 @@ describe('媒体库', () => {
 
     expect(wrapper.vm.page).toBe(1)
     expect(wrapper.vm.list).toHaveLength(1)
+  })
+
+  // 回归: 删掉的图还留在勾选里, 顶部显示「已选 N 张」却找不到那张,
+  // 批量加入相册还会把已删除的 id 一起提交
+  it('删除的图片从勾选里移除', async () => {
+    api.getUploads.mockResolvedValue({
+      code: 0,
+      data: { page_data: [item, { ...item, id: 2, name: 'b.png' }], total: 2, page_num: 1, page_size: 12 },
+    })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(2))
+    wrapper.vm.selected.add(1)
+    wrapper.vm.selected.add(2)
+
+    await wrapper.vm.handleDelete(1)
+
+    expect(wrapper.vm.selected.has(1)).toBe(false)
+    expect(wrapper.vm.selected.has(2)).toBe(true)
   })
 
   // 同一条连点「确定」以前会发两次 DELETE, 两个响应都按旧长度退页

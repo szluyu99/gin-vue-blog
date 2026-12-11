@@ -275,9 +275,13 @@ onMounted(() => {
       description="相册还是空的，去媒体库点「加入相册」"
       class="py-10"
     />
+    <!-- 首屏加载: 以前会显示「共 0 张」加一片空白, 看起来像相册被清空了 -->
+    <p v-else-if="loading && !list.length && !loadError" class="py-10 text-center text-sm text-gray-500" role="status">
+      加载中…
+    </p>
     <template v-else>
       <p class="mb-3 text-sm text-gray-500">
-        共 {{ total }} 张；这里的顺序就是前台相册的顺序
+        共 {{ loadError ? '—' : total }} 张；这里的顺序就是前台相册的顺序
         <template v-if="total > PAGE_SIZE">
           （超过 {{ PAGE_SIZE }} 张，这里只显示前面一部分）
         </template>

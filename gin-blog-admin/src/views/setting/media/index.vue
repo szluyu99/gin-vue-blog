@@ -114,6 +114,9 @@ function handlePageChange(value) {
   fetchList()
 }
 
+// 勾选: 批量加入 / 移出相册用, 跨页也能攒
+const selected = reactive(new Set())
+
 // 删除中: 同一条连点「确定」以前会发两次 DELETE, 两个响应都按旧列表长度
 // 判断「删的是本页最后一条」, 页码会连退两页
 const deleting = reactive(new Set())
@@ -125,6 +128,9 @@ async function handleDelete(id) {
   deleting.add(id)
   try {
     await api.deleteUploads([id])
+    // 删掉的图不能再留在勾选里: 否则顶部一直显示「已选 N 张」却找不到那张,
+    // 批量加入相册还会把已删除的 id 一起提交, 提示的数量对不上
+    selected.delete(id)
     window.$message?.success('已删除')
     // 是否退页交给 fetchList 按返回结果判断: 并发删掉两条时, 两个请求
     // 看到的都是请求发出前的旧长度, 按旧长度各退一次会落到空页
@@ -168,8 +174,6 @@ async function toggleAlbum(item) {
 }
 
 // 批量加入 / 移出: 勾选多张一次处理, 不用一张张点
-const selected = reactive(new Set())
-
 function toggleSelect(id) {
   if (selected.has(id)) {
     selected.delete(id)
@@ -248,7 +252,8 @@ onMounted(() => {
         搜索
       </NButton>
       <span class="text-sm text-gray-500">
-        共 {{ loadError ? '—' : total }} 个文件<template v-if="!loadError && !keyword"> · 占用 {{ usageText }}</template>
+        <!-- 首屏还在拉的时候不能显示「共 0 个文件」, 看起来像媒体库是空的 -->
+        共 {{ loadError || (loading && !list.length) ? '—' : total }} 个文件<template v-if="!loadError && !keyword"> · 占用 {{ usageText }}</template>
       </span>
       <!-- 勾选多张后批量加/移出相册 -->
       <template v-if="selected.size">
@@ -279,6 +284,10 @@ onMounted(() => {
       description="还没有上传记录，新上传的图片会出现在这里"
       class="py-10"
     />
+    <!-- 首屏加载: 以前这里是一片空白, 配合「共 0 个文件」看起来像库被清空了 -->
+    <p v-else-if="loading && !list.length && !loadError" class="py-10 text-center text-sm text-gray-500" role="status">
+      加载中…
+    </p>
 
     <div v-else class="grid grid-cols-1 gap-4 lg:grid-cols-3 sm:grid-cols-2 xl:grid-cols-4">
       <div
