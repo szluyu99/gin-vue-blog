@@ -200,7 +200,6 @@ func generateDefaultRolesAndUsers(db *gorm.DB, release, firstInit bool) {
 		{Name: model.FrontUserRoleName, Label: "普通用户"},
 	}
 
-	var userRoleCreated bool
 	for i := range roles {
 		if err := db.Create(&roles[i]).Error; err != nil {
 			if !isDuplicate(err) {
@@ -212,16 +211,14 @@ func generateDefaultRolesAndUsers(db *gorm.DB, release, firstInit bool) {
 			if err := db.Where("name", roles[i].Name).First(&roles[i]).Error; err != nil {
 				slog.Error(roles[i].Name + " 角色已存在但查询失败" + err.Error())
 			}
-		} else if roles[i].Name == model.FrontUserRoleName {
-			userRoleCreated = true
 		}
 	}
 
 	// 旧版本注册用户直接挂在 guest 角色上(那个角色有后台所有 GET 权限),
-	// 第一次建出 user 角色时, 把这些账号迁过来
-	if userRoleCreated {
-		migrateRegistrantsToFrontRole(db, roles)
-	}
+	// 迁到 user 角色。每次启动都对账, 不能只在「刚创建 user 角色」那一次跑:
+	// 上次迁移中途失败的话, 角色已经存在, 旧账号会永远留在 guest 上。
+	// 迁移本身按当前数据筛选, 没有需要迁移的账号时只多一次查询
+	migrateRegistrantsToFrontRole(db, roles)
 
 	if !firstInit {
 		// 用户已存在(比如 MySQL 镜像里已经导入过 gvb.sql):
@@ -350,14 +347,22 @@ func migrateRegistrantsToFrontRole(db *gorm.DB, roles []model.Role) {
 		return
 	}
 
-	if err := db.Delete(&model.UserAuthRole{}, "role_id = ? AND user_auth_id IN ?", guestRoleID, authIDs).Error; err != nil {
+	// 删旧关联 + 建新关联必须在一个事务里: 删完 guest 关联后中途失败,
+	// 这些账号会连一个角色都没有, 前后台都进不去
+	err = db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Delete(&model.UserAuthRole{}, "role_id = ? AND user_auth_id IN ?", guestRoleID, authIDs).Error; err != nil {
+			return err
+		}
+		for _, id := range authIDs {
+			if err := tx.Create(&model.UserAuthRole{UserAuthId: id, RoleId: userRoleID}).Error; err != nil && !isDuplicate(err) {
+				return fmt.Errorf("用户 %d 迁移到前台角色失败: %w", id, err)
+			}
+		}
+		return nil
+	})
+	if err != nil {
 		slog.Error("迁移旧注册用户失败" + err.Error())
 		return
-	}
-	for _, id := range authIDs {
-		if err := db.Create(&model.UserAuthRole{UserAuthId: id, RoleId: userRoleID}).Error; err != nil && !isDuplicate(err) {
-			slog.Error(fmt.Sprintf("用户 %d 迁移到前台角色失败: %v", id, err))
-		}
 	}
 	slog.Info(fmt.Sprintf("已把 %d 个旧注册用户从 guest 角色迁移到 %s 角色", len(authIDs), model.FrontUserRoleName))
 }

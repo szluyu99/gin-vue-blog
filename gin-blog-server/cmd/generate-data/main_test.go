@@ -10,6 +10,31 @@ import (
 	"gorm.io/gorm"
 )
 
+// 回归: 迁移以前只在「刚创建 user 角色」那一次跑, 中途失败后角色已经存在,
+// 旧注册用户会永远留在 guest 角色上; 现在每次启动对账, 删旧 / 建新在同一事务里
+func TestMigrateRegistrantsRunsEvenWhenUserRoleExists(t *testing.T) {
+	db := newSeedDB(t)
+	assert.Nil(t, db.AutoMigrate(&model.UserAuth{}, &model.UserAuthRole{}))
+
+	adminRole := model.Role{Name: model.AdminRoleName, Label: "管理员"}
+	guestRole := model.Role{Name: "guest", Label: "游客"}
+	userRole := model.Role{Name: model.FrontUserRoleName, Label: "普通用户"}
+	for _, role := range []*model.Role{&adminRole, &guestRole, &userRole} {
+		assert.Nil(t, db.Create(role).Error)
+	}
+	reader := model.UserAuth{Username: "reader@qq.com", Password: "x"}
+	assert.Nil(t, db.Create(&reader).Error)
+	assert.Nil(t, db.Create(&model.UserAuthRole{UserAuthId: reader.ID, RoleId: guestRole.ID}).Error)
+
+	// firstInit=false: 三个角色都已经存在, 走的就是「user 角色不是这次创建」的路径
+	generateDefaultRolesAndUsers(db, false, false)
+
+	var links []model.UserAuthRole
+	assert.Nil(t, db.Where("user_auth_id = ?", reader.ID).Find(&links).Error)
+	assert.Len(t, links, 1)
+	assert.Equal(t, userRole.ID, links[0].RoleId)
+}
+
 func newSeedDB(t *testing.T) *gorm.DB {
 	t.Helper()
 	dsn := "file:" + strings.NewReplacer("/", "_", " ", "_").Replace(t.Name()) + "?mode=memory&cache=shared"
