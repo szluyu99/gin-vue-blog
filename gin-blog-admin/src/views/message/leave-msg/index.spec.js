@@ -97,6 +97,13 @@ describe('留言管理', () => {
     })))
   })
 
+  // 回归: 255 字的留言在 120px 列里撑成十几行, 整个审核列表没法扫
+  it('留言内容列和其他文本列一样省略并可悬停查看', () => {
+    const wrapper = mountPage()
+    const column = wrapper.vm.columns.find(e => e.key === 'content')
+    expect(column.ellipsis).toEqual({ tooltip: true })
+  })
+
   it('头像列把相对路径转成根相对路径', () => {
     const wrapper = mountPage()
     const column = wrapper.vm.columns.find(e => e.key === 'avatar')

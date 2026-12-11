@@ -107,6 +107,8 @@ const columns = [
     key: 'content',
     width: 120,
     align: 'center',
+    // 和评论列表一致: 留言最长 255 字, 不省略会撑成十几行高, 整个审核列表没法扫
+    ellipsis: { tooltip: true },
     // 库里存的是转义过的文本, 列表里还原一下再显示
     render(row) {
       return h('span', decodeHtml(row.content))
