@@ -5,6 +5,7 @@ import AmbientLight from '@/components/effects/AmbientLight.vue'
 import AppHeader from '@/components/layout/AppHeader.vue'
 import MobileBottomNav from '@/components/layout/MobileBottomNav.vue'
 import GlobalModal from '@/components/modal/index.vue'
+import MusicPlayer from '@/components/music/MusicPlayer.vue'
 import SideTools from '@/components/SideTools.vue'
 import UToast from '@/components/ui/UToast.vue'
 
@@ -84,6 +85,8 @@ onMounted(() => {
   <SideTools />
   <!-- 左下角桌宠: 后台可关, 访客可隐藏 -->
   <DeskPet />
+  <!-- 底部音乐播放器: 站长配了歌单才出现 -->
+  <MusicPlayer />
   <!-- 手机底部导航: 桌面端隐藏, 顶部导航不受影响 -->
   <MobileBottomNav />
   <!-- 全局弹窗 -->
