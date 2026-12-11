@@ -81,6 +81,14 @@ describe('setPageMeta', () => {
       .toBe(window.location.origin + window.location.pathname)
   })
 
+  // 查询串本身就是页面标识时 (专栏名), 调用方传入的 canonical 要原样保留
+  it('支持调用方指定 canonical, 不再把查询串整个丢掉', () => {
+    setPageMeta({ title: '专栏', canonical: '/series?name=Go%20%E8%BF%9B%E9%98%B6' })
+
+    expect(document.head.querySelector('link[rel="canonical"]')?.getAttribute('href'))
+      .toBe(`${window.location.origin}/series?name=Go%20%E8%BF%9B%E9%98%B6`)
+  })
+
   it('没有描述/封面时移除对应标签, 不残留上一页的内容', () => {
     setPageMeta({
       title: '文章标题',

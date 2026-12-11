@@ -1,6 +1,6 @@
 <script setup>
 import dayjs from 'dayjs'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import api from '@/api'
@@ -8,6 +8,7 @@ import BannerPage from '@/components/BannerPage.vue'
 import LoadFailed from '@/components/ui/LoadFailed.vue'
 import UEmpty from '@/components/ui/UEmpty.vue'
 import { imageUrl } from '@/utils'
+import { setFeedLink, setPageMeta } from '@/utils/meta'
 
 const route = useRoute()
 
@@ -21,6 +22,36 @@ const loading = ref(true)
 const loadError = ref(false)
 const seriesList = ref([])
 const detail = ref({ name: '', articles: [] })
+
+// 服务端返回的专栏名可能和地址里的写法不同 (大小写 / 空格), 优先用服务端的
+const displayName = computed(() => detail.value.name || name.value)
+
+// 路由只给了「专栏」这个通用标题: 打开某个专栏时补上名字、简介和带 name 的 canonical。
+// 查询串是页面标识, 不能让默认的 canonical 把它丢掉, 否则所有专栏都被当成 /series 的重复页
+watch([name, () => detail.value.name], () => {
+  const n = displayName.value
+  if (!n) {
+    setPageMeta({ title: '专栏', description: '按专栏顺序阅读系列文章' })
+    return
+  }
+  setPageMeta({
+    title: `专栏 - ${n}`,
+    description: `${n} 专栏里的系列文章`,
+    // 用 URLSearchParams 编码空格为 +, 和后端 sitemap / 爬虫快照里的 canonical 一字不差
+    canonical: `/series?${new URLSearchParams({ name: n })}`,
+  })
+}, { immediate: true })
+
+// RSS 自动发现: 单专栏页写当前系列的订阅地址, 回到专栏列表或离开时改回全站
+watch([name, () => detail.value.name], () => {
+  const n = displayName.value
+  if (showFeed && n) {
+    setFeedLink(`/rss.xml?series=${encodeURIComponent(n)}`, `${n}订阅`)
+    return
+  }
+  setFeedLink('/rss.xml')
+}, { immediate: true })
+onBeforeUnmount(() => setFeedLink('/rss.xml'))
 
 async function load() {
   loading.value = true

@@ -36,6 +36,8 @@ describe('专栏页', () => {
 
   beforeEach(() => {
     route.query = {}
+    // meta 工具直接写 document.head: 每个用例从干净的标题 / 全站订阅声明开始
+    document.head.innerHTML = '<title>旧标题</title><link rel="alternate" type="application/rss+xml" title="RSS" href="/rss.xml">'
     api.getSeriesList.mockReset().mockResolvedValue({
       code: 0,
       data: [{ name: 'Go 进阶', count: 3, cover: '' }],
@@ -78,6 +80,25 @@ describe('专栏页', () => {
     const feed = wrapper.find('a[href="/rss.xml?series=Go%20%E8%BF%9B%E9%98%B6"]')
     expect(feed.exists()).toBe(true)
     expect(feed.text()).toContain('订阅本专栏')
+  })
+
+  // 路由只给了通用的「专栏」标题, 具体专栏要靠页面自己补标题 / 分享信息 / canonical
+  it('把当前专栏写进标题、分享信息、canonical 和 RSS 自动发现', async () => {
+    route.query = { name: 'Go 进阶' }
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(document.title).toBe('专栏 - Go 进阶'))
+
+    expect(document.head.querySelector('meta[name="description"]')?.getAttribute('content'))
+      .toBe('Go 进阶 专栏里的系列文章')
+    // 空格编码成 +, 与后端 sitemap / 爬虫快照一致
+    expect(document.head.querySelector('link[rel="canonical"]')?.getAttribute('href'))
+      .toBe(`${window.location.origin}/series?name=Go+%E8%BF%9B%E9%98%B6`)
+    const feed = document.head.querySelector('link[rel="alternate"][type="application/rss+xml"]')
+    expect(feed?.getAttribute('href')).toBe('/rss.xml?series=Go%20%E8%BF%9B%E9%98%B6')
+    expect(feed?.getAttribute('title')).toBe('Go 进阶订阅')
+
+    wrapper.unmount()
+    expect(feed?.getAttribute('href')).toBe('/rss.xml')
   })
 
   it('同一页内切换专栏会重新加载', async () => {
