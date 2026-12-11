@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
@@ -7,9 +7,16 @@ import api from '@/api'
 import { useAppStore } from '@/store'
 import HomePage from './index.vue'
 
+const { push } = vi.hoisted(() => ({ push: vi.fn() }))
+vi.mock('vue-router', async importOriginal => ({
+  ...await importOriginal(),
+  useRouter: () => ({ push }),
+  useRoute: () => ({ name: 'Home', path: '/' }),
+}))
 vi.mock('@/api', () => ({
   default: {
     getArticles: vi.fn(),
+    getRandomArticle: vi.fn(),
   },
 }))
 
@@ -253,6 +260,20 @@ describe('前台首页', () => {
 
     expect(state.complete).toHaveBeenCalled()
     expect(state.error).not.toHaveBeenCalled()
+  })
+
+  it('底部「随便逛逛」拉到随机 id 后跳到文章页', async () => {
+    api.getRandomArticle.mockResolvedValue({ data: { id: 7 } })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.articleList).toHaveLength(2))
+
+    const button = wrapper.find('[data-random-walk]')
+    expect(button.exists()).toBe(true)
+    await button.trigger('click')
+    await flushPromises()
+
+    expect(api.getRandomArticle).toHaveBeenCalledTimes(1)
+    expect(push).toHaveBeenCalledWith('/article/7')
   })
 })
 

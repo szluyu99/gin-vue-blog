@@ -3,9 +3,9 @@ import { useWindowScroll, watchThrottled } from '@vueuse/core'
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-import api from '@/api'
 import { useAppStore } from '@/store'
 import { scrollBehavior } from '@/utils/motion'
+import { openRandomArticle } from '@/utils/random-article'
 import ThemePanel from './ThemePanel.vue'
 
 const appStore = useAppStore()
@@ -14,24 +14,13 @@ const router = useRouter()
 
 // 随便逛逛: 请求在途时忽略重复点击, 免得连开好几个详情页
 const randomizing = ref(false)
-async function openRandomArticle() {
+async function goRandom() {
   if (randomizing.value) {
     return
   }
   randomizing.value = true
   try {
-    const resp = await api.getRandomArticle()
-    const id = resp?.data?.id
-    if (id) {
-      router.push(`/article/${id}`)
-    }
-    else {
-      window.$message?.info('还没有公开文章')
-    }
-  }
-  catch (err) {
-    // 接口错误拦截器已经提示过, 这里只避免未捕获的 rejection
-    console.error(err)
+    await openRandomArticle(router)
   }
   finally {
     randomizing.value = false
@@ -78,7 +67,7 @@ const options = computed(() => [
   {
     icon: 'i-mdi:dice-multiple-outline',
     label: '随便逛逛',
-    fn: openRandomArticle,
+    fn: goRandom,
   },
   {
     // 图标名直接写成 UnoCSS 类名, 构建时就生成 CSS, 不再运行时去 iconify CDN 拉
