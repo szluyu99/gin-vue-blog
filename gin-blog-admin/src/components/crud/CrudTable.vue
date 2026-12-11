@@ -1,6 +1,6 @@
 <script setup>
 import { NAlert, NButton, NDataTable, NSpace } from 'naive-ui'
-import { nextTick, reactive, ref } from 'vue'
+import { computed, nextTick, reactive, ref } from 'vue'
 import { downloadBlob } from '@/utils'
 import { isImeComposing } from '@/utils/ime'
 import { latestOnly } from '@/utils/latest'
@@ -12,8 +12,8 @@ const props = defineProps({
   remote: { type: Boolean, default: true },
   /** 是否分页 */
   isPagination: { type: Boolean, default: true },
-  /** 表格内容的横向宽度 */
-  scrollX: { type: Number, default: 1200 },
+  /** 表格内容的横向宽度; 不传时按列宽合计计算 */
+  scrollX: { type: Number, default: 0 },
   /** 主键 name */
   rowKey: { type: String, default: 'id' },
   /** 需要展示的列 */
@@ -48,6 +48,18 @@ const tableData = ref([]) // 表格数据
 // 导出在途: exceljs 首次触发要动态 import, 慢网下连点会生成两份文件
 const exporting = ref(false)
 const initQuery = { ...props.queryItems }
+
+// 表格最小宽度: 以前所有表都写死 1200px, 分类管理（≈400px 的列）、用户列表
+// 这类窄表在平板 / 小笔记本上也被撑出大片横向滚动条, 中间的创建日期、登录 IP
+// 藏到滚动区外。现在按列宽合计: 列窄就让表格自适应容器, 列多才允许横向滚动。
+// 没写 width 的列按 100px 估一个, 避免把滚动宽算得太小把内容挤扁
+const tableScrollX = computed(() => {
+  if (props.scrollX) {
+    return props.scrollX
+  }
+  const sum = props.columns.reduce((acc, col) => acc + (Number(col.width) || 100), 0)
+  return sum > 900 ? sum : undefined
+})
 
 // 分页配置
 // ! 翻页只能有一个入口: naive-ui 内部的 mergedOnUpdatePage 会先调 pagination.onChange
@@ -259,7 +271,7 @@ defineExpose({
     v-if="!loadError"
     :remote="remote"
     :loading="loading"
-    :scroll-x="scrollX"
+    :scroll-x="tableScrollX"
     :columns="columns"
     :data="tableData"
     :row-key="(row) => row[rowKey]"
