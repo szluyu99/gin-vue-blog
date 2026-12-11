@@ -11,6 +11,7 @@ import { clampPage, usePageQuery } from '@/composables/usePageQuery'
 import { convertImgUrl, imageUrl } from '@/utils'
 import { focusFirstWithin, trapTabKey } from '@/utils/focus-trap'
 import { latestOnly } from '@/utils/latest'
+import { setPageMeta } from '@/utils/meta'
 import { scrollBehavior } from '@/utils/motion'
 import { shouldSkipPrefetch } from '@/utils/network'
 
@@ -106,6 +107,24 @@ watch(() => route.query.collection, (value) => {
     collection.value = id
   }
 })
+
+// 分享 / 收藏的是某个合集时, 标题和分享卡片跟着合集走 (「相册 - 旅行」+ 第一张照片),
+// 而不是所有合集都叫「相册」; 切回全部时恢复通用标题
+watch([collection, collections, () => photos.value[0]?.url], () => {
+  // robots 要带上路由里的 noindex: 照片页本来就不该被收录, setPageMeta 不传会把它删掉
+  const robots = route.meta?.robots ?? ''
+  const selected = collections.value.find(item => item.id === collection.value)
+  if (!selected) {
+    setPageMeta({ title: '相册', description: route.meta?.description ?? '', robots })
+    return
+  }
+  setPageMeta({
+    title: `相册 - ${selected.name}`,
+    description: `${selected.name} 合集里的照片`,
+    image: photos.value[0]?.url ? imageUrl(photos.value[0].url, 1280) : '',
+    robots,
+  })
+}, { immediate: true })
 
 async function loadCollections() {
   try {

@@ -46,7 +46,9 @@ function page(list, total = list.length) {
 describe('相册页', () => {
   beforeEach(() => {
     routeState.query = {}
+    routeState.meta = { title: '相册', description: '相册里收着博主挑出来的照片', robots: 'noindex' }
     replace.mockReset()
+    document.head.innerHTML = '<title>旧标题</title>'
     api.getAlbum.mockReset().mockResolvedValue(page([photo(1), photo(2)]))
     api.getAlbumCollections.mockReset().mockResolvedValue({ code: 0, data: [] })
     window.scrollTo = vi.fn()
@@ -59,6 +61,25 @@ describe('相册页', () => {
     expect(api.getAlbum).toHaveBeenCalledWith({ page_num: 1, page_size: 12 })
     expect(wrapper.text()).toContain('照片 1')
     expect(wrapper.findAll('button')).toHaveLength(2)
+  })
+
+  // 分享 / 收藏某个合集时, 标题和分享卡片要跟着合集走, 别都叫「相册」
+  it('打开合集时标题、分享图和 noindex 跟着合集走', async () => {
+    routeState.query = { collection: '3' }
+    api.getAlbumCollections.mockResolvedValue({ code: 0, data: [{ id: 3, name: '旅行', count: 2 }] })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.photos).toHaveLength(2))
+    await vi.waitFor(() => expect(document.title).toBe('相册 - 旅行'))
+
+    const meta = (attr, key) => document.head.querySelector(`meta[${attr}="${key}"]`)?.getAttribute('content')
+    expect(meta('name', 'description')).toBe('旅行 合集里的照片')
+    // 照片页本来就不该被收录, 改 meta 不能把 noindex 弄丢
+    expect(meta('name', 'robots')).toBe('noindex')
+    expect(meta('property', 'og:image')).toContain('/api/thumb?name=1.png&w=1280')
+
+    // 切回「全部」恢复通用标题
+    wrapper.vm.selectCollection(0)
+    await vi.waitFor(() => expect(document.title).toBe('相册'))
   })
 
   // 没有照片时给空状态, 不能只剩一片空白
