@@ -32,7 +32,9 @@ watch(() => props.favoriteCount, (val) => {
 })
 
 async function toggle() {
+  // 未登录: 登录成功后自动把这次收藏补上, 不用用户回来再点一次
   if (!userStore.loggedIn) {
+    appStore.setAfterLogin(() => toggle())
     appStore.setLoginFlag(true)
     return
   }

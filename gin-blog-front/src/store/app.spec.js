@@ -264,3 +264,48 @@ describe('useAppStore', () => {
     expect(store.fontSize).toBe('m')
   })
 })
+
+// 未登录时点「点赞 / 收藏」: 登录成功后补做一次, 之后不能重复触发
+describe('登录后补做动作', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+  })
+
+  it('只执行一次, 执行后清空', () => {
+    const store = useAppStore()
+    const action = vi.fn()
+    store.setAfterLogin(action)
+
+    store.runAfterLogin()
+    store.runAfterLogin()
+
+    expect(action).toHaveBeenCalledTimes(1)
+  })
+
+  it('没有记录时调用不报错', () => {
+    const store = useAppStore()
+    expect(() => store.runAfterLogin()).not.toThrow()
+  })
+
+  it('关闭登录框可以放弃补做', () => {
+    const store = useAppStore()
+    const action = vi.fn()
+    store.setAfterLogin(action)
+    store.clearAfterLogin()
+
+    store.runAfterLogin()
+
+    expect(action).not.toHaveBeenCalled()
+  })
+
+  it('动作抛错不影响后续登录流程', () => {
+    const store = useAppStore()
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    store.setAfterLogin(() => {
+      throw new Error('boom')
+    })
+
+    expect(() => store.runAfterLogin()).not.toThrow()
+    expect(error).toHaveBeenCalled()
+  })
+})

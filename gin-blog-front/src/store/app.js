@@ -61,6 +61,11 @@ function initialFontSize() {
   return FONT_SIZES.includes(saved) ? saved : 'm'
 }
 
+// 登录成功后要补做的动作(点赞 / 收藏): 用户没登录时点了按钮, 弹登录框,
+// 登录完成后自动把刚才的操作做完。只留一个, 后点的覆盖先点的。
+// 存在模块级而不是 state: 函数不需要响应式, 也不该被持久化插件序列化。
+let afterLogin = null
+
 export const useAppStore = defineStore('app', {
   state: () => ({
     searchFlag: false,
@@ -110,6 +115,25 @@ export const useAppStore = defineStore('app', {
     setForgotFlag(flag) { this.forgotFlag = flag },
     setSearchFlag(flag) { this.searchFlag = flag },
     setPrefillUsername(username) { this.prefillUsername = username ?? '' },
+
+    // 未登录时点了「点赞 / 收藏」: 记下登录后要补做的动作, 再打开登录框
+    setAfterLogin(fn) { afterLogin = fn },
+    // 登录成功后调用: 取出并清空, 只执行一次
+    runAfterLogin() {
+      const fn = afterLogin
+      afterLogin = null
+      if (!fn) {
+        return
+      }
+      try {
+        fn()
+      }
+      catch (err) {
+        console.error(err)
+      }
+    },
+    // 关闭登录框 / 转去注册时放弃补做, 免得很久以后一次登录突然触发
+    clearAfterLogin() { afterLogin = null },
 
     setThemePanelFlag(flag) { this.themePanelFlag = flag },
 
