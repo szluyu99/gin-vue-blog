@@ -3,6 +3,7 @@ import { defineAsyncComponent, onBeforeUnmount, onMounted, ref } from 'vue'
 
 import AmbientLight from '@/components/effects/AmbientLight.vue'
 import ConfettiBurst from '@/components/effects/ConfettiBurst.vue'
+import ReadingProgress from '@/components/effects/ReadingProgress.vue'
 import AppHeader from '@/components/layout/AppHeader.vue'
 import MobileBottomNav from '@/components/layout/MobileBottomNav.vue'
 import GlobalModal from '@/components/modal/index.vue'
@@ -68,6 +69,8 @@ onMounted(() => {
   <AmbientLight />
   <!-- 读完文章的庆祝彩带: 由桌宠的 finish 事件触发, 纯装饰 -->
   <ConfettiBurst />
+  <!-- 文章页顶部的阅读进度线 -->
+  <ReadingProgress />
 
   <!--
     层级: 氛围光 z-0 < 内容 z-1 < 侧边工具条 z-4 / 桌宠 z-20 / 主题面板 z-30。
