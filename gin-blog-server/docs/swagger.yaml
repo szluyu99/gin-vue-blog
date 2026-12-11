@@ -4329,6 +4329,10 @@ paths:
         in: query
         name: tag_id
         type: integer
+      - description: 只搜该专栏, 不传为全部
+        in: query
+        name: series
+        type: string
       - description: '排序: new 为最新发布, 不传按相关度'
         in: query
         name: sort

@@ -643,6 +643,26 @@ func TestFrontSearchArticlePage(t *testing.T) {
 	assert.Equal(t, int64(0), page.Total)
 }
 
+// 搜索页按专栏筛选: 只返回该专栏的公开文章, 不传专栏时不受影响
+func TestFrontSearchArticlePageBySeries(t *testing.T) {
+	env := newTestEnv(t)
+	env.engine.GET("/front/article/search/page", (&Front{}).SearchArticlePage)
+
+	inSeries := &model.Article{Title: "Golang 入门", Content: "goroutine", Series: "Go 进阶", Status: model.STATUS_PUBLIC}
+	other := &model.Article{Title: "Golang 并发", Content: "channel", Status: model.STATUS_PUBLIC}
+	assert.Nil(t, env.db.Create(inSeries).Error)
+	assert.Nil(t, env.db.Create(other).Error)
+
+	var page PageResult[ArticleSearchVO]
+	decodeData(t, env.do(t, http.MethodGet, "/front/article/search/page?keyword=golang&series=Go+%E8%BF%9B%E9%98%B6", nil).Data, &page)
+	assert.Equal(t, int64(1), page.Total)
+	assert.Len(t, page.List, 1)
+	assert.Equal(t, inSeries.ID, page.List[0].ID)
+
+	decodeData(t, env.do(t, http.MethodGet, "/front/article/search/page?keyword=golang", nil).Data, &page)
+	assert.Equal(t, int64(2), page.Total)
+}
+
 // 删除自己的评论: 只能删自己的, 删顶级评论连带回复, 点赞计数与备份快照一起清
 func TestFrontDeleteOwnComment(t *testing.T) {
 	env := newTestEnv(t)

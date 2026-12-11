@@ -1299,6 +1299,8 @@ type SearchArticleQuery struct {
 	// 只搜某个分类 / 标签; 0 表示不限
 	CategoryId int `form:"category_id"`
 	TagId      int `form:"tag_id"`
+	// 只搜某个专栏; 空表示不限
+	Series string `form:"series"`
 	// new: 按发布时间倒序; 其余按相关度
 	Sort string `form:"sort"`
 	// 发布时间范围, 格式 2006-01-02, 起止都含当天
@@ -1343,6 +1345,7 @@ func parseDateRange(from, to string) (time.Time, time.Time, error) {
 // @Param keyword query string false "搜索关键字"
 // @Param category_id query int false "只搜该分类, 不传为全部"
 // @Param tag_id query int false "只搜该标签, 不传为全部"
+// @Param series query string false "只搜该专栏, 不传为全部"
 // @Param sort query string false "排序: new 为最新发布, 不传按相关度"
 // @Param date_from query string false "发布起始日期, 格式 2006-01-02, 含当天"
 // @Param date_to query string false "发布截止日期, 格式 2006-01-02, 含当天"
@@ -1373,7 +1376,7 @@ func (*Front) SearchArticlePage(c *gin.Context) {
 	list := make([]ArticleSearchVO, 0)
 	var total int64
 	if keyword != "" {
-		articles, count, err := model.SearchArticlePage(GetDB(c), keyword, query.CategoryId, query.TagId, query.Sort, dateFrom, dateTo, query.Page, query.Size)
+		articles, count, err := model.SearchArticlePage(GetDB(c), keyword, query.CategoryId, query.TagId, strings.TrimSpace(query.Series), query.Sort, dateFrom, dateTo, query.Page, query.Size)
 		if err != nil {
 			ReturnError(c, g.ErrDbOp, err)
 			return

@@ -32,11 +32,13 @@ const loading = ref(false)
 const loadError = ref(false)
 // 最近搜索: 和搜索弹窗共用同一份 localStorage, 两边搜过的词都能看到
 const history = ref(loadHistory())
-// 分类 / 标签筛选: 地址里没有对应参数就是不限
+// 分类 / 标签 / 专栏筛选: 地址里没有对应参数就是不限
 const categories = ref([])
 const categoryId = ref('')
 const tags = ref([])
 const tagId = ref('')
+const seriesList = ref([])
+const series = ref('')
 // 排序: 空为相关度, new 为最新发布
 const sort = ref('')
 // 发布日期范围: 空为不限, 起止都含当天
@@ -64,7 +66,7 @@ async function loadFilters() {
     return
   }
   filtersLoaded = true
-  const [categoryResp, tagResp] = await Promise.allSettled([api.getCategorys(), api.getTags()])
+  const [categoryResp, tagResp, seriesResp] = await Promise.allSettled([api.getCategorys(), api.getTags(), api.getSeriesList()])
   if (categoryResp.status === 'fulfilled') {
     categories.value = categoryResp.value.data ?? []
   }
@@ -79,14 +81,21 @@ async function loadFilters() {
     console.error(tagResp.reason)
     tags.value = []
   }
+  if (seriesResp.status === 'fulfilled') {
+    seriesList.value = seriesResp.value.data ?? []
+  }
+  else {
+    console.error(seriesResp.reason)
+    seriesList.value = []
+  }
 }
 const pageCount = computed(() => Math.ceil(total.value / PAGE_SIZE))
 // 有会缩小结果集的筛选: 空结果时给一个「清除筛选」的出口
-const hasFilters = computed(() => !!(categoryId.value || tagId.value || dateFrom.value || dateTo.value))
+const hasFilters = computed(() => !!(categoryId.value || tagId.value || series.value || dateFrom.value || dateTo.value))
 // 手机上的筛选面板默认收起, 桌面用 lg:block 始终展开
 const filtersOpen = ref(false)
 // 已启用的筛选项个数, 面板收起时挂在「筛选」按钮上
-const activeFilterCount = computed(() => [categoryId.value, tagId.value, dateFrom.value, dateTo.value].filter(Boolean).length)
+const activeFilterCount = computed(() => [categoryId.value, tagId.value, series.value, dateFrom.value, dateTo.value].filter(Boolean).length)
 
 // 结果条数用 status 区域播报: 列表是局部替换的, 读屏不会自动念出新结果
 const resultAnnouncement = computed(() => {
@@ -123,6 +132,7 @@ async function search() {
       keyword: keyword.value,
       category_id: Number(categoryId.value) || undefined,
       tag_id: Number(tagId.value) || undefined,
+      series: series.value || undefined,
       sort: sort.value || undefined,
       date_from: dateFrom.value || undefined,
       date_to: dateTo.value || undefined,
@@ -173,6 +183,7 @@ function buildQuery(kw = keyword.value) {
     keyword: kw || undefined,
     category_id: categoryId.value || undefined,
     tag_id: tagId.value || undefined,
+    series: series.value || undefined,
     sort: sort.value || undefined,
     date_from: dateFrom.value || undefined,
     date_to: dateTo.value || undefined,
@@ -189,6 +200,7 @@ function handleFilterChange() {
 function clearFilters() {
   categoryId.value = ''
   tagId.value = ''
+  series.value = ''
   dateFrom.value = ''
   dateTo.value = ''
   page.value = 1
@@ -210,12 +222,13 @@ function handlePageChange(value) {
 }
 
 // 地址栏的 keyword 是唯一来源: 从搜索弹窗「查看全部」跳进来、浏览器前进后退
-// 都靠这个 watcher 同步; category_id / tag_id / sort / date_from / date_to 同理
-watch(() => [route.query.keyword, route.query.category_id, route.query.tag_id, route.query.sort, route.query.date_from, route.query.date_to], ([value, category, tag, order, from, to]) => {
+// 都靠这个 watcher 同步; category_id / tag_id / series / sort / date_from / date_to 同理
+watch(() => [route.query.keyword, route.query.category_id, route.query.tag_id, route.query.series, route.query.sort, route.query.date_from, route.query.date_to], ([value, category, tag, seriesName, order, from, to]) => {
   keyword.value = String(value ?? '').trim()
   input.value = keyword.value
   categoryId.value = String(category ?? '')
   tagId.value = String(tag ?? '')
+  series.value = String(seriesName ?? '').trim()
   sort.value = String(order ?? '')
   dateFrom.value = String(from ?? '')
   dateTo.value = String(to ?? '')
@@ -232,9 +245,9 @@ watch(() => [route.query.keyword, route.query.category_id, route.query.tag_id, r
   })
 }, { immediate: true })
 
-// 关键字、页码、分类、标签、排序、日期任意一个变了就重新搜一次; 新的关键字会把网址里的 page 去掉,
+// 关键字、页码、分类、标签、专栏、排序、日期任意一个变了就重新搜一次; 新的关键字会把网址里的 page 去掉,
 // 页码由 usePageQuery 同步回 1, 几条路径最终都落到这里
-watch([keyword, page, categoryId, tagId, sort, dateFrom, dateTo], () => search(), { immediate: true })
+watch([keyword, page, categoryId, tagId, series, sort, dateFrom, dateTo], () => search(), { immediate: true })
 
 function useHistory(word) {
   router.push({ path: '/search', query: buildQuery(word) })
@@ -432,8 +445,24 @@ function clearAllHistory() {
             </option>
           </select>
         </template>
+        <template v-if="seriesList.length">
+          <label for="search-series" class="color-muted">专栏</label>
+          <select
+            id="search-series"
+            v-model="series"
+            class="border-0 rounded-full bg-surface px-3 py-1.5 text-main outline-none ring-1 ring-line ring-inset focus:ring-2 focus:ring-primary/60"
+            @change="handleFilterChange"
+          >
+            <option value="">
+              全部专栏
+            </option>
+            <option v-for="item in seriesList" :key="item.name" :value="item.name">
+              {{ item.name }}
+            </option>
+          </select>
+        </template>
         <button
-          v-if="categoryId || tagId || dateFrom || dateTo"
+          v-if="categoryId || tagId || series || dateFrom || dateTo"
           type="button"
           class="ml-auto text-primary hover:underline"
           @click="clearFilters"

@@ -721,7 +721,7 @@ func TestSearchArticleTitleMatchFirst(t *testing.T) {
 	}
 	assert.Equal(t, want, got)
 
-	page, total, err := SearchArticlePage(db, "golang", 0, 0, "", time.Time{}, time.Time{}, 1, 10)
+	page, total, err := SearchArticlePage(db, "golang", 0, 0, "", "", time.Time{}, time.Time{}, 1, 10)
 	assert.Nil(t, err)
 	assert.Equal(t, int64(4), total)
 	got = got[:0]
@@ -731,7 +731,7 @@ func TestSearchArticleTitleMatchFirst(t *testing.T) {
 	assert.Equal(t, want, got)
 
 	// sort=new: 只看发布时间倒序, 标题命中不再优先
-	page, total, err = SearchArticlePage(db, "golang", 0, 0, "new", time.Time{}, time.Time{}, 1, 10)
+	page, total, err = SearchArticlePage(db, "golang", 0, 0, "", "new", time.Time{}, time.Time{}, 1, 10)
 	assert.Nil(t, err)
 	assert.Equal(t, int64(4), total)
 	got = got[:0]
@@ -779,7 +779,7 @@ func TestSearchArticleMultipleTerms(t *testing.T) {
 		assert.NotEqual(t, onlyOne, a.ID)
 	}
 
-	page, total, err := SearchArticlePage(db, "gin 路由", 0, 0, "", time.Time{}, time.Time{}, 1, 10)
+	page, total, err := SearchArticlePage(db, "gin 路由", 0, 0, "", "", time.Time{}, time.Time{}, 1, 10)
 	assert.Nil(t, err)
 	assert.Equal(t, int64(3), total)
 	assert.Equal(t, []int{bothInTitle, oneInTitle, bothInBody}, ids(page))
@@ -828,7 +828,7 @@ func TestSearchArticleDateRange(t *testing.T) {
 		return out
 	}
 	search := func(from, to time.Time) ([]int, int64) {
-		list, total, err := SearchArticlePage(db, "golang", 0, 0, "", from, to, 1, 10)
+		list, total, err := SearchArticlePage(db, "golang", 0, 0, "", "", from, to, 1, 10)
 		assert.Nil(t, err)
 		return ids(list), total
 	}
@@ -852,6 +852,30 @@ func TestSearchArticleDateRange(t *testing.T) {
 	got, total = search(at(5, 1, 0), at(5, 2, 0))
 	assert.Equal(t, int64(0), total)
 	assert.Empty(t, got)
+}
+
+// 搜索按专栏过滤: 只返回该专栏的公开文章, 空串表示不限 (和分类 / 标签筛选同一个口径)
+func TestSearchArticleBySeries(t *testing.T) {
+	db := newModelDB(t)
+	mk := func(title, series string, status int) int {
+		a := Article{Title: title, Content: "golang 正文", Status: status, Series: series}
+		assert.Nil(t, db.Create(&a).Error)
+		return a.ID
+	}
+	seriesA := mk("Golang 专栏甲", "Go 进阶", STATUS_PUBLIC)
+	mk("Golang 专栏乙", "Vue 实战", STATUS_PUBLIC)
+	// 草稿即使同名专栏也不能出现在搜索结果里
+	mk("Golang 专栏草稿", "Go 进阶", STATUS_DRAFT)
+
+	list, total, err := SearchArticlePage(db, "golang", 0, 0, "Go 进阶", "", time.Time{}, time.Time{}, 1, 10)
+	assert.Nil(t, err)
+	assert.Equal(t, int64(1), total)
+	assert.Equal(t, []int{seriesA}, []int{list[0].ID})
+
+	// 不传专栏时两个公开的都出来
+	_, total, err = SearchArticlePage(db, "golang", 0, 0, "", "", time.Time{}, time.Time{}, 1, 10)
+	assert.Nil(t, err)
+	assert.Equal(t, int64(2), total)
 }
 
 // 「最新文章」同一发布时间时新插入的排前面, 和列表 / 归档 / 上下篇的兜底一致
