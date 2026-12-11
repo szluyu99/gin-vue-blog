@@ -375,6 +375,60 @@
   --c-on-primary: #06121a;
 }
 
+/* ---------- 海盐: 薄荷青 + 珊瑚橙, 潮湿清透的白昼和深海夜色 ---------- */
+:root[data-style='seasalt'] {
+  --c-primary: 15 118 110; /* #0f766e, 白底小字 5.0:1 */
+  --c-accent: 194 65 12; /* #c2410c, 白底小字 5.4:1 */
+  --c-on-accent: #fff;
+  --c-surface: #fff;
+  --c-surface-soft: #eef7f6;
+  --c-text: #12201f;
+  --c-text-muted: #526a67;
+  --c-border: #d8e8e6;
+  --c-divider: #dcecea;
+  --c-body-bg:
+    radial-gradient(1000px 600px at 0% -10%, rgb(15 118 110 / 0.12), transparent 60%),
+    radial-gradient(900px 600px at 100% 10%, rgb(194 65 12 / 0.08), transparent 60%),
+    #f3fbf9;
+  --c-nav-bg: rgb(243 251 249 / 0.78);
+  --c-nav-text: #12201f;
+  --c-footer-bg: linear-gradient(120deg, #0b4f4a, #0f766e 55%, #b45309);
+  --c-footer-text: #fff;
+  --c-banner-overlay: linear-gradient(180deg, rgb(4 40 37 / 0.35) 0%, rgb(0 0 0 / 0.05) 45%, rgb(4 40 37 / 0.42) 100%);
+  --card-radius: 16px;
+  --card-border: 1px solid #e4f1ef;
+  --card-shadow: 0 1px 2px rgb(15 76 70 / 0.05), 0 10px 28px -16px rgb(15 76 70 / 0.22);
+  --card-shadow-hover: 0 2px 4px rgb(15 76 70 / 0.07), 0 22px 44px -18px rgb(15 76 70 / 0.34);
+  --card-blur: none;
+  --font-heading: inherit;
+  --c-on-primary: #fff;
+}
+
+:root.dark[data-style='seasalt'] {
+  --c-primary: 94 234 212; /* #5eead4 */
+  --c-accent: 253 186 116; /* #fdba74 */
+  --c-surface: #101d1c;
+  --c-surface-soft: #162825;
+  --c-text: #e3f1ee;
+  --c-text-muted: #9db8b2;
+  --c-border: #29403c;
+  --c-divider: #27403b;
+  --c-body-bg:
+    radial-gradient(900px 600px at 0% 0%, rgb(94 234 212 / 0.10), transparent 60%),
+    radial-gradient(900px 600px at 100% 10%, rgb(253 186 116 / 0.08), transparent 60%),
+    #08110f;
+  --c-nav-bg: rgb(8 17 15 / 0.78);
+  --c-nav-text: #e3f1ee;
+  --c-footer-bg: linear-gradient(120deg, #06201d, #0f3d38 55%, #3b2a12);
+  --c-footer-text: #fff;
+  --c-banner-overlay: linear-gradient(180deg, rgb(0 0 0 / 0.3) 0%, rgb(0 20 17 / 0.1) 45%, rgb(0 0 0 / 0.5) 100%);
+  --card-border: 1px solid rgb(94 234 212 / 0.10);
+  --card-shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 10px 28px -16px rgb(0 0 0 / 0.65);
+  --card-shadow-hover: 0 0 0 1px rgb(94 234 212 / 0.18), 0 22px 44px -18px rgb(94 234 212 / 0.22);
+  --card-blur: blur(10px) saturate(140%);
+  --c-on-primary: #06211d;
+}
+
 /* 印刷风格的封面压低一截: 第一屏就能看到第一篇文章的标题, 而不是一整屏图 */
 :root[data-style='press'] .hero-height {
   height: 74vh;
