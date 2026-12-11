@@ -1896,6 +1896,26 @@
                 }
             }
         },
+        "/front/article/random": {
+            "get": {
+                "description": "随机返回一篇公开文章的 id, 前台「随便逛逛」用; 没有公开文章时返回参数错误",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Front"
+                ],
+                "summary": "随机文章",
+                "responses": {
+                    "0": {
+                        "description": "",
+                        "schema": {
+                            "$ref": "#/definitions/handle.Response-any"
+                        }
+                    }
+                }
+            }
+        },
         "/front/article/search": {
             "get": {
                 "description": "按关键字搜索标题和内容, 命中处高亮",

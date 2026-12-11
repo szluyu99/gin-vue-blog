@@ -1,13 +1,20 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import api from '@/api'
+
 import SideTools from './SideTools.vue'
 
+const { push } = vi.hoisted(() => ({ push: vi.fn() }))
 const routeState = vi.hoisted(() => ({ name: 'Home' }))
 vi.mock('vue-router', async importOriginal => ({
   ...await importOriginal(),
   useRoute: () => routeState,
+  useRouter: () => ({ push }),
+}))
+vi.mock('@/api', () => ({
+  default: { getRandomArticle: vi.fn() },
 }))
 
 function labels(wrapper) {
@@ -15,7 +22,11 @@ function labels(wrapper) {
 }
 
 describe('右下角工具条', () => {
-  beforeEach(() => setActivePinia(createPinia()))
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    push.mockReset()
+    api.getRandomArticle.mockReset()
+  })
 
   it('阅读字号只在文章页出现', () => {
     routeState.name = 'Home'
@@ -35,4 +46,19 @@ describe('右下角工具条', () => {
     expect(byLabel('模式').classes()).toContain('hidden')
     expect(byLabel('回到顶部').classes()).not.toContain('hidden')
   })
+})
+
+// 随便逛逛: 不在前端挑文章, 只拿后端的随机 id 然后走正常详情页
+it('随便逛逛: 拉到随机 id 后跳到文章页', async () => {
+  routeState.name = 'Home'
+  api.getRandomArticle.mockResolvedValue({ data: { id: 42 } })
+  const wrapper = mount(SideTools)
+
+  const button = wrapper.findAll('button.side-tool').find(b => b.attributes('aria-label') === '随便逛逛')
+  await button.trigger('click')
+  await flushPromises()
+
+  expect(api.getRandomArticle).toHaveBeenCalledTimes(1)
+  expect(push).toHaveBeenCalledWith('/article/42')
+  wrapper.unmount()
 })

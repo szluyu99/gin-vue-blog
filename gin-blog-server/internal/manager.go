@@ -341,6 +341,7 @@ func registerBlogHandler(r *gin.Engine) {
 	article := base.Group("/article")
 	{
 		article.GET("/list", frontAPI.GetArticleList)           // 前台文章列表
+		article.GET("/random", frontAPI.GetRandomArticle)       // 随机文章 (随便逛逛)
 		article.GET("/archive", frontAPI.GetArchiveList)        // 前台文章归档
 		article.GET("/archive/years", frontAPI.GetArchiveYears) // 归档年份入口
 		article.GET("/hot", frontAPI.GetHotArticleList)         // 前台热门文章 (按阅读量)

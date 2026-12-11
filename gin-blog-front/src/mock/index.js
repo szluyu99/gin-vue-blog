@@ -202,6 +202,13 @@ const handlers = [
     return ok(years)
   }],
 
+  ['GET', /^\/front\/article\/random$/, () => {
+    if (!state.articles.length) {
+      return ok(null)
+    }
+    const article = state.articles[Math.floor(Math.random() * state.articles.length)]
+    return ok({ id: article.id })
+  }],
   ['GET', /^\/front\/article\/hot$/, (params) => {
     const limit = Math.min(Number(params.limit) || 5, 20)
     return ok([...state.articles]
