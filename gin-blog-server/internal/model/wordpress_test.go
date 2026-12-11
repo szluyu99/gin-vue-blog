@@ -78,6 +78,8 @@ func TestImportWordPress(t *testing.T) {
 	assert.Contains(t, first.Content, "<strong>加粗</strong>")
 	// 优先用 post_date_gmt(UTC): 导出站点是 UTC+8 时, 10:20 的正文对应 02:20 UTC
 	assert.Equal(t, "2023-05-01T02:20:30Z", first.CreatedAt.UTC().Format(time.RFC3339))
+	// 但入库按站点本地时区保存, 和本地创建的文章用同一种偏移
+	assert.Equal(t, time.Date(2023, 5, 1, 2, 20, 30, 0, time.UTC).In(time.Local).Format("2006-01-02 15:04"), first.CreatedAt.Format("2006-01-02 15:04"))
 
 	// 没有特色图像的第二篇退回调用方给的默认封面
 	assert.Equal(t, "cover.png", articles[1].Img)

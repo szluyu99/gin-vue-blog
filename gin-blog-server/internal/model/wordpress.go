@@ -137,7 +137,9 @@ func ImportWordPress(db *gorm.DB, userId int, r io.Reader, img string) (*WordPre
 			firstNonEmpty(item.PostDate, item.PostDate11),
 		)
 		if !created.IsZero() {
-			article.CreatedAt = created
+			// 统一按站点本地时区保存: SQLite 的排序 / 日期筛选按文本比较,
+			// 混着 UTC 和本地偏移会错序, 后台看到的发布时间也会差几个小时
+			article.CreatedAt = created.In(time.Local)
 		}
 
 		if err := SaveOrUpdateArticle(db, article, category, tags); err != nil {
