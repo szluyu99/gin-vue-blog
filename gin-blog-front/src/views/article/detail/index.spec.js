@@ -97,6 +97,19 @@ describe('文章详情', () => {
     expect(heading.find('h1').exists()).toBe(true)
   })
 
+  // 没填摘要的文章, 分享卡片不能只剩一行标题
+  it('没填摘要时用正文开头做分享描述', async () => {
+    mountPage()
+    await vi.waitFor(() => expect(api.getArticleDetail).toHaveBeenCalled())
+    await flushPromises()
+
+    // 正文 '# 标题' + 一段代码块, 去掉 Markdown 记号后只剩「标题」
+    expect(document.head.querySelector('meta[name="description"]')?.getAttribute('content')).toBe('标题')
+    expect(document.head.querySelector('meta[property="og:description"]')?.getAttribute('content')).toBe('标题')
+    // JSON-LD 是 [文章, 面包屑] 数组, 取第一项
+    expect(JSON.parse(document.getElementById('gvb-structured-data').textContent)[0].description).toBe('标题')
+  })
+
   // 分享卡片里能看出文章属于哪个分类、打了什么标签
   it('文章分类与标签写进分享元信息', async () => {
     mountPage()
