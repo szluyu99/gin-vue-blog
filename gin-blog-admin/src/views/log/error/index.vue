@@ -205,6 +205,7 @@ const columns = [
       v-model:query-items="queryItems"
       :columns="columns"
       :export-all="fetchAllForExport"
+      export-name="错误日志"
       :get-data="api.getErrorLogs"
     >
       <template #queryBar>

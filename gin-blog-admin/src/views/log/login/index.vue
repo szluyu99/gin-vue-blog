@@ -162,6 +162,7 @@ const columns = [
       v-model:query-items="queryItems"
       :columns="columns"
       :export-all="fetchAllForExport"
+      export-name="登录日志"
       :get-data="api.getLoginLogs"
     >
       <template #queryBar>
