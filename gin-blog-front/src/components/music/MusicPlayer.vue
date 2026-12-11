@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 
-import { formatDuration, nextTrackIndex, normalizePlaylist, prevTrackIndex } from '@/utils/music'
+import { formatDuration, nextTrackIndex, normalizePlaylist } from '@/utils/music'
 
 /*
 背景音乐播放器
