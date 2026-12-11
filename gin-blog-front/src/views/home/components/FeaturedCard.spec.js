@@ -31,6 +31,12 @@ describe('首页两栏封面卡', () => {
     expect(wrapper.find('a').attributes('href')).toBe('/article/2')
   })
 
+  // 和封面故事 / 列表卡片口径一致: 后端给了 reading_minutes 就优先用
+  it('显示阅读时长, 优先用后端算好的值', () => {
+    const wrapper = mountCard({ article: { ...article, reading_minutes: 7 } })
+    expect(wrapper.text()).toContain('约 7 分钟')
+  })
+
   it('封面不拉伸并懒加载, 摘要限制两行', () => {
     const wrapper = mountCard()
     const img = wrapper.find('img')
