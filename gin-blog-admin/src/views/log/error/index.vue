@@ -29,6 +29,24 @@ onMounted(() => {
   $table.value?.handleSearch()
 })
 
+// 导出全部筛选结果: 表格每页 10 条, 只导当前页会漏掉后面几天的错误。
+// 后端 page_size 上限 100, 按 100 一页循环取到 total 为止
+async function fetchAllForExport() {
+  const rows = []
+  for (let page = 1; ; page++) {
+    const resp = await api.getErrorLogs({
+      ...queryItems.value,
+      page_num: page,
+      page_size: 100,
+    })
+    const data = resp.data?.page_data ?? []
+    rows.push(...data)
+    if (!data.length || rows.length >= (resp.data?.total ?? 0)) {
+      return rows
+    }
+  }
+}
+
 // 与后端 model.ERR_SOURCE_FRONT / ERR_SOURCE_ADMIN 对应
 const sourceOptions = [
   { label: '博客前台', value: 'front' },
@@ -42,6 +60,7 @@ const columns = [
     key: 'source',
     width: 60,
     align: 'center',
+    exportValue: row => (row.source === 'front' ? '前台' : '后台'),
     render(row) {
       const front = row.source === 'front'
       return h(
@@ -62,6 +81,8 @@ const columns = [
     key: 'stack',
     width: 90,
     align: 'center',
+    // 调用栈动辄几十行, 全导进 Excel 会让文件暴涨; 需要看时在页面里悬浮查看
+    hideInExcel: true,
     // 栈很长, 列表里只给一个悬浮查看, 不占版面
     render(row) {
       if (!row.stack) {
@@ -101,6 +122,7 @@ const columns = [
     key: 'user_id',
     width: 50,
     align: 'center',
+    exportValue: row => (row.user_id ? String(row.user_id) : '游客'),
     render(row) {
       // 匿名访客上报时为 0
       return h('span', row.user_id ? String(row.user_id) : '游客')
@@ -112,6 +134,7 @@ const columns = [
     key: 'created_at',
     width: 100,
     align: 'center',
+    exportValue: row => formatDate(row.created_at, 'YYYY-MM-DD HH:mm:ss'),
     render(row) {
       return h('span', formatDate(row.created_at, 'MM-DD HH:mm:ss'))
     },
@@ -122,6 +145,7 @@ const columns = [
     key: 'updated_at',
     width: 100,
     align: 'center',
+    exportValue: row => formatDate(row.updated_at, 'YYYY-MM-DD HH:mm:ss'),
     render(row) {
       return h('span', formatDate(row.updated_at, 'MM-DD HH:mm:ss'))
     },
@@ -132,6 +156,7 @@ const columns = [
     width: 60,
     align: 'center',
     fixed: 'right',
+    hideInExcel: true,
     render(row) {
       return h(
         NPopconfirm,
@@ -156,6 +181,12 @@ const columns = [
 <template>
   <CommonPage title="前端错误">
     <template #action>
+      <NButton type="primary" secondary :loading="$table?.exporting" @click="$table?.handleExport()">
+        <template #icon>
+          <i class="i-mdi:download" />
+        </template>
+        导出
+      </NButton>
       <NButton
         type="error"
         :disabled="!$table?.selections.length"
@@ -173,6 +204,7 @@ const columns = [
       ref="$table"
       v-model:query-items="queryItems"
       :columns="columns"
+      :export-all="fetchAllForExport"
       :get-data="api.getErrorLogs"
     >
       <template #queryBar>
