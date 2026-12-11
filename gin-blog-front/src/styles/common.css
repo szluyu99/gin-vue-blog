@@ -87,6 +87,82 @@ html.reading-mode .article-toc-trigger {
   content: none;
 }
 
+/* 代码块: 语言标签 + 一键复制
+ * 渲染后给每个 pre 包一层 .code-block, 按钮浮在右上角, 不跟着代码横向滚动。
+ * 代码块本身是深色底 (highlight.js 主题), 按钮用半透明白, 深浅色主题都看得清。
+ * 悬停 / 键盘聚焦时才显示, 触屏设备没有悬停, 常显。
+ */
+.prose .code-block {
+  position: relative;
+  margin: 1.5rem 0;
+}
+
+.prose .code-block pre {
+  margin: 0;
+}
+
+.code-lang {
+  position: absolute;
+  top: 0.55rem;
+  left: 0.8rem;
+  padding: 0.1rem 0.4rem;
+  border-radius: 4px;
+  font-size: 11px;
+  line-height: 1.5;
+  letter-spacing: 0.04em;
+  color: rgb(255 255 255 / 0.62);
+  background: rgb(255 255 255 / 0.08);
+  pointer-events: none;
+  user-select: none;
+}
+
+.code-copy {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  padding: 0.3rem 0.6rem;
+  border: 1px solid rgb(255 255 255 / 0.18);
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1.2;
+  color: rgb(255 255 255 / 0.85);
+  background: rgb(255 255 255 / 0.12);
+  opacity: 0;
+  transition: opacity 0.15s ease, background-color 0.15s ease, transform 0.1s ease;
+}
+
+.code-block:hover .code-copy,
+.code-copy:focus-visible {
+  opacity: 1;
+}
+
+.code-copy:hover {
+  background: rgb(255 255 255 / 0.22);
+}
+
+.code-copy:active {
+  transform: scale(0.96);
+}
+
+.code-copy[data-copied='true'] {
+  color: var(--c-on-primary, #fff);
+  background: rgb(var(--c-primary));
+  border-color: transparent;
+}
+
+@media (hover: none) {
+  .code-copy {
+    opacity: 1;
+  }
+}
+
+@media print {
+  .code-lang,
+  .code-copy {
+    display: none;
+  }
+}
+
 /* 正文里的宽表格
  * 表格宽度由列数和内容决定, 一篇参数对照表就能比手机屏幕宽出两倍, 把整页顶出
  * 横向滚动条。渲染后会给每个 table 包一层 .table-scroll, 这里让它自己横向滚动。

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { hasCodeBlock, highlightCodeBlocks } from './highlight'
 
@@ -43,5 +43,84 @@ describe('代码高亮按需加载', () => {
     await highlightCodeBlocks(root)
     expect(registerLanguage).toHaveBeenCalledTimes(4)
     expect(highlightElement).toHaveBeenCalledTimes(4)
+  })
+})
+
+describe('代码块复制按钮', () => {
+  afterEach(() => {
+    delete navigator.clipboard
+    delete document.execCommand
+    vi.useRealTimers()
+  })
+
+  function stubClipboard(writeText) {
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
+  }
+
+  async function mountCode(html = '<pre><code class="language-go">fmt.Println()</code></pre>') {
+    const root = document.createElement('div')
+    root.innerHTML = html
+    await highlightCodeBlocks(root)
+    return root
+  }
+
+  it('包一层定位容器, 显示语言标签和复制按钮', async () => {
+    const root = await mountCode()
+
+    const wrapper = root.querySelector('.code-block')
+    expect(wrapper).toBeTruthy()
+    expect(wrapper.querySelector('pre code').textContent).toBe('fmt.Println()')
+    expect(root.querySelector('.code-lang').textContent).toBe('go')
+    const button = root.querySelector('.code-copy')
+    expect(button.tagName).toBe('BUTTON')
+    expect(button.getAttribute('aria-label')).toBe('复制代码')
+  })
+
+  it('没有写语言的代码块只给复制按钮, 不瞎猜标签', async () => {
+    const root = await mountCode('<pre><code>plain</code></pre>')
+    expect(root.querySelector('.code-lang')).toBeNull()
+    expect(root.querySelector('.code-copy')).toBeTruthy()
+  })
+
+  it('点击后把代码原文写进剪贴板, 并给出已复制反馈', async () => {
+    vi.useFakeTimers()
+    const writeText = vi.fn().mockResolvedValue()
+    stubClipboard(writeText)
+    const root = await mountCode()
+    const button = root.querySelector('.code-copy')
+
+    button.click()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(writeText).toHaveBeenCalledWith('fmt.Println()')
+    expect(button.textContent).toBe('已复制')
+
+    // 反馈过一会儿自己恢复, 下次还能再复制
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(button.textContent).toBe('复制')
+    expect(button.dataset.copied).toBeUndefined()
+  })
+
+  it('剪贴板不可用时走 execCommand 兜底', async () => {
+    const execCommand = vi.fn(() => true)
+    document.execCommand = execCommand
+    const root = await mountCode()
+    const button = root.querySelector('.code-copy')
+
+    button.click()
+    await Promise.resolve()
+    await Promise.resolve()
+
+    expect(execCommand).toHaveBeenCalledWith('copy')
+    expect(button.textContent).toBe('已复制')
+  })
+
+  it('重复高亮不会叠出第二套按钮', async () => {
+    const root = await mountCode()
+    await highlightCodeBlocks(root)
+
+    expect(root.querySelectorAll('.code-block')).toHaveLength(1)
+    expect(root.querySelectorAll('.code-copy')).toHaveLength(1)
+    expect(root.querySelectorAll('.code-lang')).toHaveLength(1)
   })
 })
