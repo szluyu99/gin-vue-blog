@@ -169,3 +169,38 @@ describe('注册框的密码可见切换', () => {
     wrapper.unmount()
   })
 })
+
+// 密码框开着大写锁定: 能看到的输入内容是 SHIFT 后的字符, 用户只看到「密码错误」
+describe('注册框的大写锁定提示', () => {
+  let appStore
+
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    setActivePinia(createPinia())
+    appStore = useAppStore()
+    window.$message = { warning: vi.fn() }
+    window.$notify = { success: vi.fn() }
+  })
+
+  function pressCapsLock(input, on) {
+    const event = new KeyboardEvent('keydown', { key: 'A' })
+    event.getModifierState = () => on
+    input.dispatchEvent(event)
+  }
+
+  it('检测到大写锁定显示提示, 关闭后消失', async () => {
+    const wrapper = mount(RegisterModal, { attachTo: document.body })
+    appStore.setRegisterFlag(true)
+    await wrapper.vm.$nextTick()
+
+    const password = document.querySelectorAll('input')[1]
+    pressCapsLock(password, true)
+    await wrapper.vm.$nextTick()
+    expect(document.body.textContent).toContain('大写锁定已开启')
+
+    pressCapsLock(password, false)
+    await wrapper.vm.$nextTick()
+    expect(document.body.textContent).not.toContain('大写锁定已开启')
+    wrapper.unmount()
+  })
+})
