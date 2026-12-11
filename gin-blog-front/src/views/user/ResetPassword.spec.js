@@ -95,3 +95,16 @@ describe('重置密码页的密码可见切换', () => {
     await vi.waitFor(() => expect(api.resetPassword).toHaveBeenCalledWith({ code: 'abc123', password: 'newpass6' }))
   })
 })
+
+describe('重置密码页的大写锁定提示', () => {
+  it('检测到大写锁定显示提示', async () => {
+    const wrapper = mountPage()
+    const input = wrapper.findAll('input')[0]
+    const event = new KeyboardEvent('keydown', { key: 'A' })
+    event.getModifierState = () => true
+    input.element.dispatchEvent(event)
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.text()).toContain('大写锁定已开启')
+  })
+})

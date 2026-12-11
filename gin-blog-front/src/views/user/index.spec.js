@@ -732,3 +732,26 @@ describe('个人中心的密码可见切换', () => {
     expect(oldPwd().attributes('type')).toBe('password')
   })
 })
+
+// 改密码时开着大写锁定: 用户看不到输入内容, 只会看到「密码错误」
+describe('个人中心的大写锁定提示', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    api.getUser.mockResolvedValue({ code: 0, data: userData })
+    api.getFavorites.mockResolvedValue({ code: 0, data: { page_data: [] } })
+    window.$message = { success: vi.fn(), error: vi.fn(), warning: vi.fn() }
+  })
+
+  it('检测到大写锁定显示提示', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const input = wrapper.find('input[autocomplete="current-password"]')
+    const event = new KeyboardEvent('keydown', { key: 'A' })
+    event.getModifierState = () => true
+    input.element.dispatchEvent(event)
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.text()).toContain('大写锁定已开启')
+  })
+})
