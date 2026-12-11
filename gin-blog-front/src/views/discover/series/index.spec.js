@@ -1,8 +1,10 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { reactive } from 'vue'
 
 import api from '@/api'
+import { useAppStore } from '@/store'
 import SeriesPage from './index.vue'
 
 vi.mock('@/api', () => ({
@@ -22,7 +24,7 @@ function mountPage() {
   return mount(SeriesPage, {
     global: {
       stubs: {
-        BannerPage: { template: '<div><slot /></div>' },
+        BannerPage: { name: 'BannerPage', props: ['label', 'title', 'loading'], template: '<div><slot /></div>' },
         RouterLink: { props: ['to'], template: '<a><slot /></a>' },
         UEmpty: { props: ['title'], template: '<p>{{ title }}</p>' },
       },
@@ -35,6 +37,7 @@ describe('专栏页', () => {
   enableAutoUnmount(afterEach)
 
   beforeEach(() => {
+    setActivePinia(createPinia())
     route.query = {}
     // meta 工具直接写 document.head: 每个用例从干净的标题 / 全站订阅声明开始
     document.head.innerHTML = '<title>旧标题</title><link rel="alternate" type="application/rss+xml" title="RSS" href="/rss.xml">'
@@ -52,6 +55,19 @@ describe('专栏页', () => {
         ],
       },
     })
+  })
+
+  // 专栏页以前直接借用分类页的封面, 后台「页面管理」里没法给专栏单独配图;
+  // 老部署没有 label=series 的记录时要继续用分类封面, 不能只剩渐变底色
+  it('专栏页优先用自己的封面配置, 没有时退回分类封面', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
+    const banner = wrapper.findComponent({ name: 'BannerPage' })
+    expect(banner.props('label')).toBe('category')
+
+    useAppStore().page_list = [{ id: 13, label: 'series', cover: '/images/page/category.webp' }]
+    await wrapper.vm.$nextTick()
+    expect(banner.props('label')).toBe('series')
   })
 
   it('不带专栏名时列出全部专栏和文章数', async () => {
