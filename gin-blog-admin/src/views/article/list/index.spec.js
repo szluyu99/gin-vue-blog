@@ -84,6 +84,7 @@ describe('文章列表', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     delete routeRef.current.query.tab
+    delete routeRef.current.query.sort
     api.getArticleSeries.mockReset().mockResolvedValue({ code: 0, data: [] })
     window.$message = { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() }
     window.$dialog = { confirm: ({ confirm }) => confirm() }
@@ -171,6 +172,24 @@ describe('文章列表', () => {
 
     await vi.waitFor(() => expect(api.getArticles).toHaveBeenLastCalledWith(expect.objectContaining({
       sort: 'updated',
+    })))
+  })
+
+  // 仪表盘的「收藏量」卡片带着 ?sort=favorite 进来, 首屏就按收藏量排序
+  it('带着 ?sort=favorite 进来按收藏量排序, 换排序写回地址', async () => {
+    routeRef.current.query.sort = 'favorite'
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getArticles).toHaveBeenLastCalledWith(expect.objectContaining({
+      sort: 'favorite',
+    })))
+    expect(wrapper.vm.sortOptions.map(option => option.value)).toContain('favorite')
+
+    routerMock.replace.mockClear()
+    wrapper.vm.queryItems.sort = 'created'
+    wrapper.vm.handleSortChange()
+    expect(routerMock.replace).toHaveBeenCalledWith({ path: '/article/list', query: { sort: 'created' } })
+    await vi.waitFor(() => expect(api.getArticles).toHaveBeenLastCalledWith(expect.objectContaining({
+      sort: 'created',
     })))
   })
 
@@ -935,6 +954,46 @@ describe('文章列表', () => {
     const active = wrapper.findAll('.n-tabs-tab').find(e => e.classes().includes('n-tabs-tab--active'))
     expect(active?.text()).toContain('回收站')
     wrapper.unmount()
+  })
+
+  // 缓存的页面再从仪表盘点「收藏量」进来: 首屏不会重跑, activated 里按地址里的排序重查
+  it('缓存的页面带 sort=favorite 再进来时按收藏量排序', async () => {
+    const handleSearch = vi.fn()
+    const refresh = vi.fn()
+    const CrudTableStub = defineComponent({
+      setup(_, { expose }) {
+        expose({ handleSearch, refresh, selections: [], tableData: [], exporting: false })
+        return () => h('div')
+      },
+    })
+    const Host = defineComponent({
+      components: { ArticleList },
+      setup() {
+        const show = ref(true)
+        return { show }
+      },
+      template: '<KeepAlive><ArticleList v-if="show" /></KeepAlive>',
+    })
+    const wrapper = mount(Host, {
+      global: {
+        stubs: {
+          CrudTable: CrudTableStub,
+          CommonPage: { template: '<div><slot name="action" /><slot /></div>' },
+        },
+      },
+    })
+    await vi.waitFor(() => expect(handleSearch).toHaveBeenCalledTimes(1))
+    expect(wrapper.findComponent(ArticleList).vm.queryItems.sort).toBeNull()
+
+    routeRef.current.query.sort = 'favorite'
+    wrapper.vm.show = false
+    await wrapper.vm.$nextTick()
+    wrapper.vm.show = true
+    await vi.waitFor(() => expect(handleSearch).toHaveBeenCalledTimes(2))
+
+    expect(wrapper.findComponent(ArticleList).vm.queryItems.sort).toBe('favorite')
+    wrapper.unmount()
+    delete routeRef.current.query.sort
   })
 
   // 页面是 keep-alive 的: 切走期间新增/删除文章、分类或标签改名, 切回来要

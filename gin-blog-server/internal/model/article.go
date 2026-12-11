@@ -325,6 +325,9 @@ func articleListOrder(sort string) string {
 	case "publish":
 		// 定时发布页签用: 最近要上线的排最前, 置顶不参与 (这一页看的是排期)
 		return "article.publish_at ASC, article.id ASC"
+	case "favorite":
+		// 收藏数来自 GetArticleList 里 LEFT JOIN 出来的汇总列, 没有收藏的按 0 算
+		return "is_top DESC, COALESCE(fav.favorite_count, 0) DESC, article.id DESC"
 	default:
 		return "is_top DESC, article.id DESC"
 	}
@@ -371,6 +374,11 @@ func GetArticleList(db *gorm.DB, page, size int, title string, isDelete *bool, s
 		db = db.Joins("LEFT JOIN article_tag ON article_tag.article_id = article.id").
 			Where("tag_id = ?", tagId).
 			Group("id") // 一篇文章挂多个标签会查出多行
+	}
+	// 按收藏量排序: 先把收藏数按文章汇总成 1:1 的临时表再 LEFT JOIN,
+	// 不直接 JOIN article_favorite (一篇文章被多人收藏会变成多行, 影响分页和 Count)
+	if sort == "favorite" {
+		db = db.Joins("LEFT JOIN (SELECT article_id, COUNT(*) AS favorite_count FROM article_favorite GROUP BY article_id) AS fav ON fav.article_id = article.id")
 	}
 
 	result := db.Count(&total).

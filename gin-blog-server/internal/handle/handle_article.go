@@ -379,7 +379,7 @@ func scanKeys(rdb *redis.Client, pattern string, fn func(key string)) error {
 // @Param status query int false "状态(1-公开 2-私密 3-草稿)"
 // @Param is_delete query bool false "是否在回收站"
 // @Param series query string false "专栏名称"
-// @Param sort query string false "排序: created 最新创建, updated 最近更新, 不传为置顶优先"
+// @Param sort query string false "排序: created 最新创建, updated 最近更新, favorite 收藏最多, 不传为置顶优先"
 // @Param date_from query string false "创建起始日期, 格式 2006-01-02, 含当天"
 // @Param date_to query string false "创建截止日期, 格式 2006-01-02, 含当天"
 // @Param page_num query int false "页码"

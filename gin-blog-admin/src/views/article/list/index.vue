@@ -26,6 +26,9 @@ const router = useRouter()
 
 const $table = ref(null)
 
+// 仪表盘的「收藏量」带着 ?sort=favorite 进来, 直接按收藏量排序看排行
+const initialSort = ['created', 'updated', 'favorite'].includes(route.query.sort) ? route.query.sort : null
+
 const queryItems = ref({
   title: '', // 标题
   type: null, // 类型
@@ -34,7 +37,7 @@ const queryItems = ref({
   series: null, // 专栏
   date_from: null, // 创建起始日期, yyyy-MM-dd
   date_to: null, // 创建截止日期, yyyy-MM-dd
-  sort: null, // 排序: created / updated, 空为置顶优先
+  sort: initialSort, // 排序: created / updated / favorite, 空为置顶优先
 })
 
 const extraParams = ref({
@@ -116,11 +119,12 @@ const initialTab = TAB_NAMES.includes(route.query.tab) ? route.query.tab : 'all'
 // 从 ?tab=delete 进来数据切到了回收站, 标签栏却还高亮着「全部」
 const currentTab = ref(initialTab)
 
-// 后台列表排序: 不传为置顶优先, created / updated 按对应时间倒序;
+// 后台列表排序: 不传为置顶优先, created / updated 按对应时间倒序, favorite 按收藏量;
 // 定时页签多一个「发布时间」, 最近要上线的排最前
 const sortOptions = computed(() => [
   { label: '最新创建', value: 'created' },
   { label: '最近更新', value: 'updated' },
+  { label: '收藏最多', value: 'favorite' },
   ...(currentTab.value === 'scheduled' ? [{ label: '发布时间', value: 'publish' }] : []),
 ])
 
@@ -177,11 +181,22 @@ onActivated(() => {
     handleChangeTab(wanted)
     return
   }
+  // 仪表盘的「收藏量」卡片带 ?sort=favorite 进来: 页面已经缓存过时,
+  // 首屏那次的 initialSort 不会再跑, 要按地址里的排序重查
+  const wantedSort = ['created', 'updated', 'favorite'].includes(route.query.sort) ? route.query.sort : null
+  if (wantedSort !== queryItems.value.sort) {
+    queryItems.value.sort = wantedSort
+    $table.value?.handleSearch()
+    return
+  }
   // 留在当前页: 切走再切回同一个筛选条件, 不该把人送回第 1 页
   $table.value?.refresh(false)
 })
 
 // 切换标签页: [全部, 公开, 私密, 草稿箱, 定时, 回收站]
+// 首屏那次保留地址里的 ?sort=favorite (从仪表盘「收藏量」进来), 之后手动切页签
+// 按各页签自己的默认排序; 定时页签始终按发布时间
+let firstTabLoad = true
 function handleChangeTab(value) {
   currentTab.value = value
   switch (value) {
@@ -211,7 +226,29 @@ function handleChangeTab(value) {
       break
   }
   // 定时页签默认按发布时间升序看排期; 切走时清掉, 否则别的页签会按空的 publish_at 排
-  queryItems.value.sort = value === 'scheduled' ? 'publish' : null
+  if (value === 'scheduled') {
+    queryItems.value.sort = 'publish'
+  }
+  else {
+    queryItems.value.sort = firstTabLoad ? initialSort : null
+  }
+  firstTabLoad = false
+  $table.value?.handleSearch()
+}
+
+// 排序选完写回地址并重新查询; publish 是定时页签的默认值, 不写进地址
+function handleSortChange(value = queryItems.value.sort) {
+  // v-model 和这里的监听器谁先执行不保证, 用事件参数兜一层
+  queryItems.value.sort = value ?? null
+  const query = { ...route.query }
+  const sort = queryItems.value.sort
+  if (sort && sort !== 'publish') {
+    query.sort = sort
+  }
+  else {
+    delete query.sort
+  }
+  router.replace({ path: route.path, query })
   $table.value?.handleSearch()
 }
 
@@ -226,6 +263,8 @@ function handleTabChange(value) {
   else {
     query.tab = value
   }
+  // 切页签会按页签默认值重置排序, 地址里的 sort 一起清掉, 避免刷新后又用回旧排序
+  delete query.sort
   router.replace({ path: route.path, query })
 }
 </script>
@@ -480,7 +519,7 @@ function handleTabChange(value) {
             clearable
             placeholder="默认排序"
             :options="sortOptions"
-            @update:value="$table?.handleSearch()"
+            @update:value="handleSortChange"
           />
         </QueryItem>
         <QueryItem label="创建" :label-width="40" :content-width="150">

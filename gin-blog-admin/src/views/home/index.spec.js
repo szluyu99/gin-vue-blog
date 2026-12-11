@@ -127,9 +127,11 @@ describe('后台首页', () => {
     expect(linkOf('/article/list?tab=scheduled')?.text()).toContain('待发布')
     expect(linkOf('/user/list')?.text()).toContain('用户量')
     expect(linkOf('/message/leave-msg')?.text()).toContain('留言量')
+    // 收藏量点进去就是按收藏量排序的文章列表
+    expect(linkOf('/article/list?sort=favorite')?.text()).toContain('收藏量')
 
-    // 访问量 / 收藏量没有对应的列表页, 保持普通卡片
-    const plain = wrapper.findAll('.n-statistic').find(c => c.text().includes('收藏量'))
+    // 访问量没有对应的列表页, 保持普通卡片
+    const plain = wrapper.findAll('.n-statistic').find(c => c.text().includes('访问量'))
     expect(plain.find('a').exists()).toBe(false)
   })
 
