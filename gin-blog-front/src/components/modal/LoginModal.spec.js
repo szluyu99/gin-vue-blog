@@ -232,3 +232,44 @@ describe('登录框的密码可见切换', () => {
     wrapper.unmount()
   })
 })
+
+// 未登录时点「点赞 / 收藏」会先弹登录框, 登录成功后要把那次操作补上
+describe('登录后的补做动作', () => {
+  let appStore
+
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    setActivePinia(createPinia())
+    appStore = useAppStore()
+    api.login.mockReset().mockResolvedValue({ code: 0, data: { token: 'tk' } })
+    window.$message = { warning: vi.fn() }
+    window.$notify = { success: vi.fn() }
+  })
+
+  it('登录成功后执行记下的动作', async () => {
+    const action = vi.fn()
+    const wrapper = mount(LoginModal, { attachTo: document.body })
+    await openModal(wrapper, appStore)
+    appStore.setAfterLogin(action)
+    await fill('me@example.com', 'pwd')
+    await wrapper.vm.$nextTick()
+
+    ;[...document.querySelectorAll('button')].find(b => b.textContent.trim() === '登录').click()
+    await vi.waitFor(() => expect(action).toHaveBeenCalledTimes(1))
+    wrapper.unmount()
+  })
+
+  it('关掉登录框会放弃补做, 之后一次登录不会再触发', async () => {
+    const action = vi.fn()
+    const wrapper = mount(LoginModal, { attachTo: document.body })
+    await openModal(wrapper, appStore)
+    appStore.setAfterLogin(action)
+
+    appStore.setLoginFlag(false)
+    await wrapper.vm.$nextTick()
+    appStore.runAfterLogin()
+
+    expect(action).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+})

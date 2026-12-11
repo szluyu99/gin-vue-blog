@@ -37,6 +37,8 @@ prefillUsername 只活在内存里, 刷新就是空的 —— 不会再出现写
 // 不加 immediate 就不会回填上次登录的用户名
 watch(loginFlag, (open) => {
   if (!open) {
+    // 没登录就关掉了: 放弃「登录后补做」的动作, 免得以后一次登录突然点赞
+    appStore.clearAfterLogin()
     return
   }
   form.value = {
@@ -81,6 +83,8 @@ async function handleLogin() {
     }
     // 清空表单: 密码不留
     form.value = { username, password: '' }
+    // 未登录时点过点赞 / 收藏: 登录完成后再补做一次
+    appStore.runAfterLogin()
     loginFlag.value = false
   }
   catch (err) {

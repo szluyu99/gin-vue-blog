@@ -446,6 +446,22 @@ describe('前台评论列表', () => {
     expect(badges).toHaveLength(2)
   })
 
+  // 未登录点赞: 打开登录框, 登录成功后自动补上这条评论的赞
+  it('未登录点赞在登录成功后自动补上', async () => {
+    const { useAppStore, useUserStore } = await import('@/store')
+    api.saveLikeComment.mockResolvedValue({ code: 0 })
+    const wrapper = await mountComment([makeComment(1)])
+    const like = wrapper.find('button[aria-label="点赞"]')
+
+    await like.trigger('click')
+    expect(useAppStore().loginFlag).toBe(true)
+    expect(api.saveLikeComment).not.toHaveBeenCalled()
+
+    useUserStore().setLoggedIn()
+    useAppStore().runAfterLogin()
+    await vi.waitFor(() => expect(api.saveLikeComment).toHaveBeenCalledWith(1))
+  })
+
   // 图标按钮没有文字, 读屏和键盘用户需要可读名称与按下状态
   it('刷新和点赞按钮有无障碍名称', async () => {
     const root = makeComment(1)

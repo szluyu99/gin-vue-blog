@@ -25,12 +25,19 @@ describe('文章收藏按钮', () => {
     window.$message = { success: vi.fn(), info: vi.fn(), error: vi.fn() }
   })
 
-  it('未登录时点收藏打开登录框, 不发请求', async () => {
+  it('未登录时点收藏打开登录框, 不发请求; 登录成功后自动补上', async () => {
     const wrapper = mountButton()
     await wrapper.find('button').trigger('click')
 
     expect(useAppStore().loginFlag).toBe(true)
     expect(api.saveFavorite).not.toHaveBeenCalled()
+
+    // 模拟登录成功: 标记登录态并执行补做的动作
+    useUserStore().setLoggedIn()
+    useAppStore().runAfterLogin()
+    await vi.waitFor(() => expect(api.saveFavorite).toHaveBeenCalledWith(3))
+    // 请求回来后才改本地状态, 和直接点击一样
+    await vi.waitFor(() => expect(wrapper.find('button').attributes('aria-pressed')).toBe('true'))
   })
 
   it('登录后点一下收藏, 再点一下取消', async () => {

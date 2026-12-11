@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import api from '@/api'
-import { useUserStore } from '@/store'
+import { useAppStore, useUserStore } from '@/store'
 import Reward from './Reward.vue'
 
 vi.mock('@/api', () => ({
@@ -104,5 +104,31 @@ describe('文章点赞', () => {
   it('文章 id 还没加载出来时按钮不可点', () => {
     const wrapper = mount(Reward, { props: { articleId: 0, likeCount: 5 } })
     expect(wrapper.find('button[aria-pressed]').attributes('disabled')).toBeDefined()
+  })
+})
+
+// 未登录时点赞: 登录成功后自动补上, 不用用户回来再点一次
+describe('文章点赞的登录后补做', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    window.$message = { success: vi.fn(), info: vi.fn() }
+  })
+
+  it('未登录点赞只打开登录框, 登录后自动发出点赞请求', async () => {
+    api.saveLikeArticle.mockReset().mockResolvedValue({ code: 0 })
+    const appStore = useAppStore()
+    const wrapper = mount(Reward, { props: { articleId: 3, likeCount: 5 } })
+
+    await wrapper.find('button[aria-pressed]').trigger('click')
+    expect(appStore.loginFlag).toBe(true)
+    expect(api.saveLikeArticle).not.toHaveBeenCalled()
+
+    // 模拟登录成功: 标记登录态并执行补做的动作
+    useUserStore().setLoggedIn()
+    appStore.runAfterLogin()
+    await flushPromises()
+
+    expect(api.saveLikeArticle).toHaveBeenCalledWith(3)
+    expect(wrapper.find('button[aria-pressed]').text()).toContain('6')
   })
 })
