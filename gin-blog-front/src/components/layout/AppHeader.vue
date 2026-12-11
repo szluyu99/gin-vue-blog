@@ -181,18 +181,20 @@ async function logout() {
           {{ appStore.blogConfig.website_author }}
         </RouterLink>
         <!-- 右上角图标 -->
-        <div class="flex items-center gap-2 text-2xl">
+        <div class="flex items-center gap-1 text-2xl">
           <button
+            class="h-10 w-10 inline-flex items-center justify-center rounded-full"
             aria-label="主题设置" title="主题设置" data-theme-toggle
             :aria-expanded="appStore.themePanelFlag"
             @click="appStore.setThemePanelFlag(!appStore.themePanelFlag)"
           >
             <span aria-hidden="true" class="i-mdi:palette-outline" />
           </button>
-          <button aria-label="搜索" aria-keyshortcuts="Control+K Meta+K" @click="appStore.setSearchFlag(true)">
+          <button class="h-10 w-10 inline-flex items-center justify-center rounded-full" aria-label="搜索" aria-keyshortcuts="Control+K Meta+K" @click="appStore.setSearchFlag(true)">
             <span aria-hidden="true" class="i-ic:round-search" />
           </button>
           <button
+            class="h-10 w-10 inline-flex items-center justify-center rounded-full"
             aria-label="打开菜单"
             aria-controls="mobile-menu"
             :aria-expanded="appStore.collapsed"

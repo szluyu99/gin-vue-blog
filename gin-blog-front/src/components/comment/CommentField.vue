@@ -261,11 +261,11 @@ const placeholderText = computed(() =>
           </button>
           <div
             v-if="emojiOpen" role="dialog" aria-label="表情"
-            class="absolute bottom-full left-0 z-10 grid grid-cols-8 mb-1 w-64 gap-1 rounded-lg bg-surface p-2 shadow-lg"
+            class="absolute bottom-full left-0 z-10 mb-1 max-w-[calc(100vw-5rem)] w-60 flex flex-wrap gap-1 rounded-lg bg-surface p-2 shadow-lg"
           >
             <button
               v-for="emoji in EMOJIS" :key="emoji" type="button"
-              class="h-7 w-7 rounded text-lg hover:bg-surface-soft"
+              class="h-8 w-8 rounded text-lg hover:bg-surface-soft"
               @click="insertEmoji(emoji)"
             >
               {{ emoji }}

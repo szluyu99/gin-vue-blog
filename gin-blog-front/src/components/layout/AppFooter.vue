@@ -20,7 +20,7 @@ const showFeed = import.meta.env.VITE_USE_MOCK !== 'true'
 
 <template>
   <footer class="f-c-c">
-    <div class="footer-wrap w-full px-5 py-10 text-center text-sm text-white/90 leading-8">
+    <div class="footer-wrap footer-text w-full px-5 py-10 text-center text-sm leading-8">
       <p>
         &copy; {{ startYear === currentYear ? currentYear : `${startYear} - ${currentYear}` }}
         <span v-if="blogConfig.website_author"> By {{ blogConfig.website_author }}</span>
@@ -50,6 +50,8 @@ const showFeed = import.meta.env.VITE_USE_MOCK !== 'true'
 
 <style scoped>
 .footer-wrap {
+  /* 浅色主题的页脚渐变偏亮, 白字只有 2.2~2.4:1; 文字色跟主题走 */
+  color: var(--c-footer-text);
   /* 渐变跟着主题风格走; 纸墨风格是纯色, 动画对纯色没有效果, 不影响 */
   background: var(--c-footer-bg);
   background-size: 300% 300%;

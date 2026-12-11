@@ -83,24 +83,38 @@ async function shareTo(platform) {
 
     <div class="flex justify-between text-xl space-x-2" role="group" aria-label="分享文章">
       <!-- 系统分享面板: 手机上直接调起微信 / 隔空投送等, 比逐个平台点更方便 -->
-      <button v-if="canNativeShare" type="button" class="p-0" aria-label="系统分享" title="系统分享" @click="shareNative">
+      <button v-if="canNativeShare" type="button" class="share-btn" aria-label="系统分享" title="系统分享" @click="shareNative">
         <span class="i-mdi:share-variant cursor-pointer text-primary" />
       </button>
-      <button type="button" class="p-0" aria-label="复制文章链接" title="复制文章链接" @click="copyLink">
+      <button type="button" class="share-btn" aria-label="复制文章链接" title="复制文章链接" @click="copyLink">
         <span class="i-mdi:link-variant cursor-pointer text-primary" />
       </button>
-      <button type="button" class="p-0" aria-label="分享到微信" title="分享到微信" @click="shareTo('wechat')">
+      <button type="button" class="share-btn" aria-label="分享到微信" title="分享到微信" @click="shareTo('wechat')">
         <span class="i-mdi:wechat cursor-pointer text-green" />
       </button>
-      <button type="button" class="p-0" aria-label="分享到微博" title="分享到微博" @click="shareTo('weibo')">
+      <button type="button" class="share-btn" aria-label="分享到微博" title="分享到微博" @click="shareTo('weibo')">
         <span class="i-mdi:sina-weibo cursor-pointer text-orange" />
       </button>
-      <button type="button" class="p-0" aria-label="分享到 QQ" title="分享到 QQ" @click="shareTo('qq')">
+      <button type="button" class="share-btn" aria-label="分享到 QQ" title="分享到 QQ" @click="shareTo('qq')">
         <span class="i-mdi:qqchat cursor-pointer text-red" />
       </button>
-      <button type="button" class="p-0" aria-label="分享到 Telegram" title="分享到 Telegram" @click="shareTo('telegram')">
+      <button type="button" class="share-btn" aria-label="分享到 Telegram" title="分享到 Telegram" @click="shareTo('telegram')">
         <span class="i-mdi:telegram cursor-pointer text-blue" />
       </button>
     </div>
   </div>
 </template>
+
+<style scoped>
+/* 图标只有 20px 左右, 手机上一指头点不准: 用透明伪元素把可点区域撑到 40px,
+   不占布局空间, 不会把同一行的标签挤走 */
+.share-btn {
+  position: relative;
+}
+
+.share-btn::after {
+  position: absolute;
+  inset: -10px;
+  content: '';
+}
+</style>
