@@ -24,6 +24,7 @@ import (
 // key 必须是 handle 包里处理函数的接收者类型名 (getOptResource 取的就是它);
 // 少一个的话那类操作落库时模块名是空字符串, 日志列表只剩「删除」「新增或修改」
 var optMap = map[string]string{
+	"Album":        "相册",
 	"Article":      "文章",
 	"BlogInfo":     "博客信息",
 	"Category":     "分类",

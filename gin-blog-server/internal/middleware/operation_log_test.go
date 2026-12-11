@@ -219,7 +219,7 @@ func TestGetOptString(t *testing.T) {
 // 这几类操作落库后模块列是空的
 func TestOptMapCoversAdminHandlers(t *testing.T) {
 	types := []string{
-		"Article", "BlogInfo", "Category", "Comment", "ErrorLog", "Link",
+		"Album", "Article", "BlogInfo", "Category", "Comment", "ErrorLog", "Link",
 		"LoginLog", "Menu", "Message", "OperationLog", "Page", "Resource",
 		"Role", "Tag", "Talk", "Upload", "User",
 	}
