@@ -57,7 +57,16 @@ func HardenDefaultAccounts(db *gorm.DB, conf *g.Config) {
 	for i := range users {
 		user := &users[i]
 		// 已经禁用过的不再重复处理, 否则每次启动都会刷一遍日志
-		if user.IsDisable || !hasDefaultPassword(user.Password) {
+		if user.IsDisable {
+			continue
+		}
+		// 先按角色过滤, 再做 bcrypt: 只有演示账号 / 超管 / 能进后台的账号才需要
+		// 检查默认密码。hasDefaultPassword 对每个账号要跑 5 次 bcrypt(每次几十
+		// 毫秒), 注册读者上千时启动会多等几分钟, 这期间服务还没开始监听
+		if !demoAccounts[user.Username] && !user.IsSuper && !canAccessAdmin(user) {
+			continue
+		}
+		if !hasDefaultPassword(user.Password) {
 			continue
 		}
 
