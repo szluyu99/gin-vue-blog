@@ -60,6 +60,24 @@ onMounted(() => {
   $table.value?.handleSearch()
 })
 
+// 导出全部筛选结果: 表格每页 10 条, 只导当前页会漏掉后面的操作记录。
+// 后端 page_size 上限 100, 按 100 一页循环取到 total 为止
+async function fetchAllForExport() {
+  const rows = []
+  for (let page = 1; ; page++) {
+    const resp = await api.getOperationLogs({
+      ...queryItems.value,
+      page_num: page,
+      page_size: 100,
+    })
+    const data = resp.data?.page_data ?? []
+    rows.push(...data)
+    if (!data.length || rows.length >= (resp.data?.total ?? 0)) {
+      return rows
+    }
+  }
+}
+
 const columns = [
   { type: 'selection', width: 20, fixed: 'left' },
   { title: '系统模块', key: 'opt_module', width: 70, align: 'center', ellipsis: { tooltip: true } },
@@ -87,6 +105,7 @@ const columns = [
     key: 'created_at',
     align: 'center',
     width: 80,
+    exportValue: row => formatDate(row.created_at),
     render(row) {
       return h(
         NButton,
@@ -104,6 +123,7 @@ const columns = [
     width: 120,
     align: 'center',
     fixed: 'right',
+    hideInExcel: true,
     render(row) {
       return [
         h(
@@ -156,6 +176,12 @@ function copyFormatCode(code) {
 <template>
   <CommonPage title="操作日志">
     <template #action>
+      <NButton type="primary" secondary :loading="$table?.exporting" @click="$table?.handleExport()">
+        <template #icon>
+          <i class="i-mdi:download" />
+        </template>
+        导出
+      </NButton>
       <NButton
         type="error"
         :disabled="!$table?.selections.length"
@@ -173,6 +199,7 @@ function copyFormatCode(code) {
       ref="$table"
       v-model:query-items="queryItems"
       :columns="columns"
+      :export-all="fetchAllForExport"
       :get-data="api.getOperationLogs"
     >
       <template #queryBar>
