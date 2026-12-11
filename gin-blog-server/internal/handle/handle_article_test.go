@@ -28,6 +28,7 @@ func newArticleEnv(t *testing.T) *testEnv {
 	env.engine.PUT("/article/top", api.UpdateTop)
 	env.engine.PUT("/article/batch/status", api.BatchUpdateStatus)
 	env.engine.PUT("/article/batch/category", api.BatchUpdateCategory)
+	env.engine.PUT("/article/batch/tags", api.BatchUpdateTags)
 	env.engine.PUT("/article/publish-now", api.PublishNow)
 	env.engine.POST("/article/export", api.Export)
 	env.engine.DELETE("/article", api.Delete)
@@ -345,6 +346,73 @@ func TestArticleSaveWithoutLogin(t *testing.T) {
 		"type": model.TYPE_ORIGINAL, "status": model.STATUS_PUBLIC,
 	})
 	assert.Equal(t, g.ErrTokenNotExist.Code(), resp.Code)
+}
+
+// 批量加标签: 已带同一标签的文章不重复、重复保存幂等; 批量移除只删指定标签
+func TestArticleBatchTags(t *testing.T) {
+	env := newArticleEnv(t)
+
+	goTag := &model.Tag{Name: "Go"}
+	vueTag := &model.Tag{Name: "Vue"}
+	env.db.Create(goTag)
+	env.db.Create(vueTag)
+	first := &model.Article{Title: "第一篇", Status: model.STATUS_PUBLIC}
+	second := &model.Article{Title: "第二篇", Status: model.STATUS_PUBLIC}
+	env.db.Create(first)
+	env.db.Create(second)
+	// 第一篇原来就带 Go
+	env.db.Create(&model.ArticleTag{ArticleId: first.ID, TagId: goTag.ID})
+
+	addTags := map[string]any{
+		"ids":     []int{first.ID, second.ID, second.ID},
+		"tag_ids": []int{goTag.ID, vueTag.ID},
+		"mode":    "add",
+	}
+	for i := 0; i < 2; i++ {
+		resp := env.do(t, http.MethodPut, "/article/batch/tags", addTags)
+		assert.Equal(t, g.SUCCESS, resp.Code)
+	}
+	var count int64
+	env.db.Model(&model.ArticleTag{}).Where("tag_id IN ?", []int{goTag.ID, vueTag.ID}).Count(&count)
+	assert.Equal(t, int64(4), count) // 两篇 × 两个标签, 重复请求没有多出来
+
+	// 只移除第一篇的 Go, 其它关联不动
+	resp := env.do(t, http.MethodPut, "/article/batch/tags", map[string]any{
+		"ids":     []int{first.ID},
+		"tag_ids": []int{goTag.ID},
+		"mode":    "remove",
+	})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+	var removed int64
+	decodeData(t, resp.Data, &removed)
+	assert.Equal(t, int64(1), removed)
+
+	var left int64
+	env.db.Model(&model.ArticleTag{}).Where("article_id = ? AND tag_id = ?", first.ID, goTag.ID).Count(&left)
+	assert.Equal(t, int64(0), left)
+	// 第二篇的 Go 还在
+	env.db.Model(&model.ArticleTag{}).Where("article_id = ? AND tag_id = ?", second.ID, goTag.ID).Count(&left)
+	assert.Equal(t, int64(1), left)
+
+	// 参数校验: 空选择 / 不存在的标签 / 非法 mode / 超过 100 个标签
+	for _, payload := range []map[string]any{
+		{"ids": []int{}, "tag_ids": []int{goTag.ID}, "mode": "add"},
+		{"ids": []int{first.ID}, "tag_ids": []int{}, "mode": "add"},
+		{"ids": []int{first.ID}, "tag_ids": []int{9999}, "mode": "add"},
+		{"ids": []int{9999}, "tag_ids": []int{goTag.ID}, "mode": "add"},
+		{"ids": []int{first.ID}, "tag_ids": []int{goTag.ID}, "mode": "other"},
+	} {
+		resp = env.do(t, http.MethodPut, "/article/batch/tags", payload)
+		assert.Equal(t, g.ErrRequest.Code(), resp.Code)
+	}
+	tooManyTags := make([]int, 101)
+	for i := range tooManyTags {
+		tooManyTags[i] = i + 1
+	}
+	resp = env.do(t, http.MethodPut, "/article/batch/tags", map[string]any{
+		"ids": []int{first.ID}, "tag_ids": tooManyTags, "mode": "add",
+	})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
 }
 
 func TestArticleList(t *testing.T) {

@@ -85,6 +85,13 @@ func GetTagOption(db *gorm.DB) ([]OptionVO, error) {
 	return list, result.Error
 }
 
+// 统计给定 id 里真实存在的标签数, 批量加标签前校验用
+func CountTagsByIDs(db *gorm.DB, ids []int) (int64, error) {
+	var count int64
+	err := db.Model(&Tag{}).Where("id IN ?", ids).Count(&count).Error
+	return count, err
+}
+
 // 按 id 查标签, 不存在时返回 gorm.ErrRecordNotFound
 func GetTagById(db *gorm.DB, id int) (*Tag, error) {
 	tag := &Tag{}

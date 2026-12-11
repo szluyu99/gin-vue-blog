@@ -13,8 +13,9 @@ import api from '@/api'
  * @param {() => number[]} deps.getSelections 当前勾选的 id
  * @param {(resetPage?: boolean) => Promise<void> | void} deps.refresh 刷新列表
  * @param {import('vue').Ref<Array<{label: string, value: number}>>} deps.categoryOptions 分类下拉选项
+ * @param {import('vue').Ref<Array<{label: string, value: number}>>} deps.tagOptions 标签下拉选项
  */
-export function useArticleBatch({ getSelections, refresh, categoryOptions }) {
+export function useArticleBatch({ getSelections, refresh, categoryOptions, tagOptions }) {
   // 批量恢复在途
   const restoring = ref(false)
   // 批量转私密 / 转草稿在途
@@ -29,6 +30,12 @@ export function useArticleBatch({ getSelections, refresh, categoryOptions }) {
     { label: '未分类', value: 0 },
     ...categoryOptions.value,
   ])
+
+  // 批量改标签: 一个弹窗里选「加 / 移除」和标签, 避免工具栏再堆两个按钮
+  const tagModalVisible = ref(false)
+  const batchTagIds = ref([])
+  const batchTagMode = ref('add')
+  const tagsUpdating = ref(false)
 
   function resolveIds(ids) {
     return ids?.length ? ids : getSelections()
@@ -199,6 +206,45 @@ export function useArticleBatch({ getSelections, refresh, categoryOptions }) {
     }
   }
 
+  function openBatchTags() {
+    if (!getSelections().length) {
+      $message?.info('请选择要修改的数据')
+      return
+    }
+    batchTagIds.value = []
+    batchTagMode.value = 'add'
+    tagModalVisible.value = true
+  }
+
+  async function handleBatchTags() {
+    const keys = getSelections()
+    if (!keys.length) {
+      $message?.info('请选择要修改的数据')
+      return
+    }
+    if (!batchTagIds.value.length) {
+      $message?.info('请选择标签')
+      return
+    }
+    if (tagsUpdating.value) {
+      return
+    }
+    tagsUpdating.value = true
+    try {
+      await api.batchUpdateArticleTags(keys, batchTagIds.value, batchTagMode.value)
+      const action = batchTagMode.value === 'add' ? '添加' : '移除'
+      $message?.success(`已为 ${keys.length} 篇文章${action} ${batchTagIds.value.length} 个标签`)
+      tagModalVisible.value = false
+      await refresh(false)
+    }
+    catch (err) {
+      console.error(err)
+    }
+    finally {
+      tagsUpdating.value = false
+    }
+  }
+
   return {
     restoring,
     statusUpdating,
@@ -214,5 +260,12 @@ export function useArticleBatch({ getSelections, refresh, categoryOptions }) {
     handlePublishNow,
     openBatchCategory,
     handleBatchCategory,
+    tagModalVisible,
+    batchTagIds,
+    batchTagMode,
+    tagsUpdating,
+    batchTagOptions: tagOptions,
+    openBatchTags,
+    handleBatchTags,
   }
 }

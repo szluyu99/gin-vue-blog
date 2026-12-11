@@ -1,5 +1,5 @@
 <script setup>
-import { NButton, NDatePicker, NForm, NFormItem, NInput, NPopconfirm, NSelect, NTabPane, NTabs, NUpload } from 'naive-ui'
+import { NButton, NDatePicker, NForm, NFormItem, NInput, NPopconfirm, NRadio, NRadioGroup, NSelect, NTabPane, NTabs, NUpload } from 'naive-ui'
 import { computed, defineOptions, onActivated, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -91,10 +91,18 @@ const {
   handlePublishNow,
   openBatchCategory,
   handleBatchCategory,
+  tagModalVisible,
+  batchTagIds,
+  batchTagMode,
+  tagsUpdating,
+  batchTagOptions,
+  openBatchTags,
+  handleBatchTags,
 } = useArticleBatch({
   getSelections: () => $table.value?.selections ?? [],
   refresh: resetPage => $table.value?.refresh(resetPage),
   categoryOptions,
+  tagOptions,
 })
 
 const { exporting, exportArticles, beforeUpload, afterUpload, afterUploadError } = useArticleTransfer({
@@ -277,6 +285,17 @@ function handleTabChange(value) {
           <i class="i-mdi:folder-move-outline" />
         </template>
         批量改分类
+      </NButton>
+      <NButton
+        v-if="!extraParams.is_delete"
+        secondary
+        :disabled="!$table?.selections.length"
+        @click="openBatchTags"
+      >
+        <template #icon>
+          <i class="i-mdi:tag-multiple-outline" />
+        </template>
+        批量改标签
       </NButton>
       <!-- 批量改状态只对未删除的文章有意义; 公开需要走编辑器, 不放进批量入口 -->
       <NPopconfirm
@@ -500,6 +519,36 @@ function handleTabChange(value) {
             v-model:value="batchCategoryId"
             :options="batchCategoryOptions"
             placeholder="请选择分类"
+          />
+        </NFormItem>
+      </NForm>
+    </CrudModal>
+    <!-- 批量改标签: 加 / 移除共用一个弹窗, 工具栏不再多堆一个按钮 -->
+    <CrudModal
+      v-model:visible="tagModalVisible"
+      title="批量修改标签"
+      width="460px"
+      :loading="tagsUpdating"
+      @save="handleBatchTags"
+    >
+      <NForm label-placement="left" :label-width="80">
+        <NFormItem label="操作">
+          <NRadioGroup v-model:value="batchTagMode">
+            <NRadio value="add">
+              添加标签
+            </NRadio>
+            <NRadio value="remove">
+              移除标签
+            </NRadio>
+          </NRadioGroup>
+        </NFormItem>
+        <NFormItem label="标签">
+          <NSelect
+            v-model:value="batchTagIds"
+            :options="batchTagOptions"
+            multiple
+            filterable
+            placeholder="请选择标签"
           />
         </NFormItem>
       </NForm>

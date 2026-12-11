@@ -570,6 +570,45 @@ const docTemplate = `{
                 }
             }
         },
+        "/article/batch/tags": {
+            "put": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "mode=add 给选中文章加标签 (已有关联不重复), mode=remove 移除这些标签; 标签不存在时 add 直接报错",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Article"
+                ],
+                "summary": "批量修改文章标签",
+                "parameters": [
+                    {
+                        "description": "批量标签",
+                        "name": "form",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/handle.BatchUpdateArticleTagsReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "0": {
+                        "description": "",
+                        "schema": {
+                            "$ref": "#/definitions/handle.Response-any"
+                        }
+                    }
+                }
+            }
+        },
         "/article/export": {
             "post": {
                 "security": [
@@ -5983,6 +6022,27 @@ const docTemplate = `{
                     "type": "integer",
                     "maximum": 3,
                     "minimum": 2
+                }
+            }
+        },
+        "handle.BatchUpdateArticleTagsReq": {
+            "type": "object",
+            "properties": {
+                "ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "mode": {
+                    "description": "add | remove",
+                    "type": "string"
+                },
+                "tag_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
                 }
             }
         },

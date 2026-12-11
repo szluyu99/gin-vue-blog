@@ -744,6 +744,40 @@ func UpdateArticleCategory(db *gorm.DB, ids []int, categoryID int) (int64, error
 	return result.RowsAffected, nil
 }
 
+// 统计给定 id 里真实存在的文章数, 批量加标签前校验用 (回收站里的也算存在)
+func CountArticlesByIDs(db *gorm.DB, ids []int) (int64, error) {
+	var count int64
+	err := db.Model(&Article{}).Where("id IN ?", ids).Count(&count).Error
+	return count, err
+}
+
+/*
+批量加 / 删文章标签
+
+加: 每篇文章 × 每个标签一行, 唯一键冲突忽略 —— 重复点击、文章已经带这个标签
+都算成功; 删: 只删指定的 (文章, 标签) 关联, 同一篇文章的其它标签不动。
+*/
+func BatchAddArticleTags(db *gorm.DB, articleIds, tagIds []int) error {
+	if len(articleIds) == 0 || len(tagIds) == 0 {
+		return nil
+	}
+	rows := make([]ArticleTag, 0, len(articleIds)*len(tagIds))
+	for _, articleId := range articleIds {
+		for _, tagId := range tagIds {
+			rows = append(rows, ArticleTag{ArticleId: articleId, TagId: tagId})
+		}
+	}
+	return db.Clauses(clause.OnConflict{DoNothing: true}).CreateInBatches(rows, 500).Error
+}
+
+func BatchRemoveArticleTags(db *gorm.DB, articleIds, tagIds []int) (int64, error) {
+	if len(articleIds) == 0 || len(tagIds) == 0 {
+		return 0, nil
+	}
+	result := db.Where("article_id IN ? AND tag_id IN ?", articleIds, tagIds).Delete(&ArticleTag{})
+	return result.RowsAffected, result.Error
+}
+
 // firstOrCreateByName: 并发保存同名分类 / 标签时, 两个事务可能都先 SELECT
 // 未命中再 INSERT, 后插入的撞唯一索引会把整篇文章回滚。插入失败后按名字
 // 再查一次: MySQL 在 REPEATABLE READ 下普通 SELECT 看不到别的事务刚提交的
