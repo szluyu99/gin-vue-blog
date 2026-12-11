@@ -156,6 +156,11 @@ const coverStyle = computed(() => ({ background: messageBannerGradient }))
       >
         {{ content.length }} / {{ FIELD_LIMITS.messageContent }}
       </p>
+      <!-- 首次加载时弹幕区只有作者欢迎语, 和「还没有人留言」长得一样, 慢网络下
+           让人以为留言丢了; 给一个轻量的加载提示 -->
+      <p v-if="loadingMessages && !loadError" class="mt-3 text-sm text-#eee/70" role="status">
+        留言加载中…
+      </p>
       <!-- 加载失败时弹幕里只剩作者欢迎语, 看起来像没人留言; 给一个重试出口 -->
       <p v-if="loadError" class="mt-3 text-sm text-#eee" role="status">
         留言没加载出来，
