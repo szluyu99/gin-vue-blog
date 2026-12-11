@@ -62,3 +62,24 @@ it('随便逛逛: 拉到随机 id 后跳到文章页', async () => {
   expect(push).toHaveBeenCalledWith('/article/42')
   wrapper.unmount()
 })
+
+// 回到顶部按钮外圈的进度环: 滚到一半时 --scroll-p 大约是 0.5
+it('回到顶部按钮带阅读进度环', async () => {
+  routeState.name = 'Home'
+  Object.defineProperty(window, 'innerHeight', { value: 1000, configurable: true })
+  Object.defineProperty(window, 'scrollY', { value: 500, configurable: true })
+  Object.defineProperty(window, 'pageYOffset', { value: 500, configurable: true })
+  Object.defineProperty(document.documentElement, 'scrollTop', { value: 500, configurable: true })
+  Object.defineProperty(document.documentElement, 'scrollHeight', { value: 2000, configurable: true })
+
+  const wrapper = mount(SideTools, { attachTo: document.body })
+  window.dispatchEvent(new Event('scroll'))
+  await vi.waitFor(() => {
+    const ring = wrapper.find('.scroll-ring')
+    expect(ring.exists()).toBe(true)
+    const value = Number(ring.attributes('style').match(/--scroll-p: ([0-9.]+)/)?.[1])
+    expect(value).toBeGreaterThan(0.45)
+    expect(value).toBeLessThan(0.55)
+  })
+  wrapper.unmount()
+})

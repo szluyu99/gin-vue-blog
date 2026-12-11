@@ -40,6 +40,22 @@ async function openRandomArticle() {
 
 const { y } = useWindowScroll()
 const styleVal = ref('')
+
+/*
+滚动进度: 回到顶部按钮外面那圈细环, 滚到页底刚好闭合。
+在渲染时现算而不是 watch 存一份: 图片加载后页面高度会变, watch y 的那次
+可能已经过期; y 变化会触发重渲染, 现算是准的。
+*/
+function scrollProgress() {
+  if (typeof document === 'undefined') {
+    return 0
+  }
+  const max = document.documentElement.scrollHeight - window.innerHeight
+  if (max <= 0) {
+    return 0
+  }
+  return Math.min(1, Math.max(0, y.value / max))
+}
 watchThrottled(y, () => {
   styleVal.value = (y.value > 20) ? 'opacity: 1; transform: translateX(-60px);' : ''
 }, { throttle: 100 })
@@ -83,6 +99,7 @@ const options = computed(() => [
   {
     icon: 'i-mdi:arrow-up-bold',
     label: '回到顶部',
+    top: true,
     fn: () => window.scrollTo({ behavior: scrollBehavior(), top: 0 }),
   },
 ].filter(Boolean))
@@ -101,6 +118,13 @@ const options = computed(() => [
       :data-theme-toggle="item.themeToggle ? '' : undefined"
       @click="item.fn"
     >
+      <!-- 回到顶部按钮外圈: 阅读进度环 -->
+      <span
+        v-if="item.top"
+        class="scroll-ring"
+        :style="{ '--scroll-p': String(scrollProgress()) }"
+        aria-hidden="true"
+      />
       <span class="block h-5 w-5" :class="item.icon" />
     </button>
   </div>
@@ -121,10 +145,24 @@ const options = computed(() => [
 }
 
 .side-tool {
+  position: relative;
   color: var(--c-on-primary);
   background: rgb(var(--c-primary) / 0.92);
   box-shadow: 0 6px 16px -6px rgb(var(--c-primary) / 0.7);
   transition: transform 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+/* 用 conic-gradient 画一圈进度, 再用 mask 抠成细环 */
+.scroll-ring {
+  position: absolute;
+  inset: -3px;
+  border-radius: 9999px;
+  background: conic-gradient(
+    rgb(var(--c-accent)) calc(var(--scroll-p, 0) * 1turn),
+    rgb(255 255 255 / 0.18) 0
+  );
+  pointer-events: none;
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
 }
 
 .side-tool:hover,
