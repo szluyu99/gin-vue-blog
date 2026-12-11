@@ -44,6 +44,11 @@ const props = defineProps({
     type: Function,
     default: null,
   },
+  /** 导出的文件名(不含扩展名)。不传时是通用的「数据报表」 */
+  exportName: {
+    type: String,
+    default: '数据报表',
+  },
 })
 
 const emit = defineEmits(['update:queryItems', 'checked', 'dataChange', 'sorterChange'])
@@ -228,7 +233,7 @@ async function handleExport(columns = props.columns, data = null) {
     // 慢一点的浏览器会拿到一个已经释放的地址, 下载直接失败
     downloadBlob(new Blob([buffer], {
       type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    }), '数据报表.xlsx')
+    }), `${props.exportName}.xlsx`)
   }
   catch {
     window.$message.error('导出失败')

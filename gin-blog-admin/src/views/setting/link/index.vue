@@ -211,6 +211,7 @@ const columns = [
       v-model:query-items="queryItems"
       :columns="columns"
       :export-all="fetchAllForExport"
+      export-name="友链"
       :get-data="api.getLinks"
     >
       <template #queryBar>

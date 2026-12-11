@@ -188,6 +188,7 @@ async function handleSorterChange(sorter) {
       :extra-params="sortParams"
       :get-data="api.getCategorys"
       :export-all="fetchAllForExport"
+      export-name="分类"
       @sorter-change="handleSorterChange"
     >
       <template #queryBar>

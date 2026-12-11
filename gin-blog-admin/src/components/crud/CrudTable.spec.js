@@ -272,6 +272,30 @@ describe('crudTable', () => {
     click.mockRestore()
   })
 
+  // 各页都叫「数据报表.xlsx」时, 连续导出几个列表会分不清哪个文件
+  it('导出文件名用页面传入的名字', async () => {
+    URL.createObjectURL = vi.fn(() => 'blob:mock')
+    URL.revokeObjectURL = vi.fn()
+    let download = ''
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function () {
+      download = this.download
+    })
+    const wrapper = mount(CrudTable, {
+      props: {
+        columns,
+        getData: makeGetData(),
+        exportAll: vi.fn().mockResolvedValue([{ id: 1, title: 'a' }]),
+        exportName: '评论',
+      },
+      global: { stubs: { NButton: true, NSpace: true } },
+    })
+
+    await wrapper.vm.handleExport()
+
+    expect(download).toBe('评论.xlsx')
+    click.mockRestore()
+  })
+
   // 回归: 临时链接没挂进文档 (Firefox 不下载) 且 click 后立即释放 blob 地址,
   // 慢一点的浏览器会拿到已经释放的地址, 导出直接失败
   it('导出链接先挂进文档再点击, 等浏览器拿到文件后才释放地址', async () => {

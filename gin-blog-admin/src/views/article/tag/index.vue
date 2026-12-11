@@ -204,6 +204,7 @@ async function handleSorterChange(sorter) {
       :columns="columns"
       :extra-params="sortParams"
       :export-all="fetchAllForExport"
+      export-name="标签"
       :get-data="api.getTags"
       @sorter-change="handleSorterChange"
     >

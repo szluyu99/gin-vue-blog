@@ -375,6 +375,7 @@ function handleTabChange(value) {
       :extra-params="extraParams"
       :columns="columns"
       :export-all="fetchAllForExport"
+      export-name="留言"
       :get-data="api.getMessages"
     >
       <template #queryBar>

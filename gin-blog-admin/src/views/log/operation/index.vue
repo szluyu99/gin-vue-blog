@@ -200,6 +200,7 @@ function copyFormatCode(code) {
       v-model:query-items="queryItems"
       :columns="columns"
       :export-all="fetchAllForExport"
+      export-name="操作日志"
       :get-data="api.getOperationLogs"
     >
       <template #queryBar>

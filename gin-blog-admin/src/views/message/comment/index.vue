@@ -418,6 +418,7 @@ function handleTabChange(value) {
       :extra-params="extraParams"
       :columns="columns"
       :export-all="fetchAllForExport"
+      export-name="评论"
       :get-data="api.getComments"
     >
       <template #queryBar>
