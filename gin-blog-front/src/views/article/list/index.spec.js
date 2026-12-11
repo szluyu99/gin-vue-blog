@@ -68,6 +68,8 @@ describe('前台文章列表', () => {
     let wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.vm.articleList).toHaveLength(2))
     expect(wrapper.find('a[href="/rss.xml?category_id=1"]').exists()).toBe(true)
+    // 无障碍名称也用真实分类名, 读屏不会读成「订阅文章列表的 RSS」
+    expect(wrapper.find('a[aria-label="订阅项目的 RSS"]').exists()).toBe(true)
 
     routeState.params = { tagId: '7' }
     routeState.query = { name: 'Go' }
@@ -84,9 +86,24 @@ describe('前台文章列表', () => {
 
     const link = () => document.head.querySelector('link[rel="alternate"][type="application/rss+xml"]')
     expect(link()?.getAttribute('href')).toBe('/rss.xml?category_id=1')
+    // 标题用分类 / 标签的真实名字, 不是通用的「文章列表订阅」
+    expect(link()?.getAttribute('title')).toBe('项目订阅')
 
     wrapper.unmount()
     expect(link()?.getAttribute('href')).toBe('/rss.xml')
+  })
+
+  // 直接打开 /categories/1 (地址不带 ?name=) 时, 名字要等接口回来才知道
+  it('分类名回来之前用通用标题, 回来之后换成真实名字', async () => {
+    routeState.query = {}
+    api.getCategorys.mockResolvedValue({ code: 0, data: [{ id: 1, name: '后端' }] })
+    document.head.innerHTML = '<link rel="alternate" type="application/rss+xml" href="/rss.xml">'
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.articleList).toHaveLength(2))
+
+    const link = () => document.head.querySelector('link[rel="alternate"][type="application/rss+xml"]')
+    await vi.waitFor(() => expect(link()?.getAttribute('title')).toBe('后端订阅'))
+    expect(link()?.getAttribute('href')).toBe('/rss.xml?category_id=1')
   })
 
   it('显示阅读时长', async () => {

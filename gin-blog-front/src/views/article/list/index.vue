@@ -125,9 +125,11 @@ const feedHref = computed(() => {
   return ''
 })
 
-// 订阅自动发现: 当前页的订阅地址写进 <link rel=alternate>, 离开时改回全站
-watch(feedHref, (href) => {
-  setFeedLink(href || '/rss.xml', route.meta?.title ? `${route.meta.title}订阅` : 'RSS')
+// 订阅自动发现: 当前页的订阅地址写进 <link rel=alternate>, 离开时改回全站。
+// 标题用分类 / 标签的真实名字 (「后端订阅」), 名字还没回来时才退回「分类订阅」
+watch([feedHref, name], ([href, label]) => {
+  const title = label || route.meta?.title
+  setFeedLink(href || '/rss.xml', title ? `${title}订阅` : 'RSS')
 }, { immediate: true })
 onBeforeUnmount(() => setFeedLink('/rss.xml'))
 
@@ -174,7 +176,7 @@ onMounted(() => {
         <a
           :href="feedHref"
           class="flex items-center gap-1 text-sm color-muted transition-colors hover:text-primary"
-          :aria-label="`订阅${route.meta?.title}的 RSS`"
+          :aria-label="`订阅${name || route.meta?.title}的 RSS`"
         >
           <span class="i-mdi:rss" aria-hidden="true" /> RSS
         </a>
