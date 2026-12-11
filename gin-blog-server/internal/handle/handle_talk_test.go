@@ -110,6 +110,9 @@ func TestTalkDelete(t *testing.T) {
 	env.rdb.HSet(rctx, g.COMMENT_LIKE_COUNT, itoa(comment.ID), 3)
 	likeKey := g.COMMENT_USER_LIKE_SET + "9"
 	env.rdb.SAdd(rctx, likeKey, itoa(comment.ID))
+	assert.Nil(t, model.SaveCounterSnapshots(env.db, []model.CounterSnapshot{
+		{Key: likeKey, Member: itoa(comment.ID), Count: 1},
+	}))
 
 	resp := env.do(t, http.MethodDelete, "/talk", []int{talk.ID})
 	assert.Equal(t, g.SUCCESS, resp.Code)
@@ -120,6 +123,10 @@ func TestTalkDelete(t *testing.T) {
 	assert.Zero(t, count, "说说下的评论要一起删掉")
 	assert.False(t, env.rdb.HExists(rctx, g.COMMENT_LIKE_COUNT, itoa(comment.ID)).Val(), "点赞计数要清掉")
 	assert.False(t, env.rdb.SIsMember(rctx, likeKey, itoa(comment.ID)).Val(), "用户点赞记录要清掉")
+	// 备份表里的集合成员也要清: Redis 丢过一次不会再把这条评论补回点赞集合
+	snaps, err := model.GetCounterSnapshots(env.db, likeKey)
+	assert.Nil(t, err)
+	assert.Empty(t, snaps, "用户点赞集合的备份要一起清掉")
 }
 
 // 前台: 只给公开的, 带评论数; 私密的详情当作不存在
@@ -191,8 +198,10 @@ func TestTalkDeleteCleansCommentCounters(t *testing.T) {
 	assert.Nil(t, err)
 
 	env.rdb.HSet(rctx, g.COMMENT_LIKE_COUNT, itoa(comment.ID), 2)
+	likeKey := g.COMMENT_USER_LIKE_SET + itoa(user.ID)
 	assert.Nil(t, model.SaveCounterSnapshots(env.db, []model.CounterSnapshot{
 		{Key: g.COMMENT_LIKE_COUNT, Member: itoa(comment.ID)},
+		{Key: likeKey, Member: itoa(comment.ID), Count: 1},
 	}))
 
 	resp := env.do(t, http.MethodDelete, "/talk", []int{talk.ID})
@@ -202,4 +211,28 @@ func TestTalkDeleteCleansCommentCounters(t *testing.T) {
 	snaps, err := model.GetCounterSnapshots(env.db, g.COMMENT_LIKE_COUNT)
 	assert.Nil(t, err)
 	assert.Empty(t, snaps, "备份表里的已删评论点赞也要清掉")
+	setSnaps, err := model.GetCounterSnapshots(env.db, likeKey)
+	assert.Nil(t, err)
+	assert.Empty(t, setSnaps, "用户点赞集合的备份也要清掉")
+}
+
+// 编辑说说时省略 status 不能把私密说说悄悄改成公开
+func TestTalkEditWithoutStatusKeepsVisibility(t *testing.T) {
+	env := newTestEnv(t)
+	env.loginAs(9, "blogger")
+	env.engine.POST("/talk", (&Talk{}).SaveOrUpdate)
+
+	secret, err := model.SaveOrUpdateTalk(env.db, 0, 9, "私密的", model.STATUS_SECRET, false)
+	assert.Nil(t, err)
+
+	resp := env.do(t, http.MethodPost, "/talk", map[string]any{
+		"id":      secret.ID,
+		"content": "改个错别字",
+	})
+	assert.Equal(t, g.SUCCESS, resp.Code)
+
+	var got model.Talk
+	assert.Nil(t, env.db.First(&got, secret.ID).Error)
+	assert.Equal(t, model.STATUS_SECRET, got.Status, "没传 status 应沿用原状态")
+	assert.Equal(t, "改个错别字", got.Content)
 }

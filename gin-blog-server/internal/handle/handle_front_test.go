@@ -679,9 +679,13 @@ func TestFrontDeleteOwnComment(t *testing.T) {
 	// 点赞计数与备份表里各留一份, 删除后要一起清
 	env.rdb.HSet(rctx, g.COMMENT_LIKE_COUNT, itoa(mine.ID), 2)
 	env.rdb.HSet(rctx, g.COMMENT_LIKE_COUNT, itoa(reply.ID), 1)
+	myLikeKey := g.COMMENT_USER_LIKE_SET + "7"
+	otherLikeKey := g.COMMENT_USER_LIKE_SET + "8"
 	assert.Nil(t, model.SaveCounterSnapshots(env.db, []model.CounterSnapshot{
 		{Key: g.COMMENT_LIKE_COUNT, Member: itoa(mine.ID)},
 		{Key: g.COMMENT_LIKE_COUNT, Member: itoa(reply.ID)},
+		{Key: myLikeKey, Member: itoa(mine.ID), Count: 1},
+		{Key: otherLikeKey, Member: itoa(reply.ID), Count: 1},
 	}))
 
 	// 别人的评论不能删
@@ -707,6 +711,12 @@ func TestFrontDeleteOwnComment(t *testing.T) {
 	snapshots, err := model.GetCounterSnapshots(env.db, g.COMMENT_LIKE_COUNT)
 	assert.Nil(t, err)
 	assert.Empty(t, snapshots)
+	// 用户点赞集合的备份也要清, 否则 Redis 丢过一次会把已删评论补回点赞列表
+	for _, key := range []string{myLikeKey, otherLikeKey} {
+		setSnaps, err := model.GetCounterSnapshots(env.db, key)
+		assert.Nil(t, err)
+		assert.Empty(t, setSnaps, key)
+	}
 }
 
 // 搜索结果带发布日期与分类: 结果列表里只有标题和摘要时分不清新旧、看不出归属

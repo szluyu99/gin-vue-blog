@@ -118,7 +118,18 @@ func (*Talk) SaveOrUpdate(c *gin.Context) {
 
 	status := req.Status
 	if status == 0 {
-		status = model.STATUS_PUBLIC
+		if req.ID == 0 {
+			status = model.STATUS_PUBLIC
+		} else {
+			// 编辑时省略 status 不能把私密说说改成公开: 沿用原来的状态。
+			// is_top 是布尔值, 区分不出「没传」和「取消置顶」, 仍按请求值处理
+			existing, err := model.GetTalk(GetDB(c), req.ID)
+			if err != nil {
+				returnSaveError(c, err, "说说")
+				return
+			}
+			status = existing.Status
+		}
 	}
 
 	talk, err := model.SaveOrUpdateTalk(GetDB(c), req.ID, auth.ID, req.Content, status, req.IsTop)
@@ -160,6 +171,8 @@ func (*Talk) Delete(c *gin.Context) {
 	// id 被新评论复用时直接继承旧数据
 	cleanCommentCounters(GetRDB(c), commentIds)
 	deleteCounterSnapshots(GetDB(c), g.COMMENT_LIKE_COUNT, commentIds)
+	// 用户点赞集合的备份同样按评论 id 清, 否则 Redis 丢过一次会被恢复回来
+	deleteCounterSnapshotSetMembers(GetDB(c), g.COMMENT_USER_LIKE_SET, commentIds)
 
 	ReturnSuccess(c, rows)
 }
