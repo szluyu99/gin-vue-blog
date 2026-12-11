@@ -66,7 +66,8 @@ async function loadFilters() {
     return
   }
   filtersLoaded = true
-  const [categoryResp, tagResp, seriesResp] = await Promise.allSettled([api.getCategorys(), api.getTags(), api.getSeriesList()])
+  const results = await Promise.allSettled([api.getCategorys(), api.getTags(), api.getSeriesList()])
+  const [categoryResp, tagResp, seriesResp] = results
   if (categoryResp.status === 'fulfilled') {
     categories.value = categoryResp.value.data ?? []
   }
@@ -87,6 +88,11 @@ async function loadFilters() {
   else {
     console.error(seriesResp.reason)
     seriesList.value = []
+  }
+  // 有接口失败时允许下一次搜索再试: 只认第一次成功的话, 一次网络抖动会让
+  // 筛选行在整个访问会话里再也不出现, 也没有任何重试入口
+  if (results.some(r => r.status === 'rejected')) {
+    filtersLoaded = false
   }
 }
 const pageCount = computed(() => Math.ceil(total.value / PAGE_SIZE))
