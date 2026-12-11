@@ -51,6 +51,21 @@ const PETALS = [
   { left: '84%', delay: '-17s', duration: '25s', size: '12px', drift: '4vw', spin: '-180deg' },
   { left: '93%', delay: '-3s', duration: '21s', size: '9px', drift: '-6vw', spin: '280deg' },
 ]
+
+/*
+森林风格专属: 几片慢慢打转落下的树叶。
+和三月的樱花错开季节, 用黄绿两色交替, 落在深色底上也有层次。
+*/
+const LEAVES = [
+  { left: '6%', delay: '-5s', duration: '18s', size: '12px', drift: '7vw', spin: '260deg', color: '#9ccf7a' },
+  { left: '17%', delay: '-12s', duration: '22s', size: '15px', drift: '-6vw', spin: '-300deg', color: '#d8b35a' },
+  { left: '29%', delay: '-2s', duration: '16s', size: '10px', drift: '5vw', spin: '200deg', color: '#bfe09b' },
+  { left: '41%', delay: '-16s', duration: '24s', size: '14px', drift: '-7vw', spin: '-240deg', color: '#7fb867' },
+  { left: '55%', delay: '-8s', duration: '19s', size: '11px', drift: '6vw', spin: '320deg', color: '#d8b35a' },
+  { left: '68%', delay: '-19s', duration: '23s', size: '13px', drift: '-5vw', spin: '-220deg', color: '#a7d18a' },
+  { left: '79%', delay: '-4s', duration: '17s', size: '10px', drift: '6vw', spin: '280deg', color: '#c9a24c' },
+  { left: '92%', delay: '-14s', duration: '21s', size: '14px', drift: '-6vw', spin: '-260deg', color: '#8fc477' },
+]
 /*
 深色模式的星点: 铺在氛围光最下面, 缓慢明灭。
 只在暗色主题渲染 (浅色下白点看不见, 也没必要占 DOM);
@@ -169,6 +184,21 @@ onBeforeUnmount(() => {
           '--petal-size': petal.size,
           '--petal-drift': petal.drift,
           '--petal-spin': petal.spin,
+        }"
+      />
+    </template>
+    <template v-if="appStore.style === 'forest'">
+      <span
+        v-for="(leaf, i) in LEAVES" :key="`leaf-${i}`"
+        class="ambient-leaf"
+        :style="{
+          'left': leaf.left,
+          '--leaf-delay': leaf.delay,
+          '--leaf-duration': leaf.duration,
+          '--leaf-size': leaf.size,
+          '--leaf-drift': leaf.drift,
+          '--leaf-spin': leaf.spin,
+          '--leaf-color': leaf.color,
         }"
       />
     </template>
