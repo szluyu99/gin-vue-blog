@@ -112,25 +112,122 @@ let dragStartY = null
 let dragging = false
 let dragMoved = false
 
+/*
+缩放与平移
+
+正文里的图表在手机上铺满宽度后字还是很小, 双指捏合 / 双击 / 右上角的放大按钮
+都能把图放大到 3 倍, 放大后单指拖动平移。缩放只在当前这张图上生效,
+切图或关闭时还原, 避免下一张图莫名其妙停在放大状态。
+*/
+const MAX_SCALE = 3
+const scale = ref(1)
+const offsetX = ref(0)
+const offsetY = ref(0)
+let panStartX = 0
+let panStartY = 0
+let panBaseX = 0
+let panBaseY = 0
+const activeTouches = new Map()
+let pinchStartDistance = 0
+let pinchStartScale = 1
+let lastTapAt = 0
+let lastTapX = 0
+let lastTapY = 0
+
+function resetZoom() {
+  scale.value = 1
+  offsetX.value = 0
+  offsetY.value = 0
+  activeTouches.clear()
+  pinchStartDistance = 0
+}
+
+function clampOffsets() {
+  const maxX = window.innerWidth * (scale.value - 1) / 2
+  const maxY = window.innerHeight * (scale.value - 1) / 2
+  offsetX.value = Math.min(maxX, Math.max(-maxX, offsetX.value))
+  offsetY.value = Math.min(maxY, Math.max(-maxY, offsetY.value))
+}
+
+function toggleZoom() {
+  if (scale.value > 1) {
+    resetZoom()
+    return
+  }
+  scale.value = 2
+  offsetX.value = 0
+  offsetY.value = 0
+}
+
+// 双指距离
+function touchDistance() {
+  const points = [...activeTouches.values()]
+  if (points.length < 2) {
+    return 0
+  }
+  return Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y)
+}
+
 const dragStyle = computed(() => dragY.value
   ? {
       opacity: String(Math.max(0.4, 1 - dragY.value / 400)),
       transform: `translateY(${dragY.value}px)`,
     }
   : null)
+const imageStyle = computed(() => {
+  if (scale.value === 1 && !offsetX.value && !offsetY.value) {
+    return dragStyle.value
+  }
+  return {
+    transform: `translate3d(${offsetX.value}px, ${offsetY.value}px, 0) scale(${scale.value})`,
+    transition: 'transform 0.18s ease-out',
+  }
+})
 
 function onPointerDown(event) {
   dragMoved = false
   if (!open.value || event.pointerType !== 'touch') {
     return
   }
+  activeTouches.set(event.pointerId, { x: event.clientX, y: event.clientY })
   dragStartX = event.clientX
   dragStartY = event.clientY
   dragging = false
+  if (activeTouches.size === 2) {
+    // 进入捏合: 取消可能已经开始的下滑关闭
+    pinchStartDistance = touchDistance()
+    pinchStartScale = scale.value
+    dragY.value = 0
+    return
+  }
+  panStartX = event.clientX
+  panStartY = event.clientY
+  panBaseX = offsetX.value
+  panBaseY = offsetY.value
 }
 
 function onPointerMove(event) {
+  if (event.pointerType === 'touch' && activeTouches.has(event.pointerId)) {
+    activeTouches.set(event.pointerId, { x: event.clientX, y: event.clientY })
+  }
+  // 双指捏合缩放
+  if (activeTouches.size >= 2 && pinchStartDistance > 0) {
+    const next = pinchStartScale * touchDistance() / pinchStartDistance
+    scale.value = Math.min(MAX_SCALE, Math.max(1, next))
+    if (scale.value > 1) {
+      clampOffsets()
+    }
+    return
+  }
   if (dragStartY === null) {
+    return
+  }
+  // 放大后单指拖动平移, 不再触发下滑关闭 / 左右切图
+  if (scale.value > 1) {
+    offsetX.value = panBaseX + event.clientX - panStartX
+    offsetY.value = panBaseY + event.clientY - panStartY
+    clampOffsets()
+    dragMoved = true
     return
   }
   const dy = event.clientY - dragStartY
@@ -147,6 +244,17 @@ function onPointerMove(event) {
 }
 
 function onPointerUp(event) {
+  const wasPinching = activeTouches.size >= 2
+  activeTouches.delete(event.pointerId)
+  if (wasPinching) {
+    pinchStartDistance = 0
+    // 捏合结束时如果几乎没放大, 回到 1 并清零偏移
+    if (scale.value < 1.05) {
+      resetZoom()
+    }
+    dragStartY = null
+    return
+  }
   if (dragStartY === null) {
     return
   }
@@ -161,6 +269,24 @@ function onPointerUp(event) {
     if (dragDistance > 110) {
       close()
     }
+    return
+  }
+  // 双击放大 / 还原: 两次轻点落在同一处, 间隔 < 300ms
+  if (event.pointerType === 'touch' && Math.abs(dx) < 12 && Math.abs(dy) < 12) {
+    const now = Date.now()
+    if (now - lastTapAt < 300 && Math.hypot(event.clientX - lastTapX, event.clientY - lastTapY) < 40) {
+      lastTapAt = 0
+      dragMoved = true
+      toggleZoom()
+      return
+    }
+    lastTapAt = now
+    lastTapX = event.clientX
+    lastTapY = event.clientY
+  }
+  if (scale.value > 1) {
+    // 放大状态下松手: 位置已经由 move 写好, 不切图、不关闭
+    dragMoved = true
     return
   }
   // 横向滑动切图: 和相册大图一致, 位移超过 50px 且明显大于纵向才算
@@ -178,6 +304,8 @@ function onPointerCancel() {
   dragStartY = null
   dragging = false
   dragY.value = 0
+  activeTouches.clear()
+  pinchStartDistance = 0
 }
 
 // 点遮罩关闭; 拖动松手后补发的 click 不算
@@ -192,7 +320,13 @@ function onBackdropClick(event) {
   close()
 }
 
+// 切图 / 关闭时还原缩放, 下一张图不会继承上一张的放大状态
+watch(galleryIndex, resetZoom)
+
 watch(open, async (val) => {
+  if (!val) {
+    resetZoom()
+  }
   if (val) {
     focusBeforeOpen = document.activeElement
     lockScroll()
@@ -257,20 +391,32 @@ defineExpose({ show, close })
       @pointercancel="onPointerCancel"
       @click="onBackdropClick"
     >
-      <button
-        type="button"
-        class="absolute right-4 top-4 h-10 w-10 rounded-full bg-black/50 text-2xl text-white leading-none transition-colors hover:bg-black/70 focus:outline-none focus:ring-2 focus:ring-white/80"
-        aria-label="关闭大图"
-        @click="close"
-      >
-        <span aria-hidden="true">×</span>
-      </button>
+      <div class="absolute right-4 top-4 flex flex-row-reverse items-center gap-2">
+        <!-- 关闭按钮放在 DOM 里靠前, 打开时焦点先落在它上面 -->
+        <button
+          type="button"
+          class="h-10 w-10 rounded-full bg-black/50 text-2xl text-white leading-none transition-colors hover:bg-black/70 focus:outline-none focus:ring-2 focus:ring-white/80"
+          aria-label="关闭大图"
+          @click="close"
+        >
+          <span aria-hidden="true">×</span>
+        </button>
+        <button
+          type="button"
+          class="h-10 w-10 flex items-center justify-center rounded-full bg-black/50 text-white transition-colors hover:bg-black/70 focus:outline-none focus:ring-2 focus:ring-white/80"
+          :aria-label="scale > 1 ? '还原图片大小' : '放大图片'"
+          :title="scale > 1 ? '还原' : '放大'"
+          @click="toggleZoom"
+        >
+          <span :class="scale > 1 ? 'i-mdi:magnify-minus-outline' : 'i-mdi:magnify-plus-outline'" class="text-xl" aria-hidden="true" />
+        </button>
+      </div>
       <img
         :src="displaySrc"
         :alt="current.alt"
         class="max-w-full cursor-default object-contain"
-        :class="gallery.length > 1 ? 'max-h-[76vh]' : 'max-h-[90vh]'"
-        :style="dragStyle"
+        :class="[gallery.length > 1 ? 'max-h-[76vh]' : 'max-h-[90vh]', { 'is-zoomed': scale > 1 }]"
+        :style="imageStyle"
         draggable="false"
         @click.stop
       >
@@ -301,6 +447,17 @@ defineExpose({ show, close })
 </template>
 
 <style scoped>
+.is-zoomed {
+  cursor: grab;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .is-zoomed {
+    transition: none;
+  }
+}
+
 .gallery-btn {
   display: flex;
   align-items: center;

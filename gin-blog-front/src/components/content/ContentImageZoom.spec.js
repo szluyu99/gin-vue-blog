@@ -197,6 +197,74 @@ describe('正文图片放大层', () => {
     wrapper.unmount()
   })
 
+  // 手机上看图表: 双指捏合 / 双击 / 右上角按钮都能放大, 放大后单指平移
+  it('捏合、双击和按钮都能缩放, 放大后可以拖动平移', async () => {
+    const wrapper = mountZoom()
+    wrapper.vm.show('/a.png')
+    await wrapper.vm.$nextTick()
+    const panel = dialog()
+    const img = panel.querySelector('img')
+
+    const pointer = (type, id, clientX, clientY) => {
+      const event = new MouseEvent(type, { bubbles: true, clientX, clientY })
+      Object.defineProperty(event, 'pointerType', { value: 'touch' })
+      Object.defineProperty(event, 'pointerId', { value: id })
+      panel.dispatchEvent(event)
+    }
+
+    // 双指从 100px 拉到 200px: 放大 2 倍
+    pointer('pointerdown', 1, 150, 100)
+    pointer('pointerdown', 2, 250, 100)
+    pointer('pointermove', 1, 100, 100)
+    pointer('pointermove', 2, 300, 100)
+    pointer('pointerup', 2, 300, 100)
+    pointer('pointerup', 1, 100, 100)
+    await wrapper.vm.$nextTick()
+    expect(img.style.transform).toContain('scale(2)')
+
+    // 放大后单指拖动: 平移而不是下滑关闭
+    pointer('pointerdown', 3, 200, 200)
+    pointer('pointermove', 3, 240, 260)
+    pointer('pointerup', 3, 240, 260)
+    await wrapper.vm.$nextTick()
+    expect(img.style.transform).toContain('translate3d(40px, 60px')
+    expect(dialog()).not.toBeNull()
+
+    // 右上角按钮还原
+    panel.querySelector('button[aria-label="还原图片大小"]').click()
+    await wrapper.vm.$nextTick()
+    expect(img.style.transform).toBe('')
+
+    // 双击放大
+    pointer('pointerdown', 4, 200, 200)
+    pointer('pointerup', 4, 200, 200)
+    pointer('pointerdown', 5, 200, 200)
+    pointer('pointerup', 5, 200, 200)
+    await wrapper.vm.$nextTick()
+    expect(img.style.transform).toContain('scale(2)')
+    wrapper.unmount()
+  })
+
+  it('切到下一张图时缩放还原', async () => {
+    const wrapper = mountZoom()
+    const list = [
+      { src: '/1.png', alt: '一' },
+      { src: '/2.png', alt: '二' },
+    ]
+    wrapper.vm.show('/1.png', '一', list, 0)
+    await wrapper.vm.$nextTick()
+
+    dialog().querySelector('button[aria-label="放大图片"]').click()
+    await wrapper.vm.$nextTick()
+    const img = dialog().querySelector('img')
+    expect(img.style.transform).toContain('scale(2)')
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }))
+    await wrapper.vm.$nextTick()
+    expect(dialog().querySelector('img').style.transform).toBe('')
+    wrapper.unmount()
+  })
+
   it('打开时锁滚动、焦点进层里, 关闭后还原焦点和滚动', async () => {
     document.body.style.overflow = 'scroll'
     const trigger = document.createElement('button')
