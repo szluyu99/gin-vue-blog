@@ -52,6 +52,13 @@ func MakeMigrate(db *gorm.DB) error {
 		return err
 	}
 
+	// 旧版 WordPress 导入用 UTC 写 created_at, 和本地创建的带偏移时间混在
+	// 同一个文本列里; SQLite 的排序 / 日期筛选都是按字符串比较, 会错序。
+	// 迁移时统一转成本地偏移, 只影响 SQLite, MySQL 不动
+	if err := normalizeSQLiteArticleTimes(db); err != nil {
+		return err
+	}
+
 	return backfillLoginType(db)
 }
 

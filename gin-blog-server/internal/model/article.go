@@ -713,6 +713,48 @@ func UpdateArticleStatus(db *gorm.DB, ids []int, status int) (int64, error) {
 	return result.RowsAffected, nil
 }
 
+/*
+normalizeSQLiteArticleTimes 把 SQLite 里非本地偏移的 created_at 转成本地偏移
+
+SQLite 驱动把 time.Time 存成 RFC3339 文本, 带原始时区偏移。旧版 WordPress 导入
+用的是 post_date_gmt(UTC), 于是库里同时存在 "...Z" 和 "...+08:00" 两种写法。
+首页 / 归档 / 上一篇下一篇都按 created_at 排序, 日期筛选也是直接比较, 在 SQLite
+上都是字符串比较: "2026-01-01T01:00:00Z"(本地 09:00) 会排到
+"2026-01-01T08:00:00+08:00"(本地 08:00) 前面, 和真实发布时间相反。
+
+统一成本地偏移后字符串序就是时间序。MySQL 的 DATETIME 不带时区, 不需要处理。
+只跑一次, 已在本地偏移的行格式化后和原文相同, 直接跳过。
+*/
+func normalizeSQLiteArticleTimes(db *gorm.DB) error {
+	if db.Dialector.Name() != "sqlite" {
+		return nil
+	}
+
+	type articleTime struct {
+		ID        int
+		CreatedAt string
+	}
+	var rows []articleTime
+	if err := db.Table("article").Select("id", "created_at").Scan(&rows).Error; err != nil {
+		return err
+	}
+	for _, row := range rows {
+		t, err := time.Parse(time.RFC3339Nano, row.CreatedAt)
+		if err != nil {
+			// 更老的格式或人工写进去的值, 不认识就不动
+			continue
+		}
+		local := t.In(time.Local).Format(time.RFC3339Nano)
+		if local == row.CreatedAt {
+			continue
+		}
+		if err := db.Exec("UPDATE article SET created_at = ? WHERE id = ?", local, row.ID).Error; err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // PublishAtDueExpr 返回「publish_at 已到点」的 SQL 片段。
 // SQLite 把时间存成带时区偏移的文本, 直接 publish_at <= ? 是字符串比较:
 // 库里是 +00:00(后台提交的 UTC), 参数是本地 +08:00 时墙钟相同就会提前 8 小时命中。
