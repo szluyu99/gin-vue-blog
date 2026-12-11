@@ -356,10 +356,10 @@ ReturnSuccess(c, list)
 
 ## 当前状态（2026-12-11）
 
-第二轮之后的增量优化已发布到 `v1.0.179`，`main` 的 PR CI 与每个 tag 的多架构镜像
+第二轮之后的增量优化已发布到 `v1.0.180`，`main` 的 PR CI 与每个 tag 的多架构镜像
 （Docker + Pull GHCR）都全绿。
 
-**测试**：后端 11 个包；前台 111 个文件 1124 条；后台 57 个文件 555 条；
+**测试**：后端 11 个包；前台 113 个文件 1163 条；后台 57 个文件 555 条；
 e2e 14 条在 compose 起的整站上跑（首页/详情、JSON-LD、登录 cookie、点赞 POST、
 后台导出、后台登录、移动端顶栏与目录、安全响应头、sitemap/RSS/robots）。
 `pnpm audit --prod` 前台剩 gh-pages→globby→glob 一条 moderate；后台剩 exceljs 的
