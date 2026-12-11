@@ -54,6 +54,14 @@ describe('文章详情横幅', () => {
     expect(wrapper.vm.readTime).toBe('3分钟')
   })
 
+  // 回归: 标签多时手机横幅那一行不折行, 被 overflow:hidden 从右边裁掉
+  it('手机端的分类和标签允许折行', () => {
+    const wrapper = mountInfo({ tags: [{ id: 1, name: 'Go' }, { id: 2, name: 'Vue' }, { id: 3, name: 'TypeScript' }] })
+    const tags = wrapper.find('[data-mobile-tags]')
+    expect(tags.exists()).toBe(true)
+    expect(tags.classes()).toEqual(expect.arrayContaining(['flex', 'flex-wrap']))
+  })
+
   // 回归: 以前直接对 article.content 调 replace, 正文为空(草稿/导入的文章)会抛
   it('正文为空或缺失时不抛异常', () => {
     expect(() => mountInfo({ content: null })).not.toThrow()
