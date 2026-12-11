@@ -13,6 +13,7 @@ import ULoading from '@/components/ui/ULoading.vue'
 import { useAppStore, useUserStore } from '@/store'
 
 import { avatarUrl } from '@/utils'
+import { copyText } from '@/utils/clipboard'
 import { safeUrl } from '@/utils/html'
 import { latestOnly } from '@/utils/latest'
 import { scrollBehavior } from '@/utils/motion'
@@ -264,7 +265,7 @@ function commentLink(id) {
 
 async function copyCommentLink(id) {
   try {
-    await navigator.clipboard.writeText(commentLink(id))
+    await copyText(commentLink(id))
     window.$message?.success('评论链接已复制')
   }
   catch (err) {

@@ -2,6 +2,7 @@
 import { storeToRefs } from 'pinia'
 import { computed } from 'vue'
 import { useAppStore } from '@/store'
+import { copyText } from '@/utils/clipboard'
 
 const props = defineProps({
   // 转载 / 翻译的文章可能填了原文地址, 版权说明里给出入口
@@ -17,22 +18,10 @@ const originalUrl = computed(() => {
   return /^https?:\/\//i.test(url) ? url : ''
 })
 
-// 复制文章链接: 有的浏览器/非 https 环境没有 navigator.clipboard, 用隐藏 textarea 兜底
+// 复制文章链接: 非 https 环境下浏览器不给 navigator.clipboard, 由 copyText 走兜底
 async function copyLink() {
   try {
-    if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(articleHref)
-    }
-    else {
-      const el = document.createElement('textarea')
-      el.value = articleHref
-      el.style.position = 'fixed'
-      el.style.opacity = '0'
-      document.body.appendChild(el)
-      el.select()
-      document.execCommand('copy')
-      document.body.removeChild(el)
-    }
+    await copyText(articleHref)
     window.$message?.success('链接已复制')
   }
   catch (err) {

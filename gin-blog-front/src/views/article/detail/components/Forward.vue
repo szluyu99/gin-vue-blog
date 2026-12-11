@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 
 import { tagArticlesPath } from '@/utils'
+import { copyText } from '@/utils/clipboard'
 
 const { tagList } = defineProps({
   tagList: {
@@ -36,7 +37,7 @@ async function shareNative() {
 // 一个通用的复制入口比让人自己去地址栏选更顺手
 async function copyLink() {
   try {
-    await navigator.clipboard.writeText(window.location.href)
+    await copyText(window.location.href)
     window.$message?.success('链接已复制')
   }
   catch (err) {
@@ -53,7 +54,7 @@ async function shareTo(platform) {
   // 微信没有网页分享入口, 复制链接让用户自己粘贴; 非 https 时 clipboard 可能不存在
   if (platform === 'wechat') {
     try {
-      await navigator.clipboard.writeText(url)
+      await copyText(url)
       window.$message?.success('链接已复制，去微信里粘贴给好友吧')
     }
     catch (err) {
