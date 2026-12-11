@@ -37,6 +37,12 @@ export const THEME_STYLES = [
     swatch: { light: ['#f8f6f1', '#262626', '#b91c1c'], dark: ['#141311', '#e6e2da', '#f87171'] },
   },
   {
+    key: 'neon',
+    name: '霓虹',
+    desc: '电紫青蓝，深色像夜景灯牌',
+    swatch: { light: ['#f7f5ff', '#6d28d9', '#a21caf'], dark: ['#08070f', '#67e8f9', '#f0abfc'] },
+  },
+  {
     key: 'press',
     name: '印刷',
     desc: '暖纸朱红，书刊版式',
