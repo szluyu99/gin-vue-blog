@@ -222,9 +222,13 @@ let loadedEpoch = null
 // 登录 / 退出会重新拉文章, 和切文章、点重试也可能同时在途: 只认最后一次
 const latest = latestOnly()
 
-async function loadArticle() {
+// silent: 登录 / 退出触发的补拉, 只刷新收藏状态。不能把正文换成骨架屏 ——
+// 文章消失时文档瞬间变矮, 浏览器会把正在读的滚动位置夹到别处; 失败也保留旧内容
+async function loadArticle({ silent = false } = {}) {
   const isLatest = latest()
-  loading.value = true
+  if (!silent) {
+    loading.value = true
+  }
   // 这次请求属于哪个登录代际 / 是否带着登录态: 请求在途时资料晚回来
   // (userId '' → 真实 id) 不该再发一次; 途中登录态被重置或本来就是匿名
   // 请求, 则要补拉
@@ -285,6 +289,11 @@ async function loadArticle() {
     console.error(err)
     // 这次没拿到用户态的文章: 资料随后才回来时按新会话补拉一次
     loadedWithSession = false
+    // 后台刷新失败不该把正在读的文章换成错误页: 正文和滚动位置都还在,
+    // 收藏状态保持旧值即可
+    if (silent) {
+      return
+    }
     // 文章不存在 / 私密 / 在回收站: 跳 404, 别停在一个空白的详情页上
     if (err?.code === RESOURCE_NOT_EXIST) {
       router.replace('/404')
@@ -335,7 +344,8 @@ watch(() => userStore.userId, (id, prevId) => {
     return
   }
   if (route.params.id) {
-    loadArticle()
+    // 后台补拉: 正文已经在页面上, 不闪骨架、失败也不换错误页
+    loadArticle({ silent: true })
   }
 })
 

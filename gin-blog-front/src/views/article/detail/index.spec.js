@@ -430,6 +430,47 @@ describe('文章详情', () => {
     await vi.waitFor(() => expect(api.getArticleDetail).toHaveBeenCalledTimes(2))
   })
 
+  // 回归: 登录触发的补拉以前会把整篇正文换成骨架屏, 文档瞬间变矮,
+  // 读者正在看的位置被浏览器夹到别处
+  it('登录触发的补拉不清空正文, 也不闪骨架屏', async () => {
+    const store = useUserStore()
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
+    expect(wrapper.text()).toContain('第一篇')
+
+    let resolve
+    api.getArticleDetail.mockReturnValueOnce(new Promise((r) => {
+      resolve = r
+    }))
+    store.userInfo = { id: 1 }
+    store.loggedIn = true
+    await vi.waitFor(() => expect(api.getArticleDetail).toHaveBeenCalledTimes(2))
+
+    expect(wrapper.vm.loading).toBe(false)
+    expect(wrapper.find('[data-article-skeleton]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('第一篇')
+
+    resolve({ code: 0, data: { ...article, is_favorite: true, favorite_count: 4 } })
+    await vi.waitFor(() => expect(wrapper.vm.data.is_favorite).toBe(true))
+  })
+
+  // 后台刷新失败不该把正在读的文章换成错误页
+  it('登录触发的补拉失败时保留正文', async () => {
+    const store = useUserStore()
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
+
+    api.getArticleDetail.mockRejectedValueOnce(new Error('boom'))
+    store.userInfo = { id: 2 }
+    store.loggedIn = true
+    await vi.waitFor(() => expect(api.getArticleDetail).toHaveBeenCalledTimes(2))
+    await flushPromises()
+
+    expect(wrapper.vm.loadError).toBe(false)
+    expect(wrapper.vm.loading).toBe(false)
+    expect(wrapper.text()).toContain('第一篇')
+  })
+
   // 强刷时资料加载完成 (userId '' → 真实 id) 不是换账号: 首屏已经拉过详情,
   // 再拉一次只会丢掉第一个响应
   it('资料加载完成时不再重复拉取文章', async () => {
