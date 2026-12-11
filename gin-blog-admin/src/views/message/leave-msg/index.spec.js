@@ -8,6 +8,26 @@ import api from '@/api'
 import CrudTable from '@/components/crud/CrudTable.vue'
 import LeaveMsgPage from './index.vue'
 
+// 导出会动态 import exceljs: 换成轻量实现, 把表头和行记下来供断言
+const exported = vi.hoisted(() => ({ rows: [] }))
+vi.mock('exceljs', () => ({
+  default: {
+    Workbook: class {
+      constructor() {
+        this.xlsx = { writeBuffer: async () => new ArrayBuffer(8) }
+      }
+
+      addWorksheet() {
+        return {
+          addRows(rows) {
+            exported.rows = rows
+          },
+        }
+      }
+    },
+  },
+}))
+
 vi.mock('@/api', () => ({
   default: {
     getMessages: vi.fn().mockResolvedValue({ code: 0, data: { page_data: [], total: 0 } }),
@@ -44,6 +64,7 @@ describe('留言管理', () => {
     api.getMessages.mockReset().mockResolvedValue({ code: 0, data: { page_data: [], total: 0 } })
     api.updateMessageReview.mockReset().mockResolvedValue({ code: 0 })
     window.$message = { success: vi.fn(), error: vi.fn(), info: vi.fn() }
+    exported.rows = []
   })
 
   // naive-ui 2.45.3 用 tab prop 渲染不出标签文字, 页面改用 #tab 插槽
@@ -315,5 +336,59 @@ describe('留言管理', () => {
     const active = wrapper.findAll('.n-tabs-tab').find(e => e.classes().includes('n-tabs-tab--active'))
     expect(active?.text()).toContain('审核中')
     wrapper.unmount()
+  })
+})
+
+describe('留言导出', () => {
+  const pageRows = (start, count) => Array.from({ length: count }, (_, i) => ({ id: start + i }))
+
+  // 和评论一样: 导出取全部筛选结果, 每页请求 100 条
+  it('按 100 条一页取完全部筛选结果', async () => {
+    api.getMessages.mockImplementation(async ({ page_num }) => ({
+      code: 0,
+      data: {
+        page_data: page_num === 1 ? pageRows(1, 100) : pageRows(101, 20),
+        total: 120,
+      },
+    }))
+    const wrapper = mountPage()
+
+    const rows = await wrapper.vm.fetchAllForExport()
+
+    expect(rows).toHaveLength(120)
+    expect(rows[119].id).toBe(120)
+    expect(api.getMessages).toHaveBeenLastCalledWith(expect.objectContaining({ page_num: 2, page_size: 100 }))
+  })
+
+  it('台账列不含头像和操作, 内容还原实体, 状态是文字', async () => {
+    api.getMessages.mockResolvedValue({
+      code: 0,
+      data: {
+        page_data: [{
+          id: 5,
+          nickname: '路人甲',
+          content: '&lt;script&gt;',
+          avatar: 'public/uploaded/a.png',
+          ip_address: '10.0.0.1',
+          ip_source: '内网IP',
+          created_at: '2026-12-11T10:00:00+08:00',
+          is_review: true,
+        }],
+        total: 1,
+      },
+    })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getMessages).toHaveBeenCalled())
+
+    await wrapper.findAll('button').find(b => b.text() === '导出').trigger('click')
+    await vi.waitFor(() => expect(exported.rows.length).toBeGreaterThan(0))
+
+    const [header, row] = exported.rows
+    expect(header).not.toContain('头像')
+    expect(header).not.toContain('操作')
+    expect(row[header.indexOf('留言人')]).toBe('路人甲')
+    expect(row[header.indexOf('留言内容')]).toBe('<script>')
+    expect(row[header.indexOf('状态')]).toBe('通过')
+    expect(row[header.indexOf('IP 来源')]).toBe('内网IP')
   })
 })
