@@ -116,13 +116,18 @@ func IsTopicOpen(db *gorm.DB, typ, topicId int) (bool, error) {
 */
 func CheckReplyTarget(db *gorm.DB, parentId, replyUserId int) error {
 	var parent Comment
-	if err := db.Select("id", "user_id", "parent_id", "topic_id", "type").First(&parent, parentId).Error; err != nil {
+	if err := db.Select("id", "user_id", "parent_id", "topic_id", "type", "is_review").First(&parent, parentId).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return ErrCommentTarget
 		}
 		return err
 	}
 	if parent.ParentId != 0 {
+		return ErrCommentTarget
+	}
+	// 待审核的评论前台不可见, 和读回复 / 定位 / 点赞一样当作不存在:
+	// 允许回复会存下一条永远打不开的楼, 过审时还会给父评论作者发一条点不开的通知
+	if !parent.IsReview {
 		return ErrCommentTarget
 	}
 	open, err := IsTopicOpen(db, parent.Type, parent.TopicId)
@@ -489,6 +494,9 @@ func GetMyArticleCommentList(db *gorm.DB, userId int, keyword string, page, size
 	filter := func(d *gorm.DB) *gorm.DB {
 		d = d.Where("c.user_id = ? AND c.type = ? AND c.is_review = ? AND a.is_delete = 0 AND a.status = ?",
 			userId, TYPE_ARTICLE, true, STATUS_PUBLIC)
+		// 回复还要父评论可见: 父评论待审 (只过审了回复) 或被并发删除后留下的孤儿回复,
+		// 在文章页和回复接口都读不到, 列在这里点进去也只会定位失败
+		d = d.Where("(c.parent_id = 0 OR (p.id IS NOT NULL AND p.is_review = ?))", true)
 		// 按文章标题或评论内容搜自己的评论
 		if keyword != "" {
 			like := containsLike(keyword)
@@ -496,12 +504,16 @@ func GetMyArticleCommentList(db *gorm.DB, userId int, keyword string, page, size
 		}
 		return d
 	}
-	if err = db.Table("comment c").Joins("JOIN article a ON a.id = c.topic_id").
+	const parentJoin = "LEFT JOIN comment p ON p.id = c.parent_id"
+	if err = db.Table("comment c").
+		Joins("JOIN article a ON a.id = c.topic_id").
+		Joins(parentJoin).
 		Scopes(filter).Count(&total).Error; err != nil {
 		return nil, 0, err
 	}
 	err = db.Table("comment c").
 		Joins("JOIN article a ON a.id = c.topic_id").
+		Joins(parentJoin).
 		Scopes(filter).
 		Select("c.id, c.content, c.created_at, c.parent_id, c.topic_id, a.title AS article_title").
 		Order("c.id DESC").

@@ -1143,7 +1143,8 @@ func TestFrontSaveComment(t *testing.T) {
 	assert.Zero(t, comment.ParentId)
 	assert.NotContains(t, comment.Content, "<b>")
 
-	// 回复该评论
+	// 回复该评论; 前台看不到待审评论, 回复目标也必须是已过审的
+	assert.Nil(t, env.db.Model(&model.Comment{}).Where("id = ?", comment.ID).Update("is_review", true).Error)
 	resp = env.do(t, http.MethodPost, "/front/comment", map[string]any{
 		"topic_id":      article.ID,
 		"type":          1,
@@ -1178,6 +1179,18 @@ func TestFrontSaveComment(t *testing.T) {
 	var visible model.Comment
 	decodeData(t, resp.Data, &visible)
 	assert.True(t, visible.IsReview, "true 表示免审核, 新评论直接可见")
+
+	// 待审评论没有可回复的入口, 直接拿 id 回复也要拒绝
+	hidden, err := model.AddComment(env.db, user.ID, 1, article.ID, "待审的楼", false)
+	assert.Nil(t, err)
+	resp = env.do(t, http.MethodPost, "/front/comment", map[string]any{
+		"topic_id":      article.ID,
+		"type":          1,
+		"content":       "回复待审的楼",
+		"parent_id":     hidden.ID,
+		"reply_user_id": user.ID,
+	})
+	assert.Equal(t, g.ErrRequest.Code(), resp.Code)
 
 	// 未登录不能评论
 	env.user = nil

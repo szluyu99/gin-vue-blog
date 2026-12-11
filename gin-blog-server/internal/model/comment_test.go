@@ -494,6 +494,11 @@ func TestGetMyArticleCommentList(t *testing.T) {
 	assert.Nil(t, err)
 	_, err = AddComment(db, other.ID, TYPE_ARTICLE, pub.ID, "别人的", true)
 	assert.Nil(t, err)
+	// 父评论待审时, 回复本身过审也不能出现在「我的评论」: 文章页和回复接口都读不到
+	hiddenRoot, err := AddComment(db, other.ID, TYPE_ARTICLE, pub.ID, "待审的楼", false)
+	assert.Nil(t, err)
+	_, err = ReplyComment(db, me.ID, other.ID, hiddenRoot.ID, "待审楼下的回复", true)
+	assert.Nil(t, err)
 
 	list, total, err := GetMyArticleCommentList(db, me.ID, "", 1, 10)
 	assert.Nil(t, err)
@@ -536,4 +541,22 @@ func TestGetMyArticleCommentList(t *testing.T) {
 	assert.Nil(t, err)
 	assert.Equal(t, int64(1), total)
 	assert.Len(t, empty, 1)
+}
+
+// 待审核的评论前台不可见, 不能作为回复目标: 否则会存下一条永远打不开的楼,
+// 过审时还会给父评论作者发一条点不开的站内通知
+func TestCheckReplyTargetRejectsPendingParent(t *testing.T) {
+	db := newModelDB(t)
+	user := UserAuth{Username: "u", Password: "123456", UserInfo: &UserInfo{Nickname: "u"}}
+	assert.Nil(t, db.Create(&user).Error)
+	article := Article{Title: "文章", Status: STATUS_PUBLIC}
+	assert.Nil(t, db.Create(&article).Error)
+
+	approved, err := AddComment(db, user.ID, TYPE_ARTICLE, article.ID, "过审的楼", true)
+	assert.Nil(t, err)
+	hidden, err := AddComment(db, user.ID, TYPE_ARTICLE, article.ID, "待审的楼", false)
+	assert.Nil(t, err)
+
+	assert.Nil(t, CheckReplyTarget(db, approved.ID, user.ID))
+	assert.ErrorIs(t, CheckReplyTarget(db, hidden.ID, user.ID), ErrCommentTarget)
 }
