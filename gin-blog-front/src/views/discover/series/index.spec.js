@@ -1,4 +1,4 @@
-import { enableAutoUnmount, mount } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { reactive } from 'vue'
 
@@ -109,6 +109,37 @@ describe('专栏页', () => {
     route.query = { name: 'Vue 实战' }
     await vi.waitFor(() => expect(api.getSeriesPage).toHaveBeenCalledTimes(2))
     expect(api.getSeriesPage).toHaveBeenLastCalledWith('Vue 实战')
+  })
+
+  // 快速切换时请求可能乱序返回: 旧专栏的文章不能盖掉新专栏 (标题却是新专栏)
+  it('快速切换专栏时只认最后一次请求', async () => {
+    let resolveA
+    let resolveB
+    const pendingA = new Promise((resolve) => {
+      resolveA = resolve
+    })
+    const pendingB = new Promise((resolve) => {
+      resolveB = resolve
+    })
+    api.getSeriesPage.mockReset()
+      .mockReturnValueOnce(pendingA)
+      .mockReturnValueOnce(pendingB)
+
+    route.query = { name: 'Go 进阶' }
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(api.getSeriesPage).toHaveBeenCalledTimes(1))
+
+    route.query = { name: 'Vue 实战' }
+    await vi.waitFor(() => expect(api.getSeriesPage).toHaveBeenCalledTimes(2))
+
+    resolveB({ code: 0, data: { name: 'Vue 实战', articles: [{ id: 2, title: '新专栏文章', desc: '', created_at: '2026-01-02T00:00:00Z', img: '' }] } })
+    await vi.waitFor(() => expect(wrapper.text()).toContain('新专栏文章'))
+
+    // 旧请求后到, 结果直接丢掉, 不覆盖已经显示的新专栏
+    resolveA({ code: 0, data: { name: 'Go 进阶', articles: [{ id: 1, title: '旧专栏文章', desc: '', created_at: '2026-01-01T00:00:00Z', img: '' }] } })
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('旧专栏文章')
+    expect(wrapper.text()).toContain('新专栏文章')
   })
 
   it('接口失败显示重试, 重试成功后恢复列表', async () => {

@@ -8,6 +8,7 @@ import BannerPage from '@/components/BannerPage.vue'
 import LoadFailed from '@/components/ui/LoadFailed.vue'
 import UEmpty from '@/components/ui/UEmpty.vue'
 import { imageUrl } from '@/utils'
+import { latestOnly } from '@/utils/latest'
 import { setFeedLink, setPageMeta } from '@/utils/meta'
 
 const route = useRoute()
@@ -53,12 +54,20 @@ watch([name, () => detail.value.name], () => {
 }, { immediate: true })
 onBeforeUnmount(() => setFeedLink('/rss.xml'))
 
+// 同一页内快速切换专栏时只认最后一次请求: A 的结果晚于 B 回来会盖掉 B 的文章,
+// 标题 / meta 却是 B, 页面内容和地址对不上, 见 utils/latest.js
+const latest = latestOnly()
+
 async function load() {
+  const isLatest = latest()
   loading.value = true
   // loadError 只在成功时清: 重试过程中先清会闪出空状态
   try {
     if (name.value) {
       const resp = await api.getSeriesPage(name.value)
+      if (!isLatest()) {
+        return
+      }
       detail.value = {
         name: resp.data?.name ?? name.value,
         articles: resp.data?.articles ?? [],
@@ -67,6 +76,9 @@ async function load() {
     }
     else {
       const resp = await api.getSeriesList()
+      if (!isLatest()) {
+        return
+      }
       seriesList.value = resp.data ?? []
       detail.value = { name: '', articles: [] }
     }
@@ -74,10 +86,14 @@ async function load() {
   }
   catch (err) {
     console.error(err)
-    loadError.value = true
+    if (isLatest()) {
+      loadError.value = true
+    }
   }
   finally {
-    loading.value = false
+    if (isLatest()) {
+      loading.value = false
+    }
   }
 }
 
