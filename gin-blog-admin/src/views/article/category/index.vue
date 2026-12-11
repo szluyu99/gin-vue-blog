@@ -45,6 +45,25 @@ const {
 
 const sortParams = ref({})
 
+// 导出全部筛选结果: 表格本身分页(每页 10 条), 只导当前页会静默漏掉后面的分类。
+// 后端 page_size 上限 100, 按 100 一页循环取到 total 为止
+async function fetchAllForExport() {
+  const rows = []
+  for (let page = 1; ; page++) {
+    const resp = await api.getCategorys({
+      ...queryItems.value,
+      ...sortParams.value,
+      page_num: page,
+      page_size: 100,
+    })
+    const data = resp.data?.page_data ?? []
+    rows.push(...data)
+    if (!data.length || rows.length >= (resp.data?.total ?? 0)) {
+      return rows
+    }
+  }
+}
+
 const columns = [
   { type: 'selection', width: 15, fixed: 'left' },
   { title: '分类名', key: 'name', width: 100, align: 'center', sorter: true, ellipsis: { tooltip: true } },
@@ -89,6 +108,8 @@ const columns = [
     width: 100,
     align: 'center',
     fixed: 'right',
+    // 操作列没有数据值, 导出时不能落成一列空单元格
+    hideInExcel: true,
     render(row) {
       return [
         h(
@@ -166,6 +187,7 @@ async function handleSorterChange(sorter) {
       :columns="columns"
       :extra-params="sortParams"
       :get-data="api.getCategorys"
+      :export-all="fetchAllForExport"
       @sorter-change="handleSorterChange"
     >
       <template #queryBar>

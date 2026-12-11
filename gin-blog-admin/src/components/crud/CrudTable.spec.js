@@ -4,6 +4,8 @@ import { describe, expect, it, vi } from 'vitest'
 import CrudTable from './CrudTable.vue'
 
 // 导出要动态 import exceljs, 测试里换成轻量实现, 只关心会不会生成两份文件
+// 以及导出的行: addRows 收到的内容记下来, 用来断言导出范围与列
+const exported = vi.hoisted(() => ({ rows: [] }))
 vi.mock('exceljs', () => ({
   default: {
     Workbook: class {
@@ -12,7 +14,11 @@ vi.mock('exceljs', () => ({
       }
 
       addWorksheet() {
-        return { addRows: () => {} }
+        return {
+          addRows(rows) {
+            exported.rows = rows
+          },
+        }
       }
     },
   },
@@ -236,6 +242,33 @@ describe('crudTable', () => {
 
     expect(click).toHaveBeenCalledTimes(1)
     expect(wrapper.vm.exporting).toBe(false)
+    click.mockRestore()
+  })
+
+  // 回归: 分页表格只导当前页(10 条), 后面的数据静默漏掉; 操作列还被导成一列空值
+  it('传了 exportAll 时导出全部结果, 并跳过没有数据的列', async () => {
+    URL.createObjectURL = vi.fn(() => 'blob:mock')
+    URL.revokeObjectURL = vi.fn()
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    const allRows = Array.from({ length: 12 }, (_, i) => ({ id: i + 1, title: `分类${i + 1}` }))
+    const wrapper = mount(CrudTable, {
+      props: {
+        columns: [
+          { type: 'selection', width: 15 },
+          { title: '名称', key: 'title', width: 100 },
+          { title: '操作', key: 'actions', width: 80, hideInExcel: true },
+        ],
+        getData: makeGetData(),
+        exportAll: vi.fn().mockResolvedValue(allRows),
+      },
+      global: { stubs: { NButton: true, NSpace: true } },
+    })
+
+    await wrapper.vm.handleExport()
+
+    expect(exported.rows[0]).toEqual(['名称'])
+    expect(exported.rows).toHaveLength(13)
+    expect(exported.rows[12]).toEqual(['分类12'])
     click.mockRestore()
   })
 
