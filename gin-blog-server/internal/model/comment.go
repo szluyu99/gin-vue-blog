@@ -2,6 +2,8 @@ package model
 
 import (
 	"errors"
+	"fmt"
+	"strings"
 	"time"
 
 	"gorm.io/gorm"
@@ -426,28 +428,51 @@ func GetCommentVOList(db *gorm.DB, page, size, topic, typ int) (data []CommentVO
 		ids = append(ids, v.ID)
 	}
 
-	// 先只查回复的 id 和所属评论: 算出每条评论的回复总数, 并挑出最新的几条预览。
-	// 以前把这些评论下的全部回复连同 4 层用户信息一起查回来, 再在接口里截到 3 条,
-	// 一条热门评论有几百条回复时, 每次打开评论区都要把它们全部加载一遍。
-	// 不用窗口函数 (ROW_NUMBER), 兼容还在用 MySQL 5.7 的部署。
+	/*
+		回复总数交给数据库聚合, 预览每条评论单独取最新 3 条, 用派生表拼成一条
+		UNION ALL 查询。原来是把本页所有顶级评论的全部回复 id 都查回来、在
+		Go 里数数和截断: 一条热门评论有几万条回复时, 每次打开评论区都要把这几万行
+		传一遍。结果量现在只和页大小 × 3 有关。
+
+		不用窗口函数 (ROW_NUMBER), 兼容还在用 MySQL 5.7 的部署。
+	*/
+	var counts []struct {
+		ParentId int
+		Total    int
+	}
+	if err := db.Model(&Comment{}).
+		Select("parent_id, COUNT(*) AS total").
+		Where("parent_id IN ? AND is_review = ?", ids, true).
+		Group("parent_id").
+		Scan(&counts).Error; err != nil {
+		return nil, 0, err
+	}
+	replyCount := make(map[int]int, len(counts))
+	for _, c := range counts {
+		replyCount[c.ParentId] = c.Total
+	}
+
+	var previewSQL strings.Builder
+	previewArgs := make([]any, 0, len(ids)*2)
+	for i, id := range ids {
+		if i > 0 {
+			previewSQL.WriteString(" UNION ALL ")
+		}
+		fmt.Fprintf(&previewSQL,
+			"SELECT * FROM (SELECT id, parent_id FROM comment WHERE parent_id = ? AND is_review = ? ORDER BY id DESC LIMIT %d) AS p%d",
+			CommentReplyPreview, i)
+		previewArgs = append(previewArgs, id, true)
+	}
 	var refs []struct {
 		ID       int
 		ParentId int
 	}
-	if err := db.Model(&Comment{}).
-		Select("id, parent_id").
-		Where("parent_id IN ? AND is_review = ?", ids, true).
-		Order("id DESC").
-		Find(&refs).Error; err != nil {
+	if err := db.Raw(previewSQL.String(), previewArgs...).Scan(&refs).Error; err != nil {
 		return nil, 0, err
 	}
-	replyCount := make(map[int]int, len(ids))
 	previewIDs := make([]int, 0, len(ids)*CommentReplyPreview)
 	for _, r := range refs {
-		replyCount[r.ParentId]++
-		if replyCount[r.ParentId] <= CommentReplyPreview {
-			previewIDs = append(previewIDs, r.ID)
-		}
+		previewIDs = append(previewIDs, r.ID)
 	}
 
 	// 回复要带上 ReplyUser: 前台那句 "@某人" 是被回复者的昵称,
