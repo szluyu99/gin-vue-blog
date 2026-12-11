@@ -216,6 +216,60 @@ describe('相册页', () => {
     expect(wrapper.vm.viewerIndex).toBe(-1)
   })
 
+  // 手机看相册大图: 双指 / 双击 / 按钮放大, 放大后平移, 切图复位
+  it('大图支持缩放与平移', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.photos).toHaveLength(2))
+    await wrapper.findAll('button')[0].trigger('click')
+    await flushPromises()
+
+    const dialog = document.querySelector('[role="dialog"]')
+    const img = dialog.querySelector('img')
+    const pointer = (type, id, clientX, clientY) => {
+      const event = new MouseEvent(type, { bubbles: true, clientX, clientY })
+      Object.defineProperty(event, 'pointerType', { value: 'touch' })
+      Object.defineProperty(event, 'pointerId', { value: id })
+      dialog.dispatchEvent(event)
+    }
+
+    // 双指从 100px 拉到 200px
+    pointer('pointerdown', 1, 150, 100)
+    pointer('pointerdown', 2, 250, 100)
+    pointer('pointermove', 1, 100, 100)
+    pointer('pointermove', 2, 300, 100)
+    pointer('pointerup', 2, 300, 100)
+    pointer('pointerup', 1, 100, 100)
+    await wrapper.vm.$nextTick()
+    expect(img.style.transform).toContain('scale(2)')
+
+    // 放大后单指拖动平移, 不触发下滑关闭
+    pointer('pointerdown', 3, 200, 200)
+    pointer('pointermove', 3, 240, 260)
+    pointer('pointerup', 3, 240, 260)
+    await wrapper.vm.$nextTick()
+    expect(img.style.transform).toContain('translate3d(40px, 60px')
+    expect(wrapper.vm.viewerIndex).toBe(0)
+
+    // 右上角按钮还原
+    dialog.querySelector('button[aria-label="还原图片大小"]').click()
+    await wrapper.vm.$nextTick()
+    expect(img.style.transform).toBe('')
+
+    // 双击放大
+    pointer('pointerdown', 4, 200, 200)
+    pointer('pointerup', 4, 200, 200)
+    pointer('pointerdown', 5, 200, 200)
+    pointer('pointerup', 5, 200, 200)
+    await wrapper.vm.$nextTick()
+    expect(img.style.transform).toContain('scale(2)')
+
+    // 切到下一张时复位
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }))
+    await flushPromises()
+    expect(document.querySelector('[role="dialog"] img').style.transform).toBe('')
+    wrapper.unmount()
+  })
+
   // 打开大图时预取前后两张原图, 左右切换少一次等待
   it('打开大图时预取相邻照片', async () => {
     const sources = []
