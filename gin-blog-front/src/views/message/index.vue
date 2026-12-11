@@ -121,8 +121,9 @@ const coverStyle = computed(() => ({ background: messageBannerGradient }))
        图片加载成功也看不见, 只剩渐变兜底色 -->
   <div :style="coverStyle" class="banner-overlay hero-height banner-fade-down absolute inset-x-0 overflow-hidden">
     <BannerCover :src="coverSrc" />
-    <!-- 弹幕输入框 -->
-    <div class="absolute inset-x-1 top-3/10 z-5 mx-auto w-[350px] animate-zoom-in border-1 rounded-3xl px-1 py-5 text-center text-light shadow-2xl lg:w-[420px]">
+    <!-- 弹幕输入框: 宽度跟着视口收缩 (320px 的小屏上固定 350px 会左右各被裁掉),
+         半透明底 + 毛玻璃让白字在任何自定义封面上都读得清, 也压住后面滚过的弹幕 -->
+    <div data-message-card class="absolute inset-x-1 top-3/10 z-5 mx-auto w-[90vw] max-w-[350px] animate-zoom-in border-1 border-white/30 rounded-3xl bg-black/25 px-1 py-5 text-center text-light shadow-2xl backdrop-blur-sm lg:max-w-[420px]">
       <h1 class="text-2xl font-bold">
         留言板
       </h1>
