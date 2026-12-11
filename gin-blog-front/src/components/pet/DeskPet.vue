@@ -23,6 +23,7 @@ import {
   saveSettings,
 } from '@/utils/pet'
 import PetCat from './PetCat.vue'
+import PetGhost from './PetGhost.vue'
 import PetGirl from './PetGirl.vue'
 import PetLive2D from './PetLive2D.vue'
 
@@ -38,6 +39,7 @@ const DEFAULT_SIZE = { w: 112, h: 140 }
 const SKINS = {
   girl: { component: PetGirl },
   cat: { component: PetCat, speak: text => `${text.replace(/[～~！!。]+$/, '')} 喵～` },
+  ghost: { component: PetGhost },
   live2d: {
     component: PetLive2D,
     size: { w: 160, h: 220 },

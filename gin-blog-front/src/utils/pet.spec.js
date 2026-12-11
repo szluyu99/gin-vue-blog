@@ -79,7 +79,7 @@ describe('桌宠行为层', () => {
       expect(petSettings({})).toEqual({
         enabled: true,
         skin: 'girl',
-        skins: ['girl', 'cat'],
+        skins: ['girl', 'cat', 'ghost'],
         live2dModel: '',
         size: 'm',
         scale: 1,
@@ -98,7 +98,7 @@ describe('桌宠行为层', () => {
 
       const l = petSettings({ desk_pet_size: 'l', desk_pet_skin: 'live2d', live2d_model: ' /live2d/a.model3.json ', desk_pet_visitor_skin: 'false', desk_pet_hitokoto: 'true' })
       expect(l.scale).toBe(1.25)
-      expect(l.skins).toEqual(['girl', 'cat', 'live2d'])
+      expect(l.skins).toEqual(['girl', 'cat', 'ghost', 'live2d'])
       expect(l.live2dModel).toBe('/live2d/a.model3.json')
       expect(l.visitorSkin).toBe(false)
       expect(l.hitokoto).toBe(true)
