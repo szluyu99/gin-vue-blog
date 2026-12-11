@@ -132,6 +132,37 @@ func sessionOptions() sessions.Options {
 	}
 }
 
+// 查询串里的一次性凭证不进日志:
+// 注册验证的 info 拿到就能完成验证, 重置密码的 code 同理, token 是登录凭证
+var sensitiveQueryKeys = map[string]bool{
+	"info":  true,
+	"code":  true,
+	"token": true,
+}
+
+// 把敏感查询参数的值换成 ***; 没有敏感参数时原样返回, 不打乱普通查询串的写法
+func redactQuery(rawQuery string) string {
+	if rawQuery == "" {
+		return ""
+	}
+	values, err := url.ParseQuery(rawQuery)
+	if err != nil {
+		// 解析不了就不要把原串打出来, 里面可能正带着凭证
+		return "<unparsable>"
+	}
+	redacted := false
+	for key := range values {
+		if sensitiveQueryKeys[strings.ToLower(key)] {
+			values.Set(key, "***")
+			redacted = true
+		}
+	}
+	if !redacted {
+		return rawQuery
+	}
+	return values.Encode()
+}
+
 // Logger 日志记录
 func Logger() gin.HandlerFunc {
 	return func(c *gin.Context) {
@@ -141,7 +172,7 @@ func Logger() gin.HandlerFunc {
 
 		slog.Info("[GIN]",
 			slog.String("path", c.Request.URL.Path),
-			slog.String("query", c.Request.URL.RawQuery),
+			slog.String("query", redactQuery(c.Request.URL.RawQuery)),
 			slog.Int("status", c.Writer.Status()),
 			slog.String("method", c.Request.Method),
 			slog.String("ip", c.ClientIP()),
