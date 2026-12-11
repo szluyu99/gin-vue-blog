@@ -351,3 +351,39 @@ func TestNotificationListDoesNotJoinArticleForTalk(t *testing.T) {
 	assert.Nil(t, err)
 	assert.Empty(t, target.ArticleTitle)
 }
+
+// 评论被退回待审后又通过, 同一条评论不能再发第二条通知
+func TestNotifyOnCommentDedup(t *testing.T) {
+	db := newModelDB(t)
+	author := seedNotifyUser(t, db, "author")
+	guest := seedNotifyUser(t, db, "guest")
+	article := seedArticle(t, db, Article{Title: "文章", Status: STATUS_PUBLIC, UserId: author.ID})
+
+	comment, err := AddComment(db, guest.ID, TYPE_ARTICLE, article.ID, "评论", true)
+	assert.Nil(t, err)
+
+	first, err := NotifyOnComment(db, comment)
+	assert.Nil(t, err)
+	assert.NotNil(t, first)
+	count, err := GetUnreadNotificationCount(db, author.ID)
+	assert.Nil(t, err)
+	assert.Equal(t, int64(1), count)
+
+	// 取消审核再重新通过: 迁移路径会再调一次 NotifyOnComment
+	again, err := NotifyOnComment(db, comment)
+	assert.Nil(t, err)
+	assert.Nil(t, again, "同一条评论不重复通知")
+	count, err = GetUnreadNotificationCount(db, author.ID)
+	assert.Nil(t, err)
+	assert.Equal(t, int64(1), count)
+
+	// 新评论有自己的 id, 正常通知
+	next, err := AddComment(db, guest.ID, TYPE_ARTICLE, article.ID, "另一条", true)
+	assert.Nil(t, err)
+	n, err := NotifyOnComment(db, next)
+	assert.Nil(t, err)
+	assert.NotNil(t, n)
+	count, err = GetUnreadNotificationCount(db, author.ID)
+	assert.Nil(t, err)
+	assert.Equal(t, int64(2), count)
+}
