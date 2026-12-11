@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 
 import { formatDuration, nextTrackIndex, normalizePlaylist } from '@/utils/music'
+import { petEmit } from '@/utils/pet'
 
 /*
 背景音乐播放器
@@ -40,6 +41,8 @@ const repeatInfo = computed(() => REPEAT_INFO[repeat.value] ?? REPEAT_INFO.all)
 let audio = null
 let controller = null
 let disposed = false
+// 每首歌只在第一次真正播放时通知桌宠一次, 暂停后继续播不重复打扰
+let announced = false
 
 function readStored(key, fallback) {
   try {
@@ -91,6 +94,7 @@ function syncTrack(autoplay) {
   }
   const el = ensureAudio()
   error.value = ''
+  announced = false
   currentTime.value = 0
   duration.value = 0
   el.src = current.value.src
@@ -113,6 +117,11 @@ async function play() {
     await el.play()
     playing.value = true
     error.value = ''
+    if (!announced) {
+      announced = true
+      // 桌宠听到音乐跟着开心一下 (事件总线由 utils/pet 提供)
+      petEmit('music')
+    }
   }
   catch {
     // 自动播放策略 / 解码失败: 按钮回到「播放」, 给一句能看懂的提示
@@ -289,6 +298,7 @@ onBeforeUnmount(() => {
       v-if="!expanded"
       type="button"
       class="music-fab shadow-lg"
+      :class="{ 'is-playing': playing }"
       aria-label="打开音乐播放器"
       title="音乐"
       @click="expanded = true"
@@ -313,6 +323,10 @@ onBeforeUnmount(() => {
       >
         <span :class="playing ? 'i-mdi:pause' : 'i-mdi:play'" class="text-2xl" aria-hidden="true" />
       </button>
+
+      <span v-if="playing" class="music-eq shrink-0" aria-hidden="true">
+        <span v-for="n in 4" :key="n" />
+      </span>
 
       <div class="min-w-0 flex-1">
         <div class="flex items-baseline gap-2">
@@ -401,6 +415,86 @@ onBeforeUnmount(() => {
 
 .music-fab:hover {
   filter: brightness(1.06);
+}
+
+/* 播放时给按钮一圈缓慢扩散的光环, 收起后也能看出还在响 */
+.music-fab.is-playing::after {
+  position: absolute;
+  inset: -4px;
+  border: 1px solid rgb(var(--c-primary) / 0.55);
+  border-radius: 9999px;
+  content: '';
+  animation: music-halo 2.4s ease-out infinite;
+}
+
+@keyframes music-halo {
+  0% {
+    opacity: 0.75;
+    transform: scale(0.9);
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(1.35);
+  }
+}
+
+/* 播放时的小频谱: 四根柱子不同相位地起伏, 纯装饰 */
+.music-eq {
+  display: inline-flex;
+  width: 18px;
+  height: 16px;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.music-eq span {
+  width: 3px;
+  height: 100%;
+  border-radius: 2px;
+  background: rgb(var(--c-primary));
+  transform-origin: bottom;
+  animation: music-eq 0.9s ease-in-out infinite;
+}
+
+.music-eq span:nth-child(2) {
+  animation-delay: -0.35s;
+  animation-duration: 1.1s;
+  opacity: 0.75;
+}
+
+.music-eq span:nth-child(3) {
+  animation-delay: -0.6s;
+  animation-duration: 0.75s;
+  opacity: 0.9;
+}
+
+.music-eq span:nth-child(4) {
+  animation-delay: -0.15s;
+  animation-duration: 1.25s;
+  opacity: 0.6;
+}
+
+@keyframes music-eq {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+  }
+
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .music-fab.is-playing::after,
+  .music-eq span {
+    animation: none;
+  }
+
+  .music-eq span {
+    transform: scaleY(0.6);
+  }
 }
 
 .music-dot {
