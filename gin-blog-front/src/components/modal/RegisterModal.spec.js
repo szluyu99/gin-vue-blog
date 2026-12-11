@@ -139,3 +139,33 @@ describe('注册框', () => {
     wrapper.unmount()
   })
 })
+
+describe('注册框的密码可见切换', () => {
+  let appStore
+
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    setActivePinia(createPinia())
+    appStore = useAppStore()
+    window.$message = { warning: vi.fn() }
+    window.$notify = { success: vi.fn() }
+  })
+
+  it('点眼睛按钮在明文和密文之间切换', async () => {
+    const wrapper = mount(RegisterModal, { attachTo: document.body })
+    await openModal(wrapper, appStore)
+
+    const passwordInput = () => document.querySelectorAll('input')[1]
+    expect(passwordInput().type).toBe('password')
+
+    document.querySelector('button[aria-label="显示密码"]').click()
+    await wrapper.vm.$nextTick()
+    expect(passwordInput().type).toBe('text')
+    expect(document.querySelector('button[aria-label="隐藏密码"]').getAttribute('aria-pressed')).toBe('true')
+
+    document.querySelector('button[aria-label="隐藏密码"]').click()
+    await wrapper.vm.$nextTick()
+    expect(passwordInput().type).toBe('password')
+    wrapper.unmount()
+  })
+})

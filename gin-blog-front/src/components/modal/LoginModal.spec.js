@@ -110,7 +110,7 @@ describe('登录框的用户名回填', () => {
     await wrapper.vm.$nextTick()
 
     // 模态框里的按钮顺序: 关闭 / 登录 / 立即注册 / 忘记密码
-    document.querySelectorAll('button')[1].click()
+    ;[...document.querySelectorAll('button')].find(b => b.textContent.trim() === '登录').click()
     await vi.waitFor(() => expect(api.login).toHaveBeenCalled())
     await wrapper.vm.$nextTick()
 
@@ -184,10 +184,51 @@ describe('登录框的用户名回填', () => {
     await fill('me@example.com', 'pwd')
     await wrapper.vm.$nextTick()
 
-    document.querySelectorAll('button')[1].click()
+    ;[...document.querySelectorAll('button')].find(b => b.textContent.trim() === '登录').click()
     await vi.waitFor(() => expect(api.login).toHaveBeenCalled())
     await vi.waitFor(() => expect(appStore.loginFlag).toBe(false))
 
     expect(userStore.loggedIn).toBe(true)
+  })
+})
+
+describe('登录框的密码可见切换', () => {
+  let appStore
+
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    setActivePinia(createPinia())
+    appStore = useAppStore()
+    window.$message = { warning: vi.fn() }
+    window.$notify = { success: vi.fn() }
+  })
+
+  it('点眼睛按钮在明文和密文之间切换, 关闭后回到密文', async () => {
+    const wrapper = mount(LoginModal, { attachTo: document.body })
+    await openModal(wrapper, appStore)
+
+    const passwordInput = () => document.querySelectorAll('input')[1]
+    expect(passwordInput().type).toBe('password')
+
+    document.querySelector('button[aria-label="显示密码"]').click()
+    await wrapper.vm.$nextTick()
+    expect(passwordInput().type).toBe('text')
+    // 切换后按钮改叫「隐藏密码」, 读屏知道再点会变回去
+    expect(document.querySelector('button[aria-label="隐藏密码"]')).toBeTruthy()
+
+    document.querySelector('button[aria-label="隐藏密码"]').click()
+    await wrapper.vm.$nextTick()
+    expect(passwordInput().type).toBe('password')
+
+    // 显示状态下关掉再打开: 不能把明文状态带过去
+    document.querySelector('button[aria-label="显示密码"]').click()
+    await wrapper.vm.$nextTick()
+    appStore.setLoginFlag(false)
+    await wrapper.vm.$nextTick()
+    appStore.setLoginFlag(true)
+    await wrapper.vm.$nextTick()
+
+    expect(passwordInput().type).toBe('password')
+    wrapper.unmount()
   })
 })

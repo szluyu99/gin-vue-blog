@@ -24,6 +24,9 @@ const form = ref({
   password: '',
 })
 
+// 密码默认隐藏, 给一个「显示 / 隐藏」切换: 手机上输错看不见, 只能删掉重来
+const showPassword = ref(false)
+
 /*
 每次打开登录框都重新填一次用户名, 优先级: 刚注册的邮箱 > 上次登录成功的用户名 > 空
 
@@ -40,6 +43,8 @@ watch(loginFlag, (open) => {
     username: appStore.prefillUsername || userStore.lastUsername || '',
     password: '',
   }
+  // 关闭再打开时回到隐藏状态, 不把上次「显示密码」的选择带过来
+  showPassword.value = false
 }, { immediate: true })
 
 // 登录中: 连点「登录」以前会发出两次请求, 第二次带着已经被换掉的旧凭据
@@ -120,10 +125,22 @@ function openForget() {
         </label>
         <label class="flex items-center">
           <span class="mr-4 inline-block w-16 text-right"> 密码 </span>
-          <input
-            v-model="form.password" type="password" :maxlength="FIELD_LIMITS.password" placeholder="密码" autocomplete="current-password"
-            class="block w-full border-0 rounded-md p-2 text-main shadow-sm outline-none ring-1 ring-line ring-inset placeholder:text-muted focus:ring-2 focus:ring-emerald"
-          >
+          <div class="relative w-full">
+            <input
+              v-model="form.password" :type="showPassword ? 'text' : 'password'" :maxlength="FIELD_LIMITS.password"
+              placeholder="密码" autocomplete="current-password"
+              class="block w-full border-0 rounded-md p-2 pr-10 text-main shadow-sm outline-none ring-1 ring-line ring-inset placeholder:text-muted focus:ring-2 focus:ring-emerald"
+            >
+            <button
+              type="button"
+              class="absolute inset-y-0 right-1 flex items-center px-2 text-muted transition-colors hover:text-main"
+              :aria-label="showPassword ? '隐藏密码' : '显示密码'"
+              :aria-pressed="showPassword"
+              @click.prevent="showPassword = !showPassword"
+            >
+              <span :class="showPassword ? 'i-mdi:eye-off-outline' : 'i-mdi:eye-outline'" class="text-lg" aria-hidden="true" />
+            </button>
+          </div>
         </label>
         <div class="my-2 text-center">
           <button
