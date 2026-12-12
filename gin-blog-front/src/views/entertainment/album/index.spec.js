@@ -63,7 +63,7 @@ describe('相册页', () => {
 
     expect(api.getAlbum).toHaveBeenCalledWith({ page_num: 1, page_size: 12 })
     expect(wrapper.text()).toContain('照片 1')
-    expect(wrapper.findAll('button')).toHaveLength(2)
+    expect(wrapper.findAll('[data-photo-thumb]')).toHaveLength(2)
   })
 
   // 分享 / 收藏某个合集时, 标题和分享卡片要跟着合集走, 别都叫「相册」
@@ -140,6 +140,21 @@ describe('相册页', () => {
     await flushPromises()
 
     expect(document.querySelector('[role="dialog"]').textContent).toContain('2026-12-01')
+    wrapper.unmount()
+  })
+
+  // 不知道从哪张看起时随机抽一张
+  it('可以随机打开一张照片', async () => {
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0)
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.photos).toHaveLength(2))
+
+    await wrapper.findAll('button').find(b => b.text().includes('随机一张')).trigger('click')
+    await flushPromises()
+
+    expect(wrapper.vm.viewerIndex).toBe(0)
+    expect(document.querySelector('[role="dialog"]')).not.toBeNull()
+    random.mockRestore()
     wrapper.unmount()
   })
 
