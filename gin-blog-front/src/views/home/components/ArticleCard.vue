@@ -2,6 +2,7 @@
 import dayjs from 'dayjs'
 import { computed } from 'vue'
 
+import QuickReadLater from '@/components/content/QuickReadLater.vue'
 import { hasReadHistory } from '@/composables/useReadHistory'
 import { categoryArticlesPath, imageUrl, seriesPagePath, tagArticlesPath } from '@/utils'
 import { articleReadingMinutes } from '@/utils/reading'
@@ -91,6 +92,7 @@ const heroSrcset = computed(() => {
         <span class="flex items-center tabular-nums">
           <span class="i-mdi-book-clock-outline mr-1" /> 约 {{ articleReadingMinutes(article) }} 分钟
         </span>
+        <QuickReadLater :article="article" class="ml-1" />
       </div>
       <RouterLink :to="`/article/${article.id}`">
         <h2 class="font-heading text-2xl font-bold leading-snug transition-300 lg:text-4xl group-hover:text-primary">
@@ -141,6 +143,7 @@ const heroSrcset = computed(() => {
           #{{ tag.name }}
         </RouterLink>
         <span class="tabular-nums">约 {{ articleReadingMinutes(article) }} 分钟</span>
+        <QuickReadLater :article="article" />
       </div>
       <RouterLink :to="`/article/${article.id}`">
         <h2 class="font-heading text-xl font-bold leading-snug transition-300 md:text-2xl group-hover:text-primary">

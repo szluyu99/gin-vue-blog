@@ -5,6 +5,7 @@ import { useRoute } from 'vue-router'
 
 import api from '@/api'
 import BannerPage from '@/components/BannerPage.vue'
+import QuickReadLater from '@/components/content/QuickReadLater.vue'
 import LoadFailed from '@/components/ui/LoadFailed.vue'
 import UEmpty from '@/components/ui/UEmpty.vue'
 import UPagination from '@/components/ui/UPagination.vue'
@@ -216,6 +217,7 @@ onMounted(() => {
               #{{ tag.name }}
             </RouterLink>
             <span class="tabular-nums">约 {{ articleReadingMinutes(article) }} 分钟</span>
+            <QuickReadLater :article="article" />
           </div>
           <RouterLink :to="`/article/${article.id}`">
             <h2 class="font-heading text-xl font-bold leading-snug transition-300 md:text-2xl group-hover:text-primary">
