@@ -214,6 +214,22 @@ describe('留言板', () => {
     expect(wrapper.vm.content).toBe('你好')
   })
 
+  // 恢复的草稿提示来源, 不想要就一键清掉
+  it('恢复的留言草稿可以清空', async () => {
+    localStorage.setItem('blog-message-draft', '旧草稿')
+    const wrapper = mountPage()
+    const input = wrapper.find('input[placeholder="说点什么吧？"]')
+
+    expect(input.element.value).toBe('旧草稿')
+    expect(wrapper.find('[data-draft-hint]').exists()).toBe(true)
+
+    await wrapper.find('[data-discard-message-draft]').trigger('click')
+
+    expect(input.element.value).toBe('')
+    expect(wrapper.find('[data-draft-hint]').exists()).toBe(false)
+    expect(localStorage.getItem('blog-message-draft')).toBeNull()
+  })
+
   // 隐藏弹幕 / 循环播放是个人偏好, 下次进来不该回到默认
   // 写到一半切走 / 刷新不该把留言弄丢
   it('留言草稿会保存, 发送成功后清掉', async () => {

@@ -33,6 +33,14 @@ function saveDraft(value) {
 
 const content = ref(loadDraft())
 const showBtn = ref(false)
+// 进来时有草稿就说明一下来源, 不想要可以一键清掉
+const restoredDraft = ref(!!content.value)
+
+function discardDraft() {
+  content.value = ''
+  saveDraft('')
+  restoredDraft.value = false
+}
 const inputRef = ref(null)
 
 // 表情插到光标位置, 不是直接甩在末尾; 超过上限就截断, 和后端列宽一致
@@ -217,6 +225,7 @@ const coverStyle = computed(() => ({ background: messageBannerGradient }))
           autocomplete="off"
           enterkeyhint="send"
           @click.stop="showBtn = true"
+          @input="restoredDraft = false"
           @keydown.enter="send"
         >
         <button
@@ -228,6 +237,12 @@ const coverStyle = computed(() => ({ background: messageBannerGradient }))
           发送
         </button>
       </div>
+      <p v-if="restoredDraft" class="mt-2 text-xs text-#eee/80" data-draft-hint>
+        已恢复上次未发送的留言
+        <button type="button" class="ml-1 underline" data-discard-message-draft @click="discardDraft">
+          清空
+        </button>
+      </p>
       <!-- 表情入口放在输入行下面: 卡片很窄, 塞进输入行会挤掉输入框 -->
       <div class="mt-2 flex justify-center" data-message-emoji>
         <UEmojiPicker @select="insertEmoji" />
