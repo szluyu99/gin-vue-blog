@@ -175,7 +175,17 @@ function scrollToYear(year) {
   el?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' })
 }
 
+// 跳年时把该年被收起的月份重新展开: 否则滚过去只看到一排折叠标题
+function expandYear(year) {
+  for (const key of [...collapsed]) {
+    if (key.startsWith(`${year}-`)) {
+      collapsed.delete(key)
+    }
+  }
+}
+
 function jumpToYear(item) {
+  expandYear(item.year)
   if (item.page_num === current.value) {
     // 同一页里可能有两年的文章, 直接滚到该年第一组
     activeYear.value = item.year

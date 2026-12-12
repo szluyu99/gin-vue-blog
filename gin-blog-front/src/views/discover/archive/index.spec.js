@@ -95,6 +95,28 @@ describe('归档', () => {
     expect(toggle.attributes('aria-expanded')).toBe('true')
   })
 
+  // 收起某个月后点年份跳转, 目标月份要自动展开, 不能滚过去只看到折叠标题
+  it('跳年会展开目标年份的月份', async () => {
+    api.getArchiveYears.mockResolvedValue({
+      code: 0,
+      data: [
+        { year: '2026', count: 2, page_num: 1 },
+        { year: '2025', count: 5, page_num: 2 },
+      ],
+    })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.archiveList).toHaveLength(2))
+    await vi.waitFor(() => expect(wrapper.findAll('[data-year-jump]')).toHaveLength(2))
+
+    const toggle = wrapper.find('[data-month-toggle="2026-09"]')
+    await toggle.trigger('click')
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+
+    await wrapper.findAll('[data-year-jump]')[0].trigger('click')
+
+    expect(wrapper.find('[data-month-toggle="2026-09"]').attributes('aria-expanded')).toBe('true')
+  })
+
   // 归档一页 50 条, 老文章要翻很多页; 年份入口直接落到该年第一篇所在的页
   it('年份入口列出全部年份, 点击跳到该年所在页', async () => {
     api.getArchiveYears.mockResolvedValue({
