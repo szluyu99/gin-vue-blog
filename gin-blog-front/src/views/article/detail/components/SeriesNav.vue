@@ -1,6 +1,8 @@
 <script setup>
 import { computed } from 'vue'
 
+import { hasReadHistory } from '@/composables/useReadHistory'
+
 const props = defineProps({
   // 专栏名: 为空表示文章不属于专栏
   series: { type: String, default: '' },
@@ -39,7 +41,14 @@ const visible = computed(() => !!props.series && props.articles.length > 1)
           :aria-current="item.id === currentId ? 'page' : undefined"
         >
           <span class="shrink-0 tabular-nums">{{ index + 1 }}.</span>
-          <span class="truncate">{{ item.title }}</span>
+          <span class="min-w-0 flex-1 truncate">{{ item.title }}</span>
+          <span
+            v-if="item.id !== currentId && hasReadHistory(item.id)"
+            class="shrink-0 text-primary" title="已读"
+          >
+            <span class="i-mdi:check-circle text-base" aria-hidden="true" />
+            <span class="sr-only">已读</span>
+          </span>
         </RouterLink>
       </li>
     </ol>
