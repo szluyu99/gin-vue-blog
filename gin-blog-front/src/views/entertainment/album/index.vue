@@ -253,6 +253,8 @@ const offsetY = ref(0)
 const activeTouches = new Map()
 let pinchStartDistance = 0
 let pinchStartScale = 1
+// 桌面滚轮放大后, 鼠标按住图片拖动也能看边缘
+let mousePanning = false
 let panStartX = 0
 let panStartY = 0
 let panBaseX = 0
@@ -332,6 +334,18 @@ function onViewerPointerDown(event) {
   swipeMoved = false
   dragY.value = 0
   verticalDrag = false
+  // 鼠标: 只有放大后按住图片才进入平移
+  if (event.pointerType === 'mouse') {
+    if (scale.value > 1 && event.button === 0 && event.target?.tagName === 'IMG') {
+      mousePanning = true
+      panStartX = event.clientX
+      panStartY = event.clientY
+      panBaseX = offsetX.value
+      panBaseY = offsetY.value
+      event.preventDefault()
+    }
+    return
+  }
   if (event.pointerType !== 'touch') {
     return
   }
@@ -350,6 +364,12 @@ function onViewerPointerDown(event) {
 }
 
 function onViewerPointerMove(event) {
+  if (mousePanning) {
+    offsetX.value = panBaseX + event.clientX - panStartX
+    offsetY.value = panBaseY + event.clientY - panStartY
+    clampOffsets()
+    return
+  }
   if (event.pointerType === 'touch' && activeTouches.has(event.pointerId)) {
     activeTouches.set(event.pointerId, { x: event.clientX, y: event.clientY })
   }
@@ -384,6 +404,10 @@ function onViewerPointerMove(event) {
 }
 
 function onViewerPointerUp(event) {
+  if (mousePanning) {
+    mousePanning = false
+    return
+  }
   const wasPinching = activeTouches.size >= 2
   activeTouches.delete(event.pointerId)
   if (wasPinching) {
@@ -448,6 +472,7 @@ function resetSwipe() {
   dragY.value = 0
   activeTouches.clear()
   pinchStartDistance = 0
+  mousePanning = false
 }
 
 function onBackdropClick(event) {
@@ -693,6 +718,7 @@ function onKeydown(event) {
           :src="imageUrl(viewerPhoto.url, 1600)"
           :alt="viewerPhoto.caption || '相册照片'"
           class="max-h-[78vh] max-w-[92vw] rounded-lg object-contain shadow-2xl"
+          :class="scale > 1 ? 'cursor-grab' : ''"
           :style="viewerImgStyle"
           draggable="false"
         >
