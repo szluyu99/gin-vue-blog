@@ -577,6 +577,22 @@ function removeWord(word) {
           </button>
         </div>
       </div>
+      <!-- 想不出词时也从标签进: 标签页本身就是一个现成的分类入口 -->
+      <div v-if="tags.length" class="mt-4" data-empty-tags>
+        <p class="text-xs color-muted">
+          或者看看这些标签
+        </p>
+        <div class="mt-2 flex flex-wrap justify-center gap-2">
+          <RouterLink
+            v-for="tag in tags.slice(0, 8)"
+            :key="tag.id"
+            :to="tagArticlesPath(tag)"
+            class="max-w-full truncate border border-line rounded-full bg-surface-soft px-3 py-1 text-sm transition-colors hover:border-primary/40 hover:bg-primary/8 hover:text-primary"
+          >
+            # {{ tag.name }}
+          </RouterLink>
+        </div>
+      </div>
     </UEmpty>
     <div v-else class="space-y-8">
       <!-- 没输入关键字时给出最近搜过的词, 和搜索弹窗共用一份历史 -->
