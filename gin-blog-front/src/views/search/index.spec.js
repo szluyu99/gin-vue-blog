@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '@/api'
 import { resetPopularTagsCache } from '@/composables/usePopularTags'
 import { clearReadHistory, recordReadHistory } from '@/composables/useReadHistory'
+import { clearPosition, savePosition } from '@/utils/readingProgress'
 import { addHistory, loadHistory, SEARCH_HISTORY_KEY } from '@/utils/searchHistory'
 
 import SearchPage from './index.vue'
@@ -94,6 +95,16 @@ describe('搜索页', () => {
     await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(1))
 
     expect(wrapper.text()).toContain('已读')
+  })
+
+  it('读到一半的结果显示阅读进度', async () => {
+    recordReadHistory({ id: 1, title: '并发' })
+    savePosition(1, 42)
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(1))
+
+    expect(wrapper.text()).toContain('读到 42%')
+    clearPosition(1)
   })
 
   // 搜索结果带发布日期与分类: 只有标题和摘要时分不清新旧、看不出归属

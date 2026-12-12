@@ -16,6 +16,7 @@ import { latestOnly } from '@/utils/latest'
 import { FIELD_LIMITS } from '@/utils/limits'
 import { setPageMeta } from '@/utils/meta'
 import { scrollBehavior } from '@/utils/motion'
+import { loadPosition } from '@/utils/readingProgress'
 import { sanitizeHtml } from '@/utils/sanitize'
 import { addHistory, clearHistory, loadHistory, removeHistory } from '@/utils/searchHistory'
 
@@ -23,6 +24,11 @@ const route = useRoute()
 const router = useRouter()
 
 const PAGE_SIZE = 10
+// 读到一半的文章标出进度, 读完的只标「已读」
+function readBadge(id) {
+  const percent = loadPosition(id)
+  return percent ? `读到 ${percent}%` : '已读'
+}
 const keyword = ref('')
 const input = ref('')
 const list = ref([])
@@ -511,7 +517,7 @@ function removeWord(word) {
             v-if="hasReadHistory(item.id)"
             class="flex items-center rounded-full bg-primary/8 px-2 text-primary"
           >
-            <span class="i-mdi:check-circle-outline mr-1" aria-hidden="true" /> 已读
+            <span class="i-mdi:check-circle-outline mr-1" aria-hidden="true" /> {{ readBadge(item.id) }}
           </span>
           <span class="tabular-nums">{{ dayjs(item.created_at).format('YYYY-MM-DD') }}</span>
           <RouterLink

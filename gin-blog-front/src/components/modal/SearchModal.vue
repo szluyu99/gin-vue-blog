@@ -11,6 +11,7 @@ import { hasReadHistory } from '@/composables/useReadHistory'
 import { useAppStore } from '@/store'
 import { tagArticlesPath } from '@/utils'
 import { FIELD_LIMITS } from '@/utils/limits'
+import { loadPosition } from '@/utils/readingProgress'
 import { sanitizeHtml } from '@/utils/sanitize'
 import { addHistory, clearHistory, loadHistory, removeHistory } from '@/utils/searchHistory'
 
@@ -21,6 +22,12 @@ const searchFlag = computed({
   get: () => appStore.searchFlag,
   set: val => appStore.setSearchFlag(val),
 })
+
+// 读到一半的文章标出进度, 读完的只标「已读」
+function readBadge(id) {
+  const percent = loadPosition(id)
+  return percent ? `读到 ${percent}%` : '已读'
+}
 
 // 搜索关键字
 const keyword = ref('')
@@ -287,7 +294,7 @@ function handleKeydown(e) {
                 v-if="hasReadHistory(item.id)"
                 class="ml-2 inline-flex items-center rounded-full bg-primary/8 px-2 align-middle text-xs text-primary"
               >
-                <span class="i-mdi:check-circle-outline mr-1" aria-hidden="true" /> 已读
+                <span class="i-mdi:check-circle-outline mr-1" aria-hidden="true" /> {{ readBadge(item.id) }}
               </span>
               <div class="ell-4 mt-1">
                 <p class="color-muted" v-html="sanitizeHtml(item.content)" />
