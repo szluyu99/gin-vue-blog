@@ -3,6 +3,8 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import api from '@/api'
+import { clearReadHistory, recordReadHistory } from '@/composables/useReadHistory'
+
 import ArchivePage from './index.vue'
 
 vi.mock('@/api', () => ({
@@ -44,11 +46,23 @@ function mountPage() {
 describe('归档', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
+    clearReadHistory()
     routeState.query = {}
     routerMock.replace.mockReset()
     api.getArchives.mockReset().mockResolvedValue({ code: 0, data: { ...page1 } })
     api.getArchiveYears.mockReset().mockResolvedValue({ code: 0, data: [] })
     Element.prototype.scrollIntoView = vi.fn()
+  })
+
+  // 翻旧文章时也标出读过的, 不用点进去才想起来
+  it('归档里标出读过的文章', async () => {
+    recordReadHistory({ id: 1, title: '第一篇' })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.archiveList).toHaveLength(2))
+
+    const links = wrapper.findAll('a[href^="/article/"]')
+    expect(links[0].text()).toContain('已读')
+    expect(links[1].text()).not.toContain('已读')
   })
 
   // 归档一页 50 条, 老文章要翻很多页; 年份入口直接落到该年第一篇所在的页
