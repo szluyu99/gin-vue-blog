@@ -84,6 +84,16 @@ describe('站内通知页', () => {
     expect(wrapper.text()).toContain('来自《某篇文章》')
   })
 
+  // 一页跨好几天时按天分组, 扫一眼能分出今天和上周
+  it('通知按天分组', async () => {
+    login()
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(2))
+
+    expect(wrapper.vm.dayGroups.map(group => group.label)).toEqual(['2026-09-05', '2026-09-04'])
+    expect(wrapper.text()).toContain('2026-09-05')
+  })
+
   // 后端列表接口一直支持 is_read 过滤, 前台补上「全部 / 未读」切换
   // 类型筛选: 全部类型 / 回复我的 / 评论我的
   it('按类型筛选通知', async () => {

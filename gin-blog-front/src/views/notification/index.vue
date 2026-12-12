@@ -38,6 +38,33 @@ const kind = ref(['reply', 'comment'].includes(route.query.kind) ? route.query.k
 const current = usePageQuery()
 const pageCount = computed(() => Math.ceil(total.value / PAGE_SIZE))
 
+// 通知按月日分组: 一页 10 条跨好几天时, 一条条看日期很难分清「今天」和「上周」
+function dayLabel(at) {
+  const day = dayjs(at).startOf('day')
+  const diff = dayjs().startOf('day').diff(day, 'day')
+  if (diff === 0) {
+    return '今天'
+  }
+  if (diff === 1) {
+    return '昨天'
+  }
+  return day.format('YYYY-MM-DD')
+}
+
+const dayGroups = computed(() => {
+  const groups = []
+  for (const item of list.value) {
+    const key = dayjs(item.created_at).format('YYYY-MM-DD')
+    let group = groups[groups.length - 1]
+    if (!group || group.key !== key) {
+      group = { key, label: dayLabel(item.created_at), items: [] }
+      groups.push(group)
+    }
+    group.items.push(item)
+  }
+  return groups
+})
+
 // 空状态跟着筛选走: 通知都在但一条未读都没有时, 还写「还没有通知」会让人
 // 以为消息丢了; 给出对应的说明和一个清除筛选的出口
 const filtersActive = computed(() => unreadOnly.value || kind.value !== '')
@@ -371,61 +398,66 @@ watch(() => userStore.userId, (id, prevId) => {
       </div>
 
       <LoadFailed v-if="loadError" :loading="loading" @retry="getNotifications" />
-      <div v-else-if="list.length" class="space-y-2">
-        <!-- 卡片左边（头像 + 内容）是打开通知的按钮, 键盘能 Tab 到、回车 / 空格打开;
-             「删除」不能被包在 role=button 里, 否则读屏会把一个按钮套进另一个按钮,
-             axe 也会报 nested-interactive -->
-        <div
-          v-for="item of list" :key="item.id"
-          class="theme-card theme-card-hover relative flex items-start gap-3 overflow-hidden p-3"
-          :data-unread="!item.is_read ? 'true' : undefined"
-        >
-          <!-- 未读标记原来是「删除」旁边一个 2px 的圆点, 看起来像删除按钮上的红点;
-               改成卡片左侧的强调色竖条, 扫一眼就能分出哪些还没读 -->
-          <span
-            v-if="!item.is_read"
-            class="absolute inset-y-0 left-0 w-0.5 bg-accent"
-            aria-hidden="true"
-          />
+      <div v-else-if="list.length" class="space-y-4">
+        <div v-for="group of dayGroups" :key="group.key" class="space-y-2">
+          <p class="text-xs color-muted">
+            {{ group.label }}
+          </p>
+          <!-- 卡片左边（头像 + 内容）是打开通知的按钮, 键盘能 Tab 到、回车 / 空格打开;
+               「删除」不能被包在 role=button 里, 否则读屏会把一个按钮套进另一个按钮,
+               axe 也会报 nested-interactive -->
           <div
-            class="min-w-0 flex flex-1 cursor-pointer items-start gap-3"
-            role="button"
-            tabindex="0"
-            :aria-label="`${item.from_nickname || '有人'}${notificationActionText(item.type)}的通知${item.is_read ? '' : '（未读）'}`"
-            @click="open(item, $event)"
-            @keydown.enter.prevent="open(item)"
-            @keydown.space.prevent="open(item)"
+            v-for="item of group.items" :key="item.id"
+            class="theme-card theme-card-hover relative flex items-start gap-3 overflow-hidden p-3"
+            :data-unread="!item.is_read ? 'true' : undefined"
           >
-            <img
-              :src="avatarUrl(item.from_avatar)" :alt="item.from_nickname"
-              class="h-10 w-10 shrink-0 rounded-full bg-surface object-cover" loading="lazy"
+            <!-- 未读标记原来是「删除」旁边一个 2px 的圆点, 看起来像删除按钮上的红点;
+               改成卡片左侧的强调色竖条, 扫一眼就能分出哪些还没读 -->
+            <span
+              v-if="!item.is_read"
+              class="absolute inset-y-0 left-0 w-0.5 bg-accent"
+              aria-hidden="true"
+            />
+            <div
+              class="min-w-0 flex flex-1 cursor-pointer items-start gap-3"
+              role="button"
+              tabindex="0"
+              :aria-label="`${item.from_nickname || '有人'}${notificationActionText(item.type)}的通知${item.is_read ? '' : '（未读）'}`"
+              @click="open(item, $event)"
+              @keydown.enter.prevent="open(item)"
+              @keydown.space.prevent="open(item)"
             >
-            <div class="min-w-0 flex-1">
-              <p class="text-sm">
-                <span class="font-bold">{{ item.from_nickname || '有人' }}</span>
-                {{ notificationActionText(item.type) }}
-                <span
-                  class="ml-1 whitespace-nowrap text-xs color-muted tabular-nums"
-                  :title="dayjs(item.created_at).format('YYYY-MM-DD HH:mm')"
-                >
-                  {{ relativeTime(item.created_at) || dayjs(item.created_at).format('YYYY-MM-DD HH:mm') }}
-                </span>
-              </p>
-              <p class="mt-1 text-sm color-muted">
-                {{ decodeHtml(item.content) }}
-              </p>
-              <p v-if="item.article_title" class="mt-1 truncate text-xs color-muted">
-                来自《{{ item.article_title }}》
-              </p>
+              <img
+                :src="avatarUrl(item.from_avatar)" :alt="item.from_nickname"
+                class="h-10 w-10 shrink-0 rounded-full bg-surface object-cover" loading="lazy"
+              >
+              <div class="min-w-0 flex-1">
+                <p class="text-sm">
+                  <span class="font-bold">{{ item.from_nickname || '有人' }}</span>
+                  {{ notificationActionText(item.type) }}
+                  <span
+                    class="ml-1 whitespace-nowrap text-xs color-muted tabular-nums"
+                    :title="dayjs(item.created_at).format('YYYY-MM-DD HH:mm')"
+                  >
+                    {{ relativeTime(item.created_at) || dayjs(item.created_at).format('YYYY-MM-DD HH:mm') }}
+                  </span>
+                </p>
+                <p class="mt-1 text-sm color-muted">
+                  {{ decodeHtml(item.content) }}
+                </p>
+                <p v-if="item.article_title" class="mt-1 truncate text-xs color-muted">
+                  来自《{{ item.article_title }}》
+                </p>
+              </div>
             </div>
-          </div>
-          <div class="mt-1 flex shrink-0 items-center gap-2">
-            <button
-              class="text-xs color-muted disabled:cursor-not-allowed hover:color-red disabled:opacity-60"
-              :disabled="deleting.has(item.id)" @click="remove(item)"
-            >
-              {{ deleting.has(item.id) ? '删除中…' : '删除' }}
-            </button>
+            <div class="mt-1 flex shrink-0 items-center gap-2">
+              <button
+                class="text-xs color-muted disabled:cursor-not-allowed hover:color-red disabled:opacity-60"
+                :disabled="deleting.has(item.id)" @click="remove(item)"
+              >
+                {{ deleting.has(item.id) ? '删除中…' : '删除' }}
+              </button>
+            </div>
           </div>
         </div>
       </div>
