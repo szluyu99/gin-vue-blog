@@ -5,7 +5,7 @@ import { computed, ref } from 'vue'
 
 import BannerPage from '@/components/BannerPage.vue'
 import UEmpty from '@/components/ui/UEmpty.vue'
-import { clearReadHistory, readHistoryItems } from '@/composables/useReadHistory'
+import { clearReadHistory, readHistoryItems, removeReadHistory } from '@/composables/useReadHistory'
 import { readLaterItems, removeReadLater } from '@/composables/useReadLater'
 import { imageUrl } from '@/utils'
 
@@ -14,6 +14,7 @@ import { imageUrl } from '@/utils'
 换浏览器 / 清站点数据后就没了, 页面上直接说明, 别让访客以为是云同步。
 */
 const tab = ref('later')
+const keyword = ref('')
 const later = readLaterItems()
 const history = readHistoryItems()
 
@@ -22,6 +23,20 @@ const tabs = computed(() => [
   { key: 'history', name: '最近阅读', count: history.value.length },
 ])
 const currentItems = computed(() => (tab.value === 'later' ? later.value : history.value))
+// 两个列表都最多几十篇, 按标题本地过滤就够了, 不需要请求
+const searchWord = computed(() => keyword.value.trim().toLowerCase())
+const filteredItems = computed(() => {
+  if (!searchWord.value) {
+    return currentItems.value
+  }
+  return currentItems.value.filter(item => item.title.toLowerCase().includes(searchWord.value))
+})
+
+// 换标签时清掉搜索词, 否则「稍后读」里搜出来的词会带进「最近阅读」
+function switchTab(key) {
+  tab.value = key
+  keyword.value = ''
+}
 
 // 按加入 / 阅读的日期分组: 今天、昨天, 更早的写完整日期
 function dayLabel(at) {
@@ -38,7 +53,7 @@ function dayLabel(at) {
 
 const groups = computed(() => {
   const map = new Map()
-  for (const item of currentItems.value) {
+  for (const item of filteredItems.value) {
     const key = dayjs(item.at).format('YYYY-MM-DD')
     if (!map.has(key)) {
       map.set(key, { key, label: dayLabel(item.at), items: [] })
@@ -53,12 +68,20 @@ const emptyText = computed(() => (tab.value === 'later'
   : { title: '还没有阅读记录', description: '打开过的文章会自动出现在这里。' }))
 
 function remove(id) {
-  removeReadLater(id)
+  if (tab.value === 'later') {
+    removeReadLater(id)
+    return
+  }
+  removeReadHistory(id)
 }
 
 function clearHistory() {
   clearReadHistory()
   window.$message?.success('已清空阅读历史')
+}
+
+function clearKeyword() {
+  keyword.value = ''
 }
 </script>
 
@@ -75,7 +98,7 @@ function clearHistory() {
         :data-tab="item.key"
         class="flex flex-1 items-center justify-center gap-1 rounded-full py-1.5 text-sm transition-colors"
         :class="tab === item.key ? 'bg-surface text-primary font-medium shadow-sm' : 'color-muted hover:text-main'"
-        @click="tab = item.key"
+        @click="switchTab(item.key)"
       >
         {{ item.name }}
         <span class="text-xs tabular-nums opacity-70">{{ item.count }}</span>
@@ -83,14 +106,42 @@ function clearHistory() {
     </div>
 
     <template v-if="currentItems.length">
+      <label class="mx-auto mb-3 max-w-md flex items-center gap-2 rounded-full bg-surface-soft px-4 py-2">
+        <span class="i-mdi:magnify text-lg color-muted" aria-hidden="true" />
+        <input
+          v-model="keyword"
+          type="search"
+          class="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:color-muted"
+          :placeholder="tab === 'later' ? '在稍后读里搜索标题' : '在阅读记录里搜索标题'"
+          aria-label="按标题搜索"
+        >
+        <button
+          v-if="keyword"
+          type="button" class="h-6 w-6 flex items-center justify-center rounded-full color-muted hover:text-main"
+          aria-label="清除搜索"
+          @click="clearKeyword"
+        >
+          <span class="i-mdi:close" aria-hidden="true" />
+        </button>
+      </label>
       <div class="mb-4 flex flex-wrap items-center justify-between gap-2 text-sm color-muted">
-        <span>{{ currentItems.length }} 篇，只保存在当前浏览器</span>
+        <span v-if="searchWord">{{ filteredItems.length }} 篇匹配，共 {{ currentItems.length }} 篇，只保存在当前浏览器</span>
+        <span v-else>{{ currentItems.length }} 篇，只保存在当前浏览器</span>
         <button
           v-if="tab === 'history'"
           type="button" class="text-primary hover:underline"
           @click="clearHistory"
         >
           清空历史
+        </button>
+      </div>
+      <div
+        v-if="!filteredItems.length"
+        class="py-10 text-center text-sm color-muted"
+      >
+        没有标题包含「{{ keyword.trim() }}」的文章
+        <button type="button" class="ml-2 text-primary hover:underline" @click="clearKeyword">
+          清除搜索
         </button>
       </div>
       <div v-for="group of groups" :key="group.key" class="space-y-2">
@@ -116,10 +167,9 @@ function clearHistory() {
               </span>
             </RouterLink>
             <button
-              v-if="tab === 'later'"
               type="button"
               class="h-9 w-9 flex shrink-0 items-center justify-center rounded-full color-muted transition-colors hover:bg-surface-soft hover:text-main"
-              :aria-label="`移出稍后读：${item.title}`"
+              :aria-label="tab === 'later' ? `移出稍后读：${item.title}` : `删除阅读记录：${item.title}`"
               @click="remove(item.id)"
             >
               <span class="i-mdi:close" aria-hidden="true" />

@@ -51,6 +51,46 @@ describe('稍后读页面', () => {
     expect(wrapper.find('[data-empty]').text()).toContain('还没有稍后读的文章')
   })
 
+  // 列表最多几十篇, 按标题搜一下比翻日期分组快; 换标签时搜索词不能带过去
+  it('按标题搜索当前列表, 没有匹配时给出提示', async () => {
+    toggleReadLater({ id: 1, title: '第一篇' })
+    toggleReadLater({ id: 2, title: '第二篇' })
+    recordReadHistory({ id: 5, title: '历史文章' })
+    const wrapper = mountPage()
+
+    const input = wrapper.find('input[type="search"]')
+    await input.setValue('第二')
+    expect(wrapper.text()).toContain('第二篇')
+    expect(wrapper.text()).not.toContain('第一篇')
+    expect(wrapper.text()).toContain('1 篇匹配，共 2 篇')
+
+    await input.setValue('不存在')
+    expect(wrapper.text()).toContain('没有标题包含「不存在」的文章')
+    expect(wrapper.find('[data-empty]').exists()).toBe(false)
+
+    // 清除搜索后两篇都回来
+    await wrapper.findAll('button').find(b => b.text().includes('清除搜索')).trigger('click')
+    expect(wrapper.text()).toContain('第一篇')
+    expect(wrapper.text()).toContain('第二篇')
+
+    // 带着搜索词切标签, 搜索词会被清掉
+    await input.setValue('第一')
+    await wrapper.find('[data-tab="history"]').trigger('click')
+    expect(wrapper.find('input[type="search"]').element.value).toBe('')
+  })
+
+  // 误点开的一篇可以从历史里单独删掉, 不用清空全部
+  it('最近阅读可以删掉单条', async () => {
+    recordReadHistory({ id: 3, title: '读过的文章' })
+    recordReadHistory({ id: 4, title: '另一篇' })
+    const wrapper = mountPage()
+    await wrapper.find('[data-tab="history"]').trigger('click')
+
+    await wrapper.find('button[aria-label="删除阅读记录：另一篇"]').trigger('click')
+    expect(wrapper.text()).not.toContain('另一篇')
+    expect(wrapper.text()).toContain('读过的文章')
+  })
+
   // 最近阅读是自动记录的, 和稍后读分开两个标签, 支持一键清空
   it('切到最近阅读显示自动记录的文章, 可以清空', async () => {
     recordReadHistory({ id: 3, title: '读过的文章' })

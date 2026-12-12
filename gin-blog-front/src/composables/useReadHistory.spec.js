@@ -67,4 +67,19 @@ describe('最近阅读(本地)', () => {
     expect(history.readHistoryItems().value).toEqual([])
     expect(window.localStorage.getItem('blog-read-history')).toBeNull()
   })
+
+  // 只想删掉误点开的一篇, 不用为它清空整个历史
+  it('可以删掉单条记录', () => {
+    history.recordReadHistory(article(1))
+    history.recordReadHistory(article(2))
+
+    expect(history.removeReadHistory(1)).toBe(true)
+    expect(history.readHistoryItems().value.map(item => item.id)).toEqual([2])
+    expect(JSON.parse(window.localStorage.getItem('blog-read-history')).map(item => item.id)).toEqual([2])
+
+    // 不存在 / 非法 id 返回 false, 不动列表
+    expect(history.removeReadHistory(99)).toBe(false)
+    expect(history.removeReadHistory('x')).toBe(false)
+    expect(history.readHistoryItems().value.map(item => item.id)).toEqual([2])
+  })
 })
