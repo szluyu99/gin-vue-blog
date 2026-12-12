@@ -11,6 +11,13 @@ import { clampPage, usePageQuery } from '@/composables/usePageQuery'
 import { hasReadHistory } from '@/composables/useReadHistory'
 import { latestOnly } from '@/utils/latest'
 import { scrollBehavior } from '@/utils/motion'
+import { loadPosition } from '@/utils/readingProgress'
+
+// 读到一半的标出进度, 读完的只标「已读」
+function readBadge(id) {
+  const percent = loadPosition(id)
+  return percent ? `读到 ${percent}%` : '已读'
+}
 
 const loading = ref(true)
 const loadError = ref(false)
@@ -224,7 +231,7 @@ function jumpToYear(item) {
                 v-if="hasReadHistory(item.id)"
                 class="rounded-full bg-primary/8 px-2 text-xs text-primary"
               >
-                已读
+                {{ readBadge(item.id) }}
               </span>
             </RouterLink>
           </li>

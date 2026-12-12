@@ -6,6 +6,7 @@ import { reactive } from 'vue'
 import api from '@/api'
 import { clearReadHistory, recordReadHistory } from '@/composables/useReadHistory'
 import { useAppStore } from '@/store'
+import { clearPosition, savePosition } from '@/utils/readingProgress'
 
 import SeriesPage from './index.vue'
 
@@ -113,6 +114,18 @@ describe('专栏页', () => {
     expect(items[1].text()).not.toContain('已读')
     // 标题旁显示这个专栏的阅读进度
     expect(wrapper.text()).toContain('已读 1 / 2 篇')
+  })
+
+  // 读到一半的专栏文章显示进度
+  it('读到一半的专栏文章显示进度', async () => {
+    route.query = { name: 'Go 进阶' }
+    recordReadHistory({ id: 1, title: '系列一' })
+    savePosition(1, 42)
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
+
+    expect(wrapper.findAll('ol li')[0].text()).toContain('读到 42%')
+    clearPosition(1)
   })
 
   // 一篇都没读时只显示总篇数, 不出现 0
