@@ -13,6 +13,13 @@ import { useAppStore } from '@/store'
 import { imageUrl } from '@/utils'
 import { latestOnly } from '@/utils/latest'
 import { setFeedLink, setPageMeta } from '@/utils/meta'
+import { loadPosition } from '@/utils/readingProgress'
+
+// 读到一半的标出进度, 读完的只标「已读」
+function readBadge(id) {
+  const percent = loadPosition(id)
+  return percent ? `读到 ${percent}%` : '已读'
+}
 
 const route = useRoute()
 const { pageList } = storeToRefs(useAppStore())
@@ -173,7 +180,7 @@ watch(name, load)
               <span class="mt-1 block text-xs color-muted">
                 {{ dayjs(item.created_at).format('YYYY-MM-DD') }}
                 <span v-if="hasReadHistory(item.id)" class="ml-2 inline-flex items-center text-primary">
-                  <span class="i-mdi:check-circle mr-0.5 text-sm" aria-hidden="true" /> 已读
+                  <span class="i-mdi:check-circle mr-0.5 text-sm" aria-hidden="true" /> {{ readBadge(item.id) }}
                 </span>
               </span>
             </span>

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import api from '@/api'
 import { clearReadHistory, recordReadHistory } from '@/composables/useReadHistory'
+import { clearPosition, savePosition } from '@/utils/readingProgress'
 
 import ArchivePage from './index.vue'
 
@@ -63,6 +64,17 @@ describe('归档', () => {
     const links = wrapper.findAll('a[href^="/article/"]')
     expect(links[0].text()).toContain('已读')
     expect(links[1].text()).not.toContain('已读')
+  })
+
+  // 读到一半的归档条目显示进度, 和首页 / 文章列表一致
+  it('读到一半的归档显示进度', async () => {
+    recordReadHistory({ id: 1, title: '第一篇' })
+    savePosition(1, 42)
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.archiveList).toHaveLength(2))
+
+    expect(wrapper.findAll('a[href^="/article/"]')[0].text()).toContain('读到 42%')
+    clearPosition(1)
   })
 
   // 归档一页 50 条, 老文章要翻很多页; 年份入口直接落到该年第一篇所在的页
