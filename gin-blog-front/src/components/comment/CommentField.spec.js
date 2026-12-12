@@ -74,6 +74,38 @@ describe('评论表情框', () => {
     wrapper.unmount()
   })
 
+  // 常用表情不用每次在长列表里翻: 用过的排到最前, 下次打开还在
+  it('用过的表情进入最近使用, 刷新后保留', async () => {
+    const wrapper = mountField()
+    await wrapper.find('button[aria-label="插入表情"]').trigger('click')
+    const emoji = wrapper.findAll('[role="dialog"] button')[0].text()
+    await wrapper.findAll('[role="dialog"] button')[0].trigger('click')
+
+    const recent = wrapper.find('[data-recent-emojis]')
+    expect(recent.exists()).toBe(true)
+    expect(recent.text()).toContain('最近使用')
+    expect(recent.find('button').text()).toBe(emoji)
+    wrapper.unmount()
+
+    // 重新挂载后从 localStorage 恢复
+    const again = mountField()
+    await again.find('button[aria-label="插入表情"]').trigger('click')
+    expect(again.find('[data-recent-emojis] button').text()).toBe(emoji)
+    again.unmount()
+  })
+
+  // 存储里混进坏数据 / 改过的表情时不能把面板渲染坏
+  it('最近使用会过滤掉非法记录', async () => {
+    localStorage.setItem('blog-recent-emojis', JSON.stringify(['🔥', 'not-emoji', 42]))
+    const wrapper = mountField()
+    await wrapper.find('button[aria-label="插入表情"]').trigger('click')
+
+    const recent = wrapper.find('[data-recent-emojis]')
+    expect(recent.text()).toContain('🔥')
+    expect(recent.text()).not.toContain('not-emoji')
+    wrapper.unmount()
+  })
+
   it('点表情框以外的地方会关掉', async () => {
     const wrapper = mountField()
     await wrapper.find('button[aria-label="插入表情"]').trigger('click')
