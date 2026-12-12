@@ -8,6 +8,7 @@ import BannerPage from '@/components/BannerPage.vue'
 import Comment from '@/components/comment/Comment.vue'
 import LoadFailed from '@/components/ui/LoadFailed.vue'
 import { avatarUrl } from '@/utils'
+import { copyText } from '@/utils/clipboard'
 import { latestOnly } from '@/utils/latest'
 import { setPageMeta } from '@/utils/meta'
 
@@ -78,6 +79,32 @@ async function loadTalk() {
 
 onMounted(loadTalk)
 onBeforeUnmount(() => latest())
+
+// 说说详情常被单独转发: 手机走系统分享面板, 桌面 / 不支持时退回复制链接
+async function shareTalk() {
+  const url = window.location.href
+  if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+    try {
+      await navigator.share({ title: document.title, url })
+      return
+    }
+    catch (err) {
+      // 用户主动取消不算失败, 也不用再弹复制提示
+      if (err?.name === 'AbortError') {
+        return
+      }
+      console.error(err)
+    }
+  }
+  try {
+    await copyText(url)
+    window.$message?.success('链接已复制')
+  }
+  catch (err) {
+    console.error(err)
+    window.$message?.info('请复制浏览器地址栏的链接')
+  }
+}
 </script>
 
 <template>
@@ -105,9 +132,20 @@ onBeforeUnmount(() => latest())
         {{ talk.content }}
       </p>
 
-      <RouterLink to="/talks" class="text-sm text-primary">
-        ← 返回说说列表
-      </RouterLink>
+      <div class="flex items-center justify-between gap-3">
+        <RouterLink to="/talks" class="text-sm text-primary">
+          ← 返回说说列表
+        </RouterLink>
+        <button
+          type="button"
+          class="flex items-center gap-1 border border-line rounded-full px-3 py-1 text-sm color-muted transition-colors hover:text-primary"
+          aria-label="分享这条说说"
+          @click="shareTalk"
+        >
+          <span class="i-mdi:share-variant-outline" aria-hidden="true" />
+          分享
+        </button>
+      </div>
 
       <!-- 评论: type 3 就是说说, topic_id 由路由参数带过去 -->
       <Comment class="mt-16" :type="3" />
