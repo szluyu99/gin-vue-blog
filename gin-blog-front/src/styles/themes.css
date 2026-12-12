@@ -651,3 +651,29 @@ html.theme-transition *::before,
 html.theme-transition *::after {
   transition: background-color 0.35s ease, border-color 0.35s ease, color 0.35s ease, box-shadow 0.35s ease !important;
 }
+
+/* 风格切换: 新画面从点击的风格卡片位置圆形展开, 旧画面保持不动 */
+:root.theme-reveal::view-transition-old(root) {
+  animation: none;
+}
+
+:root.theme-reveal::view-transition-new(root) {
+  animation: theme-reveal 0.45s ease-out;
+}
+
+@keyframes theme-reveal {
+  from {
+    clip-path: circle(0 at var(--theme-reveal-x) var(--theme-reveal-y));
+  }
+
+  to {
+    clip-path: circle(var(--theme-reveal-r) at var(--theme-reveal-x) var(--theme-reveal-y));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root.theme-reveal::view-transition-old(root),
+  :root.theme-reveal::view-transition-new(root) {
+    animation: none;
+  }
+}

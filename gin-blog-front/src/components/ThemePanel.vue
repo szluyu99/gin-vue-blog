@@ -52,6 +52,14 @@ watch(() => appStore.themePanelFlag, async (open) => {
 function swatch(item) {
   return item.swatch[appStore.isDark ? 'dark' : 'light']
 }
+
+// 用卡片中心做圆形展开的圆心; 键盘触发时拿不到指针坐标, 也从卡片中心开始
+function chooseStyle(item, event) {
+  const rect = event?.currentTarget?.getBoundingClientRect?.()
+  appStore.setStyle(item.key, {
+    origin: rect ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 } : undefined,
+  })
+}
 </script>
 
 <template>
@@ -109,7 +117,7 @@ function swatch(item) {
           :data-style-option="item.key"
           class="group relative overflow-hidden border-2 rounded-xl p-2 text-left transition-all"
           :class="appStore.style === item.key ? 'border-primary' : 'border-transparent bg-surface-soft hover:border-line'"
-          @click="appStore.setStyle(item.key)"
+          @click="chooseStyle(item, $event)"
         >
           <!-- 迷你预览: 底色 + 一张卡片 + 主色条 + 强调色点 -->
           <div
