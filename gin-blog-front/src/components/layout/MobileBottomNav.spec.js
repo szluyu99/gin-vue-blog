@@ -105,4 +105,17 @@ describe('手机底部导航', () => {
     expect(active).toHaveLength(1)
     expect(active[0].attributes('data-to')).toBe('/')
   })
+
+  // 选中项图标多一层主色胶囊底并轻微上浮, 扫一眼就知道当前在哪
+  it('选中项的图标有胶囊底, 其它项没有', () => {
+    const wrapper = mountNav()
+    const active = links(wrapper).find(a => a.attributes('aria-current') === 'page')
+    const inactive = links(wrapper).find(a => a.attributes('aria-current') !== 'page')
+
+    expect(active.find('.nav-icon').classes()).toContain('bg-primary/12')
+    expect(active.find('.nav-icon').attributes('data-active')).toBe('true')
+    expect(active.find('.nav-icon .text-xl').classes()).toContain('scale-110')
+    expect(inactive.find('.nav-icon').classes()).not.toContain('bg-primary/12')
+    expect(inactive.find('.nav-icon').attributes('data-active')).toBeUndefined()
+  })
 })
