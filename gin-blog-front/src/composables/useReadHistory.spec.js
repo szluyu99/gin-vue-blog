@@ -93,4 +93,18 @@ describe('最近阅读(本地)', () => {
     expect(history.removeReadHistory('x')).toBe(false)
     expect(history.readHistoryItems().value.map(item => item.id)).toEqual([2])
   })
+
+  // 备份恢复: 同一篇取较新的记录, 非法条目跳过
+  it('合并备份时按 id 去重', () => {
+    history.recordReadHistory(article(1))
+    const old = history.readHistoryItems().value[0]
+
+    expect(history.mergeReadHistory([
+      { id: 1, title: '新标题', at: old.at + 1000 },
+      { id: 2, title: '第二篇', at: old.at },
+      { id: 0, title: '坏数据' },
+    ])).toBe(2)
+
+    expect(history.readHistoryItems().value.map(item => item.title)).toEqual(['新标题', '第二篇'])
+  })
 })

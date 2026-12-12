@@ -114,6 +114,25 @@ export function removeReadHistory(id) {
   return true
 }
 
+/** 从备份合并: 同一篇取较新的记录, 返回合并后的总数 */
+export function mergeReadHistory(list) {
+  ensureLoaded()
+  const map = new Map(items.value.map(item => [item.id, item]))
+  for (const raw of Array.isArray(list) ? list : []) {
+    const entry = normalizeEntry(raw)
+    if (!entry) {
+      continue
+    }
+    const existing = map.get(entry.id)
+    if (!existing || entry.at >= existing.at) {
+      map.set(entry.id, entry)
+    }
+  }
+  items.value = [...map.values()].sort((a, b) => b.at - a.at).slice(0, MAX_ITEMS)
+  safeStorage.setItem(KEY, JSON.stringify(items.value))
+  return items.value.length
+}
+
 export function clearReadHistory() {
   loaded = true
   items.value = []

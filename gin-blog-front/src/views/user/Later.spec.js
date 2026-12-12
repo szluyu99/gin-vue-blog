@@ -1,8 +1,8 @@
 import { mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { clearReadHistory, recordReadHistory } from '@/composables/useReadHistory'
-import { clearReadLater, toggleReadLater } from '@/composables/useReadLater'
+import { clearReadHistory, readHistoryItems, recordReadHistory } from '@/composables/useReadHistory'
+import { clearReadLater, readLaterItems, toggleReadLater } from '@/composables/useReadLater'
 import { copyText } from '@/utils/clipboard'
 import { clearPosition, savePosition } from '@/utils/readingProgress'
 
@@ -155,6 +155,58 @@ describe('稍后读页面', () => {
     await clear.trigger('click')
     expect(wrapper.find('[data-empty]').text()).toContain('还没有阅读记录')
     expect(window.$message.success).toHaveBeenCalledWith('已清空阅读历史')
+    delete window.$message
+  })
+
+  // 本地数据换浏览器就没了, 给 JSON 备份
+  it('导出备份生成 JSON 文件', async () => {
+    toggleReadLater({ id: 1, title: '第一篇' })
+    window.$message = { success: vi.fn(), error: vi.fn() }
+    const create = vi.fn(() => 'blob:backup')
+    const revoke = vi.fn()
+    Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: create })
+    Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: revoke })
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    const wrapper = mountPage()
+
+    await wrapper.findAll('button').find(b => b.text().includes('导出备份')).trigger('click')
+
+    expect(create).toHaveBeenCalledTimes(1)
+    expect(create.mock.calls[0][0].type).toBe('application/json')
+    expect(revoke).toHaveBeenCalledWith('blob:backup')
+    expect(click).toHaveBeenCalled()
+    expect(window.$message.success).toHaveBeenCalledWith('备份文件已导出')
+    click.mockRestore()
+    delete window.$message
+  })
+
+  // 导入是合并: 新浏览器导入旧备份, 不会把这边已经收的冲掉
+  it('导入备份合并到当前列表', async () => {
+    toggleReadLater({ id: 1, title: '已有的' })
+    window.$message = { success: vi.fn(), error: vi.fn() }
+    const wrapper = mountPage()
+    const backup = {
+      later: [{ id: 2, title: '备份的', at: Date.now() }],
+      history: [{ id: 3, title: '备份历史', at: Date.now() }],
+    }
+    const file = { text: async () => JSON.stringify(backup) }
+
+    await wrapper.vm.importBackup({ target: { files: [file], value: 'backup.json' } })
+
+    expect(readLaterItems().value.map(item => item.title)).toEqual(expect.arrayContaining(['已有的', '备份的']))
+    expect(readHistoryItems().value.map(item => item.id)).toContain(3)
+    expect(window.$message.success).toHaveBeenCalledWith('已合并备份：稍后读 2 篇，阅读历史 1 篇')
+    delete window.$message
+  })
+
+  it('导入坏文件时给出失败提示', async () => {
+    window.$message = { success: vi.fn(), error: vi.fn() }
+    const wrapper = mountPage()
+    const file = { text: async () => '{bad json' }
+
+    await wrapper.vm.importBackup({ target: { files: [file], value: 'bad.json' } })
+
+    expect(window.$message.error).toHaveBeenCalledWith('文件格式不对，导入失败')
     delete window.$message
   })
 })

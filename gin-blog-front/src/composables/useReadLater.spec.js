@@ -81,4 +81,18 @@ describe('稍后读(本地)', () => {
     expect(later.readLaterItems().value).toEqual([])
     expect(window.localStorage.getItem('blog-read-later')).toBeNull()
   })
+
+  // 备份恢复: 同一篇取较新的记录, 非法条目跳过
+  it('合并备份时按 id 去重', () => {
+    later.toggleReadLater({ id: 1, title: '旧标题' })
+    const old = later.readLaterItems().value[0]
+
+    expect(later.mergeReadLater([
+      { id: 1, title: '新标题', at: old.at + 1000 },
+      { id: 2, title: '另一篇', at: old.at },
+      { id: 0, title: '坏数据' },
+    ])).toBe(2)
+
+    expect(later.readLaterItems().value.map(item => item.title)).toEqual(['新标题', '另一篇'])
+  })
 })

@@ -5,8 +5,8 @@ import { computed, ref } from 'vue'
 
 import BannerPage from '@/components/BannerPage.vue'
 import UEmpty from '@/components/ui/UEmpty.vue'
-import { clearReadHistory, readHistoryItems, removeReadHistory } from '@/composables/useReadHistory'
-import { clearReadLater, readLaterItems, removeReadLater } from '@/composables/useReadLater'
+import { clearReadHistory, mergeReadHistory, readHistoryItems, removeReadHistory } from '@/composables/useReadHistory'
+import { clearReadLater, mergeReadLater, readLaterItems, removeReadLater } from '@/composables/useReadLater'
 import { imageUrl } from '@/utils'
 import { copyText } from '@/utils/clipboard'
 import { loadPosition } from '@/utils/readingProgress'
@@ -74,6 +74,53 @@ function readProgress(id) {
   return loadPosition(id)
 }
 
+const fileInput = ref(null)
+
+// 本地数据换浏览器 / 清站点数据就会丢, 给一个 JSON 备份的出入口
+function exportBackup() {
+  const payload = {
+    app: 'gin-vue-blog',
+    version: 1,
+    exported_at: new Date().toISOString(),
+    later: later.value,
+    history: history.value,
+  }
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `reading-list-${dayjs().format('YYYY-MM-DD')}.json`
+  link.click()
+  URL.revokeObjectURL(url)
+  window.$message?.success('备份文件已导出')
+}
+
+// 备份是合并而不是覆盖: 新浏览器上导入旧备份不会把这边已经收的冲掉
+async function importBackup(event) {
+  const file = event?.target?.files?.[0]
+  if (!file) {
+    return
+  }
+  try {
+    const data = JSON.parse(await file.text())
+    if (!data || (!Array.isArray(data.later) && !Array.isArray(data.history))) {
+      throw new Error('备份格式不对')
+    }
+    const laterCount = mergeReadLater(data.later ?? [])
+    const historyCount = mergeReadHistory(data.history ?? [])
+    window.$message?.success(`已合并备份：稍后读 ${laterCount} 篇，阅读历史 ${historyCount} 篇`)
+  }
+  catch (err) {
+    console.error(err)
+    window.$message?.error?.('文件格式不对，导入失败')
+  }
+  finally {
+    if (event?.target) {
+      event.target.value = ''
+    }
+  }
+}
+
 function remove(id) {
   if (tab.value === 'later') {
     removeReadLater(id)
@@ -128,6 +175,19 @@ function clearKeyword() {
         {{ item.name }}
         <span class="text-xs tabular-nums opacity-70">{{ item.count }}</span>
       </button>
+    </div>
+
+    <div class="mb-4 flex items-center justify-center gap-4 text-sm" data-reading-backup>
+      <button type="button" class="text-primary hover:underline" @click="fileInput?.click()">
+        导入备份
+      </button>
+      <button type="button" class="text-primary hover:underline" @click="exportBackup">
+        导出备份
+      </button>
+      <input
+        ref="fileInput" type="file" accept="application/json,.json" class="hidden"
+        aria-label="选择阅读数据备份文件" @change="importBackup"
+      >
     </div>
 
     <template v-if="currentItems.length">
