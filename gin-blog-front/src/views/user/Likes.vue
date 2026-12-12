@@ -1,6 +1,6 @@
 <script setup>
 import dayjs from 'dayjs'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 
 import api from '@/api'
 import BannerPage from '@/components/BannerPage.vue'
@@ -31,6 +31,29 @@ const loadError = ref(false)
 const pageCount = computed(() => Math.ceil(total.value / PAGE_SIZE))
 // 快速翻页 / 换账号时只认最新一次请求
 const latest = latestOnly()
+// 在列表里直接取消点赞, 不用点进文章再点一次
+const removing = reactive(new Set())
+
+async function unlike(item) {
+  if (removing.has(item.id)) {
+    return
+  }
+  removing.add(item.id)
+  try {
+    // 点赞接口是开关: 赞过的文章再调一次就是取消
+    await api.saveLikeArticle(item.id)
+    list.value = list.value.filter(entry => entry.id !== item.id)
+    total.value = Math.max(0, total.value - 1)
+    window.$message?.success('已取消点赞')
+  }
+  catch (err) {
+    console.error(err)
+  }
+  finally {
+    removing.delete(item.id)
+  }
+}
+
 // 首屏带着哪个账号拉的: 强刷时资料晚一步回来, 同一个账号不重复拉。
 // 登录代际用来区分「资料晚到」和「换了账号」, 旧 cookie 失效重新登录后必须补拉
 let loadedUserId = null
@@ -125,8 +148,8 @@ watch(() => userStore.userId, (id, prevId) => {
         compact
       />
       <ul v-else class="divide-y divide-line">
-        <li v-for="item in list" :key="item.id" class="py-3">
-          <RouterLink :to="`/article/${item.id}`" class="group flex items-baseline gap-3">
+        <li v-for="item in list" :key="item.id" class="flex items-center gap-2 py-3">
+          <RouterLink :to="`/article/${item.id}`" class="group min-w-0 flex flex-1 items-baseline gap-3">
             <span class="shrink-0 text-xs color-muted tabular-nums">
               {{ dayjs(item.created_at).format('YYYY-MM-DD') }}
             </span>
@@ -141,6 +164,15 @@ watch(() => userStore.userId, (id, prevId) => {
             </span>
             <span class="i-mdi:chevron-right shrink-0 color-muted" />
           </RouterLink>
+          <button
+            type="button"
+            class="shrink-0 text-xs color-muted transition-colors hover:color-red disabled:opacity-60"
+            :disabled="removing.has(item.id)"
+            :aria-label="`取消点赞：${item.title}`"
+            @click="unlike(item)"
+          >
+            {{ removing.has(item.id) ? '取消中…' : '取消' }}
+          </button>
         </li>
       </ul>
 

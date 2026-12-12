@@ -16,7 +16,7 @@ vi.mock('vue-router', async importOriginal => ({
 }))
 
 vi.mock('@/api', () => ({
-  default: { getLikedArticles: vi.fn() },
+  default: { getLikedArticles: vi.fn(), saveLikeArticle: vi.fn() },
 }))
 
 function mountPage() {
@@ -41,6 +41,7 @@ describe('我赞过的文章页', () => {
   beforeEach(() => {
     routeState.query = {}
     setActivePinia(createPinia())
+    api.saveLikeArticle.mockReset().mockResolvedValue({ code: 0 })
     api.getLikedArticles.mockReset().mockResolvedValue({
       code: 0,
       data: {
@@ -73,6 +74,22 @@ describe('我赞过的文章页', () => {
     expect(wrapper.text()).toContain('第二篇')
     expect(wrapper.text()).toContain('2026-09-02')
     expect(wrapper.find('a[href="/article/2"]').exists()).toBe(true)
+  })
+
+  // 不想赞了可以直接在列表里取消
+  it('可以在列表里取消点赞', async () => {
+    login()
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(2))
+    window.$message = { success: vi.fn() }
+
+    await wrapper.find('button[aria-label="取消点赞：第二篇"]').trigger('click')
+
+    await vi.waitFor(() => expect(wrapper.find('a[href="/article/2"]').exists()).toBe(false))
+    expect(api.saveLikeArticle).toHaveBeenCalledWith(2)
+    expect(wrapper.vm.list).toHaveLength(1)
+    expect(window.$message.success).toHaveBeenCalledWith('已取消点赞')
+    delete window.$message
   })
 
   // 赞过的文章里也标出读过的, 找回来重读时心里有数
