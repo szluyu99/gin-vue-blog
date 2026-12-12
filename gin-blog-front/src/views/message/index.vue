@@ -54,6 +54,9 @@ const dmRef = ref(null) // 弹幕 ref 对象
 // 隐藏弹幕 / 循环播放属于个人偏好, 存在本地, 下次进来保持上次的选择
 const PREF_HIDE_KEY = 'blog-message-hide'
 const PREF_LOOP_KEY = 'blog-message-loop'
+const PREF_SPEED_KEY = 'blog-message-speed'
+// 弹幕速度是像素 / 秒: 慢一点看得清, 快一点不挡后面的内容
+const DANMAKU_SPEEDS = [120, 200, 320]
 
 function loadPref(key) {
   try {
@@ -73,6 +76,17 @@ function savePref(key, value) {
 
 const isHide = ref(loadPref(PREF_HIDE_KEY)) // 隐藏弹幕
 const isLoop = ref(loadPref(PREF_LOOP_KEY)) // 循环播放
+
+function loadSpeed() {
+  try {
+    const saved = Number(localStorage.getItem(PREF_SPEED_KEY))
+    return DANMAKU_SPEEDS.includes(saved) ? saved : 200
+  }
+  catch {
+    return 200
+  }
+}
+const danmakuSpeed = ref(loadSpeed())
 
 // 作者的欢迎弹幕: 重试加载时从它开始重建列表, 不能一条条往上叠
 const WELCOME_DANMU = {
@@ -165,6 +179,12 @@ watch(isHide, (val) => {
   val ? dmRef.value.hide() : dmRef.value.show()
 })
 watch(isLoop, val => savePref(PREF_LOOP_KEY, val))
+watch(danmakuSpeed, (val) => {
+  try {
+    localStorage.setItem(PREF_SPEED_KEY, String(val))
+  }
+  catch {}
+})
 
 // 根据后端配置动态获取封面, 没配置时用同源兜底图 (随前端一起发布, 不依赖 GitHub 能否访问);
 // 都交给 BannerCover 按屏幕宽度取缩略图。图片挂了时露出下面的渐变底色
@@ -240,10 +260,20 @@ const coverStyle = computed(() => ({ background: messageBannerGradient }))
       <ul class="ml-5 text-left text-white space-y-3">
         <!-- 用 <label> 包住文字和勾选框: 原来只有一行裸文字, 读屏不知道勾选框是干什么的,
              点文字也勾不上 -->
-        <li class="mt-6">
+        <li class="mt-6 flex items-center">
           <label class="flex cursor-pointer items-center">
             循环播放：
             <input v-model="isLoop" type="checkbox">
+          </label>
+        </li>
+        <li>
+          <label class="flex items-center">
+            弹幕速度：
+            <select v-model.number="danmakuSpeed" data-danmaku-speed class="ml-1 rounded bg-black/30 px-1 text-white">
+              <option :value="120">慢</option>
+              <option :value="200">正常</option>
+              <option :value="320">快</option>
+            </select>
           </label>
         </li>
         <li class="space-x-3">
@@ -273,7 +303,7 @@ const coverStyle = computed(() => ({ background: messageBannerGradient }))
         v-model:danmus="danmus"
         class="h-full w-full"
         :loop="isLoop"
-        :speeds="200"
+        :speeds="danmakuSpeed"
         :channels="0"
         :top="5"
         :is-suspend="true"

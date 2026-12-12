@@ -128,6 +128,19 @@ describe('留言板', () => {
     await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(false))
   })
 
+  // 弹幕速度: 慢 / 正常 / 快, 记住选择
+  it('弹幕速度可以调节并记住', async () => {
+    const wrapper = mountPage()
+    const select = wrapper.find('[data-danmaku-speed]')
+    expect(select.element.value).toBe('200')
+
+    await select.setValue('320')
+    await vi.waitFor(() => expect(localStorage.getItem('blog-message-speed')).toBe('320'))
+
+    const again = mountPage()
+    expect(again.find('[data-danmaku-speed]').element.value).toBe('320')
+  })
+
   // 手机输入法打表情不方便, 和评论框一样给一个常用表情入口
   it('留言可以插入表情到光标位置', async () => {
     const wrapper = mountPage()
