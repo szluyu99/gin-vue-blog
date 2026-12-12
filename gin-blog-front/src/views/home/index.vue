@@ -173,6 +173,14 @@ function backTop() {
           <span class="min-w-0 flex-1">
             <span class="block text-xs color-muted">继续上次阅读 · 读到 {{ resume.percent }}%</span>
             <span class="block truncate font-medium">{{ resume.title }}</span>
+            <!-- 进度条比只写百分比更直观, 一眼看出还剩多少 -->
+            <span class="mt-1.5 block h-1 overflow-hidden rounded-full bg-primary/10" aria-hidden="true">
+              <span
+                class="block h-full rounded-full bg-primary/70"
+                :style="{ width: `${resume.percent}%` }"
+                data-resume-bar
+              />
+            </span>
           </span>
           <span class="i-mdi:chevron-right shrink-0 color-muted" aria-hidden="true" />
         </RouterLink>
