@@ -22,6 +22,32 @@ const tabs = computed(() => [
   { key: 'history', name: '最近阅读', count: history.value.length },
 ])
 const currentItems = computed(() => (tab.value === 'later' ? later.value : history.value))
+
+// 按加入 / 阅读的日期分组: 今天、昨天, 更早的写完整日期
+function dayLabel(at) {
+  const day = dayjs(at).startOf('day')
+  const diff = dayjs().startOf('day').diff(day, 'day')
+  if (diff === 0) {
+    return '今天'
+  }
+  if (diff === 1) {
+    return '昨天'
+  }
+  return day.format('YYYY年M月D日')
+}
+
+const groups = computed(() => {
+  const map = new Map()
+  for (const item of currentItems.value) {
+    const key = dayjs(item.at).format('YYYY-MM-DD')
+    if (!map.has(key)) {
+      map.set(key, { key, label: dayLabel(item.at), items: [] })
+    }
+    map.get(key).items.push(item)
+  }
+  return [...map.values()]
+})
+
 const emptyText = computed(() => (tab.value === 'later'
   ? { title: '还没有稍后读的文章', description: '在文章底部点「稍后读」，就会收在这里。' }
   : { title: '还没有阅读记录', description: '打开过的文章会自动出现在这里。' }))
@@ -67,35 +93,40 @@ function clearHistory() {
           清空历史
         </button>
       </div>
-      <ul class="space-y-3">
-        <li
-          v-for="item of currentItems" :key="`${tab}-${item.id}`"
-          class="theme-card theme-card-hover flex items-center gap-3 p-3"
-        >
-          <RouterLink :to="`/article/${item.id}`" class="min-w-0 flex flex-1 items-center gap-4">
-            <img
-              v-if="item.cover"
-              :src="imageUrl(item.cover, 320)" alt=""
-              class="h-16 w-24 shrink-0 rounded-lg bg-surface-soft object-cover" loading="lazy"
-            >
-            <span class="min-w-0 flex-1">
-              <span class="line-clamp-2 font-medium">{{ item.title }}</span>
-              <span class="mt-1 block text-xs color-muted">
-                {{ dayjs(item.at).format('YYYY-MM-DD HH:mm') }} {{ tab === 'later' ? '加入' : '读过' }}
-              </span>
-            </span>
-          </RouterLink>
-          <button
-            v-if="tab === 'later'"
-            type="button"
-            class="h-9 w-9 flex shrink-0 items-center justify-center rounded-full color-muted transition-colors hover:bg-surface-soft hover:text-main"
-            :aria-label="`移出稍后读：${item.title}`"
-            @click="remove(item.id)"
+      <div v-for="group of groups" :key="group.key" class="space-y-2">
+        <p class="text-xs color-muted">
+          {{ group.label }}
+        </p>
+        <ul class="space-y-3">
+          <li
+            v-for="item of group.items" :key="`${tab}-${item.id}`"
+            class="theme-card theme-card-hover flex items-center gap-3 p-3"
           >
-            <span class="i-mdi:close" aria-hidden="true" />
-          </button>
-        </li>
-      </ul>
+            <RouterLink :to="`/article/${item.id}`" class="min-w-0 flex flex-1 items-center gap-4">
+              <img
+                v-if="item.cover"
+                :src="imageUrl(item.cover, 320)" alt=""
+                class="h-16 w-24 shrink-0 rounded-lg bg-surface-soft object-cover" loading="lazy"
+              >
+              <span class="min-w-0 flex-1">
+                <span class="line-clamp-2 font-medium">{{ item.title }}</span>
+                <span class="mt-1 block text-xs color-muted">
+                  {{ dayjs(item.at).format('YYYY-MM-DD HH:mm') }} {{ tab === 'later' ? '加入' : '读过' }}
+                </span>
+              </span>
+            </RouterLink>
+            <button
+              v-if="tab === 'later'"
+              type="button"
+              class="h-9 w-9 flex shrink-0 items-center justify-center rounded-full color-muted transition-colors hover:bg-surface-soft hover:text-main"
+              :aria-label="`移出稍后读：${item.title}`"
+              @click="remove(item.id)"
+            >
+              <span class="i-mdi:close" aria-hidden="true" />
+            </button>
+          </li>
+        </ul>
+      </div>
     </template>
     <UEmpty
       v-else

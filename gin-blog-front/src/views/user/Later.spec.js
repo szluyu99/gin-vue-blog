@@ -32,6 +32,8 @@ describe('稍后读页面', () => {
     expect(wrapper.text()).toContain('2 篇，只保存在当前浏览器')
     expect(wrapper.text()).toContain('第一篇')
     expect(wrapper.text()).toContain('第二篇')
+    // 按日期分组, 刚加入的都在「今天」
+    expect(wrapper.text()).toContain('今天')
     expect(wrapper.find('a[href="/article/1"]').exists()).toBe(true)
   })
 
