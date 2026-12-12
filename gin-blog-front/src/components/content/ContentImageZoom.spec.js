@@ -268,6 +268,33 @@ describe('正文图片放大层', () => {
     wrapper.unmount()
   })
 
+  // 桌面没有捏合, 页面又锁了滚动: 滚轮上下调整大小, 缩回 1 倍自动还原
+  it('滚轮可以放大和缩小', async () => {
+    const wrapper = mountZoom()
+    wrapper.vm.show('/a.png')
+    await wrapper.vm.$nextTick()
+    const panel = dialog()
+    const img = panel.querySelector('img')
+    const wheel = (deltaY) => {
+      panel.dispatchEvent(new WheelEvent('wheel', { deltaY, bubbles: true, cancelable: true }))
+    }
+
+    wheel(-100)
+    await wrapper.vm.$nextTick()
+    expect(img.style.transform).toContain('scale(1.2)')
+
+    wheel(-100)
+    await wrapper.vm.$nextTick()
+    expect(img.style.transform).toContain('scale(1.4)')
+
+    for (let i = 0; i < 4; i++) {
+      wheel(100)
+    }
+    await wrapper.vm.$nextTick()
+    expect(img.style.transform).toBe('')
+    wrapper.unmount()
+  })
+
   it('切到下一张图时缩放还原', async () => {
     const wrapper = mountZoom()
     const list = [
