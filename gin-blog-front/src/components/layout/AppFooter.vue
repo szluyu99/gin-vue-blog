@@ -1,9 +1,15 @@
 <script setup>
 import { storeToRefs } from 'pinia'
 import { computed } from 'vue'
+
+import { readLaterItems } from '@/composables/useReadLater'
 import { useAppStore } from '@/store'
 
 const { blogInfo, blogConfig } = storeToRefs(useAppStore())
+
+// 稍后读存在本地, 页脚入口带个数量, 不用点进去才知道有没有
+const laterItems = readLaterItems()
+const laterCount = computed(() => laterItems.value.length)
 
 // 以前写死成「2022 By 阵、雨」, 别人部署出来页脚还是原作者; 改为读站点配置
 const currentYear = new Date().getFullYear()
@@ -37,6 +43,7 @@ const showFeed = import.meta.env.VITE_USE_MOCK !== 'true'
         <RouterLink to="/later" class="inline-flex items-center gap-1 transition-opacity hover:opacity-80">
           <span class="i-mdi:bookmark-multiple-outline" aria-hidden="true" />
           稍后读
+          <span v-if="laterCount" class="tabular-nums opacity-80">{{ laterCount }}</span>
         </RouterLink>
         <a
           v-if="showFeed"
