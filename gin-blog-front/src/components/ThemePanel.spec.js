@@ -2,6 +2,7 @@ import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
 
+import { setReadMarkEnabled } from '@/composables/useReadHistory'
 import { useAppStore } from '@/store'
 import { THEME_STYLES } from '@/utils/theme'
 import ThemePanel from './ThemePanel.vue'
@@ -10,6 +11,7 @@ describe('主题面板', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     localStorage.clear()
+    setReadMarkEnabled(true)
     document.documentElement.classList.remove('dark')
     delete document.documentElement.dataset.effects
     delete document.documentElement.dataset.readingFont
@@ -89,6 +91,18 @@ describe('主题面板', () => {
 
     expect(store.speechRate).toBe(1.2)
     expect(wrapper.find('[data-speech-rate="1.2"]').attributes('aria-pressed')).toBe('true')
+  })
+
+  // 已读标记可以整体关掉, 记录本身不动
+  it('可以关掉已读标记', async () => {
+    const { wrapper } = mountOpen()
+    const toggle = wrapper.find('[data-mark-read-toggle]')
+    expect(toggle.attributes('aria-checked')).toBe('true')
+
+    await toggle.trigger('click')
+
+    expect(toggle.attributes('aria-checked')).toBe('false')
+    expect(localStorage.getItem('blog-mark-read')).toBe('off')
   })
 
   // 特效开关: 关掉后只隐藏装饰层, 主题色与排版不变; 状态同步到根元素供 CSS 使用

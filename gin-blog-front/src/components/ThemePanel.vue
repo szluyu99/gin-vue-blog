@@ -2,6 +2,7 @@
 import { onClickOutside, onKeyStroke } from '@vueuse/core'
 import { nextTick, ref, watch } from 'vue'
 
+import { isReadMarkEnabled, setReadMarkEnabled } from '@/composables/useReadHistory'
 import { useAppStore } from '@/store'
 import { THEME_MODES, THEME_STYLES } from '@/utils/theme'
 
@@ -19,6 +20,12 @@ const READING_FONTS = [
   { key: 'sans', name: '默认' },
   { key: 'serif', name: '宋体' },
 ]
+
+// 列表里是否标出读过的文章
+const markRead = ref(isReadMarkEnabled())
+function toggleMarkRead() {
+  markRead.value = setReadMarkEnabled(!markRead.value)
+}
 
 // 文章朗读语速
 const SPEECH_RATES = [
@@ -249,6 +256,33 @@ function randomStyle() {
           {{ item.name }}
         </button>
       </div>
+
+      <!-- 已读标记: 有人觉得进度标签分散注意力, 可以整体关掉 -->
+      <button
+        type="button"
+        role="switch"
+        :aria-checked="markRead"
+        data-mark-read-toggle
+        class="mt-3 w-full flex items-center justify-between rounded-xl bg-surface-soft px-3 py-2 text-sm transition-colors hover:bg-line"
+        @click="toggleMarkRead"
+      >
+        <span class="flex items-center gap-2">
+          <span class="i-mdi:check-circle-outline text-primary" aria-hidden="true" /> 标出读过的文章
+        </span>
+        <span
+          class="relative h-5 w-9 shrink-0 rounded-full transition-colors"
+          :class="markRead ? 'bg-primary' : 'bg-line'"
+          aria-hidden="true"
+        >
+          <span
+            class="absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-white transition-transform"
+            :class="markRead ? 'translate-x-4' : ''"
+          />
+        </span>
+      </button>
+      <p class="mt-1 text-xs color-muted">
+        在首页、列表和搜索结果里显示「已读」与阅读进度
+      </p>
     </section>
   </Transition>
 </template>

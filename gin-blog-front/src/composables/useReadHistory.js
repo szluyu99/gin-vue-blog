@@ -13,14 +13,18 @@ readingProgress 负责。
 const KEY = 'blog-read-history'
 // 有人不想让浏览器记下自己看过什么, 给一个暂停开关; 已有记录不动
 const ENABLED_KEY = 'blog-read-history-enabled'
+const MARK_KEY = 'blog-mark-read'
 const MAX_ITEMS = 40
 const TITLE_MAX = 120
 const COVER_MAX = 500
 
 const items = ref([])
 const recordingEnabled = ref(true)
+// 列表里要不要标「已读」: 有人觉得标签和进度分散注意力, 可以整体关掉
+const markReadEnabled = ref(true)
 let loaded = false
 let enabledLoaded = false
+let markLoaded = false
 
 function normalizeEntry(raw) {
   const id = Number(raw?.id)
@@ -96,9 +100,32 @@ export function readHistoryItems() {
   return items
 }
 
+function ensureMarkLoaded() {
+  if (!markLoaded) {
+    markLoaded = true
+    markReadEnabled.value = safeStorage.getItem(MARK_KEY) !== 'off'
+  }
+}
+
+/** 是否在列表里标出读过的文章; 关掉后 hasReadHistory 一律返回 false */
+export function isReadMarkEnabled() {
+  ensureMarkLoaded()
+  return markReadEnabled.value
+}
+
+export function setReadMarkEnabled(value) {
+  ensureMarkLoaded()
+  markReadEnabled.value = !!value
+  safeStorage.setItem(MARK_KEY, value ? 'on' : 'off')
+  return markReadEnabled.value
+}
+
 /** 这篇文章在当前浏览器里读过没有, 列表卡片用来标「已读」 */
 export function hasReadHistory(id) {
   ensureLoaded()
+  if (!isReadMarkEnabled()) {
+    return false
+  }
   const target = Number(id)
   return Number.isFinite(target) && items.value.some(item => item.id === target)
 }
