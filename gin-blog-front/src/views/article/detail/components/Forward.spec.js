@@ -48,6 +48,19 @@ describe('文章分享', () => {
     expect(window.$message.success).toHaveBeenCalledWith('链接已复制')
   })
 
+  // 写笔记 / 转发时直接用 Markdown 链接, 不用复制完再手动排版
+  it('可以复制 Markdown 格式的链接', async () => {
+    document.title = '第一篇 - 博客'
+    const wrapper = mountForward()
+    await wrapper.find('button[aria-label="复制 Markdown 链接"]').trigger('click')
+
+    await vi.waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledWith(
+      `[第一篇 - 博客](${window.location.href})`,
+    ))
+    expect(window.$message.success).toHaveBeenCalledWith('Markdown 链接已复制')
+    document.title = ''
+  })
+
   it('剪贴板不可用时提示手动复制', async () => {
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined })
     const wrapper = mountForward()

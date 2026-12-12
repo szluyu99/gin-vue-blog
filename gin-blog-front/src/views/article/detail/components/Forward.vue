@@ -46,6 +46,19 @@ async function copyLink() {
   }
 }
 
+// 写笔记 / 发给朋友时常用 Markdown 链接, 省得复制完再手动排版
+async function copyMarkdown() {
+  const markdown = `[${document.title}](${window.location.href})`
+  try {
+    await copyText(markdown)
+    window.$message?.success('Markdown 链接已复制')
+  }
+  catch (err) {
+    console.error(err)
+    window.$message?.info('请复制浏览器地址栏的链接')
+  }
+}
+
 async function shareTo(platform) {
   const url = window.location.href
   const encodedUrl = encodeURIComponent(url)
@@ -73,7 +86,7 @@ async function shareTo(platform) {
 
 <template>
   <div class="flex items-center justify-between">
-    <div class="space-x-2">
+    <div class="flex flex-wrap items-center gap-2">
       <RouterLink v-for="tag of tagList" :key="tag.id" :to="tagArticlesPath(tag)">
         <span class="inline-block rounded-full bg-primary/6 px-2.5 py-1 text-xs text-primary transition-colors hover:bg-primary lg:text-sm hover:text-on-primary">
           {{ tag.name }}
@@ -81,13 +94,17 @@ async function shareTo(platform) {
       </RouterLink>
     </div>
 
-    <div class="flex justify-between text-xl space-x-2" role="group" aria-label="分享文章">
+    <!-- 分享入口有七八个, 窄屏上放不下就折到下一行, 不能把标签或按钮挤出屏幕 -->
+    <div class="flex flex-wrap items-center justify-end gap-2 text-xl" role="group" aria-label="分享文章">
       <!-- 系统分享面板: 手机上直接调起微信 / 隔空投送等, 比逐个平台点更方便 -->
       <button v-if="canNativeShare" type="button" class="share-btn" aria-label="系统分享" title="系统分享" @click="shareNative">
         <span class="i-mdi:share-variant cursor-pointer text-primary" />
       </button>
       <button type="button" class="share-btn" aria-label="复制文章链接" title="复制文章链接" @click="copyLink">
         <span class="i-mdi:link-variant cursor-pointer text-primary" />
+      </button>
+      <button type="button" class="share-btn" aria-label="复制 Markdown 链接" title="复制 Markdown 链接" @click="copyMarkdown">
+        <span class="i-mdi:language-markdown cursor-pointer text-primary" />
       </button>
       <button type="button" class="share-btn" aria-label="分享到微信" title="分享到微信" @click="shareTo('wechat')">
         <span class="i-mdi:wechat cursor-pointer text-green" />
