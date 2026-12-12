@@ -21,14 +21,34 @@ function linkAttrs(link) {
     ? { href: link.address, target: '_blank', rel: 'noopener noreferrer' }
     : {}
 }
+
+// 友链多的时候不知道点哪个, 随机开一个外站
+const validLinks = computed(() => safeList.value.filter(link => link.address))
+function openRandomLink() {
+  const list = validLinks.value
+  if (!list.length) {
+    return
+  }
+  const link = list[Math.floor(Math.random() * list.length)]
+  window.open(link.address, '_blank', 'noopener,noreferrer')
+}
 </script>
 
 <template>
   <div>
     <!-- 标题: 横幅上已经写着"友情链接"了, 这里只说明数量 -->
-    <p class="flex items-center text-xl">
-      <span class="i-mdi:link-variant mr-4 text-primary" />
+    <p class="flex flex-wrap items-center gap-2 text-xl">
+      <span class="i-mdi:link-variant mr-2 text-primary" />
       <span class="color-main font-bold"> 共 {{ linkList.length }} 位朋友 </span>
+      <button
+        v-if="validLinks.length > 1"
+        type="button"
+        class="ml-auto flex items-center gap-1 border border-line rounded-full px-3 py-1 text-sm color-muted transition-colors hover:text-primary"
+        @click="openRandomLink"
+      >
+        <span class="i-mdi:dice-multiple-outline" aria-hidden="true" />
+        随机逛逛
+      </button>
     </p>
 
     <!-- 只到两列: 外层卡片宽度固定在 970px 左右, 三列时每格只有 279px,
