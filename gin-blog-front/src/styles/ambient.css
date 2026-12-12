@@ -330,6 +330,25 @@
   }
 }
 
+/* 琥珀风格的金色小叶: 形状和森林落叶一致, 金色系、飘得更轻 */
+.ambient-ginkgo {
+  position: absolute;
+  top: -7vh;
+  width: var(--ginkgo-size, 10px);
+  height: calc(var(--ginkgo-size, 10px) * 1.05);
+  border-radius: 0 72% 0 72%;
+  background: var(--ginkgo-color, #e3b04b);
+  box-shadow: 0 0 6px rgb(120 80 10 / 0.18);
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: ambient-leaf-fall var(--ginkgo-duration, 20s) linear infinite;
+  animation-delay: var(--ginkgo-delay, 0s);
+}
+
+:root.dark .ambient-ginkgo {
+  box-shadow: 0 0 8px rgb(0 0 0 / 0.35);
+}
+
 /* 减少动效: 保留静态柔光, 停掉漂移和指针跟随 */
 @media (prefers-reduced-motion: reduce) {
   .ambient-blob {
@@ -340,6 +359,7 @@
   .ambient-mote,
   .ambient-petal,
   .ambient-leaf,
+  .ambient-ginkgo,
   .ambient-snow,
   .ambient-star,
   .ambient-meteor {
@@ -358,6 +378,7 @@
   .ambient-mote,
   .ambient-petal,
   .ambient-leaf,
+  .ambient-ginkgo,
   .ambient-snow,
   .ambient-star,
   .ambient-meteor {

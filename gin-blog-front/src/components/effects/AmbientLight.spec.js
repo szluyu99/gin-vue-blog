@@ -85,6 +85,24 @@ describe('氛围光', () => {
     expect(wrapper.findAll('.ambient-snow')).toHaveLength(0)
   })
 
+  // 琥珀主题配几片金色小叶, 和蜜糖棕的主色呼应
+  it('琥珀风格飘落金色小叶, 换成别的风格就收掉', async () => {
+    const store = useAppStore()
+    store.$patch({ style: 'amber' })
+    const wrapper = mountLayer()
+
+    const leaves = wrapper.findAll('.ambient-ginkgo')
+    expect(leaves).toHaveLength(8)
+    expect(new Set(leaves.map(l => l.attributes('style'))).size).toBe(8)
+    // 金色深浅交替, 不是一片同色
+    const colors = new Set(leaves.map(l => l.attributes('style').match(/--ginkgo-color: ([^;]+)/)?.[1]))
+    expect(colors.size).toBeGreaterThanOrEqual(4)
+
+    store.$patch({ style: 'sky' })
+    await wrapper.vm.$nextTick()
+    expect(wrapper.findAll('.ambient-ginkgo')).toHaveLength(0)
+  })
+
   it('樱花风格额外飘落花瓣, 换成别的风格就收掉', async () => {
     const store = useAppStore()
     store.$patch({ style: 'sakura' })
