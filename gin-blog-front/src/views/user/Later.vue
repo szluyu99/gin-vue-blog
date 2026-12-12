@@ -5,7 +5,7 @@ import { computed, ref } from 'vue'
 
 import BannerPage from '@/components/BannerPage.vue'
 import UEmpty from '@/components/ui/UEmpty.vue'
-import { clearReadHistory, isHistoryRecordingEnabled, mergeReadHistory, readHistoryItems, removeReadHistory, setHistoryRecordingEnabled } from '@/composables/useReadHistory'
+import { clearReadHistory, isHistoryRecordingEnabled, mergeReadHistory, pruneReadHistory, readHistoryItems, removeReadHistory, setHistoryRecordingEnabled } from '@/composables/useReadHistory'
 import { clearReadLater, mergeReadLater, readLaterItems, removeReadLater } from '@/composables/useReadLater'
 import { imageUrl } from '@/utils'
 import { copyText } from '@/utils/clipboard'
@@ -25,6 +25,18 @@ const historyEnabled = ref(isHistoryRecordingEnabled())
 function toggleHistoryRecording() {
   historyEnabled.value = setHistoryRecordingEnabled(!historyEnabled.value)
   window.$message?.success(historyEnabled.value ? '已恢复记录阅读历史' : '已暂停记录阅读历史')
+}
+
+// 超过 30 天的记录: 给一个定期打扫的入口, 但不要悄悄删
+const PRUNE_DAYS = 30
+const oldHistoryCount = computed(() => {
+  const cutoff = Date.now() - PRUNE_DAYS * 24 * 60 * 60 * 1000
+  return history.value.filter(item => item.at && item.at < cutoff).length
+})
+
+function pruneHistory() {
+  const removed = pruneReadHistory(PRUNE_DAYS)
+  window.$message?.success(removed ? `已清理 ${removed} 篇 ${PRUNE_DAYS} 天前的记录` : '没有需要清理的记录')
 }
 
 const tabs = computed(() => [
@@ -284,6 +296,14 @@ function clearKeyword() {
             @click="copyMarkdown"
           >
             复制清单
+          </button>
+          <button
+            v-if="tab === 'history' && oldHistoryCount"
+            type="button" class="text-primary hover:underline"
+            :title="`删除 ${PRUNE_DAYS} 天前的阅读记录`"
+            @click="pruneHistory"
+          >
+            清理 {{ PRUNE_DAYS }} 天前（{{ oldHistoryCount }}）
           </button>
           <button
             v-if="tab === 'history'"

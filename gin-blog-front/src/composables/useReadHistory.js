@@ -162,6 +162,22 @@ export function mergeReadHistory(list) {
   return items.value.length
 }
 
+/**
+ * 清掉 N 天前的阅读记录, 返回删除条数。
+ * 阅读历史只在本地, 攒久了会一直留着很久以前点开过的文章, 给一个定期打扫的入口。
+ */
+export function pruneReadHistory(days = 30, now = Date.now()) {
+  ensureLoaded()
+  const cutoff = now - days * 24 * 60 * 60 * 1000
+  const before = items.value.length
+  items.value = items.value.filter(item => item.at >= cutoff)
+  const removed = before - items.value.length
+  if (removed) {
+    safeStorage.setItem(KEY, JSON.stringify(items.value))
+  }
+  return removed
+}
+
 export function clearReadHistory() {
   loaded = true
   items.value = []
