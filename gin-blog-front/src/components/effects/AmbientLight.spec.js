@@ -71,6 +71,20 @@ describe('氛围光', () => {
     expect(wrapper.findAll('.ambient-leaf')).toHaveLength(0)
   })
 
+  it('初雪风格飘落雪点, 换成别的风格就收掉', async () => {
+    const store = useAppStore()
+    store.$patch({ style: 'snow' })
+    const wrapper = mountLayer()
+
+    const snow = wrapper.findAll('.ambient-snow')
+    expect(snow).toHaveLength(14)
+    expect(new Set(snow.map(s => s.attributes('style'))).size).toBe(14)
+
+    store.$patch({ style: 'sky' })
+    await wrapper.vm.$nextTick()
+    expect(wrapper.findAll('.ambient-snow')).toHaveLength(0)
+  })
+
   it('樱花风格额外飘落花瓣, 换成别的风格就收掉', async () => {
     const store = useAppStore()
     store.$patch({ style: 'sakura' })

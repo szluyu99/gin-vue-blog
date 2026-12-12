@@ -55,6 +55,12 @@ export const THEME_STYLES = [
     swatch: { light: ['#faf7fd', '#5c3f99', '#9a3412'], dark: ['#141019', '#c4b5fd', '#fdba74'] },
   },
   {
+    key: 'snow',
+    name: '初雪',
+    desc: '冰蓝 + 暖琥珀，清冷冬日',
+    swatch: { light: ['#fbfdff', '#2f6f9f', '#b45309'], dark: ['#0d1620', '#93c5fd', '#fbbf24'] },
+  },
+  {
     key: 'press',
     name: '印刷',
     desc: '暖纸朱红，书刊版式',
