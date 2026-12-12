@@ -9,7 +9,7 @@ import { clearReadHistory, mergeReadHistory, readHistoryItems, removeReadHistory
 import { clearReadLater, mergeReadLater, readLaterItems, removeReadLater } from '@/composables/useReadLater'
 import { imageUrl } from '@/utils'
 import { copyText } from '@/utils/clipboard'
-import { loadPosition } from '@/utils/readingProgress'
+import { loadPosition, savePosition } from '@/utils/readingProgress'
 
 /*
 稍后读 / 最近阅读: 数据全部来自 localStorage, 不发任何请求。
@@ -76,6 +76,26 @@ function readProgress(id) {
 
 const fileInput = ref(null)
 
+// 阅读进度也一起备份: key 形如 blog-read-<文章 id>, 排除稍后读 / 历史这类固定 key
+function collectPositions() {
+  const positions = {}
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i)
+      const match = /^blog-read-(\d+)$/.exec(key ?? '')
+      if (!match) {
+        continue
+      }
+      const percent = Number(localStorage.getItem(key))
+      if (Number.isFinite(percent)) {
+        positions[match[1]] = percent
+      }
+    }
+  }
+  catch {}
+  return positions
+}
+
 // 本地数据换浏览器 / 清站点数据就会丢, 给一个 JSON 备份的出入口
 function exportBackup() {
   const payload = {
@@ -84,6 +104,7 @@ function exportBackup() {
     exported_at: new Date().toISOString(),
     later: later.value,
     history: history.value,
+    positions: collectPositions(),
   }
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
   const url = URL.createObjectURL(blob)
@@ -108,7 +129,21 @@ async function importBackup(event) {
     }
     const laterCount = mergeReadLater(data.later ?? [])
     const historyCount = mergeReadHistory(data.history ?? [])
-    window.$message?.success(`已合并备份：稍后读 ${laterCount} 篇，阅读历史 ${historyCount} 篇`)
+    // 阅读进度: 只恢复仍在可续读范围内的记录
+    let positionCount = 0
+    if (data.positions && typeof data.positions === 'object') {
+      for (const [id, percent] of Object.entries(data.positions)) {
+        const articleId = Number(id)
+        if (Number.isFinite(articleId) && articleId > 0 && Number.isFinite(Number(percent))) {
+          savePosition(articleId, Number(percent))
+          if (loadPosition(articleId) !== null) {
+            positionCount++
+          }
+        }
+      }
+    }
+    const suffix = positionCount ? `，阅读进度 ${positionCount} 篇` : ''
+    window.$message?.success(`已合并备份：稍后读 ${laterCount} 篇，阅读历史 ${historyCount} 篇${suffix}`)
   }
   catch (err) {
     console.error(err)

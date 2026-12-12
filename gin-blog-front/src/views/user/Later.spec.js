@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearReadHistory, readHistoryItems, recordReadHistory } from '@/composables/useReadHistory'
 import { clearReadLater, readLaterItems, toggleReadLater } from '@/composables/useReadLater'
 import { copyText } from '@/utils/clipboard'
-import { clearPosition, savePosition } from '@/utils/readingProgress'
+import { clearPosition, loadPosition, savePosition } from '@/utils/readingProgress'
 
 import Later from './Later.vue'
 
@@ -188,6 +188,7 @@ describe('稍后读页面', () => {
     const backup = {
       later: [{ id: 2, title: '备份的', at: Date.now() }],
       history: [{ id: 3, title: '备份历史', at: Date.now() }],
+      positions: { 6: 33 },
     }
     const file = { text: async () => JSON.stringify(backup) }
 
@@ -195,8 +196,20 @@ describe('稍后读页面', () => {
 
     expect(readLaterItems().value.map(item => item.title)).toEqual(expect.arrayContaining(['已有的', '备份的']))
     expect(readHistoryItems().value.map(item => item.id)).toContain(3)
-    expect(window.$message.success).toHaveBeenCalledWith('已合并备份：稍后读 2 篇，阅读历史 1 篇')
+    // 阅读进度也恢复, 只接受仍在可续读范围内的值
+    expect(loadPosition(6)).toBe(33)
+    expect(window.$message.success).toHaveBeenCalledWith('已合并备份：稍后读 2 篇，阅读历史 1 篇，阅读进度 1 篇')
+    clearPosition(6)
     delete window.$message
+  })
+
+  // 导出时把阅读进度一起收进备份
+  it('备份包含阅读进度', () => {
+    savePosition(9, 42)
+    const wrapper = mountPage()
+
+    expect(wrapper.vm.collectPositions()).toEqual({ 9: 42 })
+    clearPosition(9)
   })
 
   it('导入坏文件时给出失败提示', async () => {
