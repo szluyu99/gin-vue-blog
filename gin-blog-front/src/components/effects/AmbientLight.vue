@@ -87,6 +87,21 @@ const SNOW = [
   { left: '95%', delay: '-4s', duration: '15s', size: '6px', drift: '3vw' },
   { left: '48%', delay: '-21s', duration: '25s', size: '2px', drift: '-2vw' },
 ]
+
+/*
+琥珀风格专属: 几片金色小叶慢慢打转落下, 和蜜糖棕的主色呼应。
+数量比森林少一点, 不抢正文; 同样只在桌面且开特效时显示。
+*/
+const GINKGO = [
+  { left: '7%', delay: '-6s', duration: '19s', size: '10px', drift: '6vw', spin: '240deg', color: '#e3b04b' },
+  { left: '19%', delay: '-13s', duration: '23s', size: '12px', drift: '-5vw', spin: '-280deg', color: '#d98324' },
+  { left: '31%', delay: '-3s', duration: '17s', size: '8px', drift: '5vw', spin: '200deg', color: '#f2c14e' },
+  { left: '44%', delay: '-17s', duration: '25s', size: '11px', drift: '-6vw', spin: '-240deg', color: '#c47f1a' },
+  { left: '58%', delay: '-9s', duration: '20s', size: '9px', drift: '6vw', spin: '300deg', color: '#e3b04b' },
+  { left: '71%', delay: '-20s', duration: '24s', size: '12px', drift: '-5vw', spin: '-220deg', color: '#d98324' },
+  { left: '84%', delay: '-5s', duration: '18s', size: '8px', drift: '5vw', spin: '260deg', color: '#f2c14e' },
+  { left: '94%', delay: '-15s', duration: '22s', size: '10px', drift: '-6vw', spin: '-260deg', color: '#c47f1a' },
+]
 /*
 深色模式的星点: 铺在氛围光最下面, 缓慢明灭。
 只在暗色主题渲染 (浅色下白点看不见, 也没必要占 DOM);
@@ -235,6 +250,21 @@ onBeforeUnmount(() => {
           '--snow-duration': flake.duration,
           '--snow-size': flake.size,
           '--snow-drift': flake.drift,
+        }"
+      />
+    </template>
+    <template v-if="appStore.style === 'amber'">
+      <span
+        v-for="(leaf, i) in GINKGO" :key="`ginkgo-${i}`"
+        class="ambient-ginkgo"
+        :style="{
+          'left': leaf.left,
+          '--leaf-drift': leaf.drift,
+          '--leaf-spin': leaf.spin,
+          '--ginkgo-delay': leaf.delay,
+          '--ginkgo-duration': leaf.duration,
+          '--ginkgo-size': leaf.size,
+          '--ginkgo-color': leaf.color,
         }"
       />
     </template>
