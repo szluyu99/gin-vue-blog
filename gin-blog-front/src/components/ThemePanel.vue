@@ -60,6 +60,19 @@ function chooseStyle(item, event) {
     origin: rect ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 } : undefined,
   })
 }
+
+// 风格太多挑不过来: 随机换一套, 永远避开当前这套
+function randomStyle() {
+  const others = THEME_STYLES.filter(item => item.key !== appStore.style)
+  if (!others.length) {
+    return
+  }
+  const picked = others[Math.floor(Math.random() * others.length)]
+  const rect = panelRef.value?.getBoundingClientRect?.()
+  appStore.setStyle(picked.key, {
+    origin: rect ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 } : undefined,
+  })
+}
 </script>
 
 <template>
@@ -76,14 +89,25 @@ function chooseStyle(item, event) {
         <h2 class="flex items-center gap-1.5 text-base font-bold">
           <span class="i-mdi:palette-outline text-lg text-primary" /> 主题
         </h2>
-        <button
-          type="button"
-          class="h-7 w-7 f-c-c rounded-full color-muted transition-colors hover:bg-surface-soft hover:text-main"
-          aria-label="关闭主题设置"
-          @click="close"
-        >
-          <span class="i-mdi:close" />
-        </button>
+        <div class="flex items-center gap-1">
+          <button
+            type="button"
+            class="h-7 w-7 f-c-c rounded-full color-muted transition-colors hover:bg-surface-soft hover:text-main"
+            aria-label="随机切换主题风格"
+            title="随机换一套风格"
+            @click="randomStyle"
+          >
+            <span class="i-mdi:dice-multiple-outline" />
+          </button>
+          <button
+            type="button"
+            class="h-7 w-7 f-c-c rounded-full color-muted transition-colors hover:bg-surface-soft hover:text-main"
+            aria-label="关闭主题设置"
+            @click="close"
+          >
+            <span class="i-mdi:close" />
+          </button>
+        </div>
       </div>
 
       <!-- 明暗 -->
