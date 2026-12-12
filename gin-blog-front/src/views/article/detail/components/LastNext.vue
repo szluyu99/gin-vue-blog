@@ -1,4 +1,6 @@
 <script setup>
+import { hasReadHistory } from '@/composables/useReadHistory'
+
 const { lastArticle, nextArticle } = defineProps({
   lastArticle: {},
   nextArticle: {},
@@ -15,6 +17,9 @@ const { lastArticle, nextArticle } = defineProps({
     >
       <div class="flex items-center text-xs color-muted">
         <span class="i-mdi:arrow-left mr-1" aria-hidden="true" />上一篇
+        <span v-if="hasReadHistory(lastArticle.id)" class="ml-2 rounded-full bg-primary/8 px-1.5 text-primary">
+          已读
+        </span>
       </div>
       <div class="font-heading mt-1 truncate text-base font-medium transition-colors group-hover:text-primary">
         {{ lastArticle.title }}
@@ -27,6 +32,9 @@ const { lastArticle, nextArticle } = defineProps({
       :class="{ 'sm:col-start-2': !lastArticle.id }"
     >
       <div class="flex items-center text-xs color-muted sm:justify-end">
+        <span v-if="hasReadHistory(nextArticle.id)" class="mr-2 rounded-full bg-primary/8 px-1.5 text-primary">
+          已读
+        </span>
         下一篇<span class="i-mdi:arrow-right ml-1" aria-hidden="true" />
       </div>
       <div class="font-heading mt-1 truncate text-base font-medium transition-colors group-hover:text-primary">
