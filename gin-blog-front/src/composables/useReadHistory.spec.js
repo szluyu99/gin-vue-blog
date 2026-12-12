@@ -89,6 +89,22 @@ describe('最近阅读(本地)', () => {
     expect(window.localStorage.getItem('blog-read-history')).toBeNull()
   })
 
+  // 只清理超过 N 天的, 最近的记录要留着
+  it('可以只清理 N 天前的记录', () => {
+    const now = Date.now()
+    const old = now - 40 * 24 * 60 * 60 * 1000
+    history.mergeReadHistory([
+      { id: 1, title: '旧记录', at: old },
+      { id: 2, title: '新记录', at: now },
+    ])
+
+    expect(history.pruneReadHistory(30, now)).toBe(1)
+    expect(history.readHistoryItems().value.map(item => item.id)).toEqual([2])
+
+    // 没有可清理的时候返回 0, 不动存储
+    expect(history.pruneReadHistory(30, now)).toBe(0)
+  })
+
   // 列表卡片据此标「已读」, 非数字 id 不能误命中
   it('能判断一篇文章读过没有', () => {
     expect(history.hasReadHistory(1)).toBe(false)

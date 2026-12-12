@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { clearReadHistory, readHistoryItems, recordReadHistory, setHistoryRecordingEnabled } from '@/composables/useReadHistory'
+import { clearReadHistory, mergeReadHistory, readHistoryItems, recordReadHistory, setHistoryRecordingEnabled } from '@/composables/useReadHistory'
 import { clearReadLater, readLaterItems, toggleReadLater } from '@/composables/useReadLater'
 import { copyText } from '@/utils/clipboard'
 import { clearPosition, loadPosition, savePosition } from '@/utils/readingProgress'
@@ -178,6 +178,25 @@ describe('稍后读页面', () => {
     recordReadHistory({ id: 22, title: '恢复后读的' })
     expect(readHistoryItems().value.map(item => item.id)).toEqual([22])
     expect(window.$message.success).toHaveBeenCalledWith('已恢复记录阅读历史')
+    delete window.$message
+  })
+
+  // 很久以前点开的文章会一直留着; 有旧记录时给一个「清理 30 天前」的入口
+  it('可以清理 30 天前的阅读记录', async () => {
+    window.$message = { success: vi.fn() }
+    mergeReadHistory([{ id: 31, title: '很久以前读的', at: Date.now() - 40 * 24 * 60 * 60 * 1000 }])
+    recordReadHistory({ id: 32, title: '最近读的' })
+    const wrapper = mountPage()
+    await wrapper.find('[data-tab="history"]').trigger('click')
+
+    const prune = wrapper.findAll('button').find(b => b.text().includes('清理 30 天前'))
+    expect(prune.text()).toContain('1')
+    await prune.trigger('click')
+
+    expect(wrapper.text()).not.toContain('很久以前读的')
+    expect(wrapper.text()).toContain('最近读的')
+    expect(wrapper.findAll('button').some(b => b.text().includes('清理 30 天前'))).toBe(false)
+    expect(window.$message.success).toHaveBeenCalledWith('已清理 1 篇 30 天前的记录')
     delete window.$message
   })
 
