@@ -515,6 +515,33 @@ async function copyPhotoLink() {
   }
 }
 
+// 手机支持系统分享面板时, 直接把这张照片发给别人; 不支持就退回复制链接
+const canNativeShare = computed(() => typeof navigator !== 'undefined' && typeof navigator.share === 'function')
+
+async function sharePhoto() {
+  if (!viewerPhoto.value) {
+    return
+  }
+  const url = absoluteUrl(convertImgUrl(viewerPhoto.value.url))
+  if (!url) {
+    return
+  }
+  if (canNativeShare.value) {
+    try {
+      await navigator.share({ title: viewerPhoto.value.caption || '相册照片', url })
+      return
+    }
+    catch (err) {
+      // 用户主动取消不算失败, 也不要再弹复制提示
+      if (err?.name === 'AbortError') {
+        return
+      }
+      console.error(err)
+    }
+  }
+  await copyPhotoLink()
+}
+
 function onKeydown(event) {
   if (viewerIndex.value < 0) {
     return
@@ -713,6 +740,15 @@ function onKeydown(event) {
           <span v-if="scale > 1" class="px-1 text-xs text-white/80 tabular-nums" aria-live="polite">
             {{ Math.round(scale * 100) }}%
           </span>
+          <button
+            v-if="canNativeShare"
+            type="button"
+            class="viewer-btn"
+            aria-label="分享照片"
+            @click.stop="sharePhoto"
+          >
+            <span class="i-mdi:share-variant text-xl" aria-hidden="true" />
+          </button>
           <button
             type="button"
             class="viewer-btn"
