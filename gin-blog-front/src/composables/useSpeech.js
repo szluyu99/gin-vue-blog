@@ -53,7 +53,7 @@ export function splitForSpeech(text, max = 120) {
 // 正文是渲染后的 HTML: 代码块和图片不念, 段落结尾补个停顿
 export function htmlToSpeechText(html) {
   return String(html ?? '')
-    .replace(/<(?:script|style|pre|code|figure|svg|table)[^>]*>[\s\S]*?<\/(?:script|style|pre|code|figure|svg|table)>/gi, ' ')
+    .replace(/<(?:script|style|pre|code|figure|svg|table|mjx-container)[^>]*>[\s\S]*?<\/(?:script|style|pre|code|figure|svg|table|mjx-container)>/gi, ' ')
     .replace(/<br\s*\/?>/gi, ' ')
     .replace(/<\/(?:p|h[1-6]|li|blockquote|div)>/gi, '。')
     .replace(/<[^>]+>/g, '')
