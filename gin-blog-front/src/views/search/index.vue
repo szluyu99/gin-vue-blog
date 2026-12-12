@@ -17,7 +17,7 @@ import { FIELD_LIMITS } from '@/utils/limits'
 import { setPageMeta } from '@/utils/meta'
 import { scrollBehavior } from '@/utils/motion'
 import { sanitizeHtml } from '@/utils/sanitize'
-import { addHistory, clearHistory, loadHistory } from '@/utils/searchHistory'
+import { addHistory, clearHistory, loadHistory, removeHistory } from '@/utils/searchHistory'
 
 const route = useRoute()
 const router = useRouter()
@@ -306,6 +306,10 @@ function clearAllHistory() {
   clearHistory()
   history.value = []
 }
+
+function removeWord(word) {
+  history.value = removeHistory(word)
+}
 </script>
 
 <template>
@@ -569,15 +573,27 @@ function clearAllHistory() {
           </button>
         </div>
         <div class="flex flex-wrap gap-2">
-          <button
+          <div
             v-for="word in history"
             :key="word"
-            type="button"
-            class="max-w-full truncate border border-line rounded-full bg-surface-soft px-3 py-1 text-sm transition-colors hover:border-primary/40 hover:bg-primary/8 hover:text-primary"
-            @click="useHistory(word)"
+            class="max-w-full flex items-center border border-line rounded-full bg-surface-soft pl-3 pr-1 transition-colors hover:border-primary/40"
           >
-            {{ word }}
-          </button>
+            <button
+              type="button"
+              class="max-w-full truncate py-1 text-sm transition-colors hover:text-primary"
+              @click="useHistory(word)"
+            >
+              {{ word }}
+            </button>
+            <button
+              type="button"
+              class="h-6 w-6 flex shrink-0 items-center justify-center rounded-full color-muted transition-colors hover:bg-primary/8 hover:text-primary"
+              :aria-label="`删除搜索记录：${word}`"
+              @click="removeWord(word)"
+            >
+              <span class="i-mdi:close text-sm" aria-hidden="true" />
+            </button>
+          </div>
         </div>
       </div>
       <!-- 新访客没有历史, 给几个有文章的标签当入口 -->

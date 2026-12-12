@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '@/api'
 import { resetPopularTagsCache } from '@/composables/usePopularTags'
 import { clearReadHistory, recordReadHistory } from '@/composables/useReadHistory'
-import { SEARCH_HISTORY_KEY } from '@/utils/searchHistory'
+import { addHistory, loadHistory, SEARCH_HISTORY_KEY } from '@/utils/searchHistory'
 
 import SearchPage from './index.vue'
 
@@ -70,6 +70,21 @@ describe('搜索页', () => {
       },
     })
     window.scrollTo = vi.fn()
+  })
+
+  // 误输入的一个词可以单独删掉, 其他历史保留
+  it('最近搜索的每条都能单独删除', async () => {
+    routeState.query = {}
+    addHistory('vue')
+    addHistory('gin')
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.text()).toContain('最近搜索'))
+
+    await wrapper.find('button[aria-label="删除搜索记录：gin"]').trigger('click')
+
+    expect(wrapper.text()).not.toContain('gin')
+    expect(wrapper.text()).toContain('vue')
+    expect(loadHistory()).toEqual(['vue'])
   })
 
   // 独立搜索页的结果卡片也标出读过的文章

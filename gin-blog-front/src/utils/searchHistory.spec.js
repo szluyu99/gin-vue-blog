@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { addHistory, clearHistory, loadHistory, pushHistory, SEARCH_HISTORY_KEY, SEARCH_HISTORY_MAX } from './searchHistory'
+import { addHistory, clearHistory, loadHistory, pushHistory, removeHistory, SEARCH_HISTORY_KEY, SEARCH_HISTORY_MAX } from './searchHistory'
 
 describe('搜索历史', () => {
   beforeEach(() => localStorage.clear())
@@ -31,6 +31,18 @@ describe('搜索历史', () => {
     expect(loadHistory()).toEqual([])
     localStorage.setItem(SEARCH_HISTORY_KEY, '{"a":1}')
     expect(loadHistory()).toEqual([])
+  })
+
+  // 只想删掉误输入的一个词时, 不影响其他历史
+  it('可以删掉单条搜索记录', () => {
+    addHistory('vue')
+    addHistory('gin')
+
+    expect(removeHistory('gin')).toEqual(['vue'])
+    expect(loadHistory()).toEqual(['vue'])
+    // 不存在的词不改变列表
+    expect(removeHistory('react')).toEqual(['vue'])
+    expect(removeHistory('  ')).toEqual(['vue'])
   })
 
   it('清空后读不到, 存储被禁用时也不报错', () => {

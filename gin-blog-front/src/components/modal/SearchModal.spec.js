@@ -7,6 +7,8 @@ import api from '@/api'
 import { resetPopularTagsCache } from '@/composables/usePopularTags'
 import { clearReadHistory, recordReadHistory } from '@/composables/useReadHistory'
 import { useAppStore } from '@/store'
+import { addHistory, loadHistory, SEARCH_HISTORY_KEY } from '@/utils/searchHistory'
+
 import SearchModal from './SearchModal.vue'
 
 vi.mock('@/api', () => ({
@@ -71,8 +73,23 @@ describe('搜索弹窗', () => {
     setActivePinia(createPinia())
     resetPopularTagsCache()
     clearReadHistory()
+    localStorage.removeItem(SEARCH_HISTORY_KEY)
     api.searchArticles.mockReset()
     api.getTags.mockReset().mockResolvedValue({ code: 0, data: [] })
+  })
+
+  // 误输入的一个词可以单独删掉, 其他历史保留
+  it('最近搜索的每条都能单独删除', async () => {
+    addHistory('vue')
+    addHistory('gin')
+    const { wrapper } = await mountModal()
+    await vi.waitFor(() => expect(wrapper.text()).toContain('最近搜索'))
+
+    await wrapper.find('button[aria-label="删除搜索记录：gin"]').trigger('click')
+
+    expect(wrapper.text()).not.toContain('gin')
+    expect(wrapper.text()).toContain('vue')
+    expect(loadHistory()).toEqual(['vue'])
   })
 
   // 第一次打开、没有历史的新访客也能有个起点

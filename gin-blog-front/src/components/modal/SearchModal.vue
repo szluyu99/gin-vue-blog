@@ -12,7 +12,7 @@ import { useAppStore } from '@/store'
 import { tagArticlesPath } from '@/utils'
 import { FIELD_LIMITS } from '@/utils/limits'
 import { sanitizeHtml } from '@/utils/sanitize'
-import { addHistory, clearHistory, loadHistory } from '@/utils/searchHistory'
+import { addHistory, clearHistory, loadHistory, removeHistory } from '@/utils/searchHistory'
 
 const appStore = useAppStore()
 const router = useRouter()
@@ -85,6 +85,11 @@ function useHistory(word) {
 function clearAllHistory() {
   clearHistory()
   history.value = []
+}
+
+// 只想删掉某一条时不用清空全部
+function removeWord(word) {
+  history.value = removeHistory(word)
 }
 
 // 结果换了之后旧的高亮行没有意义
@@ -314,15 +319,27 @@ function handleKeydown(e) {
               </button>
             </div>
             <div class="flex flex-wrap gap-2">
-              <button
+              <div
                 v-for="word in history"
                 :key="word"
-                type="button"
-                class="max-w-full truncate rounded-full bg-surface-soft px-3 py-1 text-sm transition-colors hover:bg-primary/12 hover:text-primary"
-                @click="useHistory(word)"
+                class="max-w-full flex items-center rounded-full bg-surface-soft pl-3 pr-1"
               >
-                {{ word }}
-              </button>
+                <button
+                  type="button"
+                  class="max-w-full truncate py-1 text-sm transition-colors hover:text-primary"
+                  @click="useHistory(word)"
+                >
+                  {{ word }}
+                </button>
+                <button
+                  type="button"
+                  class="h-6 w-6 flex shrink-0 items-center justify-center rounded-full color-muted transition-colors hover:bg-primary/12 hover:text-primary"
+                  :aria-label="`删除搜索记录：${word}`"
+                  @click="removeWord(word)"
+                >
+                  <span class="i-mdi:close text-sm" aria-hidden="true" />
+                </button>
+              </div>
             </div>
           </div>
           <!-- 第一次打开、没有历史词: 结果区是一块 420px 的空白, 给个提示和键盘用法 -->

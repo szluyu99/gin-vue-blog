@@ -52,6 +52,14 @@ export function addHistory(keyword) {
   return next
 }
 
+/** 删掉一条记录, 返回剩下的列表; 词不存在时原样返回 */
+export function removeHistory(keyword) {
+  const word = normalize(keyword)
+  const next = loadHistory().filter(item => item !== word)
+  writeRaw(SEARCH_HISTORY_KEY, JSON.stringify(next))
+  return next
+}
+
 export function clearHistory() {
   try {
     localStorage.removeItem(SEARCH_HISTORY_KEY)
