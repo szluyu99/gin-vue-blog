@@ -116,6 +116,19 @@ describe('最近阅读(本地)', () => {
     expect(history.hasReadHistory('x')).toBe(false)
   })
 
+  // 关掉标记只是不显示, 记录本身还在; 再打开又能看到「已读」
+  it('可以关掉已读标记', () => {
+    history.recordReadHistory(article(1))
+    expect(history.hasReadHistory(1)).toBe(true)
+
+    history.setReadMarkEnabled(false)
+    expect(history.hasReadHistory(1)).toBe(false)
+    expect(history.readHistoryItems().value).toHaveLength(1)
+
+    history.setReadMarkEnabled(true)
+    expect(history.hasReadHistory(1)).toBe(true)
+  })
+
   // 只想删掉误点开的一篇, 不用为它清空整个历史
   it('可以删掉单条记录', () => {
     history.recordReadHistory(article(1))
