@@ -39,6 +39,7 @@ function mountPage() {
 describe('留言板', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
+    localStorage.clear()
     addDanmu.mockClear()
     api.getMessages.mockReset().mockResolvedValue({ code: 0, data: messages })
     api.saveMessage.mockReset().mockResolvedValue({ code: 0 })
@@ -183,6 +184,23 @@ describe('留言板', () => {
 
     expect(api.saveMessage).not.toHaveBeenCalled()
     expect(wrapper.vm.content).toBe('你好')
+  })
+
+  // 隐藏弹幕 / 循环播放是个人偏好, 下次进来不该回到默认
+  it('隐藏弹幕和循环播放的选择会记住', async () => {
+    localStorage.setItem('blog-message-hide', '1')
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.danmus).toHaveLength(2))
+
+    const [loop, hide] = wrapper.findAll('input[type="checkbox"]')
+    expect(hide.element.checked).toBe(true)
+    expect(loop.element.checked).toBe(false)
+
+    await loop.setValue(true)
+    expect(localStorage.getItem('blog-message-loop')).toBe('1')
+
+    await hide.setValue(false)
+    expect(localStorage.getItem('blog-message-hide')).toBe('0')
   })
 
   it('发送成功后推入弹幕并清空输入框', async () => {
