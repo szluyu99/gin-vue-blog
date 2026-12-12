@@ -1,7 +1,11 @@
 import { mount } from '@vue/test-utils'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { copyText } from '@/utils/clipboard'
 
 import ContentImageZoom from './ContentImageZoom.vue'
+
+vi.mock('@/utils/clipboard', () => ({ copyText: vi.fn() }))
 
 function dialog() {
   return document.body.querySelector('[role="dialog"]')
@@ -393,6 +397,23 @@ describe('正文图片放大层', () => {
     await wrapper.vm.$nextTick()
     expect(img.style.transform).toBe('')
     expect(panel.textContent).not.toContain('100%')
+    wrapper.unmount()
+  })
+  // 想单独分享一张图时复制完整地址, 不用先去「原图」再拷地址栏
+  it('工具栏可以复制图片链接', async () => {
+    copyText.mockReset().mockResolvedValue()
+    window.$message = { success: vi.fn(), info: vi.fn() }
+    const wrapper = mountZoom()
+    wrapper.vm.show('/public/uploaded/1.png', '一')
+    await wrapper.vm.$nextTick()
+
+    dialog().querySelector('button[aria-label="复制图片链接"]').click()
+    await Promise.resolve()
+    await Promise.resolve()
+
+    expect(copyText).toHaveBeenCalledWith(`${window.location.origin}/public/uploaded/1.png`)
+    expect(window.$message.success).toHaveBeenCalledWith('图片链接已复制')
+    delete window.$message
     wrapper.unmount()
   })
 })

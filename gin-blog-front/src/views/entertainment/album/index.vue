@@ -9,9 +9,10 @@ import UEmpty from '@/components/ui/UEmpty.vue'
 import UPagination from '@/components/ui/UPagination.vue'
 import { clampPage, usePageQuery } from '@/composables/usePageQuery'
 import { convertImgUrl, imageUrl } from '@/utils'
+import { copyText } from '@/utils/clipboard'
 import { focusFirstWithin, trapTabKey } from '@/utils/focus-trap'
 import { latestOnly } from '@/utils/latest'
-import { setPageMeta } from '@/utils/meta'
+import { absoluteUrl, setPageMeta } from '@/utils/meta'
 import { scrollBehavior } from '@/utils/motion'
 import { shouldSkipPrefetch } from '@/utils/network'
 
@@ -460,6 +461,25 @@ function onBackdropClick(event) {
   closeViewer()
 }
 
+// 复制当前照片的原图地址, 不用先打开「原图」再从地址栏拷
+async function copyPhotoLink() {
+  if (!viewerPhoto.value) {
+    return
+  }
+  const url = absoluteUrl(convertImgUrl(viewerPhoto.value.url))
+  if (!url) {
+    return
+  }
+  try {
+    await copyText(url)
+    window.$message?.success('图片链接已复制')
+  }
+  catch (err) {
+    console.error(err)
+    window.$message?.info('复制失败，请打开原图后手动复制地址')
+  }
+}
+
 function onKeydown(event) {
   if (viewerIndex.value < 0) {
     return
@@ -645,6 +665,14 @@ function onKeydown(event) {
           <span v-if="scale > 1" class="px-1 text-xs text-white/80 tabular-nums" aria-live="polite">
             {{ Math.round(scale * 100) }}%
           </span>
+          <button
+            type="button"
+            class="viewer-btn"
+            aria-label="复制图片链接"
+            @click.stop="copyPhotoLink"
+          >
+            <span class="i-mdi:link-variant text-xl" aria-hidden="true" />
+          </button>
         </div>
         <!--
           看原图: 弹层里给的是 1600 宽的缩略图, 手机上放大后细节糊;

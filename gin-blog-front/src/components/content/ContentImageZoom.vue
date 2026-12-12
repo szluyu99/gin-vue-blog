@@ -2,7 +2,9 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import { lockBodyScroll, unlockBodyScroll } from '@/utils/body-scroll-lock'
+import { copyText } from '@/utils/clipboard'
 import { focusFirstWithin, trapTabKey } from '@/utils/focus-trap'
+import { absoluteUrl } from '@/utils/meta'
 
 /*
 正文图片放大层
@@ -89,6 +91,22 @@ function show(imageSrc, imageAlt, list = null, index = 0) {
 
 function close() {
   open.value = false
+}
+
+// 想单独分享 / 粘贴一张图时, 复制完整地址比让人先去「原图」再拷地址顺手
+async function copyImageLink() {
+  const url = absoluteUrl(current.value?.src)
+  if (!url) {
+    return
+  }
+  try {
+    await copyText(url)
+    window.$message?.success('图片链接已复制')
+  }
+  catch (err) {
+    console.error(err)
+    window.$message?.info('复制失败，请打开原图后手动复制地址')
+  }
 }
 
 // 首尾循环, 和相册大图一致
@@ -441,6 +459,14 @@ defineExpose({ show, close })
         <span v-if="scale > 1" class="px-1 text-xs text-white/80 tabular-nums" aria-live="polite">
           {{ Math.round(scale * 100) }}%
         </span>
+        <button
+          type="button"
+          class="h-10 w-10 flex items-center justify-center rounded-full bg-black/50 text-white transition-colors hover:bg-black/70 focus:outline-none focus:ring-2 focus:ring-white/80"
+          aria-label="复制图片链接"
+          @click.stop="copyImageLink"
+        >
+          <span class="i-mdi:link-variant text-xl" aria-hidden="true" />
+        </button>
         <!-- 弹层里最多放大 3 倍, 看细节或者想保存时给一个打开原图的出口 -->
         <a
           :href="current.src"

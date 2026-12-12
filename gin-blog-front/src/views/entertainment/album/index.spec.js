@@ -3,8 +3,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { reactive } from 'vue'
 
 import api from '@/api'
+import { copyText } from '@/utils/clipboard'
 
 import AlbumPage from './index.vue'
+
+vi.mock('@/utils/clipboard', () => ({ copyText: vi.fn() }))
 
 const routeState = reactive({ query: {}, params: {}, meta: {} })
 const replace = vi.fn()
@@ -505,6 +508,23 @@ describe('相册页', () => {
     await wrapper.vm.$nextTick()
     expect(img.style.transform).toBe('')
     expect(dialog.textContent).not.toContain('100%')
+    wrapper.unmount()
+  })
+  // 看中一张照片时复制完整地址, 不用先打开「原图」再从地址栏拷
+  it('大图可以复制图片链接', async () => {
+    copyText.mockReset().mockResolvedValue()
+    window.$message = { success: vi.fn(), info: vi.fn() }
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.photos).toHaveLength(2))
+    await wrapper.findAll('button')[0].trigger('click')
+    await flushPromises()
+
+    document.querySelector('[role="dialog"] button[aria-label="复制图片链接"]').click()
+    await flushPromises()
+
+    expect(copyText).toHaveBeenCalledWith(`${window.location.origin}/public/uploaded/1.png`)
+    expect(window.$message.success).toHaveBeenCalledWith('图片链接已复制')
+    delete window.$message
     wrapper.unmount()
   })
 })
