@@ -76,6 +76,24 @@ describe('代码块复制按钮', () => {
     expect(button.getAttribute('aria-label')).toBe('复制代码')
   })
 
+  // 手机上看长行代码要横着拖, 给一个按块生效的换行开关
+  it('换行开关按块切换自动换行', async () => {
+    const root = await mountCode()
+    const wrap = root.querySelector('.code-wrap')
+    const wrapper = root.querySelector('.code-block')
+
+    expect(wrap.textContent).toBe('换行')
+    expect(wrap.getAttribute('aria-pressed')).toBe('false')
+    wrap.click()
+    expect(wrapper.classList.contains('is-wrapped')).toBe(true)
+    expect(wrap.getAttribute('aria-pressed')).toBe('true')
+    expect(wrap.textContent).toBe('不换行')
+
+    wrap.click()
+    expect(wrapper.classList.contains('is-wrapped')).toBe(false)
+    expect(wrap.textContent).toBe('换行')
+  })
+
   it('没有写语言的代码块只给复制按钮, 不瞎猜标签', async () => {
     const root = await mountCode('<pre><code>plain</code></pre>')
     expect(root.querySelector('.code-lang')).toBeNull()

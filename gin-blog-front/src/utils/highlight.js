@@ -114,6 +114,20 @@ export function decorateCodeBlocks(root) {
       wrapper.appendChild(label)
     }
 
+    // 长行代码在手机上要横向拖才能看全; 换行开关按块生效, 点一下即时切换
+    const wrap = document.createElement('button')
+    wrap.type = 'button'
+    wrap.className = 'code-wrap'
+    wrap.textContent = '换行'
+    wrap.setAttribute('aria-label', '切换代码自动换行')
+    wrap.setAttribute('aria-pressed', 'false')
+    wrap.addEventListener('click', () => {
+      const wrapped = wrapper.classList.toggle('is-wrapped')
+      wrap.setAttribute('aria-pressed', String(wrapped))
+      wrap.textContent = wrapped ? '不换行' : '换行'
+    })
+    wrapper.appendChild(wrap)
+
     const button = document.createElement('button')
     button.type = 'button'
     button.className = 'code-copy'
