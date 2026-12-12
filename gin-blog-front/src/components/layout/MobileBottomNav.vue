@@ -53,8 +53,16 @@ const activePath = computed(() => {
         ? `${item.text}，${unreadText} 条未读通知`
         : undefined"
     >
-      <span class="relative">
-        <span :class="item.icon" class="text-xl" aria-hidden="true" />
+      <span
+        class="nav-icon relative h-7 w-11 flex items-center justify-center rounded-full transition-colors duration-300"
+        :class="activePath === item.path ? 'bg-primary/12' : ''"
+        :data-active="activePath === item.path ? 'true' : undefined"
+      >
+        <span
+          :class="[item.icon, activePath === item.path && '-translate-y-0.5 scale-110']"
+          class="text-xl transition-transform duration-300"
+          aria-hidden="true"
+        />
         <span
           v-if="item.path === '/user' && unreadText"
           class="absolute h-4 min-w-4 flex items-center justify-center rounded-full bg-accent px-1 text-[10px] text-on-accent -right-2 -top-1"
