@@ -236,4 +236,14 @@ describe('文章目录', () => {
       window.matchMedia = original
     }
   })
+
+  // 宽屏侧栏目录超高时自己滚; 手机抽屉里由抽屉负责滚动, 不再套一层
+  it('只有侧栏目录限制高度, 抽屉里不限', () => {
+    const preview = makePreview('<h2>安装</h2>')
+    const sidebar = mountCatalogue(preview)
+    expect(sidebar.find('.card-view').classes()).toContain('catalogue-scroll')
+
+    const drawer = mount(Catalogue, { props: { previewRef: preview, hideHeader: true } })
+    expect(drawer.find('.card-view').classes()).not.toContain('catalogue-scroll')
+  })
 })
