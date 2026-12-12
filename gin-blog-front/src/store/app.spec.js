@@ -19,6 +19,7 @@ describe('useAppStore', () => {
     document.documentElement.classList.remove('dark')
     delete document.documentElement.dataset.style
     delete document.documentElement.dataset.effects
+    delete document.documentElement.dataset.readingFont
   })
 
   afterEach(() => {
@@ -44,6 +45,28 @@ describe('useAppStore', () => {
     const next = useAppStore()
     next.initEffects()
     expect(next.effects).toBe(false)
+  })
+
+  // 正文字体: 默认 / 宋体, 存本地并同步到 <html>, CSS 按 data-reading-font 切字体
+  it('正文字体偏好会持久化并同步到根元素', () => {
+    const store = useAppStore()
+    store.initReadingFont()
+    expect(store.readingFont).toBe('sans')
+    expect(document.documentElement.dataset.readingFont).toBe('sans')
+
+    store.setReadingFont('serif')
+    expect(localStorage.getItem('blog-reading-font')).toBe('serif')
+    expect(document.documentElement.dataset.readingFont).toBe('serif')
+
+    // 新会话按存过的偏好恢复
+    setActivePinia(createPinia())
+    const next = useAppStore()
+    next.initReadingFont()
+    expect(next.readingFont).toBe('serif')
+
+    // 非法值回落到默认字体
+    next.setReadingFont('comic')
+    expect(next.readingFont).toBe('sans')
   })
 
   it('弹框开关只改对应字段', () => {

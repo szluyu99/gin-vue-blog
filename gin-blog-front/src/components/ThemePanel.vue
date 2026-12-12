@@ -14,6 +14,12 @@ import { THEME_MODES, THEME_STYLES } from '@/utils/theme'
 const appStore = useAppStore()
 const panelRef = ref(null)
 
+// 正文用默认字体还是宋体: 只影响文章正文, 代码块仍是等宽字体
+const READING_FONTS = [
+  { key: 'sans', name: '默认' },
+  { key: 'serif', name: '宋体' },
+]
+
 function close() {
   appStore.setThemePanelFlag(false)
 }
@@ -195,6 +201,27 @@ function randomStyle() {
       </button>
       <p class="mt-1 text-xs color-muted">
         氛围光、卡片倾斜、页面转场与封面视差，关闭后只保留静态样式
+      </p>
+
+      <!-- 正文字体: 长文有人更习惯宋体 -->
+      <p class="mb-2 mt-4 text-xs color-muted tracking-wide">
+        阅读
+      </p>
+      <div class="flex gap-1 rounded-xl bg-surface-soft p-1" role="group" aria-label="正文字体">
+        <button
+          v-for="item of READING_FONTS" :key="item.key"
+          type="button"
+          class="flex-1 rounded-lg py-1.5 text-sm transition-colors"
+          :class="appStore.readingFont === item.key ? 'bg-surface font-medium text-primary shadow-sm' : 'color-muted hover:text-main'"
+          :aria-pressed="appStore.readingFont === item.key"
+          :data-font-option="item.key"
+          @click="appStore.setReadingFont(item.key)"
+        >
+          {{ item.name }}
+        </button>
+      </div>
+      <p class="mt-1 text-xs color-muted">
+        只影响文章正文，代码块不受影响
       </p>
     </section>
   </Transition>
