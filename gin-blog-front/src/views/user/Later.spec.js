@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearReadHistory, recordReadHistory } from '@/composables/useReadHistory'
 import { clearReadLater, toggleReadLater } from '@/composables/useReadLater'
 import { copyText } from '@/utils/clipboard'
+import { clearPosition, savePosition } from '@/utils/readingProgress'
 
 import Later from './Later.vue'
 
@@ -124,6 +125,20 @@ describe('稍后读页面', () => {
     expect(wrapper.find('[data-empty]').text()).toContain('还没有稍后读的文章')
     expect(window.$message.success).toHaveBeenCalledWith('已清空稍后读')
     delete window.$message
+  })
+
+  // 半途读过的文章在列表里直接看到读到哪了
+  it('读过一部分的文章显示阅读进度', async () => {
+    recordReadHistory({ id: 3, title: '读过的文章' })
+    recordReadHistory({ id: 4, title: '读完的文章' })
+    savePosition(3, 42)
+    savePosition(4, 96)
+    const wrapper = mountPage()
+    await wrapper.find('[data-tab="history"]').trigger('click')
+
+    expect(wrapper.text()).toContain('读到 42%')
+    expect(wrapper.text()).not.toContain('读到 96%')
+    clearPosition(3)
   })
 
   // 最近阅读是自动记录的, 和稍后读分开两个标签, 支持一键清空

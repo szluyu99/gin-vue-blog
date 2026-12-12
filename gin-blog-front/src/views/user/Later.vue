@@ -9,6 +9,7 @@ import { clearReadHistory, readHistoryItems, removeReadHistory } from '@/composa
 import { clearReadLater, readLaterItems, removeReadLater } from '@/composables/useReadLater'
 import { imageUrl } from '@/utils'
 import { copyText } from '@/utils/clipboard'
+import { loadPosition } from '@/utils/readingProgress'
 
 /*
 稍后读 / 最近阅读: 数据全部来自 localStorage, 不发任何请求。
@@ -67,6 +68,11 @@ const groups = computed(() => {
 const emptyText = computed(() => (tab.value === 'later'
   ? { title: '还没有稍后读的文章', description: '在文章底部点「稍后读」，就会收在这里。' }
   : { title: '还没有阅读记录', description: '打开过的文章会自动出现在这里。' }))
+
+// 半途读过的文章显示读到百分之几, 回头接着看心里有数
+function readProgress(id) {
+  return loadPosition(id)
+}
 
 function remove(id) {
   if (tab.value === 'later') {
@@ -198,6 +204,9 @@ function clearKeyword() {
                 <span class="line-clamp-2 font-medium">{{ item.title }}</span>
                 <span class="mt-1 block text-xs color-muted">
                   {{ dayjs(item.at).format('YYYY-MM-DD HH:mm') }} {{ tab === 'later' ? '加入' : '读过' }}
+                  <template v-if="readProgress(item.id)">
+                    · 读到 {{ readProgress(item.id) }}%
+                  </template>
                 </span>
               </span>
             </RouterLink>
