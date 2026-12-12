@@ -1,4 +1,5 @@
 <script setup>
+import dayjs from 'dayjs'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -726,6 +727,10 @@ function onKeydown(event) {
         >
         <p v-if="viewerPhoto.caption" class="max-w-[92vw] truncate text-center text-white/90">
           {{ viewerPhoto.caption }}
+        </p>
+        <!-- 相册里很多是回顾旧照片, 看大图时顺手给出拍摄 / 上传日期 -->
+        <p v-if="viewerPhoto.created_at" class="text-xs text-white/60 tabular-nums">
+          {{ dayjs(viewerPhoto.created_at).format('YYYY-MM-DD') }}
         </p>
         <div class="flex items-center gap-4">
           <button type="button" class="viewer-btn" aria-label="上一张" @click="step(-1)">

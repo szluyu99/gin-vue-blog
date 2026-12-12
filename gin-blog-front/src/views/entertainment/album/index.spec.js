@@ -132,6 +132,17 @@ describe('相册页', () => {
     expect(api.getAlbum).toHaveBeenLastCalledWith(expect.objectContaining({ page_num: 2 }))
   })
 
+  // 回顾旧照片时想看到日期, 不用回列表猜
+  it('大图里显示照片日期', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.photos).toHaveLength(2))
+    await wrapper.findAll('button')[0].trigger('click')
+    await flushPromises()
+
+    expect(document.querySelector('[role="dialog"]').textContent).toContain('2026-12-01')
+    wrapper.unmount()
+  })
+
   // 点缩略图打开大图, 方向键循环切换, Esc 关闭
   it('大图可以左右切换并关闭', async () => {
     const wrapper = mountPage()
