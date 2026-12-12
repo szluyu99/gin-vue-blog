@@ -18,6 +18,7 @@ import { useAppStore, useUserStore } from '@/store'
 import { convertImgUrl, stripMarkdown } from '@/utils'
 import { enhanceContentImagesInHtml, lazyLoadImagesInHtml, wrapWideTablesInHtml } from '@/utils/article-content'
 import { addCopyButtons } from '@/utils/code-block'
+import { decorateExternalLinks } from '@/utils/external-links'
 import { highlightCodeBlocks } from '@/utils/highlight'
 import { latestOnly } from '@/utils/latest'
 import { typesetMath } from '@/utils/mathjax'
@@ -268,6 +269,8 @@ async function loadArticle({ silent = false } = {}) {
     await nextTick()
     // 代码块加「复制」按钮: 只是插几个按钮, 很轻, 先补上
     addCopyButtons(previewRef.value)
+    // 站外链接统一新窗口打开, 切断 window.opener
+    decorateExternalLinks(previewRef.value)
     // 正文已经进 DOM, 先撤掉骨架让首屏画出来; 逐块高亮和 MathJax(约 1MB,
     // 走 jsdelivr) 放到画完之后再做 —— 以前整篇正文要等它们跑完才显示,
     // 有公式的文章在慢网络下会空白好几秒

@@ -218,6 +218,14 @@ html.reading-mode .article-toc-trigger {
   }
 }
 
+/* 正文外链: 右上角一个小箭头, 提示点出去会离开本站 */
+.prose a.external-link::after {
+  content: '↗';
+  margin-left: 0.15em;
+  font-size: 0.78em;
+  opacity: 0.6;
+}
+
 /* 标题锚点: 指向本节地址的「#」, 悬停标题时才出现, 触屏上淡淡常显 */
 .article-content :is(h1, h2, h3, h4, h5, h6) .heading-anchor {
   margin-left: 0.35em;
