@@ -77,6 +77,24 @@ describe('归档', () => {
     clearPosition(1)
   })
 
+  // 月份可以收起, 归档长的时候不用一路滚
+  it('可以收起某个月份', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.archiveList).toHaveLength(2))
+
+    const toggle = wrapper.find('[data-month-toggle]')
+    const key = wrapper.vm.monthGroups[0].key
+    const list = wrapper.find(`#month-${key}`)
+    expect(list.attributes('style') ?? '').not.toContain('display: none')
+
+    await toggle.trigger('click')
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+    expect(wrapper.find(`#month-${key}`).attributes('style')).toContain('display: none')
+
+    await toggle.trigger('click')
+    expect(toggle.attributes('aria-expanded')).toBe('true')
+  })
+
   // 归档一页 50 条, 老文章要翻很多页; 年份入口直接落到该年第一篇所在的页
   it('年份入口列出全部年份, 点击跳到该年所在页', async () => {
     api.getArchiveYears.mockResolvedValue({
@@ -90,7 +108,7 @@ describe('归档', () => {
     await vi.waitFor(() => expect(wrapper.vm.years).toHaveLength(2))
 
     expect(api.getArchiveYears).toHaveBeenCalledWith({ page_size: 50 })
-    const chips = wrapper.findAll('button').filter(b => b.text().includes('年'))
+    const chips = wrapper.findAll('[data-year-jump]')
     expect(chips.map(c => c.text().replace(/\s+/g, ''))).toEqual(['2026年40', '2025年20'])
 
     await chips[1].trigger('click')
@@ -126,7 +144,7 @@ describe('归档', () => {
     scrollIntoView.mockClear()
     const scrollTo = vi.fn()
     window.scrollTo = scrollTo
-    const chips = wrapper.findAll('button').filter(b => b.text().includes('年'))
+    const chips = wrapper.findAll('[data-year-jump]')
     await chips[1].trigger('click')
 
     await vi.waitFor(() => expect(wrapper.vm.archiveList).toHaveLength(2))
@@ -160,7 +178,7 @@ describe('归档', () => {
 
     const scrollIntoView = Element.prototype.scrollIntoView
     scrollIntoView.mockClear()
-    const chips = wrapper.findAll('button').filter(b => b.text().includes('年'))
+    const chips = wrapper.findAll('[data-year-jump]')
     await chips[1].trigger('click')
 
     expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' })
