@@ -128,6 +128,23 @@ describe('搜索弹窗', () => {
     expect(options[1].text()).not.toContain('已读')
   })
 
+  // 中文输入法组词时 v-model 跟着拼音变, 半截词不发请求, 选完字再搜
+  it('输入法组词期间不发搜索, 选完字再搜', async () => {
+    const { wrapper } = await mountModal()
+    const input = wrapper.find('input[role="combobox"]')
+    // 前面的用例可能留下未触发的防抖搜索, 先等掉再清调用记录
+    await new Promise(resolve => setTimeout(resolve, 350))
+    api.searchArticles.mockClear()
+
+    input.element.dispatchEvent(new Event('compositionstart'))
+    await input.setValue('并发')
+    await new Promise(resolve => setTimeout(resolve, 400))
+    expect(api.searchArticles).not.toHaveBeenCalled()
+
+    input.element.dispatchEvent(new Event('compositionend'))
+    await vi.waitFor(() => expect(api.searchArticles).toHaveBeenCalledWith({ keyword: '并发' }))
+  })
+
   // 读到一半的搜索结果也显示进度
   it('读到一半的结果显示阅读进度', async () => {
     recordReadHistory({ id: 1, title: 'Go 并发模型' })
