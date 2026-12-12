@@ -6,8 +6,9 @@ import { computed, ref } from 'vue'
 import BannerPage from '@/components/BannerPage.vue'
 import UEmpty from '@/components/ui/UEmpty.vue'
 import { clearReadHistory, readHistoryItems, removeReadHistory } from '@/composables/useReadHistory'
-import { readLaterItems, removeReadLater } from '@/composables/useReadLater'
+import { clearReadLater, readLaterItems, removeReadLater } from '@/composables/useReadLater'
 import { imageUrl } from '@/utils'
+import { copyText } from '@/utils/clipboard'
 
 /*
 稍后读 / 最近阅读: 数据全部来自 localStorage, 不发任何请求。
@@ -80,6 +81,24 @@ function clearHistory() {
   window.$message?.success('已清空阅读历史')
 }
 
+function clearLaterAll() {
+  clearReadLater()
+  window.$message?.success('已清空稍后读')
+}
+
+// 把当前列表（含搜索过滤）导成 Markdown 链接, 方便贴到笔记或发给别人
+async function copyMarkdown() {
+  const lines = filteredItems.value.map(item => `- [${item.title}](${new URL(`/article/${item.id}`, window.location.origin).href})`)
+  try {
+    await copyText(lines.join('\n'))
+    window.$message?.success(`已复制 ${lines.length} 篇的 Markdown 清单`)
+  }
+  catch (err) {
+    console.error(err)
+    window.$message?.info('复制失败，请稍后重试')
+  }
+}
+
 function clearKeyword() {
   keyword.value = ''
 }
@@ -127,13 +146,29 @@ function clearKeyword() {
       <div class="mb-4 flex flex-wrap items-center justify-between gap-2 text-sm color-muted">
         <span v-if="searchWord">{{ filteredItems.length }} 篇匹配，共 {{ currentItems.length }} 篇，只保存在当前浏览器</span>
         <span v-else>{{ currentItems.length }} 篇，只保存在当前浏览器</span>
-        <button
-          v-if="tab === 'history'"
-          type="button" class="text-primary hover:underline"
-          @click="clearHistory"
-        >
-          清空历史
-        </button>
+        <div class="flex items-center gap-3">
+          <button
+            v-if="filteredItems.length"
+            type="button" class="text-primary hover:underline"
+            @click="copyMarkdown"
+          >
+            复制清单
+          </button>
+          <button
+            v-if="tab === 'history'"
+            type="button" class="text-primary hover:underline"
+            @click="clearHistory"
+          >
+            清空历史
+          </button>
+          <button
+            v-else
+            type="button" class="text-primary hover:underline"
+            @click="clearLaterAll"
+          >
+            全部移出
+          </button>
+        </div>
       </div>
       <div
         v-if="!filteredItems.length"
