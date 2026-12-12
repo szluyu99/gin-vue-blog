@@ -424,6 +424,8 @@ describe('个人中心', () => {
     expect(wrapper.text()).toContain('我的收藏')
     // 收藏区有「我的评论」入口
     expect(wrapper.findAll('a').some(a => a.text().includes('我的评论'))).toBe(true)
+    // 本地稍后读也在这里给入口, 不用去页脚找
+    expect(wrapper.findAll('a').some(a => a.text().trim() === '稍后读' && a.attributes('href') === '/later')).toBe(true)
     expect(wrapper.text()).toContain('收藏的文章')
     // 显示的是收藏时间, 不是文章发布时间
     expect(wrapper.text()).toContain('2026-02-01')
