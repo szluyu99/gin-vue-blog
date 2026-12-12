@@ -481,4 +481,30 @@ describe('相册页', () => {
       expect.objectContaining({ collection_id: 3 }),
     ))
   })
+  // 键盘也能调大小: + / = 放大, - / _ 缩小, 缩回 1 倍自动还原
+  it('大图支持键盘缩放', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.photos).toHaveLength(2))
+    await wrapper.findAll('button')[0].trigger('click')
+    await flushPromises()
+
+    const dialog = document.querySelector('[role="dialog"]')
+    const img = dialog.querySelector('img')
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: '+' }))
+    await wrapper.vm.$nextTick()
+    expect(img.style.transform).toContain('scale(1.2)')
+    expect(dialog.textContent).toContain('120%')
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: '=' }))
+    await wrapper.vm.$nextTick()
+    expect(img.style.transform).toContain('scale(1.4)')
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: '-' }))
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: '_' }))
+    await wrapper.vm.$nextTick()
+    expect(img.style.transform).toBe('')
+    expect(dialog.textContent).not.toContain('100%')
+    wrapper.unmount()
+  })
 })

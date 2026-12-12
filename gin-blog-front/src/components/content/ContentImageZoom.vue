@@ -159,18 +159,23 @@ function toggleZoom() {
   offsetY.value = 0
 }
 
+// 缩放一档 0.2 倍, 滚轮和键盘 +/- 共用; 缩回 1 倍时直接还原
+function zoomStep(delta) {
+  const next = Math.round((scale.value + delta) * 10) / 10
+  if (next <= 1) {
+    resetZoom()
+    return
+  }
+  scale.value = Math.min(MAX_SCALE, next)
+  clampOffsets()
+}
+
 // 桌面滚轮缩放: 页面已经锁滚动, 滚轮只用来调图片大小, 1~3 倍
 function onWheel(event) {
   if (!open.value) {
     return
   }
-  const next = Math.round((scale.value + (event.deltaY < 0 ? 0.2 : -0.2)) * 10) / 10
-  if (next <= 1) {
-    resetZoom()
-    return
-  }
-  scale.value = Math.min(3, next)
-  clampOffsets()
+  zoomStep(event.deltaY < 0 ? 0.2 : -0.2)
 }
 
 // 双指距离
@@ -358,7 +363,7 @@ function restoreBody() {
   unlockScroll()
 }
 
-// Esc 关闭, Tab 在层内循环, 多图时左右方向键翻页
+// Esc 关闭, Tab 在层内循环, 多图时左右方向键翻页, +/- 缩放
 function onKeydown(e) {
   if (!open.value) {
     return
@@ -374,6 +379,14 @@ function onKeydown(e) {
   else if (e.key === 'ArrowRight') {
     e.preventDefault()
     step(1)
+  }
+  else if (e.key === '+' || e.key === '=') {
+    e.preventDefault()
+    zoomStep(0.2)
+  }
+  else if (e.key === '-' || e.key === '_') {
+    e.preventDefault()
+    zoomStep(-0.2)
   }
   else if (e.key === 'Tab') {
     trapTabKey(e, dialogRef.value)
