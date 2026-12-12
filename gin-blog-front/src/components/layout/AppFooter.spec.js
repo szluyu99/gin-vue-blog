@@ -2,6 +2,7 @@ import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
 
+import { clearReadLater, toggleReadLater } from '@/composables/useReadLater'
 import { useAppStore } from '@/store'
 import AppFooter from './AppFooter.vue'
 
@@ -12,7 +13,11 @@ function mountFooter() {
 }
 
 describe('页脚', () => {
-  beforeEach(() => setActivePinia(createPinia()))
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    // 稍后读是模块级状态, 每条用例从空列表开始
+    clearReadLater()
+  })
 
   // 以前写死「2022 By 阵、雨」, 别人部署出来页脚还是原作者
   it('作者和起始年份来自站点配置', () => {
@@ -72,11 +77,18 @@ describe('页脚', () => {
   })
 
   // 稍后读不要求登录, 入口放在全站页脚, 不进个人中心
-  it('页脚有稍后读入口', () => {
+  it('页脚有稍后读入口, 并显示本地有几篇', () => {
     const wrapper = mountFooter()
     const link = wrapper.find('a[href="/later"]')
 
     expect(link.exists()).toBe(true)
     expect(link.text()).toContain('稍后读')
+    // 空列表不显示 0
+    expect(link.text()).not.toContain('0')
+
+    toggleReadLater({ id: 1, title: '第一篇' })
+    toggleReadLater({ id: 2, title: '第二篇' })
+    const withItems = mountFooter()
+    expect(withItems.find('a[href="/later"]').text()).toContain('2')
   })
 })
