@@ -1,6 +1,6 @@
 <script setup>
 import dayjs from 'dayjs'
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 
 import api from '@/api'
 import BannerPage from '@/components/BannerPage.vue'
@@ -43,6 +43,17 @@ watch(current, () => {
     window.scrollTo({ behavior: scrollBehavior(), top: 0 })
   }
 })
+
+// 折叠月份: 归档页一屏放不下好几个月, 收起不看的月份能更快找到目标
+const collapsed = reactive(new Set())
+function toggleMonth(key) {
+  if (collapsed.has(key)) {
+    collapsed.delete(key)
+  }
+  else {
+    collapsed.add(key)
+  }
+}
 
 // 快速翻页时只认最后一次请求, 见 utils/latest.js
 const latest = latestOnly()
@@ -194,6 +205,7 @@ function jumpToYear(item) {
           :key="item.year"
           type="button"
           class="border rounded-full px-3 py-1 text-sm transition-colors"
+          data-year-jump
           :class="activeYear === item.year
             ? 'border-primary/40 bg-primary/8 text-primary'
             : 'border-line bg-surface-soft hover:border-primary/40 hover:text-primary'"
@@ -211,13 +223,30 @@ function jumpToYear(item) {
         class="reveal-view mb-7 scroll-mt-24 last:mb-0"
       >
         <!-- 页面标题是 h1, 月份分组用 h2: 原来直接写 h3, 读屏的标题大纲会断一档 -->
-        <h2 class="mb-3 flex items-center gap-2 text-lg font-bold">
-          <span class="i-mdi:calendar-blank-outline text-primary" />
-          {{ group.label }}{{ group.continued ? '（续）' : '' }}
-          <span class="text-sm text-muted font-normal">{{ group.partial ? `本页 ${group.items.length} 篇` : `${group.items.length} 篇` }}</span>
+        <h2 class="mb-3 text-lg font-bold">
+          <button
+            type="button"
+            class="w-full flex items-center gap-2 text-left"
+            :aria-expanded="!collapsed.has(group.key)"
+            :aria-controls="`month-${group.key}`"
+            :data-month-toggle="group.key"
+            @click="toggleMonth(group.key)"
+          >
+            <span class="i-mdi:calendar-blank-outline text-primary" />
+            {{ group.label }}{{ group.continued ? '（续）' : '' }}
+            <span class="text-sm text-muted font-normal">{{ group.partial ? `本页 ${group.items.length} 篇` : `${group.items.length} 篇` }}</span>
+            <span
+              class="i-mdi:chevron-down ml-auto text-xl transition-transform"
+              :class="collapsed.has(group.key) ? '-rotate-90' : ''"
+              aria-hidden="true"
+            />
+          </button>
         </h2>
         <!-- 左侧竖线 + 圆点构成时间轴, 圆点用 ring 描一圈卡片底色, 压在竖线上更干净 -->
-        <ul class="ml-1.5 border-l-2 border-color-divider pl-6 space-y-3">
+        <ul
+          v-show="!collapsed.has(group.key)" :id="`month-${group.key}`"
+          class="ml-1.5 border-l-2 border-color-divider pl-6 space-y-3"
+        >
           <li v-for="item of group.items" :key="item.id" class="relative">
             <span class="absolute left-[-31px] top-2.5 h-2.5 w-2.5 rounded-full bg-primary ring-3 ring-surface" />
             <!-- 原来是 <a @click="router.push()">, 没有 href, 中键新开和复制链接都用不了 -->
