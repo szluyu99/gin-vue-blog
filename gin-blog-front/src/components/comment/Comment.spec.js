@@ -81,6 +81,16 @@ describe('前台评论列表', () => {
     expect(wrapper.emitted('countChange')?.at(-1)).toEqual([2])
   })
 
+  // 刚发的评论显示相对时间, 完整时间放在 title 里悬停可见
+  it('一周内的评论显示相对时间', async () => {
+    const fresh = makeComment(1)
+    fresh.created_at = new Date().toISOString()
+    const wrapper = await mountComment([fresh])
+
+    expect(wrapper.text()).toContain('刚刚')
+    expect(wrapper.html()).toContain('title="')
+  })
+
   // 通知里的 ?comment= 定位已经支持, 评论本身也给一个入口复制这条永久链接
   it('复制评论永久链接', async () => {
     const writeText = vi.fn().mockResolvedValue()
