@@ -37,6 +37,9 @@ const detail = ref({ name: '', articles: [] })
 // 服务端返回的专栏名可能和地址里的写法不同 (大小写 / 空格), 优先用服务端的
 const displayName = computed(() => detail.value.name || name.value)
 
+// 本专栏已经读过几篇: 系列从头读时能看出还剩多少
+const readCount = computed(() => detail.value.articles.filter(item => hasReadHistory(item.id)).length)
+
 // 路由只给了「专栏」这个通用标题: 打开某个专栏时补上名字、简介和带 name 的 canonical。
 // 查询串是页面标识, 不能让默认的 canonical 把它丢掉, 否则所有专栏都被当成 /series 的重复页
 watch([name, () => detail.value.name], () => {
@@ -127,7 +130,12 @@ watch(name, load)
           {{ detail.name || name }}
         </h2>
         <span class="text-sm color-muted tabular-nums">
-          {{ detail.articles.length }} 篇
+          <template v-if="readCount">
+            已读 {{ readCount }} / {{ detail.articles.length }} 篇
+          </template>
+          <template v-else>
+            {{ detail.articles.length }} 篇
+          </template>
         </span>
       </div>
       <div class="mb-5 flex flex-wrap items-center justify-between gap-3">

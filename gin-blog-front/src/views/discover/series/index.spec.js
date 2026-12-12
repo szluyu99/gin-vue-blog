@@ -111,6 +111,18 @@ describe('专栏页', () => {
     const items = wrapper.findAll('ol li')
     expect(items[0].text()).toContain('已读')
     expect(items[1].text()).not.toContain('已读')
+    // 标题旁显示这个专栏的阅读进度
+    expect(wrapper.text()).toContain('已读 1 / 2 篇')
+  })
+
+  // 一篇都没读时只显示总篇数, 不出现 0
+  it('没读过时不显示专栏进度', async () => {
+    route.query = { name: 'Go 进阶' }
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
+
+    expect(wrapper.text()).toContain('2 篇')
+    expect(wrapper.text()).not.toContain('已读 0')
   })
 
   // 路由只给了通用的「专栏」标题, 具体专栏要靠页面自己补标题 / 分享信息 / canonical
