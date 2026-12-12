@@ -187,6 +187,25 @@ describe('留言板', () => {
   })
 
   // 隐藏弹幕 / 循环播放是个人偏好, 下次进来不该回到默认
+  // 写到一半切走 / 刷新不该把留言弄丢
+  it('留言草稿会保存, 发送成功后清掉', async () => {
+    const first = mountPage()
+    await vi.waitFor(() => expect(first.vm.danmus).toHaveLength(2))
+    await first.find('input[placeholder="说点什么吧？"]').setValue('半截留言')
+    expect(localStorage.getItem('blog-message-draft')).toBe('半截留言')
+    first.unmount()
+
+    // 重新进来, 草稿还在
+    const second = mountPage()
+    expect(second.find('input[placeholder="说点什么吧？"]').element.value).toBe('半截留言')
+
+    // 发送成功后清掉, 下次不该又冒出来
+    await second.vm.send()
+    await second.vm.$nextTick()
+    expect(second.vm.content).toBe('')
+    expect(localStorage.getItem('blog-message-draft')).toBeNull()
+  })
+
   it('隐藏弹幕和循环播放的选择会记住', async () => {
     localStorage.setItem('blog-message-hide', '1')
     const wrapper = mountPage()
