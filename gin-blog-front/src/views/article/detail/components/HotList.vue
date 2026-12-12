@@ -2,6 +2,7 @@
 import { onMounted } from 'vue'
 
 import { useHotArticles } from '@/composables/useHotArticles'
+import { hasReadHistory } from '@/composables/useReadHistory'
 
 /*
 热门文章: 拿不到(新部署没有阅读数据 / 接口失败)就整块不渲染, 侧栏少一个卡片不影响阅读。
@@ -30,6 +31,11 @@ onMounted(load)
           >{{ index + 1 }}</span>
           <!-- 标题最多两行: 侧栏窄, 单行截断后中文标题基本只剩开头几个字 -->
           <span class="line-clamp-2 min-w-0 flex-1 leading-snug" :title="item.title">{{ item.title }}</span>
+          <span
+            v-if="hasReadHistory(item.id)"
+            class="i-mdi:check-circle-outline shrink-0 text-sm text-primary"
+            role="img" aria-label="已读"
+          />
           <span class="flex shrink-0 items-center gap-0.5 text-xs text-muted" :aria-label="`${item.view_count} 次阅读`">
             <span class="i-mdi:eye-outline" aria-hidden="true" />
             {{ item.view_count }}

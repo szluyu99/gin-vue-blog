@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import api from '@/api'
 import { resetHotArticlesCache } from '@/composables/useHotArticles'
+import { clearReadHistory, recordReadHistory } from '@/composables/useReadHistory'
 import HotList from './HotList.vue'
 
 vi.mock('@/api', () => ({
@@ -26,6 +27,18 @@ describe('热门文章', () => {
   beforeEach(() => {
     resetHotArticlesCache()
     api.getHotArticles.mockReset()
+  })
+
+  // 榜单里读过的给一个小对勾, 不占宽度
+  it('读过的热门文章标出已读', async () => {
+    clearReadHistory()
+    recordReadHistory({ id: 3, title: '三十次' })
+    api.getHotArticles.mockResolvedValue({ code: 0, data: hotList })
+    const wrapper = mountList()
+    await vi.waitFor(() => expect(wrapper.findAll('li')).toHaveLength(2))
+
+    expect(wrapper.findAll('li')[0].find('[aria-label="已读"]').exists()).toBe(true)
+    expect(wrapper.findAll('li')[1].find('[aria-label="已读"]').exists()).toBe(false)
   })
 
   it('按接口顺序渲染排名和阅读数', async () => {
