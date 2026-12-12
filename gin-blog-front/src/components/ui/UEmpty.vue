@@ -32,7 +32,7 @@ defineProps({
     <span
       v-if="icon"
       :class="[icon, compact || fill ? 'mb-2 text-3xl' : 'mb-3 text-5xl']"
-      class="color-muted opacity-50"
+      class="empty-icon color-muted opacity-50"
       aria-hidden="true"
     />
     <p v-if="title" class="font-bold" :class="compact || fill ? 'text-sm' : 'text-lg'">

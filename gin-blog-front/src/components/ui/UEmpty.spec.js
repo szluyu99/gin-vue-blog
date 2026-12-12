@@ -12,6 +12,8 @@ describe('空状态', () => {
     expect(wrapper.text()).toContain('没有结果')
     expect(wrapper.text()).toContain('换个词试试')
     expect(wrapper.find('[class*="magnify"]').exists()).toBe(true)
+    // 图标带一个轻浮动类, 空页面不至于完全静止
+    expect(wrapper.find('.empty-icon').exists()).toBe(true)
   })
 
   // 弹窗和侧栏的容器窄, 用 compact 收小字号和留白
