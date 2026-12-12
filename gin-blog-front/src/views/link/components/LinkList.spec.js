@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import LinkList from './LinkList.vue'
 
@@ -32,6 +32,22 @@ describe('友链列表', () => {
     expect(a.attributes('target')).toBe('_blank')
     // target=_blank 必须配 noopener, 否则新窗口能通过 window.opener 操作原页面
     expect(a.attributes('rel')).toContain('noopener')
+  })
+
+  // 友链多的时候不知道点哪个, 随机开一个外站
+  it('可以随机逛逛友链', () => {
+    window.open = vi.fn()
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0)
+    const wrapper = mountList()
+
+    wrapper.findAll('button').find(button => button.text().includes('随机逛逛')).trigger('click')
+
+    expect(window.open).toHaveBeenCalledWith('https://gin-gonic.com', '_blank', 'noopener,noreferrer')
+    random.mockRestore()
+  })
+
+  it('只有一条友链时不显示随机按钮', () => {
+    expect(mountList([links[0]]).text()).not.toContain('随机逛逛')
   })
 
   // 后台误填 / 老数据里的危险地址不能渲染成可点的外链
