@@ -3,11 +3,28 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Forward from './Forward.vue'
 
-function mountForward(tagList = []) {
+function mountForward(tagList = [], content = '') {
   return mount(Forward, {
-    props: { tagList },
+    props: { tagList, content },
     global: { stubs: { RouterLink: { props: ['to'], template: '<a :href="to"><slot /></a>' } } },
   })
+}
+
+// 语音合成的最小桩, 记录读到的文本和停止调用
+function installSpeech() {
+  const spoken = []
+  const cancel = vi.fn()
+  window.speechSynthesis = {
+    speak: (utterance) => { spoken.push(utterance) },
+    cancel,
+    getVoices: () => [],
+  }
+  window.SpeechSynthesisUtterance = class {
+    constructor(text) {
+      this.text = text
+    }
+  }
+  return { spoken, cancel }
 }
 
 describe('文章分享', () => {
@@ -116,5 +133,77 @@ describe('文章分享', () => {
 
     await wrapper.find('button[aria-label="分享到微信"]').trigger('click')
     await vi.waitFor(() => expect(window.$message.info).toHaveBeenCalled())
+  })
+
+  // 朗读: 浏览器带语音合成时, 文章正文可以听
+  it('有正文且浏览器支持时显示朗读按钮, 点击开始朗读', async () => {
+    const { spoken } = installSpeech()
+    try {
+      const wrapper = mountForward([], '<p>第一段。</p><p>第二段。</p>')
+      const button = wrapper.find('[data-speech]')
+      expect(button.exists()).toBe(true)
+      expect(button.attributes('aria-label')).toBe('朗读全文')
+
+      await button.trigger('click')
+
+      expect(spoken).toHaveLength(1)
+      expect(spoken[0].text).toContain('第一段。')
+      expect(window.$message.success).toHaveBeenCalledWith('开始朗读，共 1 段，再点一次停止')
+      expect(button.attributes('aria-pressed')).toBe('true')
+    }
+    finally {
+      delete window.speechSynthesis
+      delete window.SpeechSynthesisUtterance
+    }
+  })
+
+  // 播放中再点一次停止, 不能又从头念一遍
+  it('朗读中再点一次停止', async () => {
+    const { spoken, cancel } = installSpeech()
+    try {
+      const wrapper = mountForward([], '<p>内容。</p>')
+      const button = wrapper.find('[data-speech]')
+      await button.trigger('click')
+
+      await button.trigger('click')
+
+      expect(cancel).toHaveBeenCalled()
+      expect(spoken).toHaveLength(1)
+      expect(window.$message.info).toHaveBeenCalledWith('已停止朗读')
+      expect(button.attributes('aria-pressed')).toBe('false')
+    }
+    finally {
+      delete window.speechSynthesis
+      delete window.SpeechSynthesisUtterance
+    }
+  })
+
+  // 没有语音合成 / 没有正文时不给一个点了没反应的按钮
+  it('没有正文或不支持语音合成时不显示朗读按钮', () => {
+    expect(mountForward([], '').find('[data-speech]').exists()).toBe(false)
+
+    installSpeech()
+    try {
+      expect(mountForward([], '').find('[data-speech]').exists()).toBe(false)
+    }
+    finally {
+      delete window.speechSynthesis
+      delete window.SpeechSynthesisUtterance
+    }
+  })
+
+  // 离开文章页时要把正在读的声音停掉
+  it('卸载时停止朗读', () => {
+    const { cancel } = installSpeech()
+    try {
+      const wrapper = mountForward([], '<p>内容。</p>')
+      wrapper.find('[data-speech]').trigger('click')
+      wrapper.unmount()
+      expect(cancel).toHaveBeenCalled()
+    }
+    finally {
+      delete window.speechSynthesis
+      delete window.SpeechSynthesisUtterance
+    }
   })
 })
