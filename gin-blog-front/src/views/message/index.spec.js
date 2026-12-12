@@ -128,6 +128,19 @@ describe('留言板', () => {
     await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(false))
   })
 
+  // 草稿直接发出去后, 恢复提示不能还挂在空输入框下面
+  it('发送恢复的草稿后不再显示提示', async () => {
+    localStorage.setItem('blog-message-draft', '直接发')
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.danmus).toHaveLength(2))
+    expect(wrapper.find('[data-draft-hint]').exists()).toBe(true)
+
+    await wrapper.vm.send()
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.find('[data-draft-hint]').exists()).toBe(false)
+  })
+
   // 弹幕速度: 慢 / 正常 / 快, 记住选择
   it('弹幕速度可以调节并记住', async () => {
     const wrapper = mountPage()
