@@ -14,6 +14,7 @@
     neon: ['#f7f5ff', '#08070f'],
     seasalt: ['#f3fbf9', '#08110f'],
     dusk: ['#faf7fd', '#141019'],
+    snow: ['#fbfdff', '#0d1620'],
   }
   function setThemeColor(style, dark) {
     var meta = document.querySelector('meta[name="theme-color"]')
@@ -26,7 +27,7 @@
     var dark = saved ? saved === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches
     root.classList.toggle('dark', dark)
     var style = localStorage.getItem('blog-style')
-    style = /^(sky|aurora|sakura|forest|ink|press|neon|seasalt|dusk)$/.test(style || '') ? style : 'sky'
+    style = /^(sky|aurora|sakura|forest|ink|press|neon|seasalt|dusk|snow)$/.test(style || '') ? style : 'sky'
     root.setAttribute('data-style', style)
     setThemeColor(style, dark)
   }

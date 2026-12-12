@@ -66,6 +66,27 @@ const LEAVES = [
   { left: '79%', delay: '-4s', duration: '17s', size: '10px', drift: '6vw', spin: '280deg', color: '#c9a24c' },
   { left: '92%', delay: '-14s', duration: '21s', size: '14px', drift: '-6vw', spin: '-260deg', color: '#8fc477' },
 ]
+
+/*
+初雪风格专属: 细碎的雪点从顶部慢慢落下, 交错着打横。
+浅色主题用很淡的冰蓝, 深色主题用白色; 同样只在桌面且开特效时显示。
+*/
+const SNOW = [
+  { left: '5%', delay: '-3s', duration: '15s', size: '5px', drift: '3vw' },
+  { left: '12%', delay: '-11s', duration: '19s', size: '3px', drift: '-2vw' },
+  { left: '19%', delay: '-7s', duration: '17s', size: '6px', drift: '4vw' },
+  { left: '27%', delay: '-16s', duration: '22s', size: '4px', drift: '-3vw' },
+  { left: '35%', delay: '-2s', duration: '14s', size: '7px', drift: '2vw' },
+  { left: '43%', delay: '-13s', duration: '20s', size: '3px', drift: '-4vw' },
+  { left: '51%', delay: '-9s', duration: '18s', size: '5px', drift: '3vw' },
+  { left: '59%', delay: '-19s', duration: '24s', size: '4px', drift: '-2vw' },
+  { left: '67%', delay: '-5s', duration: '16s', size: '6px', drift: '4vw' },
+  { left: '74%', delay: '-14s', duration: '21s', size: '3px', drift: '-3vw' },
+  { left: '82%', delay: '-8s', duration: '17s', size: '5px', drift: '2vw' },
+  { left: '89%', delay: '-18s', duration: '23s', size: '4px', drift: '-4vw' },
+  { left: '95%', delay: '-4s', duration: '15s', size: '6px', drift: '3vw' },
+  { left: '48%', delay: '-21s', duration: '25s', size: '2px', drift: '-2vw' },
+]
 /*
 深色模式的星点: 铺在氛围光最下面, 缓慢明灭。
 只在暗色主题渲染 (浅色下白点看不见, 也没必要占 DOM);
@@ -201,6 +222,19 @@ onBeforeUnmount(() => {
           '--leaf-drift': leaf.drift,
           '--leaf-spin': leaf.spin,
           '--leaf-color': leaf.color,
+        }"
+      />
+    </template>
+    <template v-if="appStore.style === 'snow'">
+      <span
+        v-for="(flake, i) in SNOW" :key="`snow-${i}`"
+        class="ambient-snow"
+        :style="{
+          'left': flake.left,
+          '--snow-delay': flake.delay,
+          '--snow-duration': flake.duration,
+          '--snow-size': flake.size,
+          '--snow-drift': flake.drift,
         }"
       />
     </template>

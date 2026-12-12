@@ -286,6 +286,50 @@
   }
 }
 
+/* 初雪风格的雪点: 细碎的白点从顶部落下, 打横的幅度很小 */
+.ambient-snow {
+  position: absolute;
+  top: -6vh;
+  width: var(--snow-size, 5px);
+  height: var(--snow-size, 5px);
+  border-radius: 50%;
+  background: rgb(110 160 200 / 0.55);
+  box-shadow: 0 0 4px rgb(110 160 200 / 0.3);
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: ambient-snow-fall var(--snow-duration, 18s) linear infinite;
+  animation-delay: var(--snow-delay, 0s);
+}
+
+:root.dark .ambient-snow {
+  background: #fff;
+  box-shadow: 0 0 6px rgb(255 255 255 / 0.55);
+}
+
+@keyframes ambient-snow-fall {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0);
+  }
+
+  10% {
+    opacity: 0.8;
+  }
+
+  50% {
+    transform: translate3d(var(--snow-drift, 3vw), 54vh, 0);
+  }
+
+  90% {
+    opacity: 0.6;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate3d(calc(var(--snow-drift, 3vw) * -0.6), 108vh, 0);
+  }
+}
+
 /* 减少动效: 保留静态柔光, 停掉漂移和指针跟随 */
 @media (prefers-reduced-motion: reduce) {
   .ambient-blob {
@@ -296,6 +340,7 @@
   .ambient-mote,
   .ambient-petal,
   .ambient-leaf,
+  .ambient-snow,
   .ambient-star,
   .ambient-meteor {
     display: none;
@@ -313,6 +358,7 @@
   .ambient-mote,
   .ambient-petal,
   .ambient-leaf,
+  .ambient-snow,
   .ambient-star,
   .ambient-meteor {
     display: none;
