@@ -33,6 +33,27 @@ describe('最近阅读(本地)', () => {
     expect(items.some(item => item.id <= 5)).toBe(false)
   })
 
+  // 有人不想被记下看过什么: 暂停后不再追加, 已有记录保留
+  it('可以暂停自动记录, 恢复后继续', () => {
+    history.recordReadHistory(article(1))
+    expect(history.setHistoryRecordingEnabled(false)).toBe(false)
+    history.recordReadHistory(article(2))
+    expect(history.readHistoryItems().value.map(item => item.id)).toEqual([1])
+
+    history.setHistoryRecordingEnabled(true)
+    history.recordReadHistory(article(3))
+    expect(history.readHistoryItems().value.map(item => item.id)).toEqual([3, 1])
+  })
+
+  it('暂停选择刷新后仍然有效', async () => {
+    history.setHistoryRecordingEnabled(false)
+    vi.resetModules()
+    const reloaded = await import('./useReadHistory')
+    expect(reloaded.isHistoryRecordingEnabled()).toBe(false)
+    reloaded.recordReadHistory(article(4))
+    expect(reloaded.readHistoryItems().value).toHaveLength(0)
+  })
+
   it('刷新后从 localStorage 读回来', async () => {
     history.recordReadHistory(article(7))
     vi.resetModules()

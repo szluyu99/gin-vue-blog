@@ -11,12 +11,16 @@ readingProgress 负责。
 */
 
 const KEY = 'blog-read-history'
+// 有人不想让浏览器记下自己看过什么, 给一个暂停开关; 已有记录不动
+const ENABLED_KEY = 'blog-read-history-enabled'
 const MAX_ITEMS = 40
 const TITLE_MAX = 120
 const COVER_MAX = 500
 
 const items = ref([])
+const recordingEnabled = ref(true)
 let loaded = false
+let enabledLoaded = false
 
 function normalizeEntry(raw) {
   const id = Number(raw?.id)
@@ -66,6 +70,27 @@ function ensureLoaded() {
   }
 }
 
+function ensureEnabledLoaded() {
+  if (!enabledLoaded) {
+    enabledLoaded = true
+    recordingEnabled.value = safeStorage.getItem(ENABLED_KEY) !== 'false'
+  }
+}
+
+/** 阅读历史是否在记录; 关掉后新打开的文章不再追加, 已有记录保留 */
+export function isHistoryRecordingEnabled() {
+  ensureEnabledLoaded()
+  return recordingEnabled.value
+}
+
+/** 打开 / 暂停自动记录阅读历史, 选择存在本地 */
+export function setHistoryRecordingEnabled(value) {
+  ensureEnabledLoaded()
+  recordingEnabled.value = !!value
+  safeStorage.setItem(ENABLED_KEY, value ? 'true' : 'false')
+  return recordingEnabled.value
+}
+
 export function readHistoryItems() {
   ensureLoaded()
   return items
@@ -81,6 +106,10 @@ export function hasReadHistory(id) {
 /** 记录一次阅读; 同一篇再读只更新时间并移到最前 */
 export function recordReadHistory(article) {
   ensureLoaded()
+  // 暂停记录时什么都不写, 但返回 false 让调用方能区分「没记」
+  if (!isHistoryRecordingEnabled()) {
+    return false
+  }
   const entry = normalizeEntry({
     id: article?.id,
     title: article?.title,

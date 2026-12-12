@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { clearReadHistory, readHistoryItems, recordReadHistory } from '@/composables/useReadHistory'
+import { clearReadHistory, readHistoryItems, recordReadHistory, setHistoryRecordingEnabled } from '@/composables/useReadHistory'
 import { clearReadLater, readLaterItems, toggleReadLater } from '@/composables/useReadLater'
 import { copyText } from '@/utils/clipboard'
 import { clearPosition, loadPosition, savePosition } from '@/utils/readingProgress'
@@ -26,6 +26,7 @@ describe('稍后读页面', () => {
   beforeEach(() => {
     clearReadLater()
     clearReadHistory()
+    setHistoryRecordingEnabled(true)
   })
 
   it('列出保存在浏览器里的文章和加入时间', () => {
@@ -155,6 +156,28 @@ describe('稍后读页面', () => {
     await clear.trigger('click')
     expect(wrapper.find('[data-empty]').text()).toContain('还没有阅读记录')
     expect(window.$message.success).toHaveBeenCalledWith('已清空阅读历史')
+    delete window.$message
+  })
+
+  // 阅读历史是自动记录的, 不想被记的时候可以暂停, 已有记录保留
+  it('可以暂停自动记录阅读历史', async () => {
+    window.$message = { success: vi.fn() }
+    const wrapper = mountPage()
+    await wrapper.find('[data-tab="history"]').trigger('click')
+    expect(wrapper.find('[data-history-toggle]').text()).toContain('打开文章会自动记在这里')
+
+    await wrapper.findAll('button').find(b => b.text().includes('暂停记录')).trigger('click')
+
+    expect(wrapper.find('[data-history-toggle]').text()).toContain('阅读历史已暂停记录')
+    expect(wrapper.find('[data-empty]').text()).toContain('阅读历史已暂停')
+    expect(window.$message.success).toHaveBeenCalledWith('已暂停记录阅读历史')
+    recordReadHistory({ id: 21, title: '暂停期间读的' })
+    expect(readHistoryItems().value).toHaveLength(0)
+
+    await wrapper.findAll('button').find(b => b.text().includes('继续记录')).trigger('click')
+    recordReadHistory({ id: 22, title: '恢复后读的' })
+    expect(readHistoryItems().value.map(item => item.id)).toEqual([22])
+    expect(window.$message.success).toHaveBeenCalledWith('已恢复记录阅读历史')
     delete window.$message
   })
 
