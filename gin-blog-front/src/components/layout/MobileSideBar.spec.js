@@ -39,6 +39,11 @@ describe('手机端侧边栏', () => {
     window.$notify = { success: vi.fn() }
   })
 
+  // 手机侧边栏同样要能进专栏列表, 不能只有桌面菜单有
+  it('菜单里有专栏入口', () => {
+    expect(mountBar().text()).toContain('专栏')
+  })
+
   // 回归: 原来只打开登录框, 侧边栏留在后面, 登录完还占着半屏
   it('点登录先收起侧边栏', async () => {
     const appStore = useAppStore()
