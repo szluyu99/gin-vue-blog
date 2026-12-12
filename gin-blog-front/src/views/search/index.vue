@@ -176,7 +176,13 @@ async function search() {
   }
 }
 
+// 中文输入法组词时按回车是在选字, 不能当成提交搜索
+const composing = ref(false)
+
 function handleSubmit() {
+  if (composing.value) {
+    return
+  }
   const kw = input.value.trim()
   if (!kw) {
     return
@@ -336,6 +342,9 @@ function removeWord(word) {
           aria-label="搜索文章标题或内容"
           autocomplete="off"
           enterkeyhint="search"
+          @keydown.esc.prevent="clearInput"
+          @compositionstart="composing = true"
+          @compositionend="composing = false"
         >
         <!-- 清空后地址栏也回到 /search, 否则旧关键字还在、列表不会变 -->
         <button
