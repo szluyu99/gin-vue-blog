@@ -20,6 +20,13 @@ const READING_FONTS = [
   { key: 'serif', name: '宋体' },
 ]
 
+// 文章朗读语速
+const SPEECH_RATES = [
+  { value: 0.9, name: '慢' },
+  { value: 1, name: '正常' },
+  { value: 1.2, name: '快' },
+]
+
 function close() {
   appStore.setThemePanelFlag(false)
 }
@@ -223,6 +230,25 @@ function randomStyle() {
       <p class="mt-1 text-xs color-muted">
         只影响文章正文，代码块不受影响
       </p>
+
+      <!-- 朗读语速: 和正文字体一起放在「阅读」里, 开始朗读时生效 -->
+      <p class="mb-2 mt-3 text-xs color-muted tracking-wide">
+        朗读语速
+      </p>
+      <div class="flex gap-1 rounded-xl bg-surface-soft p-1" role="group" aria-label="朗读语速">
+        <button
+          v-for="item of SPEECH_RATES" :key="item.value"
+          type="button"
+          class="flex-1 rounded-lg py-1.5 text-sm transition-colors"
+          :class="appStore.speechRate === item.value ? 'bg-surface font-medium text-primary shadow-sm' : 'color-muted hover:text-main'"
+          :aria-pressed="appStore.speechRate === item.value"
+          :aria-label="`朗读语速：${item.name}`"
+          :data-speech-rate="item.value"
+          @click="appStore.setSpeechRate(item.value)"
+        >
+          {{ item.name }}
+        </button>
+      </div>
     </section>
   </Transition>
 </template>

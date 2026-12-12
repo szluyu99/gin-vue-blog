@@ -15,13 +15,18 @@ const props = defineProps({
     type: String,
     default: '',
   },
+  // 朗读语速, 由主题面板的「阅读」设置决定
+  speechRate: {
+    type: Number,
+    default: 1,
+  },
 })
 
 /*
 朗读: 用浏览器自带的语音合成念正文, 不走任何服务。
 切到别的页面就停, 免得声音跟着跑。
 */
-const speech = useSpeech(() => htmlToSpeechText(props.content))
+const speech = useSpeech(() => htmlToSpeechText(props.content), 120, () => props.speechRate)
 const canSpeak = computed(() => speech.supported && !!htmlToSpeechText(props.content))
 onBeforeUnmount(speech.stop)
 

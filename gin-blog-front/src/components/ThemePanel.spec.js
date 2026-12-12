@@ -79,6 +79,18 @@ describe('主题面板', () => {
     expect(wrapper.find('[data-font-option="serif"]').attributes('aria-pressed')).toBe('true')
   })
 
+  // 朗读语速三档, 点一下存进 store
+  it('朗读语速可以切换', async () => {
+    const { wrapper } = mountOpen()
+    const store = useAppStore()
+    expect(store.speechRate).toBe(1)
+
+    await wrapper.find('[data-speech-rate="1.2"]').trigger('click')
+
+    expect(store.speechRate).toBe(1.2)
+    expect(wrapper.find('[data-speech-rate="1.2"]').attributes('aria-pressed')).toBe('true')
+  })
+
   // 特效开关: 关掉后只隐藏装饰层, 主题色与排版不变; 状态同步到根元素供 CSS 使用
   it('特效开关切换 store 与根元素', async () => {
     const { store, wrapper } = mountOpen()

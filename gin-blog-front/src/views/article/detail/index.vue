@@ -512,7 +512,7 @@ const styleVal = computed(() => ({ '--banner-fallback': bannerGradient }))
         <!-- 版权声明 -->
         <Copyright v-if="!loading" :article="data" class="my-5 lg:mx-5" />
         <!-- 标签、转发 -->
-        <Forward v-if="!loading" :tag-list="data.tags" :content="data.content" class="mb-6 lg:mx-5 print:hidden" />
+        <Forward v-if="!loading" :tag-list="data.tags" :content="data.content" :speech-rate="appStore.speechRate" class="mb-6 lg:mx-5 print:hidden" />
         <!-- 同专栏文章: 读系列时常要接着看下一/上一篇 -->
         <SeriesNav
           v-if="data.series"
