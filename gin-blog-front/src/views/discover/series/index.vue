@@ -8,6 +8,7 @@ import api from '@/api'
 import BannerPage from '@/components/BannerPage.vue'
 import LoadFailed from '@/components/ui/LoadFailed.vue'
 import UEmpty from '@/components/ui/UEmpty.vue'
+import { hasReadHistory } from '@/composables/useReadHistory'
 import { useAppStore } from '@/store'
 import { imageUrl } from '@/utils'
 import { latestOnly } from '@/utils/latest'
@@ -161,7 +162,12 @@ watch(name, load)
             <span class="min-w-0 flex-1">
               <span class="block truncate font-medium group-hover:text-primary">{{ item.title }}</span>
               <span v-if="item.desc" class="line-clamp-2 mt-1 block text-sm color-muted">{{ item.desc }}</span>
-              <span class="mt-1 block text-xs color-muted">{{ dayjs(item.created_at).format('YYYY-MM-DD') }}</span>
+              <span class="mt-1 block text-xs color-muted">
+                {{ dayjs(item.created_at).format('YYYY-MM-DD') }}
+                <span v-if="hasReadHistory(item.id)" class="ml-2 inline-flex items-center text-primary">
+                  <span class="i-mdi:check-circle mr-0.5 text-sm" aria-hidden="true" /> 已读
+                </span>
+              </span>
             </span>
           </RouterLink>
         </li>

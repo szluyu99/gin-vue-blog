@@ -4,7 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { reactive } from 'vue'
 
 import api from '@/api'
+import { clearReadHistory, recordReadHistory } from '@/composables/useReadHistory'
 import { useAppStore } from '@/store'
+
 import SeriesPage from './index.vue'
 
 vi.mock('@/api', () => ({
@@ -38,6 +40,7 @@ describe('专栏页', () => {
 
   beforeEach(() => {
     setActivePinia(createPinia())
+    clearReadHistory()
     route.query = {}
     // meta 工具直接写 document.head: 每个用例从干净的标题 / 全站订阅声明开始
     document.head.innerHTML = '<title>旧标题</title><link rel="alternate" type="application/rss+xml" title="RSS" href="/rss.xml">'
@@ -96,6 +99,18 @@ describe('专栏页', () => {
     const feed = wrapper.find('a[href="/rss.xml?series=Go+%E8%BF%9B%E9%98%B6"]')
     expect(feed.exists()).toBe(true)
     expect(feed.text()).toContain('订阅本专栏')
+  })
+
+  // 专栏页也标出读过的, 和文章底部的同专栏目录一致
+  it('专栏页标出读过的文章', async () => {
+    route.query = { name: 'Go 进阶' }
+    recordReadHistory({ id: 1, title: '系列一' })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
+
+    const items = wrapper.findAll('ol li')
+    expect(items[0].text()).toContain('已读')
+    expect(items[1].text()).not.toContain('已读')
   })
 
   // 路由只给了通用的「专栏」标题, 具体专栏要靠页面自己补标题 / 分享信息 / canonical

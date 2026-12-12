@@ -1,6 +1,8 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 
+import { clearReadHistory, recordReadHistory } from '@/composables/useReadHistory'
+
 import SeriesNav from './SeriesNav.vue'
 
 const articles = [
@@ -36,6 +38,18 @@ describe('文章专栏目录', () => {
     expect(current.attributes('aria-current')).toBe('page')
     expect(current.classes()).toContain('text-primary')
     expect(links[0].attributes('aria-current')).toBeUndefined()
+  })
+
+  // 系列文章常从头读到尾, 读过的打个勾, 当前这篇不用标
+  it('读过的同专栏文章打勾', () => {
+    clearReadHistory()
+    recordReadHistory({ id: 11, title: '系列一' })
+    const links = mountNav().findAll('ol a')
+
+    expect(links[0].text()).toContain('已读')
+    expect(links[1].text()).not.toContain('已读')
+    expect(links[2].text()).not.toContain('已读')
+    clearReadHistory()
   })
 
   it('只有一篇或没有专栏时不渲染', () => {
