@@ -8,6 +8,7 @@ import LoadFailed from '@/components/ui/LoadFailed.vue'
 import UEmpty from '@/components/ui/UEmpty.vue'
 import UPagination from '@/components/ui/UPagination.vue'
 import { clampPage, usePageQuery } from '@/composables/usePageQuery'
+import { hasReadHistory } from '@/composables/useReadHistory'
 import { useAppStore, useUserStore } from '@/store'
 import { latestOnly } from '@/utils/latest'
 import { scrollBehavior } from '@/utils/motion'
@@ -131,6 +132,12 @@ watch(() => userStore.userId, (id, prevId) => {
             </span>
             <span class="font-heading min-w-0 flex-1 truncate font-medium transition-colors group-hover:text-primary">
               {{ item.title }}
+            </span>
+            <span
+              v-if="hasReadHistory(item.id)"
+              class="shrink-0 rounded-full bg-primary/8 px-2 text-xs text-primary"
+            >
+              已读
             </span>
             <span class="i-mdi:chevron-right shrink-0 color-muted" />
           </RouterLink>

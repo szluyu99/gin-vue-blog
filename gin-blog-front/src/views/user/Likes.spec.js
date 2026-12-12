@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import api from '@/api'
+import { clearReadHistory, recordReadHistory } from '@/composables/useReadHistory'
 import { useUserStore } from '@/store'
 
 import LikesPage from './Likes.vue'
@@ -72,6 +73,22 @@ describe('我赞过的文章页', () => {
     expect(wrapper.text()).toContain('第二篇')
     expect(wrapper.text()).toContain('2026-09-02')
     expect(wrapper.find('a[href="/article/2"]').exists()).toBe(true)
+  })
+
+  // 赞过的文章里也标出读过的, 找回来重读时心里有数
+  it('赞过的文章标出已读', async () => {
+    clearReadHistory()
+    recordReadHistory({ id: 2, title: '第二篇' })
+    login()
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(2))
+
+    const items = wrapper.findAll('li')
+    const readItem = items.find(li => li.text().includes('第二篇'))
+    const unreadItem = items.find(li => li.text().includes('第一篇'))
+    expect(readItem.text()).toContain('已读')
+    expect(unreadItem.text()).not.toContain('已读')
+    clearReadHistory()
   })
 
   it('没有赞过文章时给空状态', async () => {

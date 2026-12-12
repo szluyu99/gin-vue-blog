@@ -8,6 +8,7 @@ import LoadFailed from '@/components/ui/LoadFailed.vue'
 import UEmpty from '@/components/ui/UEmpty.vue'
 import UPagination from '@/components/ui/UPagination.vue'
 import { clampPage, usePageQuery } from '@/composables/usePageQuery'
+import { hasReadHistory } from '@/composables/useReadHistory'
 import { useAppStore, useUserStore } from '@/store'
 import { latestOnly } from '@/utils/latest'
 import { scrollBehavior } from '@/utils/motion'
@@ -250,6 +251,12 @@ watch(() => userStore.userId, (id, prevId) => {
               {{ item.article_title }}
             </RouterLink>
             <div class="flex shrink-0 items-center gap-3">
+              <span
+                v-if="hasReadHistory(item.topic_id)"
+                class="rounded-full bg-primary/8 px-2 text-xs text-primary"
+              >
+                已读
+              </span>
               <span class="text-xs color-muted tabular-nums">
                 {{ dayjs(item.created_at).format('YYYY-MM-DD HH:mm') }}
               </span>

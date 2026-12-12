@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import api from '@/api'
+import { clearReadHistory, recordReadHistory } from '@/composables/useReadHistory'
 import { useUserStore } from '@/store'
 
 import CommentsPage from './Comments.vue'
@@ -101,6 +102,18 @@ describe('我的评论页', () => {
   })
 
   // 评论多了以后按文章标题 / 内容找自己的评论
+  // 评论所在文章读过的, 在列表里直接标出来
+  it('我的评论标出读过的文章', async () => {
+    clearReadHistory()
+    recordReadHistory({ id: 5, title: '文章标题' })
+    login()
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(2))
+
+    expect(wrapper.findAll('article').every(a => a.text().includes('已读'))).toBe(true)
+    clearReadHistory()
+  })
+
   it('按关键字搜索我的评论', async () => {
     login()
     const wrapper = mountPage()
