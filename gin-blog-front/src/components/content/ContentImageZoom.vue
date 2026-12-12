@@ -159,6 +159,20 @@ function toggleZoom() {
   offsetY.value = 0
 }
 
+// 桌面滚轮缩放: 页面已经锁滚动, 滚轮只用来调图片大小, 1~3 倍
+function onWheel(event) {
+  if (!open.value) {
+    return
+  }
+  const next = Math.round((scale.value + (event.deltaY < 0 ? 0.2 : -0.2)) * 10) / 10
+  if (next <= 1) {
+    resetZoom()
+    return
+  }
+  scale.value = Math.min(3, next)
+  clampOffsets()
+}
+
 // 双指距离
 function touchDistance() {
   const points = [...activeTouches.values()]
@@ -389,6 +403,7 @@ defineExpose({ show, close })
       @pointermove="onPointerMove"
       @pointerup="onPointerUp"
       @pointercancel="onPointerCancel"
+      @wheel.prevent="onWheel"
       @click="onBackdropClick"
     >
       <div class="absolute right-4 top-4 flex flex-row-reverse items-center gap-2">
