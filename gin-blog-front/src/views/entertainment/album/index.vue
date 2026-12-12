@@ -285,18 +285,23 @@ function toggleViewerZoom() {
   offsetY.value = 0
 }
 
-// 桌面滚轮缩放: 页面锁了滚动, 滚轮只调图片大小, 1~3 倍
-function onViewerWheel(event) {
-  if (!viewerPhoto.value) {
-    return
-  }
-  const next = Math.round((scale.value + (event.deltaY < 0 ? 0.2 : -0.2)) * 10) / 10
+// 缩放一档 0.2 倍, 滚轮和键盘 +/- 共用; 缩回 1 倍时直接还原
+function zoomStep(delta) {
+  const next = Math.round((scale.value + delta) * 10) / 10
   if (next <= 1) {
     resetViewerZoom()
     return
   }
   scale.value = Math.min(MAX_SCALE, next)
   clampOffsets()
+}
+
+// 桌面滚轮缩放: 页面锁了滚动, 滚轮只调图片大小, 1~3 倍
+function onViewerWheel(event) {
+  if (!viewerPhoto.value) {
+    return
+  }
+  zoomStep(event.deltaY < 0 ? 0.2 : -0.2)
 }
 
 function touchDistance() {
@@ -476,6 +481,16 @@ function onKeydown(event) {
   if (event.key === 'ArrowRight') {
     event.preventDefault()
     step(1)
+    return
+  }
+  if (event.key === '+' || event.key === '=') {
+    event.preventDefault()
+    zoomStep(0.2)
+    return
+  }
+  if (event.key === '-' || event.key === '_') {
+    event.preventDefault()
+    zoomStep(-0.2)
   }
 }
 </script>

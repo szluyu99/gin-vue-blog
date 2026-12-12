@@ -371,4 +371,28 @@ describe('正文图片放大层', () => {
     first.unmount()
     second.unmount()
   })
+  // 键盘也能调大小: + / = 放大, - / _ 缩小, 缩回 1 倍自动还原
+  it('键盘 +/- 可以缩放', async () => {
+    const wrapper = mountZoom()
+    wrapper.vm.show('/a.png')
+    await wrapper.vm.$nextTick()
+    const panel = dialog()
+    const img = panel.querySelector('img')
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: '+' }))
+    await wrapper.vm.$nextTick()
+    expect(img.style.transform).toContain('scale(1.2)')
+    expect(panel.textContent).toContain('120%')
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: '=' }))
+    await wrapper.vm.$nextTick()
+    expect(img.style.transform).toContain('scale(1.4)')
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: '-' }))
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: '_' }))
+    await wrapper.vm.$nextTick()
+    expect(img.style.transform).toBe('')
+    expect(panel.textContent).not.toContain('100%')
+    wrapper.unmount()
+  })
 })
