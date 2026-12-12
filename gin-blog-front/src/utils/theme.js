@@ -93,11 +93,46 @@ export function isThemeStyle(key) {
   return THEME_STYLES.some(item => item.key === key)
 }
 
+// 圆形展开的半径: 从点击位置到最远那个角的距离, 保证整屏都被盖到
+export function themeRevealRadius(x, y, width = window.innerWidth, height = window.innerHeight) {
+  return Math.ceil(Math.hypot(Math.max(x, width - x), Math.max(y, height - y)))
+}
+
 // 切换瞬间给根元素挂一个过渡类, 颜色平滑渐变; 结束后摘掉, 免得平时的 hover 动画也被拖慢
 let transitionTimer = null
-export function withThemeTransition(fn) {
+export function withThemeTransition(fn, origin) {
   const root = document.documentElement
   const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  const canReveal = !reduce
+    && root.dataset.effects !== 'off'
+    && typeof document.startViewTransition === 'function'
+    && Number.isFinite(origin?.x)
+    && Number.isFinite(origin?.y)
+
+  if (canReveal) {
+    const x = Math.round(origin.x)
+    const y = Math.round(origin.y)
+    root.style.setProperty('--theme-reveal-x', `${x}px`)
+    root.style.setProperty('--theme-reveal-y', `${y}px`)
+    root.style.setProperty('--theme-reveal-r', `${themeRevealRadius(x, y)}px`)
+    root.classList.add('theme-reveal')
+    const cleanup = () => {
+      root.classList.remove('theme-reveal')
+      root.style.removeProperty('--theme-reveal-x')
+      root.style.removeProperty('--theme-reveal-y')
+      root.style.removeProperty('--theme-reveal-r')
+    }
+    try {
+      const transition = document.startViewTransition(() => fn())
+      transition.finished.finally(cleanup)
+      return
+    }
+    catch {
+      // 浏览器抛错时退回下面的颜色渐变, 用户至少能看到切换生效
+      cleanup()
+    }
+  }
+
   if (!reduce) {
     root.classList.add('theme-transition')
   }

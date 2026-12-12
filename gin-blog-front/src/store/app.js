@@ -177,14 +177,14 @@ export const useAppStore = defineStore('app', {
     toggleTheme() {
       this.setTheme(this.theme === 'dark' ? 'light' : 'dark')
     },
-    setStyle(style, { animate = true } = {}) {
+    setStyle(style, { animate = true, origin } = {}) {
       const apply = () => {
         this.style = isThemeStyle(style) ? style : DEFAULT_STYLE
         safeStorage.setItem(STYLE_KEY, this.style)
         document.documentElement.dataset.style = this.style
         syncThemeColor()
       }
-      animate ? withThemeTransition(apply) : apply()
+      animate ? withThemeTransition(apply, origin) : apply()
     },
 
     // 氛围特效开关: 持久化 + 同步到 <html data-effects>, CSS 据此隐藏特效层
