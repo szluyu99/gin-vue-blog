@@ -1,0 +1,70 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+let history
+
+beforeEach(async () => {
+  window.localStorage.clear()
+  vi.resetModules()
+  history = await import('./useReadHistory')
+})
+
+function article(id, title = `第 ${id} 篇`) {
+  return { id, title, img: `/cover-${id}.png` }
+}
+
+describe('最近阅读(本地)', () => {
+  it('按打开顺序倒序记录, 同一篇再读移到最前', () => {
+    history.recordReadHistory(article(1))
+    history.recordReadHistory(article(2))
+    expect(history.readHistoryItems().value.map(item => item.id)).toEqual([2, 1])
+
+    history.recordReadHistory(article(1))
+    expect(history.readHistoryItems().value.map(item => item.id)).toEqual([1, 2])
+    expect(history.readHistoryItems().value[0]).toMatchObject({ title: '第 1 篇', cover: '/cover-1.png' })
+  })
+
+  it('最多保留 40 篇, 超出丢掉最旧的', () => {
+    for (let id = 1; id <= 45; id++) {
+      history.recordReadHistory(article(id))
+    }
+    const items = history.readHistoryItems().value
+    expect(items).toHaveLength(40)
+    expect(items[0].id).toBe(45)
+    expect(items.some(item => item.id <= 5)).toBe(false)
+  })
+
+  it('刷新后从 localStorage 读回来', async () => {
+    history.recordReadHistory(article(7))
+    vi.resetModules()
+    const reloaded = await import('./useReadHistory')
+    expect(reloaded.readHistoryItems().value.map(item => item.id)).toEqual([7])
+  })
+
+  it('坏数据 / 非法文章会被跳过', async () => {
+    expect(history.recordReadHistory({ id: 0, title: '零' })).toBe(false)
+    expect(history.recordReadHistory({ id: 3, title: ' ' })).toBe(false)
+    expect(history.readHistoryItems().value).toHaveLength(0)
+
+    window.localStorage.setItem('blog-read-history', JSON.stringify([
+      { id: 1, title: '正常' },
+      { id: 'x', title: '坏 id' },
+      { id: 1, title: '重复' },
+    ]))
+    vi.resetModules()
+    const again = await import('./useReadHistory')
+    expect(again.readHistoryItems().value.map(item => item.title)).toEqual(['正常'])
+
+    window.localStorage.setItem('blog-read-history', '{bad json')
+    vi.resetModules()
+    const broken = await import('./useReadHistory')
+    expect(broken.readHistoryItems().value).toEqual([])
+  })
+
+  it('清空历史', () => {
+    history.recordReadHistory(article(1))
+    history.clearReadHistory()
+
+    expect(history.readHistoryItems().value).toEqual([])
+    expect(window.localStorage.getItem('blog-read-history')).toBeNull()
+  })
+})
