@@ -2,10 +2,10 @@
 代码高亮按需加载
 
 大多文章只有一两段代码, 没代码的图文以前也要先下载 highlight.js 核心
-和四个语言包 (压缩前约 95KB)。现在正文进 DOM 后先看有没有 <pre><code>,
+和语言包。现在正文进 DOM 后先看有没有 <pre><code>,
 有才动态 import; 加载失败保持纯文本, 代码仍然可读, 不影响正文。
 
-只注册站内常用的四种语言: 注册得越多包越大, 未知语言会退回纯文本。
+只注册站内常用的八种语言: 注册得越多包越大, 未知语言会退回纯文本。
 
 高亮之后顺手给每个代码块加语言标签和一键复制。复制按钮不依赖高亮结果,
 highlight.js 加载失败时也照样挂上 (finally), 纯文本的代码一样能复制。
@@ -20,12 +20,20 @@ function loadHljs() {
       import('highlight.js/lib/languages/go'),
       import('highlight.js/lib/languages/javascript'),
       import('highlight.js/lib/languages/json'),
-    ]).then(([core, bash, go, javascript, json]) => {
+      import('highlight.js/lib/languages/python'),
+      import('highlight.js/lib/languages/sql'),
+      import('highlight.js/lib/languages/typescript'),
+      import('highlight.js/lib/languages/yaml'),
+    ]).then(([core, bash, go, javascript, json, python, sql, typescript, yaml]) => {
       const hljs = core.default
       hljs.registerLanguage('bash', bash.default)
       hljs.registerLanguage('go', go.default)
       hljs.registerLanguage('javascript', javascript.default)
       hljs.registerLanguage('json', json.default)
+      hljs.registerLanguage('python', python.default)
+      hljs.registerLanguage('sql', sql.default)
+      hljs.registerLanguage('typescript', typescript.default)
+      hljs.registerLanguage('yaml', yaml.default)
       return hljs
     }).catch((err) => {
       // 这次失败不缓存, 文内跳转回来还能再试

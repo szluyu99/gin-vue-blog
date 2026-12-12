@@ -12,6 +12,10 @@ vi.mock('highlight.js/lib/languages/bash', () => ({ default: { name: 'bash' } })
 vi.mock('highlight.js/lib/languages/go', () => ({ default: { name: 'go' } }))
 vi.mock('highlight.js/lib/languages/javascript', () => ({ default: { name: 'javascript' } }))
 vi.mock('highlight.js/lib/languages/json', () => ({ default: { name: 'json' } }))
+vi.mock('highlight.js/lib/languages/python', () => ({ default: { name: 'python' } }))
+vi.mock('highlight.js/lib/languages/sql', () => ({ default: { name: 'sql' } }))
+vi.mock('highlight.js/lib/languages/typescript', () => ({ default: { name: 'typescript' } }))
+vi.mock('highlight.js/lib/languages/yaml', () => ({ default: { name: 'yaml' } }))
 
 beforeEach(() => {
   document.body.innerHTML = ''
@@ -37,11 +41,15 @@ describe('代码高亮按需加载', () => {
     expect(hasCodeBlock(root)).toBe(true)
     await highlightCodeBlocks(root)
     expect(highlightElement).toHaveBeenCalledTimes(2)
-    expect(registerLanguage).toHaveBeenCalledTimes(4)
+    expect(registerLanguage).toHaveBeenCalledTimes(8)
+    // 常用语言都要注册: 技术博客里 Python / TS / SQL / YAML 很常见
+    expect(registerLanguage.mock.calls.map(([name]) => name)).toEqual(
+      expect.arrayContaining(['bash', 'go', 'javascript', 'json', 'python', 'sql', 'typescript', 'yaml']),
+    )
 
     // 第二次直接用缓存, 不再重复注册; 新出现的代码块照样高亮
     await highlightCodeBlocks(root)
-    expect(registerLanguage).toHaveBeenCalledTimes(4)
+    expect(registerLanguage).toHaveBeenCalledTimes(8)
     expect(highlightElement).toHaveBeenCalledTimes(4)
   })
 })
