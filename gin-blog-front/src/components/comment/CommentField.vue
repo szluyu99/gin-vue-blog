@@ -101,6 +101,7 @@ async function submitComment() {
     const visible = !created || created.is_review !== false
     window.$message?.info(visible ? '评论成功' : '评论已提交，审核通过后可见')
     data.content = ''
+    restoredFromDraft.value = false
     clearDraft(draftBox.value)
     petEmit('comment')
 

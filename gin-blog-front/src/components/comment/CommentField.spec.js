@@ -309,6 +309,23 @@ describe('评论草稿', () => {
     second.unmount()
   })
 
+  // 草稿直接点「提交」发出去后, 提示也要收起
+  it('发送恢复的草稿后不再显示提示', async () => {
+    const first = mountField()
+    await first.find('textarea').setValue('直接发出去')
+    first.unmount()
+
+    const second = mountField()
+    await vi.waitFor(() => expect(second.find('textarea').element.value).toBe('直接发出去'))
+    api.saveComment.mockReset().mockResolvedValue({ code: 0 })
+    useUserStore().setLoggedIn()
+
+    await second.findAll('button').find(b => b.text() === '提交').trigger('click')
+
+    await vi.waitFor(() => expect(second.find('[data-draft-hint]').exists()).toBe(false))
+    second.unmount()
+  })
+
   // 恢复的草稿不想要了, 可以一键清掉, 不用一个字一个字删
   it('恢复的草稿可以一键清空', async () => {
     const first = mountField()

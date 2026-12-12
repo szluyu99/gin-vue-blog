@@ -179,6 +179,8 @@ async function send(event) {
     dmRef.value?.addDanmu(data)
   }
   content.value = ''
+  // 草稿已经发出去了, 提示也该收起
+  restoredDraft.value = false
 }
 
 watch(content, saveDraft)
