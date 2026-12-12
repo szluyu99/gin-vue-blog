@@ -104,6 +104,11 @@ function openNotification(item, event) {
   router.push(target || '/notifications')
 }
 
+// 浏览子菜单里的页面时, 父菜单(发现 / 娱乐)也高亮, 不然看不出自己在哪个栏目
+function groupActive(item) {
+  return !!item.subMenu?.some(sub => route.path === sub.path || route.path.startsWith(`${sub.path}/`))
+}
+
 const menuOptions = [
   { text: '首页', icon: 'i-mdi:home', path: '/' },
   {
@@ -234,7 +239,7 @@ async function logout() {
               </RouterLink>
               <!-- 包含子菜单: 触发按钮要可聚焦, 否则键盘用户打不开下拉 -->
               <template v-else>
-                <button type="button" class="menu-btn flex items-center">
+                <button type="button" class="menu-btn flex items-center" :class="{ 'text-primary': groupActive(item) }">
                   <span :class="item.icon" class="text-xl" />
                   <span class="mx-1"> {{ item.text }} </span>
                   <span class="i-ep:arrow-down-bold text-xl" />
