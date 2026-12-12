@@ -146,6 +146,13 @@ async function insertEmoji(emoji) {
   }
 }
 
+// 恢复的草稿不想要了: 一键清空并删掉本地副本, 不用一个字一个字删
+function discardDraft() {
+  data.content = ''
+  clearDraft(draftBox.value)
+  restoredFromDraft.value = false
+}
+
 // 输入框提示语
 const placeholderText = computed(() =>
   (data.nickname ? `回复 @${data.nickname}：` : '留下点什么吧...'),
@@ -174,7 +181,12 @@ const placeholderText = computed(() =>
         <UEmojiPicker @select="insertEmoji" />
         <div class="flex items-center">
           <!-- 恢复草稿时说明一下文字的来源, 用户敲下第一个字就收起来 -->
-          <span v-if="restoredFromDraft" class="mr-3 text-xs color-muted" data-draft-hint>已恢复上次未发送的草稿</span>
+          <span v-if="restoredFromDraft" class="mr-3 text-xs color-muted" data-draft-hint>
+            已恢复上次未发送的草稿
+            <button type="button" class="ml-1 text-primary hover:underline" data-discard-draft @click="discardDraft">
+              清空
+            </button>
+          </span>
           <span
             v-if="nearLimit"
             class="mr-3 text-xs color-muted tabular-nums"
