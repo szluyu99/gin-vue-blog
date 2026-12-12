@@ -65,6 +65,8 @@ describe('前台首页', () => {
     expect(card.exists()).toBe(true)
     expect(card.text()).toContain('继续读的文章')
     expect(card.text()).toContain('读到 42%')
+    // 进度条按百分比铺开
+    expect(card.find('[data-resume-bar]').attributes('style')).toContain('width: 42%')
     clearPosition(9)
   })
 
