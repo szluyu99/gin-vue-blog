@@ -6,6 +6,7 @@ import QuickReadLater from '@/components/content/QuickReadLater.vue'
 import { hasReadHistory } from '@/composables/useReadHistory'
 import { categoryArticlesPath, imageUrl, seriesPagePath, tagArticlesPath } from '@/utils'
 import { articleReadingMinutes } from '@/utils/reading'
+import { loadPosition } from '@/utils/readingProgress'
 
 const props = defineProps({
   idx: Number,
@@ -14,6 +15,12 @@ const props = defineProps({
 
 // 与首页 params.page_size 保持一致
 const PAGE_SIZE = 8
+
+// 读到一半的标出进度, 读完了的只标「已读」: 回头客一眼知道从哪接着看
+function readBadge(id) {
+  const percent = loadPosition(id)
+  return percent ? `读到 ${percent}%` : '已读'
+}
 
 // 第一篇做成 hero, 其余是编辑式列表行: 左边日期、中间标题摘要、右边小图。
 // 图不再左右交替 —— 交替大图会把注意力拽到图上, 整页只有一种节奏。
@@ -65,7 +72,7 @@ const heroSrcset = computed(() => {
           v-if="hasReadHistory(article.id)"
           class="mr-2 flex items-center rounded-full bg-primary/8 px-2 text-primary"
         >
-          <span class="i-mdi:check-circle-outline mr-1" aria-hidden="true" /> 已读
+          <span class="i-mdi:check-circle-outline mr-1" aria-hidden="true" /> {{ readBadge(article.id) }}
         </span>
         <span class="flex items-center">
           <span class="i-mdi-calendar-month-outline mr-1" /> {{ date.format('YYYY-MM-DD') }}
@@ -130,7 +137,7 @@ const heroSrcset = computed(() => {
           v-if="hasReadHistory(article.id)"
           class="mr-2 flex items-center rounded-full bg-primary/8 px-2 text-primary"
         >
-          <span class="i-mdi:check-circle-outline mr-1" aria-hidden="true" /> 已读
+          <span class="i-mdi:check-circle-outline mr-1" aria-hidden="true" /> {{ readBadge(article.id) }}
         </span>
         <span class="mr-2 md:hidden">{{ date.format('YYYY-MM-DD') }}</span>
         <RouterLink v-if="article.category?.name" :to="categoryArticlesPath({ id: article.category_id, name: article.category.name })" class="mr-2 transition-colors hover:text-primary">
