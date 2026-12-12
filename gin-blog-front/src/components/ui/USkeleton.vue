@@ -17,12 +17,12 @@ const WIDTHS = ['92%', '78%', '85%', '70%', '88%', '75%']
 </script>
 
 <template>
-  <div class="animate-pulse space-y-4" aria-busy="true" aria-live="polite">
+  <div class="space-y-4" aria-busy="true" aria-live="polite">
     <span class="sr-only">加载中</span>
-    <div v-if="title" class="h-7 w-2/5 rounded bg-surface-soft" />
+    <div v-if="title" class="skeleton-bar h-7 w-2/5 rounded" />
     <div
       v-for="i of rows" :key="i"
-      class="h-5 rounded bg-surface-soft"
+      class="skeleton-bar h-5 rounded"
       :style="{ width: WIDTHS[(i - 1) % WIDTHS.length] }"
     />
   </div>

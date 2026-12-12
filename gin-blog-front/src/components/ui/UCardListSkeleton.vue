@@ -16,14 +16,14 @@ defineProps({
 </script>
 
 <template>
-  <div class="animate-pulse space-y-4" aria-busy="true" aria-live="polite" data-card-skeleton>
+  <div class="space-y-4" aria-busy="true" aria-live="polite" data-card-skeleton>
     <span class="sr-only">{{ label }}</span>
     <div v-for="i of count" :key="i" class="theme-card p-4 space-y-2.5">
-      <div class="h-5 w-2/3 rounded bg-surface-soft" />
-      <div class="h-3 w-1/3 rounded bg-surface-soft" />
+      <div class="skeleton-bar h-5 w-2/3 rounded" />
+      <div class="skeleton-bar h-3 w-1/3 rounded" />
       <div
         v-for="j of lines" :key="j"
-        class="h-4 rounded bg-surface-soft"
+        class="skeleton-bar h-4 rounded"
         :style="{ width: j === lines ? '70%' : '100%' }"
       />
     </div>

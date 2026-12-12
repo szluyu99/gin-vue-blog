@@ -163,6 +163,64 @@ html.reading-mode .article-toc-trigger {
   }
 }
 
+/* 骨架屏: 一层主色流光从左侧扫过, 比整块呼吸更像在加载 */
+.skeleton-bar {
+  position: relative;
+  overflow: hidden;
+  background: var(--c-surface-soft);
+}
+
+.skeleton-bar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgb(var(--c-primary) / 0.12), transparent);
+  transform: translateX(-100%);
+  animation: skeleton-shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes skeleton-shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* 空状态图标轻轻上下浮, 让空页面不那么死板 */
+.empty-icon {
+  animation: empty-bob 4s ease-in-out infinite;
+}
+
+@keyframes empty-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+:root[data-effects='off'] .skeleton-bar::after,
+:root[data-effects='off'] .empty-icon {
+  animation: none;
+}
+
+:root[data-effects='off'] .skeleton-bar::after {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-bar::after,
+  .empty-icon {
+    animation: none;
+  }
+
+  .skeleton-bar::after {
+    display: none;
+  }
+}
+
 /* 正文里的宽表格
  * 表格宽度由列数和内容决定, 一篇参数对照表就能比手机屏幕宽出两倍, 把整页顶出
  * 横向滚动条。渲染后会给每个 table 包一层 .table-scroll, 这里让它自己横向滚动。
