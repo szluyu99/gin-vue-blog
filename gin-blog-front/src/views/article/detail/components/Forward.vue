@@ -126,52 +126,63 @@ async function shareTo(platform) {
 </script>
 
 <template>
-  <div class="flex items-center justify-between">
-    <div class="flex flex-wrap items-center gap-2">
-      <RouterLink v-for="tag of tagList" :key="tag.id" :to="tagArticlesPath(tag)">
-        <span class="inline-block rounded-full bg-primary/6 px-2.5 py-1 text-xs text-primary transition-colors hover:bg-primary lg:text-sm hover:text-on-primary">
-          {{ tag.name }}
-        </span>
-      </RouterLink>
-    </div>
+  <div>
+    <div class="flex items-center justify-between">
+      <div class="flex flex-wrap items-center gap-2">
+        <RouterLink v-for="tag of tagList" :key="tag.id" :to="tagArticlesPath(tag)">
+          <span class="inline-block rounded-full bg-primary/6 px-2.5 py-1 text-xs text-primary transition-colors hover:bg-primary lg:text-sm hover:text-on-primary">
+            {{ tag.name }}
+          </span>
+        </RouterLink>
+      </div>
 
-    <!-- 分享入口有七八个, 窄屏上放不下就折到下一行, 不能把标签或按钮挤出屏幕 -->
-    <div class="flex flex-wrap items-center justify-end gap-2 text-xl" role="group" aria-label="分享文章">
-      <!-- 朗读: 浏览器支持语音合成时才出现; 播放中再点一次停止 -->
-      <button
-        v-if="canSpeak"
-        type="button" class="share-btn" :aria-label="speechLabel" :title="speechLabel"
-        :aria-pressed="speech.speaking.value" data-speech
-        @click="toggleSpeech"
-      >
-        <span :class="speech.speaking.value ? 'i-mdi:stop-circle-outline' : 'i-mdi:volume-high'" class="cursor-pointer text-primary" />
-      </button>
-      <!-- 系统分享面板: 手机上直接调起微信 / 隔空投送等, 比逐个平台点更方便 -->
-      <button v-if="canNativeShare" type="button" class="share-btn" aria-label="系统分享" title="系统分享" @click="shareNative">
-        <span class="i-mdi:share-variant cursor-pointer text-primary" />
-      </button>
-      <button type="button" class="share-btn" aria-label="复制文章链接" title="复制文章链接" @click="copyLink">
-        <span class="i-mdi:link-variant cursor-pointer text-primary" />
-      </button>
-      <button type="button" class="share-btn" aria-label="复制 Markdown 链接" title="复制 Markdown 链接" @click="copyMarkdown">
-        <span class="i-mdi:language-markdown cursor-pointer text-primary" />
-      </button>
-      <button type="button" class="share-btn" aria-label="打印文章" title="打印文章" @click="printArticle">
-        <span class="i-mdi:printer-outline cursor-pointer text-primary" />
-      </button>
-      <button type="button" class="share-btn" aria-label="分享到微信" title="分享到微信" @click="shareTo('wechat')">
-        <span class="i-mdi:wechat cursor-pointer text-green" />
-      </button>
-      <button type="button" class="share-btn" aria-label="分享到微博" title="分享到微博" @click="shareTo('weibo')">
-        <span class="i-mdi:sina-weibo cursor-pointer text-orange" />
-      </button>
-      <button type="button" class="share-btn" aria-label="分享到 QQ" title="分享到 QQ" @click="shareTo('qq')">
-        <span class="i-mdi:qqchat cursor-pointer text-red" />
-      </button>
-      <button type="button" class="share-btn" aria-label="分享到 Telegram" title="分享到 Telegram" @click="shareTo('telegram')">
-        <span class="i-mdi:telegram cursor-pointer text-blue" />
-      </button>
+      <!-- 分享入口有七八个, 窄屏上放不下就折到下一行, 不能把标签或按钮挤出屏幕 -->
+      <div class="flex flex-wrap items-center justify-end gap-2 text-xl" role="group" aria-label="分享文章">
+        <!-- 朗读: 浏览器支持语音合成时才出现; 播放中再点一次停止 -->
+        <button
+          v-if="canSpeak"
+          type="button" class="share-btn" :aria-label="speechLabel" :title="speechLabel"
+          :aria-pressed="speech.speaking.value" data-speech
+          @click="toggleSpeech"
+        >
+          <span :class="speech.speaking.value ? 'i-mdi:stop-circle-outline' : 'i-mdi:volume-high'" class="cursor-pointer text-primary" />
+        </button>
+        <!-- 系统分享面板: 手机上直接调起微信 / 隔空投送等, 比逐个平台点更方便 -->
+        <button v-if="canNativeShare" type="button" class="share-btn" aria-label="系统分享" title="系统分享" @click="shareNative">
+          <span class="i-mdi:share-variant cursor-pointer text-primary" />
+        </button>
+        <button type="button" class="share-btn" aria-label="复制文章链接" title="复制文章链接" @click="copyLink">
+          <span class="i-mdi:link-variant cursor-pointer text-primary" />
+        </button>
+        <button type="button" class="share-btn" aria-label="复制 Markdown 链接" title="复制 Markdown 链接" @click="copyMarkdown">
+          <span class="i-mdi:language-markdown cursor-pointer text-primary" />
+        </button>
+        <button type="button" class="share-btn" aria-label="打印文章" title="打印文章" @click="printArticle">
+          <span class="i-mdi:printer-outline cursor-pointer text-primary" />
+        </button>
+        <button type="button" class="share-btn" aria-label="分享到微信" title="分享到微信" @click="shareTo('wechat')">
+          <span class="i-mdi:wechat cursor-pointer text-green" />
+        </button>
+        <button type="button" class="share-btn" aria-label="分享到微博" title="分享到微博" @click="shareTo('weibo')">
+          <span class="i-mdi:sina-weibo cursor-pointer text-orange" />
+        </button>
+        <button type="button" class="share-btn" aria-label="分享到 QQ" title="分享到 QQ" @click="shareTo('qq')">
+          <span class="i-mdi:qqchat cursor-pointer text-red" />
+        </button>
+        <button type="button" class="share-btn" aria-label="分享到 Telegram" title="分享到 Telegram" @click="shareTo('telegram')">
+          <span class="i-mdi:telegram cursor-pointer text-blue" />
+        </button>
+      </div>
     </div>
+    <!-- 朗读进度: 声音有时要等一拍才出来, 给一个看得见的状态 -->
+    <p
+      v-if="speech.speaking.value"
+      class="mt-2 text-right text-xs color-muted"
+      aria-live="polite"
+      data-speech-status
+    >
+      正在朗读第 {{ speech.progress.value }} / {{ speech.total.value }} 段 · 点停止
+    </p>
   </div>
 </template>
 

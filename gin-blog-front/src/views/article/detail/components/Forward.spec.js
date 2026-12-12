@@ -150,6 +150,8 @@ describe('文章分享', () => {
       expect(spoken[0].text).toContain('第一段。')
       expect(window.$message.success).toHaveBeenCalledWith('开始朗读，共 1 段，再点一次停止')
       expect(button.attributes('aria-pressed')).toBe('true')
+      // 声音可能晚一拍出来, 页面上要有看得见的状态
+      expect(wrapper.find('[data-speech-status]').text()).toContain('1 / 1')
     }
     finally {
       delete window.speechSynthesis
@@ -185,6 +187,7 @@ describe('文章分享', () => {
       expect(spoken).toHaveLength(1)
       expect(window.$message.info).toHaveBeenCalledWith('已停止朗读')
       expect(button.attributes('aria-pressed')).toBe('false')
+      expect(wrapper.find('[data-speech-status]').exists()).toBe(false)
     }
     finally {
       delete window.speechSynthesis
