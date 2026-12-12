@@ -13,6 +13,7 @@ vi.mock('@/api', () => ({
     updateUser: vi.fn().mockResolvedValue({ code: 0 }),
     changePassword: vi.fn().mockResolvedValue({ code: 0 }),
     getFavorites: vi.fn().mockResolvedValue({ code: 0, data: { page_data: [] } }),
+    removeFavorite: vi.fn().mockResolvedValue({ code: 0 }),
   },
 }))
 
@@ -56,6 +57,7 @@ describe('个人中心', () => {
     api.changePassword.mockReset().mockResolvedValue({ code: 0 })
     // 有的用例会 mockReset 收藏接口来模拟慢响应, 每个用例都恢复默认
     api.getFavorites.mockReset().mockResolvedValue({ code: 0, data: { page_data: [] } })
+    api.removeFavorite.mockReset().mockResolvedValue({ code: 0 })
     window.$message = { success: vi.fn(), error: vi.fn(), warning: vi.fn() }
     window.$notify = { success: vi.fn() }
     routeLeave.fn = null
@@ -429,6 +431,25 @@ describe('个人中心', () => {
     // 本地稍后读也在这里给入口, 不用去页脚找
     expect(wrapper.findAll('a').some(a => a.text().trim() === '稍后读' && a.attributes('href') === '/later')).toBe(true)
     expect(wrapper.text()).toContain('收藏的文章')
+  })
+
+  // 不想再收藏了, 直接在列表里移出, 不用点进文章
+  it('可以在列表里移出收藏', async () => {
+    api.getUser.mockResolvedValue({ code: 0, data: userData })
+    useUserStore().setLoggedIn()
+    api.getFavorites.mockResolvedValue({
+      code: 0,
+      data: { page_data: [{ id: 3, title: '收藏的文章', created_at: '2024-01-01T00:00:00Z', favorited_at: '2026-02-01T00:00:00Z' }] },
+    })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.find('button[aria-label="移出收藏：收藏的文章"]').exists()).toBe(true))
+    await flushPromises()
+    await wrapper.find('button[aria-label="移出收藏：收藏的文章"]').trigger('click')
+
+    await vi.waitFor(() => expect(wrapper.find('a[href="/article/3"]').exists()).toBe(false))
+    expect(wrapper.text()).toContain('还没有收藏的文章')
+    expect(api.removeFavorite).toHaveBeenCalledWith(3)
+    expect(window.$message.success).toHaveBeenCalledWith('已移出收藏')
   })
 
   // 收藏里也标出读过的, 找回来重读时不用一篇篇点
