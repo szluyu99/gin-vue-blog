@@ -10,6 +10,7 @@ import UEmpty from '@/components/ui/UEmpty.vue'
 import UPagination from '@/components/ui/UPagination.vue'
 import { clampPage, usePageQuery } from '@/composables/usePageQuery'
 import { usePopularTags } from '@/composables/usePopularTags'
+import { hasReadHistory } from '@/composables/useReadHistory'
 import { categoryArticlesPath, tagArticlesPath } from '@/utils'
 import { latestOnly } from '@/utils/latest'
 import { FIELD_LIMITS } from '@/utils/limits'
@@ -502,6 +503,12 @@ function clearAllHistory() {
         </RouterLink>
         <!-- 结果里带上日期和分类: 只有标题和摘要时分不清新旧, 也看不出归属 -->
         <div class="mt-2 flex flex-wrap items-center gap-x-3 text-xs color-muted">
+          <span
+            v-if="hasReadHistory(item.id)"
+            class="flex items-center rounded-full bg-primary/8 px-2 text-primary"
+          >
+            <span class="i-mdi:check-circle-outline mr-1" aria-hidden="true" /> 已读
+          </span>
           <span class="tabular-nums">{{ dayjs(item.created_at).format('YYYY-MM-DD') }}</span>
           <RouterLink
             v-if="item.category?.name"

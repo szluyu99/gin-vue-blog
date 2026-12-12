@@ -7,6 +7,7 @@ import api from '@/api'
 import UEmpty from '@/components/ui/UEmpty.vue'
 import UModal from '@/components/ui/UModal.vue'
 import { usePopularTags } from '@/composables/usePopularTags'
+import { hasReadHistory } from '@/composables/useReadHistory'
 import { useAppStore } from '@/store'
 import { tagArticlesPath } from '@/utils'
 import { FIELD_LIMITS } from '@/utils/limits'
@@ -277,6 +278,12 @@ function handleKeydown(e) {
                    axe 也会报 nested-interactive。点击由选项自己处理,
                    键盘走输入框的 ↑↓ 选中、Enter 打开 -->
               <span class="border-b-1 border-line border-solid text-lg" v-html="sanitizeHtml(item.title)" />
+              <span
+                v-if="hasReadHistory(item.id)"
+                class="ml-2 inline-flex items-center rounded-full bg-primary/8 px-2 align-middle text-xs text-primary"
+              >
+                <span class="i-mdi:check-circle-outline mr-1" aria-hidden="true" /> 已读
+              </span>
               <div class="ell-4 mt-1">
                 <p class="color-muted" v-html="sanitizeHtml(item.content)" />
               </div>
