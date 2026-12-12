@@ -95,6 +95,18 @@ export function recordReadHistory(article) {
   return true
 }
 
+/** 删掉一条阅读记录 */
+export function removeReadHistory(id) {
+  ensureLoaded()
+  const index = items.value.findIndex(item => item.id === Number(id))
+  if (index < 0) {
+    return false
+  }
+  items.value.splice(index, 1)
+  safeStorage.setItem(KEY, JSON.stringify(items.value))
+  return true
+}
+
 export function clearReadHistory() {
   loaded = true
   items.value = []
