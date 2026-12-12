@@ -108,10 +108,23 @@ watch(keyword, () => {
   activeIndex.value = -1
 })
 
+// 中文输入法组词期间 v-model 也会跟着拼音变: 这时的半截词不发搜索,
+// 等选完字 (compositionend) 再按最终的关键词搜一次
+const composing = ref(false)
+function onCompositionEnd() {
+  composing.value = false
+  if (trimmedKeyword.value) {
+    handleSearch()
+  }
+}
+
 // 防抖 watch, 节流: throttledWatch
 debouncedWatch(
   keyword,
   () => {
+    if (composing.value) {
+      return
+    }
     if (trimmedKeyword.value) {
       handleSearch()
     }
@@ -268,6 +281,8 @@ function handleKeydown(e) {
             aria-controls="article-search-results"
             :aria-expanded="articleList.length > 0 && resultsFor === trimmedKeyword"
             :aria-activedescendant="activeIndex >= 0 ? `article-search-option-${activeIndex}` : undefined"
+            @compositionstart="composing = true"
+            @compositionend="onCompositionEnd"
             @keydown="handleKeydown"
           >
         </div>
