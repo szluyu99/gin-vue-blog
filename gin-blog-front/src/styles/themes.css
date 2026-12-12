@@ -2,7 +2,7 @@
  * 主题系统: 「风格」×「明暗」两个维度
  *
  * - 风格写在 <html data-style="...">: sky 晴空 / aurora 极光 / sakura 樱花 / forest 森林 / ink 纸墨
- *   / press 印刷 / neon 霓虹 / seasalt 海盐 / dusk 暮云 / snow 初雪
+ *   / press 印刷 / neon 霓虹 / seasalt 海盐 / dusk 暮云 / snow 初雪 / amber 琥珀
  * - 明暗写在 <html class="dark">, 和以前一样
  *
  * 组件里只用语义 token (bg-primary / text-accent / bg-surface / .theme-card ...),
@@ -538,6 +538,61 @@
   --card-shadow-hover: 0 0 0 1px rgb(147 197 253 / 0.18), 0 22px 44px -18px rgb(147 197 253 / 0.2);
   --card-blur: blur(10px) saturate(140%);
   --c-on-primary: #0b1a2a;
+}
+
+/* ---------- 琥珀: 蜜糖棕 + 青玉, 暖而不燥 ---------- */
+:root[data-style='amber'] {
+  --c-primary: 161 98 7; /* #a16207, 白底小字 4.9:1 */
+  --c-accent: 15 118 110; /* #0f766e, 白底小字 5.2:1 */
+  --c-on-accent: #fff;
+  --c-surface: #fff;
+  --c-surface-soft: #faf5ea;
+  --c-text: #2b241b;
+  --c-text-muted: #6b6154;
+  --c-border: #eae0cd;
+  --c-divider: #f0e7d6;
+  --c-body-bg:
+    radial-gradient(1100px 620px at 6% -10%, rgb(251 191 36 / 0.16), transparent 60%),
+    radial-gradient(900px 560px at 100% 6%, rgb(20 184 166 / 0.08), transparent 60%),
+    linear-gradient(180deg, #fdf8ef 0%, #f9f1e2 100%);
+  --c-nav-bg: rgb(253 248 239 / 0.78);
+  --c-nav-text: #2b241b;
+  --c-footer-bg: linear-gradient(120deg, #3a2a12, #a16207 52%, #0f766e);
+  --c-footer-text: #fff;
+  --c-banner-overlay: linear-gradient(180deg, rgb(40 26 8 / 0.32) 0%, rgb(0 0 0 / 0.05) 45%, rgb(26 20 10 / 0.42) 100%);
+  --card-radius: 16px;
+  --card-border: 1px solid #ede2cf;
+  --card-shadow: 0 1px 2px rgb(80 55 20 / 0.05), 0 10px 28px -16px rgb(80 55 20 / 0.22);
+  --card-shadow-hover: 0 2px 4px rgb(80 55 20 / 0.08), 0 22px 44px -18px rgb(80 55 20 / 0.32);
+  --card-blur: none;
+  --font-heading: inherit;
+  --c-on-primary: #fff;
+}
+
+:root.dark[data-style='amber'] {
+  --c-primary: 251 191 36; /* #fbbf24 */
+  --c-accent: 94 234 212; /* #5eead4 */
+  --c-on-accent: #10241f;
+  --c-surface: #16130f;
+  --c-surface-soft: #201b14;
+  --c-text: #f1eadc;
+  --c-text-muted: #b3a58f;
+  --c-border: #322a20;
+  --c-divider: #2e271e;
+  --c-body-bg:
+    radial-gradient(1000px 600px at 0% -5%, rgb(251 191 36 / 0.14), transparent 60%),
+    radial-gradient(900px 560px at 100% 10%, rgb(94 234 212 / 0.07), transparent 60%),
+    linear-gradient(180deg, #100e0a 0%, #171310 100%);
+  --c-nav-bg: rgb(16 14 10 / 0.78);
+  --c-nav-text: #f1eadc;
+  --c-footer-bg: linear-gradient(120deg, #0d0a06, #4a340c 55%, #123c36);
+  --c-footer-text: #fff;
+  --c-banner-overlay: linear-gradient(180deg, rgb(0 0 0 / 0.3) 0%, rgb(24 18 8 / 0.1) 45%, rgb(0 0 0 / 0.5) 100%);
+  --card-border: 1px solid rgb(251 191 36 / 0.14);
+  --card-shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 10px 28px -16px rgb(0 0 0 / 0.65);
+  --card-shadow-hover: 0 0 0 1px rgb(251 191 36 / 0.18), 0 22px 44px -18px rgb(251 191 36 / 0.2);
+  --card-blur: blur(10px) saturate(140%);
+  --c-on-primary: #2a1a05;
 }
 
 /* 印刷风格的封面压低一截: 第一屏就能看到第一篇文章的标题, 而不是一整屏图 */

@@ -61,6 +61,12 @@ export const THEME_STYLES = [
     swatch: { light: ['#fbfdff', '#2f6f9f', '#b45309'], dark: ['#0d1620', '#93c5fd', '#fbbf24'] },
   },
   {
+    key: 'amber',
+    name: '琥珀',
+    desc: '蜜糖棕 + 青玉，暖而不燥',
+    swatch: { light: ['#fdf8ef', '#a16207', '#0f766e'], dark: ['#171310', '#fbbf24', '#5eead4'] },
+  },
+  {
     key: 'press',
     name: '印刷',
     desc: '暖纸朱红，书刊版式',
