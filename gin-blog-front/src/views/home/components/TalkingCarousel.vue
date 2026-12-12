@@ -8,6 +8,8 @@ import { getOneSentence, getRandomSentence } from '@/utils'
 const sentence = ref(getRandomSentence())
 const index = ref(0)
 const talks = ref([])
+// 当前展示的是哪条说说: 点句子直接进详情, 一言兜底时没有链接
+const currentTalkId = ref(0)
 let timer = null
 
 // 鼠标悬停 / 键盘聚焦在轮播上时暂停, 正在读的那句不会被换掉 (WCAG 2.2.2 可暂停);
@@ -21,10 +23,13 @@ async function rotate(force = false) {
     return
   }
   if (talks.value.length) {
-    sentence.value = talks.value[index.value % talks.value.length].content
+    const talk = talks.value[index.value % talks.value.length]
+    sentence.value = talk.content
+    currentTalkId.value = talk.id
     index.value++
   }
   else {
+    currentTalkId.value = 0
     sentence.value = await getOneSentence()
   }
 }
@@ -70,7 +75,15 @@ onUnmounted(() => {
       <!-- 只是装饰图标, 原来是个什么都不做的空 button, 读屏会念「按钮」 -->
       <span class="i-mdi-chat-outline text-xl" aria-hidden="true" />
       <div class="flex-1">
-        {{ sentence }}
+        <RouterLink
+          v-if="currentTalkId" :to="`/talk/${currentTalkId}`"
+          class="transition-colors hover:text-primary"
+        >
+          {{ sentence }}
+        </RouterLink>
+        <template v-else>
+          {{ sentence }}
+        </template>
       </div>
       <RouterLink to="/talks" class="animate-arrow i-mdi-chevron-double-right text-2xl" aria-label="查看全部说说" title="查看全部说说" />
     </div>
