@@ -1,7 +1,11 @@
 import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { copyText } from '@/utils/clipboard'
+
 import Catalogue from './Catalogue.vue'
+
+vi.mock('@/utils/clipboard', () => ({ copyText: vi.fn() }))
 
 // 用真实 DOM 造一段正文, 组件靠 querySelectorAll 解析标题
 function makePreview(html) {
@@ -18,6 +22,8 @@ function mountCatalogue(previewRef) {
 describe('文章目录', () => {
   afterEach(() => {
     document.body.innerHTML = ''
+    copyText.mockReset()
+    delete window.$message
     // 地址里的 hash 会在挂载时触发定位, 别带到下一条用例
     window.history.replaceState(null, '', '/')
   })
@@ -235,6 +241,37 @@ describe('文章目录', () => {
     finally {
       window.matchMedia = original
     }
+  })
+
+  // 分享某一小节时不用翻目录: 标题右边悬停出现 #, 点击复制整节地址
+  it('标题带 # 锚点, 点击复制本节链接', async () => {
+    const preview = makePreview('<h2>安装</h2>')
+    mountCatalogue(preview)
+    const heading = preview.querySelector('h2')
+    const link = heading.querySelector('.heading-anchor')
+
+    expect(link).not.toBeNull()
+    expect(link.getAttribute('href')).toBe('#%E5%AE%89%E8%A3%85-0')
+    expect(link.getAttribute('aria-label')).toContain('安装')
+
+    copyText.mockResolvedValue()
+    window.$message = { success: vi.fn(), info: vi.fn() }
+    link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+    await vi.waitFor(() => expect(copyText).toHaveBeenCalledWith(
+      `${window.location.href.split('#')[0]}#%E5%AE%89%E8%A3%85-0`,
+    ))
+    expect(window.$message.success).toHaveBeenCalledWith('本节链接已复制')
+  })
+
+  // 侧栏和手机抽屉会先后解析同一份正文: 第二次不能把 # 读进名字, 也不能再挂一个
+  it('重复解析正文时目录名不带 #, 锚点也只挂一次', () => {
+    const preview = makePreview('<h2>安装</h2>')
+    const sidebar = mountCatalogue(preview)
+    const drawer = mount(Catalogue, { props: { previewRef: preview, hideHeader: true } })
+
+    expect(sidebar.vm.anchors[0].name).toBe('安装')
+    expect(drawer.vm.anchors[0].name).toBe('安装')
+    expect(preview.querySelectorAll('.heading-anchor')).toHaveLength(1)
   })
 
   // 宽屏侧栏目录超高时自己滚; 手机抽屉里由抽屉负责滚动, 不再套一层
