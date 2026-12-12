@@ -4,7 +4,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
 import api from '@/api'
+import { clearReadHistory, recordReadHistory } from '@/composables/useReadHistory'
 import { useAppStore } from '@/store'
+import { clearPosition, savePosition } from '@/utils/readingProgress'
+
 import HomePage from './index.vue'
 
 const { push } = vi.hoisted(() => ({ push: vi.fn() }))
@@ -48,7 +51,30 @@ function mountPage() {
 describe('前台首页', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
+    clearReadHistory()
     api.getArticles.mockReset().mockResolvedValue({ code: 0, data: { page_data: articles, total: 2 } })
+  })
+
+  // 上次读到一半, 回到首页顶部直接给个继续入口
+  it('上次读了一半时首页显示继续阅读', async () => {
+    recordReadHistory({ id: 9, title: '继续读的文章' })
+    savePosition(9, 42)
+    const wrapper = mountPage()
+
+    const card = wrapper.find('[data-resume]')
+    expect(card.exists()).toBe(true)
+    expect(card.text()).toContain('继续读的文章')
+    expect(card.text()).toContain('读到 42%')
+    clearPosition(9)
+  })
+
+  it('读完的文章不显示继续阅读', async () => {
+    recordReadHistory({ id: 10, title: '读完的文章' })
+    savePosition(10, 96)
+    const wrapper = mountPage()
+
+    expect(wrapper.find('[data-resume]').exists()).toBe(false)
+    clearPosition(10)
   })
 
   // 文章回来之前封面下面是整片空白, 内容一到就整块出现; 骨架屏先把版式占住
