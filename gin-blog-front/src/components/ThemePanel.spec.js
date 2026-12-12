@@ -12,6 +12,7 @@ describe('主题面板', () => {
     localStorage.clear()
     document.documentElement.classList.remove('dark')
     delete document.documentElement.dataset.effects
+    delete document.documentElement.dataset.readingFont
   })
 
   function mountOpen() {
@@ -63,6 +64,19 @@ describe('主题面板', () => {
     expect(store.theme).toBe('dark')
     expect(document.documentElement.classList.contains('dark')).toBe(true)
     wrapper.unmount()
+  })
+
+  // 正文可以切宋体, 只影响文章正文
+  it('正文字体可以切换', async () => {
+    const { wrapper } = mountOpen()
+    const store = useAppStore()
+    expect(store.readingFont).toBe('sans')
+
+    await wrapper.find('[data-font-option="serif"]').trigger('click')
+
+    expect(store.readingFont).toBe('serif')
+    expect(document.documentElement.dataset.readingFont).toBe('serif')
+    expect(wrapper.find('[data-font-option="serif"]').attributes('aria-pressed')).toBe('true')
   })
 
   // 特效开关: 关掉后只隐藏装饰层, 主题色与排版不变; 状态同步到根元素供 CSS 使用

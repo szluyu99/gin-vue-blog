@@ -53,6 +53,11 @@ html[data-font-size='l'] .article-content {
   font-size: 1.15rem;
 }
 
+/* 正文字体: 宋体适合长时间读长文; 代码块有自己的等宽字体, 不受影响 */
+html[data-reading-font='serif'] .article-content {
+  font-family: 'Songti SC', 'Noto Serif SC', 'Source Han Serif SC', 'SimSun', serif;
+}
+
 /*
  * 专注阅读: 文章详情页开启后, 收起桌宠、悬浮工具条、氛围光和手机底栏,
  * 只留正文与目录; 页面本身的布局收窄在详情页组件里做。
