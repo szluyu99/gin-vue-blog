@@ -546,7 +546,7 @@ const styleVal = computed(() => ({ '--banner-fallback': bannerGradient }))
         <!-- 分隔线 -->
         <hr class="my-10 border-0 border-t border-divider lg:mx-5 print:hidden">
         <!-- 文章评论 -->
-        <Comment :type="1" class="lg:mx-5 print:hidden" @count-change="onCommentCountChange" />
+        <Comment id="comments" :type="1" class="scroll-mt-20 lg:mx-5 print:hidden" @count-change="onCommentCountChange" />
       </div>
       <!-- 文章侧边栏: 专注阅读时整列收起 -->
       <div v-if="!readingMode" class="article-sidebar col-span-0 lg:col-span-3">
