@@ -9,6 +9,7 @@ import LoadFailed from '@/components/ui/LoadFailed.vue'
 import UEmpty from '@/components/ui/UEmpty.vue'
 import UPagination from '@/components/ui/UPagination.vue'
 import { clampPage, usePageQuery } from '@/composables/usePageQuery'
+import { hasReadHistory } from '@/composables/useReadHistory'
 import { categoryArticlesPath, imageUrl, seriesPagePath, stripMarkdown, tagArticlesPath } from '@/utils'
 import { latestOnly } from '@/utils/latest'
 import { setFeedLink, setPageMeta } from '@/utils/meta'
@@ -199,6 +200,12 @@ onMounted(() => {
         <div class="min-w-0 flex-1 space-y-2">
           <div class="flex flex-wrap items-center text-xs color-muted">
             <span class="mr-2 tabular-nums md:hidden">{{ dayjs(article.created_at).format('YYYY-MM-DD') }}</span>
+            <span
+              v-if="hasReadHistory(article.id)"
+              class="mr-2 flex items-center rounded-full bg-primary/8 px-2 text-primary"
+            >
+              <span class="i-mdi:check-circle-outline mr-1" aria-hidden="true" /> 已读
+            </span>
             <RouterLink v-if="article.category?.name" :to="categoryArticlesPath({ id: article.category_id, name: article.category.name })" class="mr-2 transition-colors hover:text-primary">
               {{ article.category.name }}
             </RouterLink>

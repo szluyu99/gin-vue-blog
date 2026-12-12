@@ -3,6 +3,8 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import api from '@/api'
+import { clearReadHistory, recordReadHistory } from '@/composables/useReadHistory'
+
 import ArticleListPage from './index.vue'
 
 const routeState = vi.hoisted(() => ({
@@ -41,6 +43,7 @@ function mountPage() {
 describe('前台文章列表', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
+    clearReadHistory()
     routeState.params = { categoryId: '1' }
     routeState.query = { name: '项目' }
     routeState.meta = { title: '文章列表' }
@@ -60,6 +63,17 @@ describe('前台文章列表', () => {
     expect(wrapper.text()).toContain('正文加粗')
     const imgs = wrapper.findAll('img')
     expect(imgs[0].attributes('src')).toBe('/api/thumb?name=a.png&w=640')
+  })
+
+  // 分类 / 标签页的卡片同样标出读过的文章, 未读的不标
+  it('读过的文章标已读', async () => {
+    recordReadHistory(articles[0])
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.articleList).toHaveLength(2))
+
+    expect(wrapper.text()).toContain('已读')
+    expect(wrapper.findAll('article')[0].text()).toContain('已读')
+    expect(wrapper.findAll('article')[1].text()).not.toContain('已读')
   })
 
   // 列表里直接看到阅读时长, 不用点进详情才知道

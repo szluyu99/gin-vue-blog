@@ -68,6 +68,17 @@ describe('最近阅读(本地)', () => {
     expect(window.localStorage.getItem('blog-read-history')).toBeNull()
   })
 
+  // 列表卡片据此标「已读」, 非数字 id 不能误命中
+  it('能判断一篇文章读过没有', () => {
+    expect(history.hasReadHistory(1)).toBe(false)
+
+    history.recordReadHistory(article(1))
+    expect(history.hasReadHistory(1)).toBe(true)
+    expect(history.hasReadHistory('1')).toBe(true)
+    expect(history.hasReadHistory(2)).toBe(false)
+    expect(history.hasReadHistory('x')).toBe(false)
+  })
+
   // 只想删掉误点开的一篇, 不用为它清空整个历史
   it('可以删掉单条记录', () => {
     history.recordReadHistory(article(1))
