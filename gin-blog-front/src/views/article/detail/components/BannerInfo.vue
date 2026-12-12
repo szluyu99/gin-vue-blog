@@ -5,6 +5,7 @@ import { RouterLink } from 'vue-router'
 
 import CountUp from '@/components/ui/CountUp.vue'
 import { categoryArticlesPath, tagArticlesPath } from '@/utils'
+import { scrollBehavior } from '@/utils/motion'
 import { petEmit } from '@/utils/pet'
 import { readingMinutes } from '@/utils/reading'
 
@@ -37,6 +38,12 @@ function deleteHTMLTag(str) {
 function formatDate(date) {
   return dayjs(date).format('YYYY-MM-DD')
 }
+
+// 看完页头想直接说两句: 点评论数滚到评论区, 不用自己往下翻
+function goComments() {
+  const el = document.getElementById('comments')
+  el?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' })
+}
 </script>
 
 <template>
@@ -63,7 +70,13 @@ function formatDate(date) {
       <span class="px-2">|</span>
       <span class="i-mdi:eye mr-1 text-lg" /> 阅读量：<CountUp :value="article.view_count" />
       <span class="px-2">|</span>
-      <span class="i-ic:outline-insert-comment mr-1 text-lg" /> 评论数：{{ article.comment_count }}
+      <button
+        type="button" class="inline-flex items-center transition-colors hover:text-primary"
+        aria-label="跳到评论区"
+        @click="goComments"
+      >
+        <span class="i-ic:outline-insert-comment mr-1 text-lg" /> 评论数：{{ article.comment_count }}
+      </button>
     </div>
   </div>
   <!-- 移动端显示 -->
@@ -95,7 +108,13 @@ function formatDate(date) {
     <div>
       <span class="i-mdi:eye mr-1" /> 阅读量：<CountUp :value="article.view_count" />
       <span class="px-2">|</span>
-      <span class="i-ic:outline-insert-comment mr-1" /> 评论数：{{ article.comment_count }}
+      <button
+        type="button" class="inline-flex items-center transition-colors hover:text-primary"
+        aria-label="跳到评论区"
+        @click="goComments"
+      >
+        <span class="i-ic:outline-insert-comment mr-1" /> 评论数：{{ article.comment_count }}
+      </button>
     </div>
   </div>
 </template>

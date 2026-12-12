@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import BannerInfo from './BannerInfo.vue'
 
@@ -67,5 +67,20 @@ describe('文章详情横幅', () => {
     expect(() => mountInfo({ content: null })).not.toThrow()
     expect(() => mountInfo({ content: undefined })).not.toThrow()
     expect(mountInfo({ content: '' }).vm.wordNum).toBe(0)
+  })
+
+  // 看完页头想直接说两句: 点评论数滚到评论区
+  it('点评论数跳到评论区', async () => {
+    const target = document.createElement('div')
+    target.id = 'comments'
+    const scroll = vi.fn()
+    target.scrollIntoView = scroll
+    document.body.appendChild(target)
+
+    const wrapper = mountInfo()
+    await wrapper.findAll('button[aria-label="跳到评论区"]')[0].trigger('click')
+
+    expect(scroll).toHaveBeenCalledWith(expect.objectContaining({ block: 'start' }))
+    target.remove()
   })
 })
