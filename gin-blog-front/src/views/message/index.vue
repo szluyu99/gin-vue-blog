@@ -13,7 +13,24 @@ import { FIELD_LIMITS } from '@/utils/limits'
 const userStore = useUserStore()
 const { pageList } = storeToRefs(useAppStore())
 
-const content = ref('')
+// 留言草稿: 写到一半切走 / 刷新不该把内容弄丢; 和评论草稿一样存在本地
+const DRAFT_KEY = 'blog-message-draft'
+function loadDraft() {
+  try {
+    return localStorage.getItem(DRAFT_KEY) ?? ''
+  }
+  catch {
+    return ''
+  }
+}
+function saveDraft(value) {
+  try {
+    value ? localStorage.setItem(DRAFT_KEY, value) : localStorage.removeItem(DRAFT_KEY)
+  }
+  catch {}
+}
+
+const content = ref(loadDraft())
 const showBtn = ref(false)
 
 const dmRef = ref(null) // 弹幕 ref 对象
@@ -125,6 +142,7 @@ async function send(event) {
   content.value = ''
 }
 
+watch(content, saveDraft)
 watch(isHide, (val) => {
   savePref(PREF_HIDE_KEY, val)
   val ? dmRef.value.hide() : dmRef.value.show()
