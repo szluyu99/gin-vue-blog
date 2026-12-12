@@ -34,6 +34,7 @@ import HotList from './components/HotList.vue'
 import LastNext from './components/LastNext.vue'
 
 import LatestList from './components/LatestList.vue'
+import ReadLater from './components/ReadLater.vue'
 import Recommend from './components/Recommend.vue'
 
 import Reward from './components/Reward.vue'
@@ -521,6 +522,7 @@ const styleVal = computed(() => ({ '--banner-fallback': bannerGradient }))
             :like-count="data.like_count"
           />
           <Favorite :article-id="data.id" :is-favorite="data.is_favorite" :favorite-count="data.favorite_count" />
+          <ReadLater :article="data" />
         </div>
         <!-- 上一篇、下一篇 -->
         <LastNext

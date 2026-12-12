@@ -34,6 +34,10 @@ const showFeed = import.meta.env.VITE_USE_MOCK !== 'true'
           <span class="i-mdi:bookshelf" aria-hidden="true" />
           专栏
         </RouterLink>
+        <RouterLink to="/later" class="inline-flex items-center gap-1 transition-opacity hover:opacity-80">
+          <span class="i-mdi:bookmark-multiple-outline" aria-hidden="true" />
+          稍后读
+        </RouterLink>
         <a
           v-if="showFeed"
           href="/rss.xml" type="application/rss+xml"

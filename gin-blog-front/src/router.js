@@ -178,6 +178,17 @@ const basicRoutes = [
     },
   },
   {
+    // 只存在当前浏览器, 不要求登录; 静态部署也能直接用
+    name: 'ReadLater',
+    path: '/later',
+    component: () => import('@/views/user/Later.vue'),
+    meta: {
+      title: '稍后读',
+      description: '保存在当前浏览器的待读文章',
+      robots: 'noindex',
+    },
+  },
+  {
     name: 'Notification',
     path: '/notifications',
     component: () => import('@/views/notification/index.vue'),

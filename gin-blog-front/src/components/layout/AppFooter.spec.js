@@ -70,4 +70,13 @@ describe('页脚', () => {
     expect(link.exists()).toBe(true)
     expect(link.text()).toContain('专栏')
   })
+
+  // 稍后读不要求登录, 入口放在全站页脚, 不进个人中心
+  it('页脚有稍后读入口', () => {
+    const wrapper = mountFooter()
+    const link = wrapper.find('a[href="/later"]')
+
+    expect(link.exists()).toBe(true)
+    expect(link.text()).toContain('稍后读')
+  })
 })
