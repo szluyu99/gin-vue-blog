@@ -2,6 +2,7 @@ import { mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { clearReadHistory, recordReadHistory } from '@/composables/useReadHistory'
+import { clearReadLater, hasReadLater } from '@/composables/useReadLater'
 
 import ArticleCard from './ArticleCard.vue'
 
@@ -25,6 +26,20 @@ function mountCard(props) {
 describe('首页文章卡片', () => {
   beforeEach(() => {
     clearReadHistory()
+    clearReadLater()
+  })
+
+  // 首页看到想读的, 不用点进文章就能收进稍后读
+  it('两种卡片都能直接加入稍后读', async () => {
+    for (const idx of [0, 1]) {
+      clearReadLater()
+      const wrapper = mountCard({ idx })
+      const button = wrapper.find('button[aria-label="稍后读：第一篇"]')
+      expect(button.exists()).toBe(true)
+
+      await button.trigger('click')
+      expect(hasReadLater(1)).toBe(true)
+    }
   })
 
   // 读过之后回到首页, hero 和列表行都要能看出这篇点过了
