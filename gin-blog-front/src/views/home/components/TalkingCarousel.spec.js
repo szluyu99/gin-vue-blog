@@ -16,6 +16,9 @@ vi.mock('@/utils', () => ({
   getRandomSentence: vi.fn(() => '内置文案'),
 }))
 
+// 默认的 RouterLink 桩不渲染插槽, 句子会消失; 这里给一个能渲染文字的替身
+const LINK_STUB = { props: ['to'], template: '<a :href="to"><slot /></a>' }
+
 describe('首页说说轮播', () => {
   beforeEach(() => {
     api.getTalks.mockReset()
@@ -32,7 +35,7 @@ describe('首页说说轮播', () => {
     })
     vi.useFakeTimers()
 
-    const wrapper = mount(TalkingCarousel, { global: { stubs: { RouterLink: true } } })
+    const wrapper = mount(TalkingCarousel, { global: { stubs: { RouterLink: LINK_STUB } } })
     await vi.advanceTimersByTimeAsync(0)
     await wrapper.vm.$nextTick()
 
@@ -43,6 +46,24 @@ describe('首页说说轮播', () => {
     expect(wrapper.text()).toContain('第二条说说')
   })
 
+  // 点当前句子能直接进那条说说的详情, 不用先点箭头再找
+  it('当前句子链接到对应说说', async () => {
+    api.getTalks.mockResolvedValue({
+      code: 0,
+      data: { page_data: [{ id: 1, content: '第一条说说' }, { id: 2, content: '第二条说说' }], total: 2 },
+    })
+    vi.useFakeTimers()
+
+    const wrapper = mount(TalkingCarousel, { global: { stubs: { RouterLink: LINK_STUB } } })
+    await vi.advanceTimersByTimeAsync(0)
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.find('a[href="/talk/1"]').exists()).toBe(true)
+
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(wrapper.find('a[href="/talk/2"]').exists()).toBe(true)
+  })
+
   it('鼠标悬停或键盘聚焦时暂停轮播, 离开后继续', async () => {
     api.getTalks.mockResolvedValue({
       code: 0,
@@ -50,7 +71,7 @@ describe('首页说说轮播', () => {
     })
     vi.useFakeTimers()
 
-    const wrapper = mount(TalkingCarousel, { global: { stubs: { RouterLink: true } } })
+    const wrapper = mount(TalkingCarousel, { global: { stubs: { RouterLink: LINK_STUB } } })
     await vi.advanceTimersByTimeAsync(0)
     const card = wrapper.find('.card-view')
 
@@ -76,7 +97,7 @@ describe('首页说说轮播', () => {
     vi.useFakeTimers()
     const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
 
-    const wrapper = mount(TalkingCarousel, { global: { stubs: { RouterLink: true } } })
+    const wrapper = mount(TalkingCarousel, { global: { stubs: { RouterLink: LINK_STUB } } })
     await vi.advanceTimersByTimeAsync(0)
     hidden.mockReturnValue(true)
     await vi.advanceTimersByTimeAsync(15000)
@@ -92,7 +113,7 @@ describe('首页说说轮播', () => {
     api.getTalks.mockResolvedValue({ code: 0, data: { page_data: [], total: 0 } })
     vi.useFakeTimers()
 
-    const wrapper = mount(TalkingCarousel, { global: { stubs: { RouterLink: true } } })
+    const wrapper = mount(TalkingCarousel, { global: { stubs: { RouterLink: LINK_STUB } } })
     await vi.advanceTimersByTimeAsync(0)
     await wrapper.vm.$nextTick()
 
