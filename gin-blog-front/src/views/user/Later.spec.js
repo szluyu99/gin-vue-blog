@@ -56,6 +56,22 @@ describe('稍后读页面', () => {
     expect(wrapper.find('[data-empty]').text()).toContain('还没有稍后读的文章')
   })
 
+  // 两边的列表都只存本地, 顶部给一句汇总, 点进来先知道自己的阅读情况
+  it('顶部汇总本地阅读情况', async () => {
+    toggleReadLater({ id: 7, title: '稍后读的' })
+    recordReadHistory({ id: 3, title: '读到一半' })
+    savePosition(3, 42)
+    recordReadHistory({ id: 4, title: '读完的' })
+    savePosition(4, 96)
+    const wrapper = mountPage()
+
+    const stats = wrapper.find('[data-reading-stats]').text()
+    expect(stats).toContain('最近读过 2 篇')
+    expect(stats).toContain('读到一半 1 篇，平均 42%')
+    expect(stats).toContain('稍后读 1 篇')
+    clearPosition(3)
+  })
+
   // 列表最多几十篇, 按标题搜一下比翻日期分组快; 换标签时搜索词不能带过去
   it('按标题搜索当前列表, 没有匹配时给出提示', async () => {
     toggleReadLater({ id: 1, title: '第一篇' })

@@ -43,6 +43,17 @@ const tabs = computed(() => [
   { key: 'later', name: '稍后读', count: later.value.length },
   { key: 'history', name: '最近阅读', count: history.value.length },
 ])
+
+// 一句话概括本地阅读情况: 读过多少、其中多少读到一半(及平均进度)、稍后读攒了多少
+const stats = computed(() => {
+  const positions = history.value
+    .map(item => loadPosition(item.id))
+    .filter(percent => !!percent)
+  const avg = positions.length
+    ? Math.round(positions.reduce((sum, percent) => sum + percent, 0) / positions.length)
+    : 0
+  return { history: history.value.length, half: positions.length, avg, later: later.value.length }
+})
 const currentItems = computed(() => (tab.value === 'later' ? later.value : history.value))
 // 两个列表都最多几十篇, 按标题本地过滤就够了, 不需要请求
 const searchWord = computed(() => keyword.value.trim().toLowerCase())
@@ -219,6 +230,14 @@ function clearKeyword() {
 
 <template>
   <BannerPage title="稍后读" label="later" card>
+    <p
+      v-if="stats.history || stats.later"
+      class="mx-auto mb-4 max-w-md text-center text-xs color-muted"
+      data-reading-stats
+    >
+      最近读过 {{ stats.history }} 篇<template v-if="stats.half"> · 读到一半 {{ stats.half }} 篇，平均 {{ stats.avg }}%</template><template v-if="stats.later"> · 稍后读 {{ stats.later }} 篇</template>
+    </p>
+
     <div
       role="tablist" aria-label="本地阅读列表"
       class="mx-auto mb-5 max-w-xs flex gap-1 rounded-full bg-surface-soft p-1"
