@@ -27,6 +27,13 @@ function toggleMarkRead() {
   markRead.value = setReadMarkEnabled(!markRead.value)
 }
 
+// 调乱了可以一键把「阅读」三项恢复默认, 不影响主题风格和明暗
+function resetReading() {
+  appStore.setReadingFont('sans')
+  appStore.setSpeechRate(1)
+  markRead.value = setReadMarkEnabled(true)
+}
+
 // 文章朗读语速
 const SPEECH_RATES = [
   { value: 0.9, name: '慢' },
@@ -280,8 +287,11 @@ function randomStyle() {
           />
         </span>
       </button>
-      <p class="mt-1 text-xs color-muted">
-        在首页、列表和搜索结果里显示「已读」与阅读进度
+      <p class="mt-1 flex items-center justify-between text-xs color-muted">
+        <span>在首页、列表和搜索结果里显示「已读」与阅读进度</span>
+        <button type="button" class="shrink-0 text-primary hover:underline" data-reset-reading @click="resetReading">
+          恢复默认
+        </button>
       </p>
     </section>
   </Transition>
