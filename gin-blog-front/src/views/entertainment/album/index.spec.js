@@ -270,6 +270,35 @@ describe('相册页', () => {
     wrapper.unmount()
   })
 
+  // 桌面没有捏合, 页面又锁了滚动: 相册大图同样用滚轮缩放
+  it('大图支持滚轮缩放', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.photos).toHaveLength(2))
+    await wrapper.findAll('button')[0].trigger('click')
+    await flushPromises()
+
+    const dialog = document.querySelector('[role="dialog"]')
+    const img = dialog.querySelector('img')
+    const wheel = (deltaY) => {
+      dialog.dispatchEvent(new WheelEvent('wheel', { deltaY, bubbles: true, cancelable: true }))
+    }
+
+    wheel(-100)
+    await wrapper.vm.$nextTick()
+    expect(img.style.transform).toContain('scale(1.2)')
+
+    wheel(-100)
+    await wrapper.vm.$nextTick()
+    expect(img.style.transform).toContain('scale(1.4)')
+
+    for (let i = 0; i < 4; i++) {
+      wheel(100)
+    }
+    await wrapper.vm.$nextTick()
+    expect(img.style.transform).toBe('')
+    wrapper.unmount()
+  })
+
   // 打开大图时预取前后两张原图, 左右切换少一次等待
   it('打开大图时预取相邻照片', async () => {
     const sources = []

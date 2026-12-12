@@ -285,6 +285,20 @@ function toggleViewerZoom() {
   offsetY.value = 0
 }
 
+// 桌面滚轮缩放: 页面锁了滚动, 滚轮只调图片大小, 1~3 倍
+function onViewerWheel(event) {
+  if (!viewerPhoto.value) {
+    return
+  }
+  const next = Math.round((scale.value + (event.deltaY < 0 ? 0.2 : -0.2)) * 10) / 10
+  if (next <= 1) {
+    resetViewerZoom()
+    return
+  }
+  scale.value = Math.min(MAX_SCALE, next)
+  clampOffsets()
+}
+
 function touchDistance() {
   const points = [...activeTouches.values()]
   if (points.length < 2) {
@@ -591,6 +605,7 @@ function onKeydown(event) {
         @pointermove="onViewerPointerMove"
         @pointerup="onViewerPointerUp"
         @pointercancel="resetSwipe"
+        @wheel.prevent="onViewerWheel"
         @click="onBackdropClick"
       >
         <!-- 关闭按钮放在最前面: 打开大图时焦点落在它上面 -->
