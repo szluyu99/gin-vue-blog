@@ -7,6 +7,7 @@ import api from '@/api'
 import { resetPopularTagsCache } from '@/composables/usePopularTags'
 import { clearReadHistory, recordReadHistory } from '@/composables/useReadHistory'
 import { useAppStore } from '@/store'
+import { clearPosition, savePosition } from '@/utils/readingProgress'
 import { addHistory, loadHistory, SEARCH_HISTORY_KEY } from '@/utils/searchHistory'
 
 import SearchModal from './SearchModal.vue'
@@ -125,6 +126,17 @@ describe('搜索弹窗', () => {
     const options = wrapper.findAll('[role="option"]')
     expect(options[0].text()).toContain('已读')
     expect(options[1].text()).not.toContain('已读')
+  })
+
+  // 读到一半的搜索结果也显示进度
+  it('读到一半的结果显示阅读进度', async () => {
+    recordReadHistory({ id: 1, title: 'Go 并发模型' })
+    savePosition(1, 42)
+    const { wrapper } = await mountModal()
+    await search(wrapper)
+
+    expect(wrapper.findAll('[role="option"]')[0].text()).toContain('读到 42%')
+    clearPosition(1)
   })
 
   // 回归: GlobalModal 先把 flag 置 true 再挂载弹窗, 首次打开时 watch 还不存在,
