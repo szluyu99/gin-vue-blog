@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
 import api from '@/api'
+import { clearReadHistory } from '@/composables/useReadHistory'
 import { useUserStore } from '@/store'
 import { typesetMath } from '@/utils/mathjax'
 
@@ -95,6 +96,17 @@ describe('文章详情', () => {
     expect(heading.text()).toContain('第一篇')
     expect(heading.text()).toContain('2026-09-01')
     expect(heading.find('h1').exists()).toBe(true)
+  })
+
+  // 打开文章就记一条最近阅读, 只存 id / 标题 / 封面
+  it('打开文章后写入本地最近阅读', async () => {
+    clearReadHistory()
+    mountPage()
+    await vi.waitFor(() => expect(api.getArticleDetail).toHaveBeenCalled())
+    await flushPromises()
+
+    const stored = JSON.parse(localStorage.getItem('blog-read-history'))
+    expect(stored[0]).toMatchObject({ id: 1, title: '第一篇', cover: article.img })
   })
 
   // 没填摘要的文章, 分享卡片不能只剩一行标题

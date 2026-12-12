@@ -14,6 +14,7 @@ import LoadFailed from '@/components/ui/LoadFailed.vue'
 import UDrawer from '@/components/ui/UDrawer.vue'
 import USkeleton from '@/components/ui/USkeleton.vue'
 import { useContentImageZoom } from '@/composables/useContentImageZoom'
+import { recordReadHistory } from '@/composables/useReadHistory'
 import { useAppStore, useUserStore } from '@/store'
 import { convertImgUrl, stripMarkdown } from '@/utils'
 import { enhanceContentImagesInHtml, lazyLoadImagesInHtml, wrapWideTablesInHtml } from '@/utils/article-content'
@@ -264,6 +265,8 @@ async function loadArticle({ silent = false } = {}) {
       // 图片懒加载要在交给 v-html 之前补上, 插进文档后再补就晚了
       content: wrapWideTablesInHtml(enhanceContentImagesInHtml(lazyLoadImagesInHtml(sanitizeHtml(await marked.parse(resp.data.content ?? '', { async: true }))))),
     }
+    // 最近阅读: 只记 id / 标题 / 封面, 存在本地, 不登录也能用
+    recordReadHistory(data.value)
     // 分享到微信/Twitter 和搜索引擎的结果: 纯前端只能运行时写 meta
     applyArticleMeta()
     await nextTick()

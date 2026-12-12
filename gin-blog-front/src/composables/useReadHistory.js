@@ -1,0 +1,102 @@
+import { ref } from 'vue'
+
+import { safeStorage } from '@/utils/safe-storage'
+
+/*
+最近阅读: 文章打开后记一条, 只存在当前浏览器。
+
+和「稍后读」不同, 这里不需要用户主动操作, 只是方便回头找刚读过的文章。
+最多 40 篇, 同一篇再读会移到最前面; 不记录进度, 那个由单篇文章的
+readingProgress 负责。
+*/
+
+const KEY = 'blog-read-history'
+const MAX_ITEMS = 40
+const TITLE_MAX = 120
+const COVER_MAX = 500
+
+const items = ref([])
+let loaded = false
+
+function normalizeEntry(raw) {
+  const id = Number(raw?.id)
+  if (!Number.isFinite(id) || id <= 0) {
+    return null
+  }
+  const title = String(raw?.title ?? '').trim().slice(0, TITLE_MAX)
+  if (!title) {
+    return null
+  }
+  const cover = String(raw?.cover ?? '').trim().slice(0, COVER_MAX)
+  const at = Number(raw?.at)
+  return { id, title, cover, at: Number.isFinite(at) ? at : 0 }
+}
+
+function load() {
+  loaded = true
+  const raw = safeStorage.getItem(KEY)
+  if (!raw) {
+    items.value = []
+    return
+  }
+  let parsed = null
+  try {
+    parsed = JSON.parse(raw)
+  }
+  catch {
+    parsed = null
+  }
+  const list = Array.isArray(parsed) ? parsed.map(normalizeEntry).filter(Boolean) : []
+  const seen = new Set()
+  items.value = list
+    .sort((a, b) => b.at - a.at)
+    .filter((item) => {
+      if (seen.has(item.id)) {
+        return false
+      }
+      seen.add(item.id)
+      return true
+    })
+    .slice(0, MAX_ITEMS)
+}
+
+function ensureLoaded() {
+  if (!loaded) {
+    load()
+  }
+}
+
+export function readHistoryItems() {
+  ensureLoaded()
+  return items
+}
+
+/** 记录一次阅读; 同一篇再读只更新时间并移到最前 */
+export function recordReadHistory(article) {
+  ensureLoaded()
+  const entry = normalizeEntry({
+    id: article?.id,
+    title: article?.title,
+    cover: article?.img ?? article?.cover,
+    at: Date.now(),
+  })
+  if (!entry) {
+    return false
+  }
+  const index = items.value.findIndex(item => item.id === entry.id)
+  if (index >= 0) {
+    items.value.splice(index, 1)
+  }
+  items.value.unshift(entry)
+  if (items.value.length > MAX_ITEMS) {
+    items.value.length = MAX_ITEMS
+  }
+  safeStorage.setItem(KEY, JSON.stringify(items.value))
+  return true
+}
+
+export function clearReadHistory() {
+  loaded = true
+  items.value = []
+  safeStorage.removeItem(KEY)
+}
