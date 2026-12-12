@@ -36,6 +36,20 @@ describe('主题面板', () => {
     wrapper.unmount()
   })
 
+  // 风格多起来后给一个骰子: 随机换一套, 不会选中当前这套
+  it('随机按钮换到另一套有效风格', async () => {
+    const { store, wrapper } = mountOpen()
+    await wrapper.vm.$nextTick()
+    const before = store.style
+
+    await wrapper.find('button[aria-label="随机切换主题风格"]').trigger('click')
+
+    expect(store.style).not.toBe(before)
+    expect(THEME_STYLES.map(item => item.key)).toContain(store.style)
+    expect(document.documentElement.dataset.style).toBe(store.style)
+    wrapper.unmount()
+  })
+
   it('点风格和明暗会改 store 与根元素', async () => {
     const { store, wrapper } = mountOpen()
     await wrapper.vm.$nextTick()
