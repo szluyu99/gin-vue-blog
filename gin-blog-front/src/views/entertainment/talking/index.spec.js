@@ -66,6 +66,18 @@ describe('说说列表页', () => {
     expect(links[1].attributes('href')).toBe('/talk/2')
   })
 
+  // 说说是动态流, 一周内用相对时间更像社交产品
+  it('最近的说说显示相对时间', async () => {
+    api.getTalks.mockResolvedValue({
+      code: 0,
+      data: { page_data: [{ ...talks[0], created_at: new Date().toISOString() }], total: 1 },
+    })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
+
+    expect(wrapper.text()).toContain('刚刚')
+  })
+
   it('地址栏带 page 时直接从那一页开始, 翻页写回地址', async () => {
     routeState.query = { page: '2' }
     const wrapper = mountPage()
