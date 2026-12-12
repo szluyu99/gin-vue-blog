@@ -117,6 +117,25 @@ describe('站内通知页', () => {
     await vi.waitFor(() => expect(api.getNotifications).toHaveBeenLastCalledWith({ page_num: 1, page_size: 10 }))
   })
 
+  // 筛选写进地址栏: 点进一条通知再后退, 还停在原来的筛选下
+  it('筛选条件写进地址栏, 带筛选的地址按筛选加载', async () => {
+    login()
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(2))
+
+    await wrapper.findAll('button').find(b => b.text().startsWith('未读')).trigger('click')
+    expect(replace).toHaveBeenLastCalledWith({ query: expect.objectContaining({ unread: '1', page: undefined }) })
+
+    // 从带筛选的地址进来 (后退 / 分享) 时, 首屏就按筛选请求
+    api.getNotifications.mockClear()
+    routeState.query = { unread: '1', kind: 'reply' }
+    mountPage()
+    await vi.waitFor(() => expect(api.getNotifications).toHaveBeenCalledWith(expect.objectContaining({
+      is_read: false,
+      kind: 'reply',
+    })))
+  })
+
   // 未读原来是「删除」旁边的小圆点, 看起来像删除按钮上的红点;
   // 现在改成卡片左侧的强调色竖条, 读屏标签也带「未读」
   it('未读通知有左侧竖条, 已读没有', async () => {

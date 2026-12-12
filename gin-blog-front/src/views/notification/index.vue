@@ -1,7 +1,7 @@
 <script setup>
 import dayjs from 'dayjs'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 
 import api from '@/api'
 import BannerPage from '@/components/BannerPage.vue'
@@ -17,6 +17,7 @@ import { scrollBehavior } from '@/utils/motion'
 import { relativeTime } from '@/utils/relative-time'
 
 const router = useRouter()
+const route = useRoute()
 const appStore = useAppStore()
 const userStore = useUserStore()
 const notificationStore = useNotificationStore()
@@ -28,10 +29,11 @@ const loadError = ref(false)
 const list = ref([])
 const total = ref(0)
 // 只看未读: 后端列表接口本来就有 is_read 过滤, 前台一直没暴露;
-// 通知多的时候找没看过的要靠一条条扫
-const unreadOnly = ref(false)
+// 通知多的时候找没看过的要靠一条条扫。
+// 筛选条件也写进地址栏: 点进一条通知再后退, 还停在原来的筛选下
+const unreadOnly = ref(route.query.unread === '1')
 // 类型筛选: reply 回复我的, comment 评论我的 (文章 / 说说)
-const kind = ref('')
+const kind = ref(['reply', 'comment'].includes(route.query.kind) ? route.query.kind : '')
 // 页码写进地址栏: 从通知点进文章再后退, 回到原来那一页, 而不是从头翻
 const current = usePageQuery()
 const pageCount = computed(() => Math.ceil(total.value / PAGE_SIZE))
@@ -52,14 +54,27 @@ const emptyState = computed(() => {
   return { title: '还没有通知', description: '有人评论或回复你时，会出现在这里' }
 })
 
-function clearFilters() {
-  unreadOnly.value = false
-  kind.value = ''
+// 把筛选写回地址栏; 顺手回到第 1 页
+function syncFilterQuery() {
   const wasFirst = current.value === 1
   current.value = 1
+  router.replace({
+    query: {
+      ...route.query,
+      page: undefined,
+      unread: unreadOnly.value ? '1' : undefined,
+      kind: kind.value || undefined,
+    },
+  })
   if (wasFirst) {
     getNotifications()
   }
+}
+
+function clearFilters() {
+  unreadOnly.value = false
+  kind.value = ''
+  syncFilterQuery()
 }
 
 function setKind(value) {
@@ -67,12 +82,7 @@ function setKind(value) {
     return
   }
   kind.value = value
-  // 换筛选条件回到第 1 页; 本来就在第 1 页时 watch(current) 不会触发
-  const wasFirst = current.value === 1
-  current.value = 1
-  if (wasFirst) {
-    getNotifications()
-  }
+  syncFilterQuery()
 }
 
 function setUnread(value) {
@@ -80,17 +90,28 @@ function setUnread(value) {
     return
   }
   unreadOnly.value = value
-  // 换筛选条件回到第 1 页; 本来就在第 1 页时 watch(current) 不会触发
-  const wasFirst = current.value === 1
-  current.value = 1
-  if (wasFirst) {
-    getNotifications()
-  }
+  syncFilterQuery()
 }
 
 watch(current, () => {
   getNotifications()
   window.scrollTo({ behavior: scrollBehavior(), top: 0 })
+})
+
+// 浏览器前进 / 后退改了地址里的筛选时, 页面不重建, 靠地址把状态同步回来
+watch(() => [route.query.unread, route.query.kind], ([unread, value]) => {
+  const nextUnread = unread === '1'
+  const nextKind = ['reply', 'comment'].includes(value) ? value : ''
+  if (nextUnread === unreadOnly.value && nextKind === kind.value) {
+    return
+  }
+  unreadOnly.value = nextUnread
+  kind.value = nextKind
+  const wasFirst = current.value === 1
+  current.value = 1
+  if (wasFirst) {
+    getNotifications()
+  }
 })
 
 // 快速翻页、或请求在途时退出登录, 都只认最后一次, 见 utils/latest.js
