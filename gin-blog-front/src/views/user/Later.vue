@@ -235,7 +235,9 @@ function clearKeyword() {
       class="mx-auto mb-4 max-w-md text-center text-xs color-muted"
       data-reading-stats
     >
-      最近读过 {{ stats.history }} 篇<template v-if="stats.half"> · 读到一半 {{ stats.half }} 篇，平均 {{ stats.avg }}%</template><template v-if="stats.later"> · 稍后读 {{ stats.later }} 篇</template>
+      <span>最近读过 {{ stats.history }} 篇</span>
+      <span v-if="stats.half"> · 读到一半 {{ stats.half }} 篇，平均 {{ stats.avg }}%</span>
+      <span v-if="stats.later"> · 稍后读 {{ stats.later }} 篇</span>
     </p>
 
     <div
