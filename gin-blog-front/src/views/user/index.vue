@@ -85,6 +85,27 @@ const favoriteGroups = computed(() => {
 // 只认最新一次收藏请求: 换账号后旧账号晚回来的响应
 // 不能写进新账号的列表, 否则 B 看到的是 A 的收藏, 而且不会再自动纠正
 const latestFavorites = latestOnly()
+// 在列表里直接移出收藏, 不用点进每篇文章
+const removingFav = reactive(new Set())
+
+async function removeFavorite(item) {
+  if (removingFav.has(item.id)) {
+    return
+  }
+  removingFav.add(item.id)
+  try {
+    await api.removeFavorite(item.id)
+    favorites.value = favorites.value.filter(entry => entry.id !== item.id)
+    favTotal.value = Math.max(0, favTotal.value - 1)
+    window.$message?.success('已移出收藏')
+  }
+  catch (err) {
+    console.error(err)
+  }
+  finally {
+    removingFav.delete(item.id)
+  }
+}
 
 async function loadFavorites(append = false) {
   // 「加载更多」按旧分页追加, 在途时不能重入; 重新拉第一页 (搜索 / 清除搜索)
@@ -522,8 +543,8 @@ async function updatePassword() {
               {{ group.label }}
             </h3>
             <ul class="divide-y divide-line">
-              <li v-for="item in group.items" :key="item.id" class="py-3">
-                <RouterLink :to="`/article/${item.id}`" class="group flex items-baseline gap-3">
+              <li v-for="item in group.items" :key="item.id" class="flex items-center gap-2 py-3">
+                <RouterLink :to="`/article/${item.id}`" class="group min-w-0 flex flex-1 items-baseline gap-3">
                   <span class="shrink-0 text-xs color-muted tabular-nums">
                     {{ dayjs(item.favorited_at ?? item.created_at).format('YYYY-MM-DD') }}
                   </span>
@@ -538,6 +559,15 @@ async function updatePassword() {
                   </span>
                   <span class="i-mdi:chevron-right shrink-0 color-muted" />
                 </RouterLink>
+                <button
+                  type="button"
+                  class="shrink-0 text-xs color-muted transition-colors hover:color-red disabled:opacity-60"
+                  :disabled="removingFav.has(item.id)"
+                  :aria-label="`移出收藏：${item.title}`"
+                  @click="removeFavorite(item)"
+                >
+                  {{ removingFav.has(item.id) ? '移出中…' : '移出' }}
+                </button>
               </li>
             </ul>
           </section>
