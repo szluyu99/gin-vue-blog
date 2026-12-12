@@ -9,11 +9,13 @@ import api from '@/api'
 import AppFooter from '@/components/layout/AppFooter.vue'
 import LoadFailed from '@/components/ui/LoadFailed.vue'
 import UEmpty from '@/components/ui/UEmpty.vue'
+import { readHistoryItems } from '@/composables/useReadHistory'
 import { useAppStore } from '@/store'
 import { stripMarkdown } from '@/utils'
 import { setPageMeta } from '@/utils/meta'
 import { scrollBehavior } from '@/utils/motion'
 import { openRandomArticle } from '@/utils/random-article'
+import { loadPosition } from '@/utils/readingProgress'
 import ArticleCard from './components/ArticleCard.vue'
 import FeaturedCard from './components/FeaturedCard.vue'
 import HomeBanner from './components/HomeBanner.vue'
@@ -63,6 +65,17 @@ const loadError = ref(false)
 // 随无限加载增长, 新文章不断补进后两段, 版式只取决于位置, 不需要额外接口
 const featured = computed(() => articleList.value.slice(1, 3))
 const rest = computed(() => articleList.value.slice(3))
+
+// 最近打开的一篇如果读了一半, 首页顶部给一个继续阅读入口; 读完或没开始时不出现
+const history = readHistoryItems()
+const resume = computed(() => {
+  const latest = history.value[0]
+  if (!latest) {
+    return null
+  }
+  const percent = loadPosition(latest.id)
+  return percent ? { id: latest.id, title: latest.title, percent } : null
+})
 
 // 一页 8 条: 5 条太少, 一屏放得下 2~3 张卡片, 往下滚几下就要再请求一次,
 // 每次都要等一小会儿, 滚动看着就是一顿一顿的
@@ -146,6 +159,20 @@ function backTop() {
     <div class="grid grid-cols-12 gap-4">
       <!-- 左半部分 -->
       <div class="col-span-12 lg:col-span-9 space-y-5">
+        <!-- 上次读到一半的文章: 回到首页也能接着看, 不用去翻历史 -->
+        <RouterLink
+          v-if="resume"
+          :to="`/article/${resume.id}`"
+          class="theme-card theme-card-hover flex items-center gap-3 p-3"
+          data-resume
+        >
+          <span class="i-mdi:book-open-page-variant-outline text-2xl text-primary" aria-hidden="true" />
+          <span class="min-w-0 flex-1">
+            <span class="block text-xs color-muted">继续上次阅读 · 读到 {{ resume.percent }}%</span>
+            <span class="block truncate font-medium">{{ resume.title }}</span>
+          </span>
+          <span class="i-mdi:chevron-right shrink-0 color-muted" aria-hidden="true" />
+        </RouterLink>
         <!-- 说说轮播 -->
         <!-- --i 是入场错峰的序号, 见 styles/animate.css 的 card-enter。
              顺序由页面决定, 所以写在这里而不是各个组件里 -->
