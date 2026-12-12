@@ -449,4 +449,21 @@ describe('正文图片放大层', () => {
     expect(img.style.transform).toBe('')
     wrapper.unmount()
   })
+
+  // 桌面也沿用双击放大的直觉, 和手机双击一致
+  it('鼠标双击图片放大和还原', async () => {
+    const wrapper = mountZoom()
+    wrapper.vm.show('/a.png')
+    await wrapper.vm.$nextTick()
+    const img = dialog().querySelector('img')
+
+    img.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+    await wrapper.vm.$nextTick()
+    expect(img.style.transform).toContain('scale(2)')
+
+    img.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+    await wrapper.vm.$nextTick()
+    expect(img.style.transform).toBe('')
+    wrapper.unmount()
+  })
 })

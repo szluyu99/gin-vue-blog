@@ -516,6 +516,7 @@ defineExpose({ show, close })
         :style="imageStyle"
         draggable="false"
         @click.stop
+        @dblclick.stop="toggleZoom"
       >
       <!-- 多图: 左右切换, 和相册大图同一套交互 -->
       <div v-if="gallery.length > 1" class="flex items-center gap-4">
