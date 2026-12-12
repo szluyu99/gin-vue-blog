@@ -309,6 +309,25 @@ describe('评论草稿', () => {
     second.unmount()
   })
 
+  // 恢复的草稿不想要了, 可以一键清掉, 不用一个字一个字删
+  it('恢复的草稿可以一键清空', async () => {
+    const first = mountField()
+    await first.find('textarea').setValue('不要了的草稿')
+    first.unmount()
+
+    const second = mountField()
+    await vi.waitFor(() => expect(second.find('textarea').element.value).toBe('不要了的草稿'))
+    await second.find('[data-discard-draft]').trigger('click')
+
+    expect(second.find('textarea').element.value).toBe('')
+    expect(second.find('[data-draft-hint]').exists()).toBe(false)
+
+    second.unmount()
+    const third = mountField()
+    expect(third.find('textarea').element.value).toBe('')
+    third.unmount()
+  })
+
   it('回复框的草稿和正文框互不覆盖', async () => {
     const root = mountField()
     await root.find('textarea').setValue('正文草稿')
