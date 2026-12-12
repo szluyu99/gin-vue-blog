@@ -56,6 +56,16 @@ describe('顶部导航', () => {
     api.logout.mockReset().mockResolvedValue({ code: 0 })
   })
 
+  // 在子页面里时父菜单也要高亮, 不然看不出自己在「发现」还是「娱乐」下面
+  it('浏览子菜单页面时父菜单高亮', async () => {
+    const wrapper = mountHeader()
+    await router.push('/archives')
+    await flushPromises()
+
+    const discover = wrapper.findAll('button').find(b => b.text().includes('发现'))
+    expect(discover.classes()).toContain('text-primary')
+  })
+
   // 专栏列表以前只能从文章的专栏名点进去, 发现菜单里补一个入口
   it('发现菜单可以进入专栏列表', () => {
     const wrapper = mountHeader()
