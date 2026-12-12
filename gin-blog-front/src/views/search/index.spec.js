@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import api from '@/api'
 import { resetPopularTagsCache } from '@/composables/usePopularTags'
+import { clearReadHistory, recordReadHistory } from '@/composables/useReadHistory'
 import { SEARCH_HISTORY_KEY } from '@/utils/searchHistory'
 
 import SearchPage from './index.vue'
@@ -36,6 +37,7 @@ describe('搜索页', () => {
   beforeEach(() => {
     document.head.innerHTML = ''
     localStorage.removeItem(SEARCH_HISTORY_KEY)
+    clearReadHistory()
     resetPopularTagsCache()
     routeState.query = { keyword: '并发' }
     routerMock.push.mockClear()
@@ -68,6 +70,15 @@ describe('搜索页', () => {
       },
     })
     window.scrollTo = vi.fn()
+  })
+
+  // 独立搜索页的结果卡片也标出读过的文章
+  it('结果项标出读过的文章', async () => {
+    recordReadHistory({ id: 1, title: '并发' })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.list).toHaveLength(1))
+
+    expect(wrapper.text()).toContain('已读')
   })
 
   // 搜索结果带发布日期与分类: 只有标题和摘要时分不清新旧、看不出归属

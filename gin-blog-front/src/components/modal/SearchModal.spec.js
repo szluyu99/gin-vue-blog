@@ -5,6 +5,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 
 import api from '@/api'
 import { resetPopularTagsCache } from '@/composables/usePopularTags'
+import { clearReadHistory, recordReadHistory } from '@/composables/useReadHistory'
 import { useAppStore } from '@/store'
 import SearchModal from './SearchModal.vue'
 
@@ -69,6 +70,7 @@ describe('搜索弹窗', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     resetPopularTagsCache()
+    clearReadHistory()
     api.searchArticles.mockReset()
     api.getTags.mockReset().mockResolvedValue({ code: 0, data: [] })
   })
@@ -95,6 +97,17 @@ describe('搜索弹窗', () => {
     await flushPromises()
     expect(useAppStore().searchFlag).toBe(false)
     expect(router.currentRoute.value.path).toContain('/tags/2')
+  })
+
+  // 搜出来的结果也标出读过的, 和列表卡片保持一致
+  it('搜索结果标出读过的文章', async () => {
+    recordReadHistory({ id: 1, title: 'Go 并发模型' })
+    const { wrapper } = await mountModal()
+    await search(wrapper)
+
+    const options = wrapper.findAll('[role="option"]')
+    expect(options[0].text()).toContain('已读')
+    expect(options[1].text()).not.toContain('已读')
   })
 
   // 回归: GlobalModal 先把 flag 置 true 再挂载弹窗, 首次打开时 watch 还不存在,
