@@ -1,5 +1,7 @@
 <script setup>
 import dayjs from 'dayjs'
+
+import { hasReadHistory } from '@/composables/useReadHistory'
 import { imageUrl } from '@/utils'
 
 const { articleList } = defineProps({
@@ -33,8 +35,11 @@ const { articleList } = defineProps({
                 <p class="line-clamp-2">
                   {{ item.title }}
                 </p>
-                <p class="text-sm text-muted">
+                <p class="flex items-center gap-1 text-sm text-muted">
                   {{ dayjs(item.created_at).format('YYYY-MM-DD') }}
+                  <span v-if="hasReadHistory(item.id)" class="rounded-full bg-primary/8 px-1.5 text-xs text-primary">
+                    已读
+                  </span>
                 </p>
               </div>
             </div>
