@@ -59,6 +59,11 @@ async function copyMarkdown() {
   }
 }
 
+// 想存成 PDF 或纸质收藏时, 直接调起浏览器打印; 打印样式已经单独处理过
+function printArticle() {
+  window.print()
+}
+
 async function shareTo(platform) {
   const url = window.location.href
   const encodedUrl = encodeURIComponent(url)
@@ -105,6 +110,9 @@ async function shareTo(platform) {
       </button>
       <button type="button" class="share-btn" aria-label="复制 Markdown 链接" title="复制 Markdown 链接" @click="copyMarkdown">
         <span class="i-mdi:language-markdown cursor-pointer text-primary" />
+      </button>
+      <button type="button" class="share-btn" aria-label="打印文章" title="打印文章" @click="printArticle">
+        <span class="i-mdi:printer-outline cursor-pointer text-primary" />
       </button>
       <button type="button" class="share-btn" aria-label="分享到微信" title="分享到微信" @click="shareTo('wechat')">
         <span class="i-mdi:wechat cursor-pointer text-green" />

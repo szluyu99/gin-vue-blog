@@ -14,6 +14,7 @@ describe('文章分享', () => {
   beforeEach(() => {
     window.$message = { success: vi.fn(), info: vi.fn() }
     window.open = vi.fn()
+    window.print = vi.fn()
     Object.defineProperty(navigator, 'clipboard', {
       configurable: true,
       value: { writeText: vi.fn().mockResolvedValue() },
@@ -46,6 +47,14 @@ describe('文章分享', () => {
 
     await vi.waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledWith(window.location.href))
     expect(window.$message.success).toHaveBeenCalledWith('链接已复制')
+  })
+
+  // 存 PDF / 纸质收藏时直接调起浏览器打印, 打印样式已经处理过
+  it('可以一键打印文章', async () => {
+    const wrapper = mountForward()
+    await wrapper.find('button[aria-label="打印文章"]').trigger('click')
+
+    expect(window.print).toHaveBeenCalledTimes(1)
   })
 
   // 写笔记 / 转发时直接用 Markdown 链接, 不用复制完再手动排版
