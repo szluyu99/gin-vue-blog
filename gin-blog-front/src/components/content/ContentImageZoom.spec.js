@@ -282,6 +282,8 @@ describe('正文图片放大层', () => {
     wheel(-100)
     await wrapper.vm.$nextTick()
     expect(img.style.transform).toContain('scale(1.2)')
+    // 工具栏显示当前缩放比例
+    expect(panel.textContent).toContain('120%')
 
     wheel(-100)
     await wrapper.vm.$nextTick()
@@ -292,6 +294,7 @@ describe('正文图片放大层', () => {
     }
     await wrapper.vm.$nextTick()
     expect(img.style.transform).toBe('')
+    expect(panel.textContent).not.toContain('100%')
     wrapper.unmount()
   })
 

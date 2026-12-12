@@ -425,6 +425,9 @@ defineExpose({ show, close })
         >
           <span :class="scale > 1 ? 'i-mdi:magnify-minus-outline' : 'i-mdi:magnify-plus-outline'" class="text-xl" aria-hidden="true" />
         </button>
+        <span v-if="scale > 1" class="px-1 text-xs text-white/80 tabular-nums" aria-live="polite">
+          {{ Math.round(scale * 100) }}%
+        </span>
         <!-- 弹层里最多放大 3 倍, 看细节或者想保存时给一个打开原图的出口 -->
         <a
           :href="current.src"
