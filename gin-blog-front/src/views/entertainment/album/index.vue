@@ -208,6 +208,14 @@ function openViewer(index) {
   nextTick(() => focusFirstWithin(viewerRef.value))
 }
 
+// 相册不止一张时, 随机抽一张打开大图
+function openRandomPhoto() {
+  if (photos.value.length < 2) {
+    return
+  }
+  openViewer(Math.floor(Math.random() * photos.value.length))
+}
+
 function closeViewer() {
   resetViewerZoom()
   viewerIndex.value = -1
@@ -628,6 +636,7 @@ function onKeydown(event) {
             type="button"
             class="card-enter group overflow-hidden border-0 rounded-xl bg-surface-soft p-0 text-left shadow-sm transition-300 hover:shadow-md"
             :style="{ '--i': idx }"
+            data-photo-thumb
             @click="openViewer(idx)"
           >
             <span class="block aspect-square w-full overflow-hidden">
@@ -641,6 +650,18 @@ function onKeydown(event) {
             <span v-if="photo.caption" class="block truncate px-3 py-2 text-sm">
               {{ photo.caption }}
             </span>
+          </button>
+        </div>
+
+        <!-- 不知道从哪张看起时随机抽一张; 放在网格后面, 不抢缩略图的位置 -->
+        <div v-if="photos.length > 1" class="mt-5 flex justify-center">
+          <button
+            type="button"
+            class="flex items-center gap-1 border border-line rounded-full px-3 py-1 text-sm color-muted transition-colors hover:text-primary"
+            @click="openRandomPhoto"
+          >
+            <span class="i-mdi:dice-multiple-outline" aria-hidden="true" />
+            随机一张
           </button>
         </div>
 
