@@ -81,7 +81,7 @@ function pickChineseVoice(synth) {
  * 朗读一段文本, 返回控制状态。
  * textGetter 可以是字符串或函数 —— 文章内容可能在组件挂载后才加载好。
  */
-export function useSpeech(textGetter, max = 120) {
+export function useSpeech(textGetter, max = 120, rate = 1) {
   const supported = speechSupported()
   const speaking = ref(false)
   const current = ref(-1)
@@ -104,7 +104,9 @@ export function useSpeech(textGetter, max = 120) {
     current.value = index
     const utterance = new window.SpeechSynthesisUtterance(chunks[index])
     utterance.lang = 'zh-CN'
-    utterance.rate = 1
+    // 语速可以传函数: 设置面板改了之后, 下一次开始朗读就用新值
+    const preferred = typeof rate === 'function' ? rate() : rate
+    utterance.rate = Math.min(2, Math.max(0.5, Number(preferred) || 1))
     const voice = pickChineseVoice(window.speechSynthesis)
     if (voice) {
       utterance.voice = voice

@@ -3,9 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Forward from './Forward.vue'
 
-function mountForward(tagList = [], content = '') {
+function mountForward(tagList = [], content = '', speechRate = 1) {
   return mount(Forward, {
-    props: { tagList, content },
+    props: { tagList, content, speechRate },
     global: { stubs: { RouterLink: { props: ['to'], template: '<a :href="to"><slot /></a>' } } },
   })
 }
@@ -150,6 +150,20 @@ describe('文章分享', () => {
       expect(spoken[0].text).toContain('第一段。')
       expect(window.$message.success).toHaveBeenCalledWith('开始朗读，共 1 段，再点一次停止')
       expect(button.attributes('aria-pressed')).toBe('true')
+    }
+    finally {
+      delete window.speechSynthesis
+      delete window.SpeechSynthesisUtterance
+    }
+  })
+
+  // 语速跟随设置面板
+  it('按传入的语速朗读', async () => {
+    const { spoken } = installSpeech()
+    try {
+      const wrapper = mountForward([], '<p>内容。</p>', 1.2)
+      await wrapper.find('[data-speech]').trigger('click')
+      expect(spoken[0].rate).toBe(1.2)
     }
     finally {
       delete window.speechSynthesis

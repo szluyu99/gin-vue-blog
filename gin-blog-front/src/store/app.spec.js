@@ -69,6 +69,26 @@ describe('useAppStore', () => {
     expect(next.readingFont).toBe('sans')
   })
 
+  // 朗读语速: 三档, 存本地, 非法值回落到正常
+  it('朗读语速偏好会持久化', () => {
+    const store = useAppStore()
+    store.initSpeechRate()
+    expect(store.speechRate).toBe(1)
+
+    store.setSpeechRate(1.2)
+    expect(localStorage.getItem('blog-speech-rate')).toBe('1.2')
+
+    // 非法值回落
+    store.setSpeechRate(2.5)
+    expect(store.speechRate).toBe(1)
+
+    store.setSpeechRate(0.9)
+    setActivePinia(createPinia())
+    const next = useAppStore()
+    next.initSpeechRate()
+    expect(next.speechRate).toBe(0.9)
+  })
+
   it('弹框开关只改对应字段', () => {
     const store = useAppStore()
 

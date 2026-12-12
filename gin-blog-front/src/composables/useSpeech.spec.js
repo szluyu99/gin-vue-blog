@@ -84,6 +84,21 @@ describe('useSpeech', () => {
     expect(speech.speaking.value).toBe(false)
   })
 
+  // 语速来自设置面板: 可以直接传数字, 也可以传函数, 开始朗读时取值
+  it('按设置的语速朗读', () => {
+    const { spoken } = installSpeech()
+    const speech = useSpeech('内容。', 120, () => 1.2)
+
+    speech.start()
+    expect(spoken[0].rate).toBe(1.2)
+  })
+
+  it('语速超出范围会被夹到可用区间', () => {
+    const { spoken } = installSpeech()
+    useSpeech('内容。', 120, 9).start()
+    expect(spoken[0].rate).toBe(2)
+  })
+
   it('停止后不再继续, 并清掉浏览器里的队列', () => {
     const { spoken, cancel } = installSpeech()
     const speech = useSpeech('第一段。第二段。', 4)
