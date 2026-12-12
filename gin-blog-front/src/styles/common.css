@@ -116,7 +116,8 @@ html.reading-mode .article-toc-trigger {
   user-select: none;
 }
 
-.code-copy {
+.code-copy,
+.code-wrap {
   position: absolute;
   top: 0.5rem;
   right: 0.5rem;
@@ -131,16 +132,25 @@ html.reading-mode .article-toc-trigger {
   transition: opacity 0.15s ease, background-color 0.15s ease, transform 0.1s ease;
 }
 
+/* 复制按钮占最右, 换行开关放它左边 */
+.code-wrap {
+  right: 4.3rem;
+}
+
 .code-block:hover .code-copy,
-.code-copy:focus-visible {
+.code-block:hover .code-wrap,
+.code-copy:focus-visible,
+.code-wrap:focus-visible {
   opacity: 1;
 }
 
-.code-copy:hover {
+.code-copy:hover,
+.code-wrap:hover {
   background: rgb(255 255 255 / 0.22);
 }
 
-.code-copy:active {
+.code-copy:active,
+.code-wrap:active {
   transform: scale(0.96);
 }
 
@@ -150,15 +160,30 @@ html.reading-mode .article-toc-trigger {
   border-color: transparent;
 }
 
+/* 长行代码在手机上要横着拖: 开着换行时按宽度折行, 缩进仍然保留 */
+.code-wrap[aria-pressed='true'] {
+  color: var(--c-on-primary, #fff);
+  background: rgb(var(--c-primary));
+  border-color: transparent;
+}
+
+.code-block.is-wrapped pre,
+.code-block.is-wrapped pre code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 @media (hover: none) {
-  .code-copy {
+  .code-copy,
+  .code-wrap {
     opacity: 1;
   }
 }
 
 @media print {
   .code-lang,
-  .code-copy {
+  .code-copy,
+  .code-wrap {
     display: none;
   }
 }
