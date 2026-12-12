@@ -195,6 +195,29 @@ html.reading-mode .article-toc-trigger {
   color: var(--c-text-muted);
 }
 
+/* 深色主题下的正文图片: 白底截图 / 图表在黑底上很刺眼, 统一压一点亮度。
+   悬停时恢复原亮度, 要看细节点开大图即可; 图片放大层在 body 下, 不受影响。 */
+:root.dark .article-content img {
+  filter: brightness(0.88);
+  transition: filter 0.25s ease;
+}
+
+:root.dark .article-content img:hover {
+  filter: brightness(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root.dark .article-content img {
+    transition: none;
+  }
+}
+
+@media print {
+  :root.dark .article-content img {
+    filter: none;
+  }
+}
+
 /* 正文里可放大查看的图片: 光标提示能点开, 键盘聚焦时给出描边 */
 .content-img-zoom {
   cursor: zoom-in;
