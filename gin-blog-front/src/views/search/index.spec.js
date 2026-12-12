@@ -324,6 +324,9 @@ describe('搜索页', () => {
     routeState.query = { keyword: '不存在的词' }
     const empty = mountPage()
     await vi.waitFor(() => expect(empty.find('[data-search-status]').text()).toBe('没有找到相关文章'))
+    // 没有结果时也给标签入口
+    await vi.waitFor(() => expect(empty.find('[data-empty-tags]').exists()).toBe(true))
+    expect(empty.find('[data-empty-tags]').text()).toContain('并发')
   })
 
   // 手机上筛选面板默认收起, 点「筛选」展开; 桌面靠 lg:block 始终展示
