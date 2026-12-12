@@ -3,6 +3,8 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import api from '@/api'
+import { copyText } from '@/utils/clipboard'
+
 import TalkDetail from './detail.vue'
 
 vi.mock('@/api', () => ({
@@ -11,6 +13,8 @@ vi.mock('@/api', () => ({
     getComments: vi.fn().mockResolvedValue({ code: 0, data: { page_data: [], total: 0 } }),
   },
 }))
+
+vi.mock('@/utils/clipboard', () => ({ copyText: vi.fn() }))
 
 const replace = vi.fn()
 const route = { params: { id: '7' } }
@@ -100,6 +104,42 @@ describe('说说详情页', () => {
     })
     await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(false))
     expect(wrapper.text()).toContain('重试后拿到的说说')
+  })
+
+  // 说说常被单独转发: 支持系统分享时走分享面板, 不支持时复制链接
+  it('分享按钮优先用系统分享, 不支持时复制链接', async () => {
+    api.getTalk.mockResolvedValue({
+      code: 0,
+      data: { id: 7, content: '说说正文', nickname: '博主', created_at: '2026-09-06T00:00:00Z' },
+    })
+    copyText.mockReset().mockResolvedValue()
+    window.$message = { success: vi.fn(), info: vi.fn() }
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
+
+    const button = () => wrapper.find('button[aria-label="分享这条说说"]')
+    // jsdom 没有系统分享, 退回复制
+    await button().trigger('click')
+    expect(copyText).toHaveBeenCalledWith(window.location.href)
+    expect(window.$message.success).toHaveBeenCalledWith('链接已复制')
+
+    // 有系统分享时交给浏览器, 不再复制
+    const share = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'share', { value: share, configurable: true })
+    copyText.mockClear()
+    await button().trigger('click')
+    expect(share).toHaveBeenCalledWith(expect.objectContaining({ url: window.location.href }))
+    expect(copyText).not.toHaveBeenCalled()
+
+    // 用户取消系统分享: 不弹提示, 也不退回复制
+    share.mockRejectedValue(Object.assign(new Error('cancel'), { name: 'AbortError' }))
+    copyText.mockClear()
+    await button().trigger('click')
+    expect(copyText).not.toHaveBeenCalled()
+    expect(window.$message.info).not.toHaveBeenCalled()
+
+    delete navigator.share
+    delete window.$message
   })
 
   // 已经离开说说页: 晚到的成功响应不能改标题, 晚到的 6002 也不能把人跳到 404
