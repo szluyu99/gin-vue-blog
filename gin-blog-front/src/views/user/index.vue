@@ -7,6 +7,7 @@ import api from '@/api'
 import BannerPage from '@/components/BannerPage.vue'
 import LoadFailed from '@/components/ui/LoadFailed.vue'
 import UEmpty from '@/components/ui/UEmpty.vue'
+import { hasReadHistory } from '@/composables/useReadHistory'
 import { resetSkipUnsavedGuard, skipUnsavedGuard, useUnsavedGuard } from '@/composables/useUnsavedGuard'
 
 import { useAppStore, useUserStore } from '@/store'
@@ -528,6 +529,12 @@ async function updatePassword() {
                   </span>
                   <span class="font-heading min-w-0 flex-1 truncate font-medium transition-colors group-hover:text-primary">
                     {{ item.title }}
+                  </span>
+                  <span
+                    v-if="hasReadHistory(item.id)"
+                    class="shrink-0 rounded-full bg-primary/8 px-2 text-xs text-primary"
+                  >
+                    已读
                   </span>
                   <span class="i-mdi:chevron-right shrink-0 color-muted" />
                 </RouterLink>

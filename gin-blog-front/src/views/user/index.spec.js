@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import api from '@/api'
+import { clearReadHistory, recordReadHistory } from '@/composables/useReadHistory'
 import { useAppStore, useUserStore } from '@/store'
 import UserPage from './index.vue'
 
@@ -49,6 +50,7 @@ function mountPage() {
 describe('个人中心', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
+    clearReadHistory()
     push.mockClear()
     api.updateUser.mockReset().mockResolvedValue({ code: 0 })
     api.changePassword.mockReset().mockResolvedValue({ code: 0 })
@@ -427,6 +429,30 @@ describe('个人中心', () => {
     // 本地稍后读也在这里给入口, 不用去页脚找
     expect(wrapper.findAll('a').some(a => a.text().trim() === '稍后读' && a.attributes('href') === '/later')).toBe(true)
     expect(wrapper.text()).toContain('收藏的文章')
+  })
+
+  // 收藏里也标出读过的, 找回来重读时不用一篇篇点
+  it('收藏列表标出读过的文章', async () => {
+    api.getUser.mockResolvedValue({ code: 0, data: userData })
+    useUserStore().setLoggedIn()
+    api.getFavorites.mockResolvedValue({
+      code: 0,
+      data: {
+        page_data: [
+          { id: 3, title: '读过的收藏', created_at: '2024-01-01T00:00:00Z', favorited_at: '2026-02-01T00:00:00Z' },
+          { id: 4, title: '没读的收藏', created_at: '2024-01-02T00:00:00Z', favorited_at: '2026-02-02T00:00:00Z' },
+        ],
+      },
+    })
+    recordReadHistory({ id: 3, title: '读过的收藏' })
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.findAll('li').length).toBeGreaterThanOrEqual(2))
+
+    const items = wrapper.findAll('li')
+    const readItem = items.find(li => li.text().includes('读过的收藏'))
+    const unreadItem = items.find(li => li.text().includes('没读的收藏'))
+    expect(readItem.text()).toContain('已读')
+    expect(unreadItem.text()).not.toContain('已读')
     // 显示的是收藏时间, 不是文章发布时间
     expect(wrapper.text()).toContain('2026-02-01')
     expect(wrapper.text()).not.toContain('2024-01-01')
