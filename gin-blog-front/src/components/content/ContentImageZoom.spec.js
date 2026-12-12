@@ -466,4 +466,23 @@ describe('正文图片放大层', () => {
     expect(img.style.transform).toBe('')
     wrapper.unmount()
   })
+
+  // 系统开了减少动效时, 缩放不该再滑一下
+  it('减少动效下缩放不做动画过渡', async () => {
+    vi.stubGlobal('matchMedia', vi.fn().mockImplementation(query => ({
+      matches: query.includes('prefers-reduced-motion'),
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })))
+    const wrapper = mountZoom()
+    wrapper.vm.show('/a.png')
+    await wrapper.vm.$nextTick()
+
+    dialog().querySelector('button[aria-label="放大图片"]').click()
+    await wrapper.vm.$nextTick()
+    expect(dialog().querySelector('img').style.transition).toBe('none')
+    wrapper.unmount()
+    vi.unstubAllGlobals()
+  })
 })
