@@ -47,6 +47,14 @@ describe('朗读文本处理', () => {
     expect(splitForSpeech('   ')).toEqual([])
   })
 
+  // 数学公式由 MathJax 渲染成 mjx-container, 里面是排版用的节点和公式源码,
+  // 念出来只会是噪音
+  it('正文里的数学公式不参与朗读', () => {
+    const text = htmlToSpeechText('<p>前文</p><mjx-container class="MathJax">E=mc2</mjx-container><p>后文</p>')
+    expect(text).toBe('前文。 后文。')
+    expect(text).not.toContain('E=mc2')
+  })
+
   it('正文 HTML 去掉代码 / 表格 / 标签, 段落之间补停顿', () => {
     const text = htmlToSpeechText('<p>第一段</p><pre><code>const a = 1</code></pre><p>第二&nbsp;段</p>')
     expect(text).toBe('第一段。 第二 段。')
