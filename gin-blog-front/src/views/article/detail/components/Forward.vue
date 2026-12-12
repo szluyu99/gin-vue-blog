@@ -1,15 +1,46 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, onBeforeUnmount } from 'vue'
 
+import { htmlToSpeechText, useSpeech } from '@/composables/useSpeech'
 import { tagArticlesPath } from '@/utils'
 import { copyText } from '@/utils/clipboard'
 
-const { tagList } = defineProps({
+const props = defineProps({
   tagList: {
     type: Array,
     default: () => [],
   },
+  // 渲染后的正文 HTML, 用来朗读; 不传就不显示朗读按钮
+  content: {
+    type: String,
+    default: '',
+  },
 })
+
+/*
+朗读: 用浏览器自带的语音合成念正文, 不走任何服务。
+切到别的页面就停, 免得声音跟着跑。
+*/
+const speech = useSpeech(() => htmlToSpeechText(props.content))
+const canSpeak = computed(() => speech.supported && !!htmlToSpeechText(props.content))
+onBeforeUnmount(speech.stop)
+
+function toggleSpeech() {
+  if (speech.speaking.value) {
+    speech.stop()
+    window.$message?.info('已停止朗读')
+    return
+  }
+  if (!speech.start()) {
+    window.$message?.info('这篇文章还没有可以朗读的正文')
+    return
+  }
+  window.$message?.success(`开始朗读，共 ${speech.total.value} 段，再点一次停止`)
+}
+
+const speechLabel = computed(() => (speech.speaking.value
+  ? `停止朗读（第 ${speech.progress.value}/${speech.total.value} 段）`
+  : '朗读全文'))
 
 const shareLinks = {
   // 微博 / QQ / Telegram 都有网页分享地址, 带上当前页面地址和标题
@@ -101,6 +132,15 @@ async function shareTo(platform) {
 
     <!-- 分享入口有七八个, 窄屏上放不下就折到下一行, 不能把标签或按钮挤出屏幕 -->
     <div class="flex flex-wrap items-center justify-end gap-2 text-xl" role="group" aria-label="分享文章">
+      <!-- 朗读: 浏览器支持语音合成时才出现; 播放中再点一次停止 -->
+      <button
+        v-if="canSpeak"
+        type="button" class="share-btn" :aria-label="speechLabel" :title="speechLabel"
+        :aria-pressed="speech.speaking.value" data-speech
+        @click="toggleSpeech"
+      >
+        <span :class="speech.speaking.value ? 'i-mdi:stop-circle-outline' : 'i-mdi:volume-high'" class="cursor-pointer text-primary" />
+      </button>
       <!-- 系统分享面板: 手机上直接调起微信 / 隔空投送等, 比逐个平台点更方便 -->
       <button v-if="canNativeShare" type="button" class="share-btn" aria-label="系统分享" title="系统分享" @click="shareNative">
         <span class="i-mdi:share-variant cursor-pointer text-primary" />
