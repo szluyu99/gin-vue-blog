@@ -410,6 +410,17 @@ defineExpose({ show, close })
         >
           <span :class="scale > 1 ? 'i-mdi:magnify-minus-outline' : 'i-mdi:magnify-plus-outline'" class="text-xl" aria-hidden="true" />
         </button>
+        <!-- 弹层里最多放大 3 倍, 看细节或者想保存时给一个打开原图的出口 -->
+        <a
+          :href="current.src"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="h-10 flex items-center rounded-full bg-black/50 px-3 text-sm text-white transition-colors hover:bg-black/70 focus:outline-none focus:ring-2 focus:ring-white/80"
+          aria-label="在新窗口查看原图"
+          @click.stop
+        >
+          原图
+        </a>
       </div>
       <img
         :src="displaySrc"

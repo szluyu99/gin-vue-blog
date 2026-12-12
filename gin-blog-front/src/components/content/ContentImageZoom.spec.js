@@ -53,6 +53,29 @@ describe('正文图片放大层', () => {
     wrapper.unmount()
   })
 
+  // 弹层最多放大 3 倍, 看细节 / 保存时需要一个打开原图的出口
+  it('工具栏可以新窗口打开原图, 切图时链接跟着变', async () => {
+    const wrapper = mountZoom()
+    const list = [
+      { src: '/1.png', alt: '一' },
+      { src: '/2.png', alt: '二' },
+    ]
+    wrapper.vm.show('/1.png', '一', list, 0)
+    await wrapper.vm.$nextTick()
+
+    let link = dialog().querySelector('a[aria-label="在新窗口查看原图"]')
+    expect(link).not.toBeNull()
+    expect(link.getAttribute('href')).toBe('/1.png')
+    expect(link.getAttribute('target')).toBe('_blank')
+    expect(link.getAttribute('rel')).toContain('noopener')
+
+    dialog().querySelector('button[aria-label="下一张"]').click()
+    await wrapper.vm.$nextTick()
+    link = dialog().querySelector('a[aria-label="在新窗口查看原图"]')
+    expect(link.getAttribute('href')).toBe('/2.png')
+    wrapper.unmount()
+  })
+
   // 原图较大时先用正文里的缩略图顶上, 原图下载完再替换
   it('打开时先显示预览图, 原图加载后再替换', async () => {
     const OriginalImage = window.Image
