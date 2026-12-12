@@ -86,7 +86,7 @@ async function shareTo(platform) {
 
 <template>
   <div class="flex items-center justify-between">
-    <div class="space-x-2">
+    <div class="flex flex-wrap items-center gap-2">
       <RouterLink v-for="tag of tagList" :key="tag.id" :to="tagArticlesPath(tag)">
         <span class="inline-block rounded-full bg-primary/6 px-2.5 py-1 text-xs text-primary transition-colors hover:bg-primary lg:text-sm hover:text-on-primary">
           {{ tag.name }}
@@ -94,7 +94,8 @@ async function shareTo(platform) {
       </RouterLink>
     </div>
 
-    <div class="flex justify-between text-xl space-x-2" role="group" aria-label="分享文章">
+    <!-- 分享入口有七八个, 窄屏上放不下就折到下一行, 不能把标签或按钮挤出屏幕 -->
+    <div class="flex flex-wrap items-center justify-end gap-2 text-xl" role="group" aria-label="分享文章">
       <!-- 系统分享面板: 手机上直接调起微信 / 隔空投送等, 比逐个平台点更方便 -->
       <button v-if="canNativeShare" type="button" class="share-btn" aria-label="系统分享" title="系统分享" @click="shareNative">
         <span class="i-mdi:share-variant cursor-pointer text-primary" />
