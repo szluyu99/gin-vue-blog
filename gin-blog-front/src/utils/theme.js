@@ -49,6 +49,12 @@ export const THEME_STYLES = [
     swatch: { light: ['#f3fbf9', '#0f766e', '#c2410c'], dark: ['#08110f', '#5eead4', '#fdba74'] },
   },
   {
+    key: 'dusk',
+    name: '暮云',
+    desc: '薰衣草紫 + 暖桃，黄昏色调',
+    swatch: { light: ['#faf7fd', '#5c3f99', '#9a3412'], dark: ['#141019', '#c4b5fd', '#fdba74'] },
+  },
+  {
     key: 'press',
     name: '印刷',
     desc: '暖纸朱红，书刊版式',
