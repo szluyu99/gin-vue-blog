@@ -2,6 +2,7 @@
 import dayjs from 'dayjs'
 import { computed } from 'vue'
 
+import { hasReadHistory } from '@/composables/useReadHistory'
 import { categoryArticlesPath, imageUrl, seriesPagePath, tagArticlesPath } from '@/utils'
 import { articleReadingMinutes } from '@/utils/reading'
 
@@ -58,6 +59,13 @@ const heroSrcset = computed(() => {
           <span class="i-carbon:align-vertical-top mr-1 text-accent" aria-hidden="true" /> 置顶
         </span>
         <span v-if="article.is_top" class="mx-1.5">|</span>
+        <!-- 只在本地记录, 换浏览器就没了; 给回头客一个「这篇看过了」的提示 -->
+        <span
+          v-if="hasReadHistory(article.id)"
+          class="mr-2 flex items-center rounded-full bg-primary/8 px-2 text-primary"
+        >
+          <span class="i-mdi:check-circle-outline mr-1" aria-hidden="true" /> 已读
+        </span>
         <span class="flex items-center">
           <span class="i-mdi-calendar-month-outline mr-1" /> {{ date.format('YYYY-MM-DD') }}
         </span>
@@ -115,6 +123,12 @@ const heroSrcset = computed(() => {
       <div class="flex flex-wrap items-center text-xs color-muted">
         <span v-if="article.is_top" class="mr-2 flex items-center rounded-full bg-accent/12 px-2 text-main">
           <span class="i-carbon:align-vertical-top mr-1 text-accent" aria-hidden="true" /> 置顶
+        </span>
+        <span
+          v-if="hasReadHistory(article.id)"
+          class="mr-2 flex items-center rounded-full bg-primary/8 px-2 text-primary"
+        >
+          <span class="i-mdi:check-circle-outline mr-1" aria-hidden="true" /> 已读
         </span>
         <span class="mr-2 md:hidden">{{ date.format('YYYY-MM-DD') }}</span>
         <RouterLink v-if="article.category?.name" :to="categoryArticlesPath({ id: article.category_id, name: article.category.name })" class="mr-2 transition-colors hover:text-primary">

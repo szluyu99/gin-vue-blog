@@ -71,6 +71,13 @@ export function readHistoryItems() {
   return items
 }
 
+/** 这篇文章在当前浏览器里读过没有, 列表卡片用来标「已读」 */
+export function hasReadHistory(id) {
+  ensureLoaded()
+  const target = Number(id)
+  return Number.isFinite(target) && items.value.some(item => item.id === target)
+}
+
 /** 记录一次阅读; 同一篇再读只更新时间并移到最前 */
 export function recordReadHistory(article) {
   ensureLoaded()

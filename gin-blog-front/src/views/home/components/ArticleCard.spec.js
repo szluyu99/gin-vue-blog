@@ -1,5 +1,7 @@
 import { mount } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
+
+import { clearReadHistory, recordReadHistory } from '@/composables/useReadHistory'
 
 import ArticleCard from './ArticleCard.vue'
 
@@ -21,6 +23,20 @@ function mountCard(props) {
 }
 
 describe('首页文章卡片', () => {
+  beforeEach(() => {
+    clearReadHistory()
+  })
+
+  // 读过之后回到首页, hero 和列表行都要能看出这篇点过了
+  it('读过的文章在两种卡片上都标已读', () => {
+    recordReadHistory(article)
+    for (const idx of [0, 1]) {
+      expect(mountCard({ idx }).text()).toContain('已读')
+    }
+    // 没读过的文章不标
+    expect(mountCard({ article: { ...article, id: 2 } }).text()).not.toContain('已读')
+  })
+
   // 曾经写的是 article.is_top === 1, 而后端 Article.IsTop 是 bool(JSON 里 true/false),
   // 所以真实接口下置顶标记永远不显示 —— mock 数据当时是 0/1, 恰好掩盖了这个问题
   it('置顶文章显示置顶标记', () => {
