@@ -16,12 +16,19 @@ import { latestOnly } from '@/utils/latest'
 import { setFeedLink, setPageMeta } from '@/utils/meta'
 import { scrollBehavior } from '@/utils/motion'
 import { articleReadingMinutes } from '@/utils/reading'
+import { loadPosition } from '@/utils/readingProgress'
 
 const route = useRoute()
 
 // 卡片摘要: 列表接口带正文, 去掉 Markdown 记号后截一段
 function excerpt(content) {
   return stripMarkdown(content ?? '').slice(0, 80)
+}
+
+// 读到一半的标出进度, 读完了的只标「已读」
+function readBadge(id) {
+  const percent = loadPosition(id)
+  return percent ? `读到 ${percent}%` : '已读'
 }
 
 const loading = ref(true)
@@ -205,7 +212,7 @@ onMounted(() => {
               v-if="hasReadHistory(article.id)"
               class="mr-2 flex items-center rounded-full bg-primary/8 px-2 text-primary"
             >
-              <span class="i-mdi:check-circle-outline mr-1" aria-hidden="true" /> 已读
+              <span class="i-mdi:check-circle-outline mr-1" aria-hidden="true" /> {{ readBadge(article.id) }}
             </span>
             <RouterLink v-if="article.category?.name" :to="categoryArticlesPath({ id: article.category_id, name: article.category.name })" class="mr-2 transition-colors hover:text-primary">
               {{ article.category.name }}

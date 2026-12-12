@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 
 import { clearReadHistory, recordReadHistory } from '@/composables/useReadHistory'
 import { clearReadLater, hasReadLater } from '@/composables/useReadLater'
+import { clearPosition, savePosition } from '@/utils/readingProgress'
 
 import ArticleCard from './ArticleCard.vue'
 
@@ -50,6 +51,16 @@ describe('首页文章卡片', () => {
     }
     // 没读过的文章不标
     expect(mountCard({ article: { ...article, id: 2 } }).text()).not.toContain('已读')
+  })
+
+  // 读到一半的文章, 卡片上直接显示读到哪了, 比只写「已读」有用
+  it('读到一半时显示阅读进度', () => {
+    recordReadHistory(article)
+    savePosition(1, 42)
+    for (const idx of [0, 1]) {
+      expect(mountCard({ idx }).text()).toContain('读到 42%')
+    }
+    clearPosition(1)
   })
 
   // 曾经写的是 article.is_top === 1, 而后端 Article.IsTop 是 bool(JSON 里 true/false),

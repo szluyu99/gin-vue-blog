@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import api from '@/api'
 import { clearReadHistory, recordReadHistory } from '@/composables/useReadHistory'
+import { clearPosition, savePosition } from '@/utils/readingProgress'
 
 import ArticleListPage from './index.vue'
 
@@ -74,6 +75,17 @@ describe('前台文章列表', () => {
     expect(wrapper.text()).toContain('已读')
     expect(wrapper.findAll('article')[0].text()).toContain('已读')
     expect(wrapper.findAll('article')[1].text()).not.toContain('已读')
+  })
+
+  it('读到一半的文章显示进度', async () => {
+    recordReadHistory(articles[0])
+    savePosition(articles[0].id, 42)
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.articleList).toHaveLength(2))
+
+    expect(wrapper.findAll('article')[0].text()).toContain('读到 42%')
+    expect(wrapper.findAll('article')[1].text()).not.toContain('读到')
+    clearPosition(articles[0].id)
   })
 
   // 列表里直接看到阅读时长, 不用点进详情才知道
