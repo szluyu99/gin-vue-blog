@@ -286,6 +286,7 @@ describe('相册页', () => {
     wheel(-100)
     await wrapper.vm.$nextTick()
     expect(img.style.transform).toContain('scale(1.2)')
+    expect(dialog.textContent).toContain('120%')
 
     wheel(-100)
     await wrapper.vm.$nextTick()
@@ -296,6 +297,7 @@ describe('相册页', () => {
     }
     await wrapper.vm.$nextTick()
     expect(img.style.transform).toBe('')
+    expect(dialog.textContent).not.toContain('100%')
     wrapper.unmount()
   })
 

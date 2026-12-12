@@ -627,6 +627,9 @@ function onKeydown(event) {
           >
             <span :class="scale > 1 ? 'i-mdi:magnify-minus-outline' : 'i-mdi:magnify-plus-outline'" class="text-xl" aria-hidden="true" />
           </button>
+          <span v-if="scale > 1" class="px-1 text-xs text-white/80 tabular-nums" aria-live="polite">
+            {{ Math.round(scale * 100) }}%
+          </span>
         </div>
         <!--
           看原图: 弹层里给的是 1600 宽的缩略图, 手机上放大后细节糊;
