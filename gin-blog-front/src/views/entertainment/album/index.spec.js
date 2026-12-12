@@ -554,6 +554,53 @@ describe('相册页', () => {
     wrapper.unmount()
   })
 
+  // 手机支持系统分享面板时, 直接把这张照片发给别人
+  it('大图可以调起系统分享', async () => {
+    const share = vi.fn().mockResolvedValue()
+    Object.defineProperty(navigator, 'share', { configurable: true, value: share })
+    try {
+      const wrapper = mountPage()
+      await vi.waitFor(() => expect(wrapper.vm.photos).toHaveLength(2))
+      await wrapper.findAll('button')[0].trigger('click')
+      await flushPromises()
+
+      document.querySelector('[role="dialog"] button[aria-label="分享照片"]').click()
+      await flushPromises()
+
+      expect(share).toHaveBeenCalledWith(expect.objectContaining({
+        url: `${window.location.origin}/public/uploaded/1.png`,
+      }))
+      wrapper.unmount()
+    }
+    finally {
+      delete navigator.share
+    }
+  })
+
+  // 分享面板失败时退回复制链接, 用户仍有办法把图发出去
+  it('系统分享失败时退回复制链接', async () => {
+    const share = vi.fn().mockRejectedValue(new Error('denied'))
+    Object.defineProperty(navigator, 'share', { configurable: true, value: share })
+    copyText.mockReset().mockResolvedValue()
+    window.$message = { success: vi.fn(), info: vi.fn() }
+    try {
+      const wrapper = mountPage()
+      await vi.waitFor(() => expect(wrapper.vm.photos).toHaveLength(2))
+      await wrapper.findAll('button')[0].trigger('click')
+      await flushPromises()
+
+      document.querySelector('[role="dialog"] button[aria-label="分享照片"]').click()
+      await flushPromises()
+
+      expect(copyText).toHaveBeenCalledWith(`${window.location.origin}/public/uploaded/1.png`)
+      wrapper.unmount()
+    }
+    finally {
+      delete navigator.share
+      delete window.$message
+    }
+  })
+
   // 桌面滚轮缩放后, 鼠标按住照片拖动也要能看边缘; 没放大时拖动不生效
   it('大图放大后可以用鼠标拖动平移', async () => {
     const wrapper = mountPage()
