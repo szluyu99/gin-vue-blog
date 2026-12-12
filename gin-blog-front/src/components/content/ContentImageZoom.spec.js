@@ -416,4 +416,37 @@ describe('正文图片放大层', () => {
     delete window.$message
     wrapper.unmount()
   })
+
+  // 桌面滚轮缩放后, 鼠标按住图片拖动也要能看边缘; 没放大时拖动不生效
+  it('放大后可以用鼠标拖动平移', async () => {
+    const wrapper = mountZoom()
+    wrapper.vm.show('/a.png')
+    await wrapper.vm.$nextTick()
+    const panel = dialog()
+    const img = panel.querySelector('img')
+
+    panel.querySelector('button[aria-label="放大图片"]').click()
+    await wrapper.vm.$nextTick()
+    expect(img.style.transform).toContain('scale(2)')
+
+    const mouse = (type, clientX, clientY) => {
+      const event = new MouseEvent(type, { bubbles: true, clientX, clientY })
+      Object.defineProperty(event, 'pointerType', { value: 'mouse' })
+      img.dispatchEvent(event)
+    }
+    mouse('pointerdown', 200, 200)
+    mouse('pointermove', 240, 260)
+    mouse('pointerup', 240, 260)
+    await wrapper.vm.$nextTick()
+    expect(img.style.transform).toContain('translate3d(40px, 60px')
+
+    panel.querySelector('button[aria-label="还原图片大小"]').click()
+    await wrapper.vm.$nextTick()
+    mouse('pointerdown', 200, 200)
+    mouse('pointermove', 260, 260)
+    mouse('pointerup', 260, 260)
+    await wrapper.vm.$nextTick()
+    expect(img.style.transform).toBe('')
+    wrapper.unmount()
+  })
 })
