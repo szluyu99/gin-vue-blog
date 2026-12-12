@@ -107,6 +107,33 @@ describe('搜索页', () => {
     clearPosition(1)
   })
 
+  // Esc 清空输入并回到不带关键词的搜索页, 不用去点右边的小叉
+  it('按 Esc 清空搜索词', async () => {
+    const wrapper = mountPage()
+    const input = wrapper.find('input[aria-label="搜索文章标题或内容"]')
+    await input.setValue('并发')
+
+    await input.trigger('keydown', { key: 'Escape' })
+
+    expect(input.element.value).toBe('')
+    expect(routerMock.replace).toHaveBeenCalledWith({ path: '/search', query: {} })
+  })
+
+  // 输入法组词时按回车是在选字, 不能提交搜索
+  it('输入法组词时回车不提交', async () => {
+    const wrapper = mountPage()
+    const input = wrapper.find('input[aria-label="搜索文章标题或内容"]')
+    input.element.dispatchEvent(new Event('compositionstart'))
+    await input.setValue('Go')
+
+    await wrapper.find('form').trigger('submit')
+    expect(routerMock.push).not.toHaveBeenCalled()
+
+    input.element.dispatchEvent(new Event('compositionend'))
+    await wrapper.find('form').trigger('submit')
+    expect(routerMock.push).toHaveBeenCalledWith(expect.objectContaining({ path: '/search' }))
+  })
+
   // 搜索结果带发布日期与分类: 只有标题和摘要时分不清新旧、看不出归属
   it('结果项显示发布日期与分类', async () => {
     const wrapper = mountPage()
