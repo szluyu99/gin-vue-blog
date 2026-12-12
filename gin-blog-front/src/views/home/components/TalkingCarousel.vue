@@ -16,10 +16,13 @@ let timer = null
 // 标签页在后台时也不换, 没人看的时候不用去请求一言
 const hovering = ref(false)
 const focused = ref(false)
+// 触屏没有悬停, 只能靠一个明确的按钮暂停 / 继续 (WCAG 2.2.2)
+const paused = ref(false)
+const reducedMotion = ref(false)
 
 // force: 首次加载时总要换上第一条, 不受暂停条件影响
 async function rotate(force = false) {
-  if (!force && (hovering.value || focused.value || document.hidden)) {
+  if (!force && (paused.value || hovering.value || focused.value || document.hidden)) {
     return
   }
   if (talks.value.length) {
@@ -53,7 +56,8 @@ onMounted(async () => {
   await rotate(true)
   // 系统开了「减少动态效果」就不自动翻: 内容自己会变, 对阅读也是一种打扰;
   // 用户想换一条可以进说说页, 悬停 / 聚焦暂停仍然保留
-  if (disposed || window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) {
+  reducedMotion.value = !!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
+  if (disposed || reducedMotion.value) {
     return
   }
   timer = setInterval(rotate, 5000)
@@ -85,6 +89,17 @@ onUnmounted(() => {
           {{ sentence }}
         </template>
       </div>
+      <button
+        v-if="!reducedMotion"
+        type="button"
+        class="shrink-0 px-1 text-xl color-muted transition-colors hover:text-primary"
+        :aria-label="paused ? '继续轮播说说' : '暂停轮播说说'"
+        :aria-pressed="paused"
+        data-carousel-pause
+        @click="paused = !paused"
+      >
+        <span :class="paused ? 'i-mdi:play-circle-outline' : 'i-mdi:pause-circle-outline'" aria-hidden="true" />
+      </button>
       <RouterLink to="/talks" class="animate-arrow i-mdi-chevron-double-right text-2xl" aria-label="查看全部说说" title="查看全部说说" />
     </div>
   </div>

@@ -46,6 +46,33 @@ describe('首页说说轮播', () => {
     expect(wrapper.text()).toContain('第二条说说')
   })
 
+  // 触屏没有悬停, 靠按钮暂停 / 继续自动轮播
+  it('可以手动暂停轮播', async () => {
+    api.getTalks.mockResolvedValue({
+      code: 0,
+      data: { page_data: [{ id: 1, content: '第一条说说' }, { id: 2, content: '第二条说说' }], total: 2 },
+    })
+    vi.useFakeTimers()
+
+    const wrapper = mount(TalkingCarousel, { global: { stubs: { RouterLink: LINK_STUB } } })
+    await vi.advanceTimersByTimeAsync(0)
+    await wrapper.vm.$nextTick()
+    expect(wrapper.text()).toContain('第一条说说')
+
+    const pause = wrapper.find('[data-carousel-pause]')
+    expect(pause.attributes('aria-pressed')).toBe('false')
+    await pause.trigger('click')
+
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(wrapper.text()).toContain('第一条说说')
+    expect(wrapper.find('[data-carousel-pause]').attributes('aria-pressed')).toBe('true')
+
+    // 继续后恢复轮播
+    await wrapper.find('[data-carousel-pause]').trigger('click')
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(wrapper.text()).toContain('第二条说说')
+  })
+
   // 点当前句子能直接进那条说说的详情, 不用先点箭头再找
   it('当前句子链接到对应说说', async () => {
     api.getTalks.mockResolvedValue({
