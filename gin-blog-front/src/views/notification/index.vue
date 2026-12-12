@@ -14,6 +14,7 @@ import { avatarUrl, notificationActionText, notificationTarget } from '@/utils'
 import { decodeHtml } from '@/utils/html'
 import { latestOnly } from '@/utils/latest'
 import { scrollBehavior } from '@/utils/motion'
+import { relativeTime } from '@/utils/relative-time'
 
 const router = useRouter()
 const appStore = useAppStore()
@@ -382,7 +383,12 @@ watch(() => userStore.userId, (id, prevId) => {
               <p class="text-sm">
                 <span class="font-bold">{{ item.from_nickname || '有人' }}</span>
                 {{ notificationActionText(item.type) }}
-                <span class="ml-1 whitespace-nowrap text-xs color-muted tabular-nums">{{ dayjs(item.created_at).format('YYYY-MM-DD HH:mm') }}</span>
+                <span
+                  class="ml-1 whitespace-nowrap text-xs color-muted tabular-nums"
+                  :title="dayjs(item.created_at).format('YYYY-MM-DD HH:mm')"
+                >
+                  {{ relativeTime(item.created_at) || dayjs(item.created_at).format('YYYY-MM-DD HH:mm') }}
+                </span>
               </p>
               <p class="mt-1 text-sm color-muted">
                 {{ decodeHtml(item.content) }}
