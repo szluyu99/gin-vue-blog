@@ -8,6 +8,7 @@ import LoadFailed from '@/components/ui/LoadFailed.vue'
 import UEmpty from '@/components/ui/UEmpty.vue'
 import UPagination from '@/components/ui/UPagination.vue'
 import { clampPage, usePageQuery } from '@/composables/usePageQuery'
+import { hasReadHistory } from '@/composables/useReadHistory'
 import { latestOnly } from '@/utils/latest'
 import { scrollBehavior } from '@/utils/motion'
 
@@ -219,6 +220,12 @@ function jumpToYear(item) {
             >
               <span class="text-sm text-muted">{{ dayjs(item.created_at).format('MM-DD') }}</span>
               <span class="lg:text-lg">{{ item.title }}</span>
+              <span
+                v-if="hasReadHistory(item.id)"
+                class="rounded-full bg-primary/8 px-2 text-xs text-primary"
+              >
+                已读
+              </span>
             </RouterLink>
           </li>
         </ul>
