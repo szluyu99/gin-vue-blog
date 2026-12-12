@@ -3,8 +3,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { clearReadHistory, recordReadHistory } from '@/composables/useReadHistory'
 import { clearReadLater, toggleReadLater } from '@/composables/useReadLater'
+import { copyText } from '@/utils/clipboard'
 
 import Later from './Later.vue'
+
+vi.mock('@/utils/clipboard', () => ({ copyText: vi.fn() }))
 
 function mountPage() {
   return mount(Later, {
@@ -89,6 +92,38 @@ describe('稍后读页面', () => {
     await wrapper.find('button[aria-label="删除阅读记录：另一篇"]').trigger('click')
     expect(wrapper.text()).not.toContain('另一篇')
     expect(wrapper.text()).toContain('读过的文章')
+  })
+
+  // 清单只在本地, 导出成 Markdown 链接方便贴到笔记或发给朋友
+  it('把当前清单复制为 Markdown 链接', async () => {
+    copyText.mockReset().mockResolvedValue()
+    window.$message = { success: vi.fn(), info: vi.fn() }
+    toggleReadLater({ id: 1, title: '第一篇' })
+    toggleReadLater({ id: 2, title: '第二篇' })
+    const wrapper = mountPage()
+
+    await wrapper.findAll('button').find(b => b.text().includes('复制清单')).trigger('click')
+
+    const origin = window.location.origin
+    expect(copyText).toHaveBeenCalledWith(
+      `- [第二篇](${origin}/article/2)\n- [第一篇](${origin}/article/1)`,
+    )
+    expect(window.$message.success).toHaveBeenCalledWith('已复制 2 篇的 Markdown 清单')
+    delete window.$message
+  })
+
+  // 稍后读攒多了想一次清掉, 不用一条条点 ×
+  it('可以一次移出全部稍后读', async () => {
+    toggleReadLater({ id: 1, title: '第一篇' })
+    toggleReadLater({ id: 2, title: '第二篇' })
+    window.$message = { success: vi.fn() }
+    const wrapper = mountPage()
+
+    await wrapper.findAll('button').find(b => b.text().includes('全部移出')).trigger('click')
+
+    expect(wrapper.find('[data-empty]').text()).toContain('还没有稍后读的文章')
+    expect(window.$message.success).toHaveBeenCalledWith('已清空稍后读')
+    delete window.$message
   })
 
   // 最近阅读是自动记录的, 和稍后读分开两个标签, 支持一键清空
