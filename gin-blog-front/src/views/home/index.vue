@@ -66,15 +66,18 @@ const loadError = ref(false)
 const featured = computed(() => articleList.value.slice(1, 3))
 const rest = computed(() => articleList.value.slice(3))
 
-// 最近打开的一篇如果读了一半, 首页顶部给一个继续阅读入口; 读完或没开始时不出现
+// 最近读了一半的一篇: 首页顶部给一个继续阅读入口。
+// 刚读完一篇时最新的那条已经没有进度了, 不能就此不显示 ——
+// 往前找最近一条仍在可续读范围内的文章, 读完或没开始的不算
 const history = readHistoryItems()
 const resume = computed(() => {
-  const latest = history.value[0]
-  if (!latest) {
-    return null
+  for (const item of history.value) {
+    const percent = loadPosition(item.id)
+    if (percent) {
+      return { id: item.id, title: item.title, percent }
+    }
   }
-  const percent = loadPosition(latest.id)
-  return percent ? { id: latest.id, title: latest.title, percent } : null
+  return null
 })
 
 // 一页 8 条: 5 条太少, 一屏放得下 2~3 张卡片, 往下滚几下就要再请求一次,

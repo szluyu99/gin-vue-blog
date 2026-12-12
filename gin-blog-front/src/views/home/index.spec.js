@@ -77,6 +77,22 @@ describe('前台首页', () => {
     clearPosition(10)
   })
 
+  // 刚读完最新一篇时, 继续阅读要接着指向更早那篇没读完的, 不能整块消失
+  it('最新的读完了就指向更早还没读完的一篇', async () => {
+    recordReadHistory({ id: 12, title: '更早没读完的' })
+    savePosition(12, 30)
+    // 后记录的排在最前面
+    recordReadHistory({ id: 11, title: '刚读完的' })
+
+    const wrapper = mountPage()
+    const card = wrapper.find('[data-resume]')
+    expect(card.exists()).toBe(true)
+    expect(card.text()).toContain('更早没读完的')
+    expect(card.text()).toContain('读到 30%')
+    expect(card.text()).not.toContain('刚读完的')
+    clearPosition(12)
+  })
+
   // 文章回来之前封面下面是整片空白, 内容一到就整块出现; 骨架屏先把版式占住
   it('首屏加载时显示骨架屏, 数据回来后移除', async () => {
     let resolveArticles
