@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 
 import api from '@/api'
+import UEmojiPicker from '@/components/ui/UEmojiPicker.vue'
 import { useAppStore, useUserStore } from '@/store'
 import { avatarUrl } from '@/utils'
 import { clearDraft, loadDraft, saveDraft } from '@/utils/commentDraft'
@@ -41,58 +42,6 @@ const isReply = computed(() => !!data.nickname)
 
 // 快满 500 字时才显示字数: 平时不占位置, 输入到接近上限才提醒
 const nearLimit = computed(() => data.content.length >= FIELD_LIMITS.commentContent - 50)
-
-// 常用表情; 第一个版本不引第三方表情库, 够聊天用了
-const EMOJIS = [
-  '😀',
-  '😄',
-  '😁',
-  '😆',
-  '😂',
-  '🤣',
-  '😊',
-  '😇',
-  '🙂',
-  '🙃',
-  '😉',
-  '😍',
-  '🥰',
-  '😘',
-  '😋',
-  '😜',
-  '🤪',
-  '🤔',
-  '🤨',
-  '😐',
-  '😏',
-  '😒',
-  '😞',
-  '😔',
-  '😢',
-  '😭',
-  '😤',
-  '😡',
-  '🥺',
-  '😱',
-  '😴',
-  '🤯',
-  '👍',
-  '👎',
-  '👏',
-  '🙏',
-  '💪',
-  '🤝',
-  '👌',
-  '✌️',
-  '❤️',
-  '💔',
-  '🔥',
-  '🎉',
-  '✨',
-  '🌹',
-  '🍀',
-  '☕',
-]
 
 // 同一条评论下切换回复对象时组件不会重建, 这里把新的回复对象同步进 data
 // (只同步回复对象, 不清空已经写的内容)
@@ -167,51 +116,9 @@ async function submitComment() {
   }
 }
 
-// 最近用过的表情: 常用的一两个不用每次在长列表里翻
-const RECENT_EMOJI_KEY = 'blog-recent-emojis'
-const RECENT_EMOJI_MAX = 8
-
-function loadRecentEmojis() {
-  try {
-    const list = JSON.parse(localStorage.getItem(RECENT_EMOJI_KEY) ?? '[]')
-    if (!Array.isArray(list)) {
-      return []
-    }
-    return list.filter(item => EMOJIS.includes(item)).slice(0, RECENT_EMOJI_MAX)
-  }
-  catch {
-    return []
-  }
-}
-
-const recentEmojis = ref(loadRecentEmojis())
-
-// 表情框
-const emojiOpen = ref(false)
 const textareaRef = ref(null)
-const emojiBoxRef = ref(null)
-const emojiToggleRef = ref(null)
-
-// 点表情框和按钮以外的地方关掉, 免得挡住下面的评论
-function onDocumentClick(e) {
-  if (!emojiOpen.value) {
-    return
-  }
-  const box = emojiBoxRef.value
-  if (box && !box.contains(e.target)) {
-    emojiOpen.value = false
-  }
-}
-
-// Esc 关掉并把焦点还给表情按钮: 键盘打开后焦点在按钮上, 直接隐藏弹层
-// 会让焦点掉到 body, 再按 Tab 得从头绕一遍页面
-function closeEmoji() {
-  emojiOpen.value = false
-  emojiToggleRef.value?.focus()
-}
 
 onMounted(() => {
-  document.addEventListener('click', onDocumentClick)
   // 上次没发出去的草稿: 只在空框时恢复, 不让它覆盖父组件已经填好的内容
   if (!data.content) {
     const draft = loadDraft(draftBox.value)
@@ -225,19 +132,12 @@ onMounted(() => {
     textareaRef.value?.focus()
   }
 })
-onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick))
-
 // 插到光标位置而不是简单追加: 用户可能想在一句话中间加表情
 async function insertEmoji(emoji) {
   const el = textareaRef.value
   const start = el?.selectionStart ?? data.content.length
   const end = el?.selectionEnd ?? data.content.length
   data.content = data.content.slice(0, start) + emoji + data.content.slice(end)
-  recentEmojis.value = [emoji, ...recentEmojis.value.filter(item => item !== emoji)].slice(0, RECENT_EMOJI_MAX)
-  try {
-    localStorage.setItem(RECENT_EMOJI_KEY, JSON.stringify(recentEmojis.value))
-  }
-  catch {}
   await nextTick()
   if (el) {
     const pos = start + emoji.length
@@ -270,47 +170,8 @@ const placeholderText = computed(() =>
         @keydown.meta.enter.prevent="submitComment"
       />
       <div class="flex justify-between">
-        <!-- 表情框: 按钮和弹层放在同一个容器里, 点它们不会被"点外部关闭"误伤;
-             Esc 挂在这个容器上, 焦点在按钮或弹层里都能收到 -->
-        <div ref="emojiBoxRef" class="relative" @keydown.esc.stop.prevent="closeEmoji">
-          <button
-            ref="emojiToggleRef"
-            type="button"
-            class="block"
-            aria-label="插入表情"
-            :aria-expanded="emojiOpen"
-            @click="emojiOpen = !emojiOpen"
-          >
-            <span class="i-mdi:emoticon-happy-outline text-xl text-orange" aria-hidden="true" />
-          </button>
-          <div
-            v-if="emojiOpen" role="dialog" aria-label="表情"
-            class="absolute bottom-full left-0 z-10 mb-1 max-w-[calc(100vw-5rem)] w-60 flex flex-wrap gap-1 rounded-lg bg-surface p-2 shadow-lg"
-          >
-            <div v-if="recentEmojis.length" class="w-full" data-recent-emojis>
-              <p class="px-1 pb-0.5 text-xs color-muted">
-                最近使用
-              </p>
-              <div class="flex flex-wrap gap-1">
-                <button
-                  v-for="emoji in recentEmojis" :key="`recent-${emoji}`" type="button"
-                  class="h-8 w-8 rounded text-lg hover:bg-surface-soft"
-                  @click="insertEmoji(emoji)"
-                >
-                  {{ emoji }}
-                </button>
-              </div>
-              <hr class="my-1 border-line border-dashed">
-            </div>
-            <button
-              v-for="emoji in EMOJIS" :key="emoji" type="button"
-              class="h-8 w-8 rounded text-lg hover:bg-surface-soft"
-              @click="insertEmoji(emoji)"
-            >
-              {{ emoji }}
-            </button>
-          </div>
-        </div>
+        <!-- 表情选择器: 评论框和留言板共用, 选中后由这里插到光标位置 -->
+        <UEmojiPicker @select="insertEmoji" />
         <div class="flex items-center">
           <!-- 恢复草稿时说明一下文字的来源, 用户敲下第一个字就收起来 -->
           <span v-if="restoredFromDraft" class="mr-3 text-xs color-muted" data-draft-hint>已恢复上次未发送的草稿</span>

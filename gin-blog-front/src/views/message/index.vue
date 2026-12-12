@@ -5,6 +5,7 @@ import vueDanmaku from 'vue-danmaku'
 
 import api from '@/api'
 import BannerCover from '@/components/BannerCover.vue'
+import UEmojiPicker from '@/components/ui/UEmojiPicker.vue'
 import { useAppStore, useUserStore } from '@/store'
 import { avatarUrl } from '@/utils'
 import { decodeHtml } from '@/utils/html'
@@ -32,6 +33,22 @@ function saveDraft(value) {
 
 const content = ref(loadDraft())
 const showBtn = ref(false)
+const inputRef = ref(null)
+
+// 表情插到光标位置, 不是直接甩在末尾; 超过上限就截断, 和后端列宽一致
+async function insertEmoji(emoji) {
+  const el = inputRef.value
+  const start = el?.selectionStart ?? content.value.length
+  const end = el?.selectionEnd ?? content.value.length
+  content.value = (content.value.slice(0, start) + emoji + content.value.slice(end))
+    .slice(0, FIELD_LIMITS.messageContent)
+  await nextTick()
+  if (el) {
+    const pos = Math.min(start + emoji.length, content.value.length)
+    el.focus()
+    el.setSelectionRange(pos, pos)
+  }
+}
 
 const dmRef = ref(null) // 弹幕 ref 对象
 // 隐藏弹幕 / 循环播放属于个人偏好, 存在本地, 下次进来保持上次的选择
@@ -171,6 +188,7 @@ const coverStyle = computed(() => ({ background: messageBannerGradient }))
       </h1>
       <div class="mt-6 h-9 flex justify-center lg:mt-6">
         <input
+          ref="inputRef"
           v-model="content"
           :maxlength="FIELD_LIMITS.messageContent"
           class="w-3/4 border-1 rounded-2xl bg-transparent px-4 text-sm text-#eee outline-none focus:ring-2 focus:ring-white/70"
@@ -189,6 +207,10 @@ const coverStyle = computed(() => ({ background: messageBannerGradient }))
         >
           发送
         </button>
+      </div>
+      <!-- 表情入口放在输入行下面: 卡片很窄, 塞进输入行会挤掉输入框 -->
+      <div class="mt-2 flex justify-center" data-message-emoji>
+        <UEmojiPicker @select="insertEmoji" />
       </div>
       <!-- 接近 255 字上限时才提示字数, 平时不占位置 -->
       <p

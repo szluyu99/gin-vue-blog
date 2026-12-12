@@ -128,6 +128,21 @@ describe('留言板', () => {
     await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(false))
   })
 
+  // 手机输入法打表情不方便, 和评论框一样给一个常用表情入口
+  it('留言可以插入表情到光标位置', async () => {
+    const wrapper = mountPage()
+    const input = wrapper.find('input[aria-label="留言内容"]')
+    await input.setValue('好')
+    input.element.setSelectionRange(1, 1)
+
+    await wrapper.find('button[aria-label="插入表情"]').trigger('click')
+    const emoji = wrapper.findAll('[role="dialog"] button')[0].text()
+    await wrapper.findAll('[role="dialog"] button')[0].trigger('click')
+
+    expect(input.element.value).toBe(`好${emoji}`)
+    expect(input.element.selectionStart).toBe(1 + emoji.length)
+  })
+
   it('留言输入框长度上限与后端列宽一致', () => {
     const wrapper = mountPage()
     const input = wrapper.find('input[placeholder="说点什么吧？"]')
