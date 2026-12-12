@@ -167,6 +167,25 @@ async function submitComment() {
   }
 }
 
+// 最近用过的表情: 常用的一两个不用每次在长列表里翻
+const RECENT_EMOJI_KEY = 'blog-recent-emojis'
+const RECENT_EMOJI_MAX = 8
+
+function loadRecentEmojis() {
+  try {
+    const list = JSON.parse(localStorage.getItem(RECENT_EMOJI_KEY) ?? '[]')
+    if (!Array.isArray(list)) {
+      return []
+    }
+    return list.filter(item => EMOJIS.includes(item)).slice(0, RECENT_EMOJI_MAX)
+  }
+  catch {
+    return []
+  }
+}
+
+const recentEmojis = ref(loadRecentEmojis())
+
 // 表情框
 const emojiOpen = ref(false)
 const textareaRef = ref(null)
@@ -214,6 +233,11 @@ async function insertEmoji(emoji) {
   const start = el?.selectionStart ?? data.content.length
   const end = el?.selectionEnd ?? data.content.length
   data.content = data.content.slice(0, start) + emoji + data.content.slice(end)
+  recentEmojis.value = [emoji, ...recentEmojis.value.filter(item => item !== emoji)].slice(0, RECENT_EMOJI_MAX)
+  try {
+    localStorage.setItem(RECENT_EMOJI_KEY, JSON.stringify(recentEmojis.value))
+  }
+  catch {}
   await nextTick()
   if (el) {
     const pos = start + emoji.length
@@ -263,6 +287,21 @@ const placeholderText = computed(() =>
             v-if="emojiOpen" role="dialog" aria-label="表情"
             class="absolute bottom-full left-0 z-10 mb-1 max-w-[calc(100vw-5rem)] w-60 flex flex-wrap gap-1 rounded-lg bg-surface p-2 shadow-lg"
           >
+            <div v-if="recentEmojis.length" class="w-full" data-recent-emojis>
+              <p class="px-1 pb-0.5 text-xs color-muted">
+                最近使用
+              </p>
+              <div class="flex flex-wrap gap-1">
+                <button
+                  v-for="emoji in recentEmojis" :key="`recent-${emoji}`" type="button"
+                  class="h-8 w-8 rounded text-lg hover:bg-surface-soft"
+                  @click="insertEmoji(emoji)"
+                >
+                  {{ emoji }}
+                </button>
+              </div>
+              <hr class="my-1 border-line border-dashed">
+            </div>
             <button
               v-for="emoji in EMOJIS" :key="emoji" type="button"
               class="h-8 w-8 rounded text-lg hover:bg-surface-soft"
