@@ -5,7 +5,7 @@ import { computed, ref } from 'vue'
 
 import BannerPage from '@/components/BannerPage.vue'
 import UEmpty from '@/components/ui/UEmpty.vue'
-import { clearReadHistory, mergeReadHistory, readHistoryItems, removeReadHistory } from '@/composables/useReadHistory'
+import { clearReadHistory, isHistoryRecordingEnabled, mergeReadHistory, readHistoryItems, removeReadHistory, setHistoryRecordingEnabled } from '@/composables/useReadHistory'
 import { clearReadLater, mergeReadLater, readLaterItems, removeReadLater } from '@/composables/useReadLater'
 import { imageUrl } from '@/utils'
 import { copyText } from '@/utils/clipboard'
@@ -19,6 +19,13 @@ const tab = ref('later')
 const keyword = ref('')
 const later = readLaterItems()
 const history = readHistoryItems()
+// 不想被记录时可以暂停, 已有记录保留
+const historyEnabled = ref(isHistoryRecordingEnabled())
+
+function toggleHistoryRecording() {
+  historyEnabled.value = setHistoryRecordingEnabled(!historyEnabled.value)
+  window.$message?.success(historyEnabled.value ? '已恢复记录阅读历史' : '已暂停记录阅读历史')
+}
 
 const tabs = computed(() => [
   { key: 'later', name: '稍后读', count: later.value.length },
@@ -65,9 +72,15 @@ const groups = computed(() => {
   return [...map.values()]
 })
 
-const emptyText = computed(() => (tab.value === 'later'
-  ? { title: '还没有稍后读的文章', description: '在文章底部点「稍后读」，就会收在这里。' }
-  : { title: '还没有阅读记录', description: '打开过的文章会自动出现在这里。' }))
+const emptyText = computed(() => {
+  if (tab.value === 'later') {
+    return { title: '还没有稍后读的文章', description: '在文章底部点「稍后读」，就会收在这里。' }
+  }
+  if (!historyEnabled.value) {
+    return { title: '阅读历史已暂停', description: '点上面的「继续记录」，新打开的文章会重新出现在这里。' }
+  }
+  return { title: '还没有阅读记录', description: '打开过的文章会自动出现在这里。' }
+})
 
 // 半途读过的文章显示读到百分之几, 回头接着看心里有数
 function readProgress(id) {
@@ -209,6 +222,23 @@ function clearKeyword() {
       >
         {{ item.name }}
         <span class="text-xs tabular-nums opacity-70">{{ item.count }}</span>
+      </button>
+    </div>
+
+    <!-- 阅读历史是自动记录的, 给一个暂停开关; 空列表时也要能看到 -->
+    <div
+      v-if="tab === 'history'"
+      class="mb-3 flex items-center justify-center gap-2 text-xs" data-history-toggle
+    >
+      <span class="color-muted">
+        {{ historyEnabled ? '打开文章会自动记在这里' : '阅读历史已暂停记录' }}
+      </span>
+      <button
+        type="button" class="text-primary hover:underline"
+        :aria-pressed="!historyEnabled"
+        @click="toggleHistoryRecording"
+      >
+        {{ historyEnabled ? '暂停记录' : '继续记录' }}
       </button>
     </div>
 
