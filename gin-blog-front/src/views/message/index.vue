@@ -17,8 +17,28 @@ const content = ref('')
 const showBtn = ref(false)
 
 const dmRef = ref(null) // 弹幕 ref 对象
-const isHide = ref(false) // 隐藏弹幕
-const isLoop = ref(false) // 循环播放
+// 隐藏弹幕 / 循环播放属于个人偏好, 存在本地, 下次进来保持上次的选择
+const PREF_HIDE_KEY = 'blog-message-hide'
+const PREF_LOOP_KEY = 'blog-message-loop'
+
+function loadPref(key) {
+  try {
+    return localStorage.getItem(key) === '1'
+  }
+  catch {
+    return false
+  }
+}
+
+function savePref(key, value) {
+  try {
+    localStorage.setItem(key, value ? '1' : '0')
+  }
+  catch {}
+}
+
+const isHide = ref(loadPref(PREF_HIDE_KEY)) // 隐藏弹幕
+const isLoop = ref(loadPref(PREF_LOOP_KEY)) // 循环播放
 
 // 作者的欢迎弹幕: 重试加载时从它开始重建列表, 不能一条条往上叠
 const WELCOME_DANMU = {
@@ -105,7 +125,11 @@ async function send(event) {
   content.value = ''
 }
 
-watch(isHide, val => val ? dmRef.value.hide() : dmRef.value.show())
+watch(isHide, (val) => {
+  savePref(PREF_HIDE_KEY, val)
+  val ? dmRef.value.hide() : dmRef.value.show()
+})
+watch(isLoop, val => savePref(PREF_LOOP_KEY, val))
 
 // 根据后端配置动态获取封面, 没配置时用同源兜底图 (随前端一起发布, 不依赖 GitHub 能否访问);
 // 都交给 BannerCover 按屏幕宽度取缩略图。图片挂了时露出下面的渐变底色
