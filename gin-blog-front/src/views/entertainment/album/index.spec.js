@@ -561,4 +561,22 @@ describe('相册页', () => {
     expect(img.style.transform).toBe('')
     wrapper.unmount()
   })
+
+  // 桌面也沿用双击放大的直觉, 和手机双击一致
+  it('大图鼠标双击放大和还原', async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.photos).toHaveLength(2))
+    await wrapper.findAll('button')[0].trigger('click')
+    await flushPromises()
+
+    const img = document.querySelector('[role="dialog"] img')
+    img.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+    await wrapper.vm.$nextTick()
+    expect(img.style.transform).toContain('scale(2)')
+
+    img.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+    await wrapper.vm.$nextTick()
+    expect(img.style.transform).toBe('')
+    wrapper.unmount()
+  })
 })

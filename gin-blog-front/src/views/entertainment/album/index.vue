@@ -721,6 +721,7 @@ function onKeydown(event) {
           :class="scale > 1 ? 'cursor-grab' : ''"
           :style="viewerImgStyle"
           draggable="false"
+          @dblclick.stop="toggleViewerZoom"
         >
         <p v-if="viewerPhoto.caption" class="max-w-[92vw] truncate text-center text-white/90">
           {{ viewerPhoto.caption }}
