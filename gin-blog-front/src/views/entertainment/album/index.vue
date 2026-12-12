@@ -13,7 +13,7 @@ import { copyText } from '@/utils/clipboard'
 import { focusFirstWithin, trapTabKey } from '@/utils/focus-trap'
 import { latestOnly } from '@/utils/latest'
 import { absoluteUrl, setPageMeta } from '@/utils/meta'
-import { scrollBehavior } from '@/utils/motion'
+import { prefersReducedMotion, scrollBehavior } from '@/utils/motion'
 import { shouldSkipPrefetch } from '@/utils/network'
 
 const PAGE_SIZE = 12
@@ -326,7 +326,8 @@ const viewerImgStyle = computed(() => {
   }
   return {
     transform: `translate3d(${offsetX.value}px, ${offsetY.value}px, 0) scale(${scale.value})`,
-    transition: 'transform 0.18s ease-out',
+    // 系统开了减少动效时直接跳到新大小, 缩放过渡也一起去掉
+    transition: prefersReducedMotion() ? 'none' : 'transform 0.18s ease-out',
   }
 })
 

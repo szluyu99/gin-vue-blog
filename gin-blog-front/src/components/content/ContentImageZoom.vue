@@ -5,6 +5,7 @@ import { lockBodyScroll, unlockBodyScroll } from '@/utils/body-scroll-lock'
 import { copyText } from '@/utils/clipboard'
 import { focusFirstWithin, trapTabKey } from '@/utils/focus-trap'
 import { absoluteUrl } from '@/utils/meta'
+import { prefersReducedMotion } from '@/utils/motion'
 
 /*
 正文图片放大层
@@ -220,7 +221,8 @@ const imageStyle = computed(() => {
   }
   return {
     transform: `translate3d(${offsetX.value}px, ${offsetY.value}px, 0) scale(${scale.value})`,
-    transition: 'transform 0.18s ease-out',
+    // 系统开了减少动效时直接跳到新大小, 缩放过渡也一起去掉
+    transition: prefersReducedMotion() ? 'none' : 'transform 0.18s ease-out',
   }
 })
 
