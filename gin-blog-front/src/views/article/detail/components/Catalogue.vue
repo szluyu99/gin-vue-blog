@@ -1,7 +1,8 @@
 <script setup>
 import { useWindowScroll, watchThrottled } from '@vueuse/core'
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { scrollBehavior } from '@/utils/motion'
+import { keepChildVisible } from '@/utils/scroll-child'
 
 const { previewRef } = defineProps({
   previewRef: { type: Object, required: true },
@@ -19,6 +20,21 @@ onMounted(() => {
 
 const selectAnchor = ref('')
 const anchors = ref([])
+const cardRef = ref(null)
+
+// 宽屏下目录最多 60vh、自己滚动: 正文滚到下一节时把高亮项拉回可视区,
+// 否则读到后半篇, 目录里的当前项已经滚出卡片、看不见了
+watch(selectAnchor, async (id) => {
+  await nextTick()
+  const card = cardRef.value
+  if (!card || !id) {
+    return
+  }
+  const link = Array.from(card.querySelectorAll('[data-anchor-id]'))
+    .find(el => el.dataset.anchorId === id)
+  keepChildVisible(card, link)
+})
+
 // 正文还没渲染出来时 previewRef 可能是 null, 直接 querySelectorAll 会抛
 // 空标题(markdown 里写了 ## 但没写文字)不进目录, 否则目录里会多出一行空白
 const headings = previewRef
@@ -161,7 +177,7 @@ watchThrottled(y, () => {
 
 <template>
   <Transition name="slide-fade" appear>
-    <div class="card-view space-y-2">
+    <div ref="cardRef" class="card-view space-y-2" :class="{ 'catalogue-scroll': !hideHeader }">
       <div v-if="!hideHeader" class="flex items-center">
         <span class="i-fa-solid:list-ul" />
         <span class="ml-2">目录</span>
@@ -178,6 +194,7 @@ watchThrottled(y, () => {
             :class="anchor.id === selectAnchor && 'bg-primary text-on-primary border-l-accent'"
             :style="{ paddingLeft: `${5 + anchor.indent * 15}px` }"
             :aria-current="anchor.id === selectAnchor ? 'location' : undefined"
+            :data-anchor-id="anchor.id"
             @click.prevent="handleClickAnchor(anchor.id)"
             @keydown.enter.prevent="supportsHashLink || handleClickAnchor(anchor.id)"
             @keydown.space.prevent="supportsHashLink || handleClickAnchor(anchor.id)"
@@ -189,3 +206,19 @@ watchThrottled(y, () => {
     </div>
   </Transition>
 </template>
+
+<style scoped>
+/*
+宽屏侧边栏里的目录: 标题多时卡片会跟着变长, 整个侧栏比屏幕还高,
+底部的小节永远点不到。限制高度、让目录自己滚, 高亮项由脚本拉回可视区。
+手机抽屉里不加 (hideHeader 时没有这个 class), 抽屉本身会滚。
+*/
+@media (min-width: 1024px) {
+  .catalogue-scroll {
+    max-height: 60vh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+}
+</style>
