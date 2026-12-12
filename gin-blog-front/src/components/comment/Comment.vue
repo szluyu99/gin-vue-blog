@@ -17,6 +17,7 @@ import { copyText } from '@/utils/clipboard'
 import { safeUrl } from '@/utils/html'
 import { latestOnly } from '@/utils/latest'
 import { scrollBehavior } from '@/utils/motion'
+import { relativeTime } from '@/utils/relative-time'
 import { sanitizeHtml } from '@/utils/sanitize'
 import CommentField from './CommentField.vue'
 // 评论 / 回复 框
@@ -608,7 +609,10 @@ const isLike = computed(() => id => userStore.commentLikeSet.includes(id))
           <div class="flex justify-between text-sm">
             <div class="flex items-center gap-2 py-1 color-muted">
               <span> {{ commentCount - idx }}楼 </span>
-              <span> {{ dayjs(comment.created_at).format('YYYY-MM-DD') }} </span>
+              <!-- 一周内显示相对时间, 悬停看完整时间; 更早的直接显示日期 -->
+              <span :title="dayjs(comment.created_at).format('YYYY-MM-DD HH:mm')">
+                {{ relativeTime(comment.created_at) || dayjs(comment.created_at).format('YYYY-MM-DD') }}
+              </span>
               <button
                 type="button"
                 class="i-mdi:thumb-up cursor-pointer disabled:cursor-not-allowed hover-bg-red disabled:opacity-50"
@@ -657,7 +661,9 @@ const isLike = computed(() => id => userStore.commentLikeSet.includes(id))
               <!-- 时间 + 点赞 + 回复按钮 -->
               <div class="flex justify-between text-sm">
                 <div class="flex items-center gap-2 py-1 color-muted">
-                  <span> {{ dayjs(reply.created_at).format('YYYY-MM-DD') }} </span>
+                  <span :title="dayjs(reply.created_at).format('YYYY-MM-DD HH:mm')">
+                    {{ relativeTime(reply.created_at) || dayjs(reply.created_at).format('YYYY-MM-DD') }}
+                  </span>
                   <button
                     type="button"
                     class="i-mdi:thumb-up cursor-pointer disabled:cursor-not-allowed hover-bg-red disabled:opacity-50"
