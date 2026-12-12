@@ -218,6 +218,44 @@ html.reading-mode .article-toc-trigger {
   }
 }
 
+/* 标题锚点: 指向本节地址的「#」, 悬停标题时才出现, 触屏上淡淡常显 */
+.article-content :is(h1, h2, h3, h4, h5, h6) .heading-anchor {
+  margin-left: 0.35em;
+  font-weight: 400;
+  color: var(--c-text-muted);
+  text-decoration: none;
+  opacity: 0;
+  transition: opacity 0.2s ease, color 0.2s ease;
+}
+
+.article-content :is(h1, h2, h3, h4, h5, h6):hover .heading-anchor,
+.article-content .heading-anchor:focus-visible {
+  opacity: 0.72;
+}
+
+.article-content .heading-anchor:hover {
+  color: rgb(var(--c-primary));
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .article-content .heading-anchor {
+    opacity: 0.4;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .article-content .heading-anchor {
+    transition: none;
+  }
+}
+
+@media print {
+  .article-content .heading-anchor {
+    display: none;
+  }
+}
+
 /* 正文里可放大查看的图片: 光标提示能点开, 键盘聚焦时给出描边 */
 .content-img-zoom {
   cursor: zoom-in;

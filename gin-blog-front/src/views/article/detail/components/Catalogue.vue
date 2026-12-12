@@ -1,6 +1,7 @@
 <script setup>
 import { useWindowScroll, watchThrottled } from '@vueuse/core'
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { copyText } from '@/utils/clipboard'
 import { scrollBehavior } from '@/utils/motion'
 import { keepChildVisible } from '@/utils/scroll-child'
 
@@ -35,10 +36,18 @@ watch(selectAnchor, async (id) => {
   keepChildVisible(card, link)
 })
 
+// 标题里的「#」锚点是我们自己加的, 算名字时要排除;
+// 宽屏侧栏和手机抽屉会先后解析同一份正文, 第二次不能把 # 读进目录
+function headingText(el) {
+  const clone = el.cloneNode(true)
+  clone.querySelectorAll('.heading-anchor').forEach(a => a.remove())
+  return clone.textContent.trim()
+}
+
 // 正文还没渲染出来时 previewRef 可能是 null, 直接 querySelectorAll 会抛
 // 空标题(markdown 里写了 ## 但没写文字)不进目录, 否则目录里会多出一行空白
 const headings = previewRef
-  ? Array.from(previewRef.querySelectorAll('h1,h2,h3,h4,h5,h6')).filter(t => !!t.textContent.trim())
+  ? Array.from(previewRef.querySelectorAll('h1,h2,h3,h4,h5,h6')).filter(t => !!headingText(t))
   : []
 
 function buildAnchors() {
@@ -47,7 +56,7 @@ function buildAnchors() {
 
   let count = 0 // 解决重名问题
   for (let i = 0; i < headings.length; i++) {
-    const anchor = headings[i].textContent.trim()
+    const anchor = headingText(headings[i])
     // 手动构造 id, 在后面加上序号防止重名
     headings[i].id = `${anchor}-${count++}`
     anchors.value.push({
@@ -55,16 +64,45 @@ function buildAnchors() {
       name: anchor,
       indent: hTags.indexOf(headings[i].tagName),
     })
+    appendHeadingAnchor(headings[i], headings[i].id, anchor)
   }
+}
+
+// hash 路由(静态演示站)下地址栏本身就是路由, 不能再塞标题 hash 进去
+const supportsHashLink = import.meta.env.VITE_USE_HASH_ROUTER !== 'true'
+
+/*
+给标题加一个悬停才出现的「#」: 右键复制链接 / 点击复制整节地址,
+分享到某一小节时不用让读者自己去翻目录。hash 路由下地址栏就是路由,
+再塞 # 会坏, 这种情况不加。
+*/
+function appendHeadingAnchor(heading, id, name) {
+  if (!supportsHashLink || heading.querySelector('.heading-anchor')) {
+    return
+  }
+  const link = document.createElement('a')
+  link.className = 'heading-anchor'
+  link.href = anchorHash(id)
+  link.textContent = '#'
+  link.title = '复制本节链接'
+  link.setAttribute('aria-label', `复制「${name}」的链接`)
+  link.addEventListener('click', async (event) => {
+    event.preventDefault()
+    try {
+      await copyText(`${window.location.href.split('#')[0]}${anchorHash(id)}`)
+      window.$message?.success('本节链接已复制')
+    }
+    catch {
+      window.$message?.info('请从地址栏复制链接')
+    }
+  })
+  heading.appendChild(link)
 }
 
 // 目录项的地址: 标题 id 里可能有空格 / 中文, 编码后再放进 # 后面
 function anchorHash(id) {
   return `#${encodeURIComponent(id)}`
 }
-
-// hash 路由(静态演示站)下地址栏本身就是路由, 不能再塞标题 hash 进去
-const supportsHashLink = import.meta.env.VITE_USE_HASH_ROUTER !== 'true'
 
 function updateLocationHash(id) {
   if (!supportsHashLink) {
