@@ -56,6 +56,15 @@ describe('顶部导航', () => {
     api.logout.mockReset().mockResolvedValue({ code: 0 })
   })
 
+  // 专栏列表以前只能从文章的专栏名点进去, 发现菜单里补一个入口
+  it('发现菜单可以进入专栏列表', () => {
+    const wrapper = mountHeader()
+    const link = wrapper.findAll('a').find(a => a.attributes('href') === '/series')
+
+    expect(link).toBeTruthy()
+    expect(link.text()).toContain('专栏')
+  })
+
   // Ctrl / Cmd + K 直接开搜索, 不用先找搜索图标
   it('搜索快捷键 Ctrl / Cmd + K 打开搜索, 不按修饰键不响应', async () => {
     const appStore = useAppStore()

@@ -113,6 +113,8 @@ const menuOptions = [
       { text: '归档', icon: 'i-mdi:archive', path: '/archives' },
       { text: '分类', icon: 'i-mdi:menu', path: '/categories' },
       { text: '标签', icon: 'i-mdi:tag', path: '/tags' },
+      // 专栏列表一直存在, 但只有文章卡片上的专栏名能点进来; 发现菜单补一个入口
+      { text: '专栏', icon: 'i-mdi:bookshelf', path: '/series' },
     ],
   },
   {
