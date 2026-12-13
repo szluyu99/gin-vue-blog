@@ -5,6 +5,7 @@
 dist
 dist-ssr
 dist-static
+dist-static-content
 node_modules
 .idea/
 # .vscode/

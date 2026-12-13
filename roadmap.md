@@ -366,6 +366,8 @@ ReturnSuccess(c, list)
 在浏览器里按后端的语义做筛选 / 分页 / 归档 / 搜索。能力开关（`capabilities.js`）集中声明
 有没有后端、能不能评论、有没有 RSS，页面不再直接判断环境变量。
 
+- 数据来源三种：演示数据 (`--mock`)、已部署的后端 (`--api`)、Markdown 目录 (`--content`，
+  格式见 `content/README.md`；`pnpm build:static:content` 一条命令出整站)
 - 导出：`node scripts/export-static-data.mjs --mock|--api <后端地址> --out <目录>`，
   文章详情一篇一个文件，首屏只拉列表；分页接口按 total 翻到底，不受后端每页上限影响
 - 构建：`pnpm build:static`（history 路由，产物在 `dist-static/`，CI 会跑）；

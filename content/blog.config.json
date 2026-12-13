@@ -1,0 +1,12 @@
+{
+  "website_name": "我的博客",
+  "website_author": "我",
+  "website_intro": "用 Markdown 写的静态博客",
+  "website_notice": "这是 Markdown 数据源的示例内容，改这个目录就能换成你自己的。",
+  "website_createtime": "2024-01-01",
+  "website_record": "",
+  "website_avatar": "images/config/user_avatar.webp",
+  "github": "https://github.com/szluyu99",
+  "gitee": "",
+  "qq": ""
+}
