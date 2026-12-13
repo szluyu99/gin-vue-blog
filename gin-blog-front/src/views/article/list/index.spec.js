@@ -15,6 +15,9 @@ const routeState = vi.hoisted(() => ({
 }))
 
 const routerMock = vi.hoisted(() => ({ replace: vi.fn() }))
+const caps = vi.hoisted(() => ({ feed: true }))
+
+vi.mock('@/data', () => ({ capabilities: caps }))
 
 vi.mock('@/api', () => ({
   default: {
@@ -49,6 +52,7 @@ describe('前台文章列表', () => {
     routeState.query = { name: '项目' }
     routeState.meta = { title: '文章列表' }
     routerMock.replace.mockReset()
+    caps.feed = true
     api.getArticles.mockReset().mockResolvedValue({ code: 0, data: { page_data: articles, total: 2 } })
     api.getCategorys.mockReset()
     api.getTags.mockReset()
@@ -102,6 +106,17 @@ describe('前台文章列表', () => {
     wrapper = mountPage()
     await vi.waitFor(() => expect(wrapper.vm.articleList).toHaveLength(2))
     expect(wrapper.find('a[href="/rss.xml?tag_id=7"]').exists()).toBe(true)
+  })
+
+  // 演示站 / 静态站没有后端生成的 RSS, 入口点过去是 404, 自动发现也不该指向它
+  it('没有 RSS 能力时不显示订阅入口', async () => {
+    caps.feed = false
+    document.head.innerHTML = ''
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.articleList).toHaveLength(2))
+    expect(wrapper.find('a[href^="/rss.xml"]').exists()).toBe(false)
+    wrapper.unmount()
+    expect(document.head.querySelector('link[type="application/rss+xml"]')).toBeNull()
   })
 
   // 订阅自动发现: 浏览器扩展 / 阅读器按当前页面的订阅声明发现 RSS

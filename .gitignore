@@ -4,6 +4,7 @@
 *.local
 dist
 dist-ssr
+dist-static
 node_modules
 .idea/
 # .vscode/

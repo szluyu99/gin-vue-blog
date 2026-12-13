@@ -11,6 +11,7 @@ import UEmpty from '@/components/ui/UEmpty.vue'
 import UPagination from '@/components/ui/UPagination.vue'
 import { clampPage, usePageQuery } from '@/composables/usePageQuery'
 import { hasReadHistory } from '@/composables/useReadHistory'
+import { capabilities } from '@/data'
 import { categoryArticlesPath, imageUrl, seriesPagePath, stripMarkdown, tagArticlesPath } from '@/utils'
 import { latestOnly } from '@/utils/latest'
 import { setFeedLink, setPageMeta } from '@/utils/meta'
@@ -124,7 +125,11 @@ async function resolveName() {
 
 // 标题: 找不到时不拼出「分类 - 」这种半截标题; 名称还没回来时也不留悬空的连字符
 // 分类 / 标签的订阅地址: 后端 RSS 支持 category_id / tag_id, 只输出该范围的文章
+// 没有后端生成的 RSS 时 (演示站 / 静态站) 不给一个点过去 404 的入口
 const feedHref = computed(() => {
+  if (!capabilities.feed) {
+    return ''
+  }
   if (route.params.categoryId) {
     return `/rss.xml?category_id=${route.params.categoryId}`
   }
@@ -137,10 +142,13 @@ const feedHref = computed(() => {
 // 订阅自动发现: 当前页的订阅地址写进 <link rel=alternate>, 离开时改回全站。
 // 标题用分类 / 标签的真实名字 (「后端订阅」), 名字还没回来时才退回「分类订阅」
 watch([feedHref, name], ([href, label]) => {
+  if (!capabilities.feed) {
+    return
+  }
   const title = label || route.meta?.title
   setFeedLink(href || '/rss.xml', title ? `${title}订阅` : 'RSS')
 }, { immediate: true })
-onBeforeUnmount(() => setFeedLink('/rss.xml'))
+onBeforeUnmount(() => capabilities.feed && setFeedLink('/rss.xml'))
 
 const pageTitle = computed(() => {
   if (notFound.value) {
