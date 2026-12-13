@@ -35,7 +35,7 @@ const coverLabel = computed(() =>
 const name = computed(() => String(route.query.name ?? '').trim())
 
 // 单专栏 RSS 由后端生成, mock 演示站点过去是 404
-const showFeed = capabilities.feed
+const showFeed = capabilities.scopedFeed
 
 const loading = ref(true)
 const loadError = ref(false)
@@ -71,15 +71,19 @@ function seriesFeedHref(series) {
 }
 
 // RSS 自动发现: 单专栏页写当前系列的订阅地址, 回到专栏列表或离开时改回全站
+// 没有范围订阅的构建 (演示站 / 静态站) 不动页面上的声明, 全站订阅由启动时统一处理
 watch([name, () => detail.value.name], () => {
+  if (!showFeed) {
+    return
+  }
   const n = displayName.value
-  if (showFeed && n) {
+  if (n) {
     setFeedLink(seriesFeedHref(n), `${n}订阅`)
     return
   }
   setFeedLink('/rss.xml')
 }, { immediate: true })
-onBeforeUnmount(() => setFeedLink('/rss.xml'))
+onBeforeUnmount(() => showFeed && setFeedLink('/rss.xml'))
 
 // 同一页内快速切换专栏时只认最后一次请求: A 的结果晚于 B 回来会盖掉 B 的文章,
 // 标题 / meta 却是 B, 页面内容和地址对不上, 见 utils/latest.js

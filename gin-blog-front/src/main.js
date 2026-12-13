@@ -1,6 +1,7 @@
 // vue
 import { createApp } from 'vue'
 import App from './App.vue'
+import { capabilities } from './data/capabilities'
 import { vFadeImage } from './directives/fade-image'
 import { vTilt } from './directives/tilt'
 
@@ -11,6 +12,7 @@ import { installImageFallback } from './utils'
 import { setupErrorReport } from './utils/error-report'
 import { setupMock } from './utils/http'
 import { sanitizePersistedLogin } from './utils/legacy-storage'
+import { syncSiteFeedLink } from './utils/meta'
 import { installPrefetch } from './utils/prefetch'
 import { installViewTransitions } from './utils/view-transition'
 // 重置样式必须最先加载: 它里面有 button,[type=button]{background-color:transparent},
@@ -35,6 +37,7 @@ async function bootstrap() {
   await setupMock() // mock 模式下需要在发出请求前装上适配器
   setupErrorReport('front') // 越早挂越好, 启动过程里的异常也要收得到
   installImageFallback() // 图片失效时换成占位图, 正文里的图片也能覆盖到
+  syncSiteFeedLink(capabilities) // 没有 RSS 的构建不声明订阅, 静态站的订阅跟着部署目录走
 
   const app = createApp(App)
   app.directive('tilt', vTilt)

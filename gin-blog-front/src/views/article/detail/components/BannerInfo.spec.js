@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import BannerInfo from './BannerInfo.vue'
 
 // 能力开关: 默认是有后端的动态站, 单条用例切成静态站
-const caps = vi.hoisted(() => ({ auth: true, comment: true, reaction: true }))
+const caps = vi.hoisted(() => ({ auth: true, comment: true, reaction: true, liveStats: true }))
 vi.mock('@/data', async importOriginal => ({ ...await importOriginal(), capabilities: caps }))
 function asStatic(fn) {
   Object.assign(caps, { auth: false, comment: false, reaction: false })
@@ -98,5 +98,37 @@ describe('文章详情横幅', () => {
 
     expect(scroll).toHaveBeenCalledWith(expect.objectContaining({ block: 'start' }))
     target.remove()
+  })
+})
+
+// 静态站的阅读量是导出时的快照, 不会再涨: 不展示, 其他信息照常
+describe('文章详情横幅的阅读量', () => {
+  it('阅读量实时时显示', () => {
+    caps.liveStats = true
+    expect(mountInfo().text()).toContain('阅读量')
+  })
+
+  // 手机端那一行阅读量打头; 不展示阅读量时评论数前面不能留一个悬空的「|」
+  it('不展示阅读量时手机端评论数前没有分隔符', () => {
+    caps.liveStats = false
+    try {
+      const row = mountInfo().findAll('div').find(d => d.text().startsWith('评论数') || d.text().startsWith('|'))
+      expect(row?.text().startsWith('评论数')).toBe(true)
+    }
+    finally {
+      caps.liveStats = true
+    }
+  })
+
+  it('静态站不显示阅读量', () => {
+    caps.liveStats = false
+    try {
+      const wrapper = mountInfo()
+      expect(wrapper.text()).not.toContain('阅读量')
+      expect(wrapper.text()).toContain('阅读时长')
+    }
+    finally {
+      caps.liveStats = true
+    }
   })
 })

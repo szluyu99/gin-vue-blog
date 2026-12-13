@@ -68,8 +68,11 @@ function goComments() {
       <span class="i-ic:twotone-text-snippet mr-1 text-lg" /> 字数统计：{{ wordNum }}
       <span class="px-2">|</span>
       <span class="i-mdi:timelapse mr-1 text-lg" /> 阅读时长：{{ readTime }}
-      <span class="px-2">|</span>
-      <span class="i-mdi:eye mr-1 text-lg" /> 阅读量：<CountUp :value="article.view_count" />
+      <!-- 静态站的阅读量是导出时的快照, 不会再涨, 不展示 -->
+      <template v-if="capabilities.liveStats">
+        <span class="px-2">|</span>
+        <span class="i-mdi:eye mr-1 text-lg" /> 阅读量：<CountUp :value="article.view_count" />
+      </template>
       <!-- 静态站没有评论区, 评论数和「跳到评论区」都没有意义 -->
       <template v-if="capabilities.comment">
         <span class="px-2">|</span>
@@ -110,9 +113,12 @@ function goComments() {
       <span class="i-mdi:timelapse mr-1" /> 阅读时长：{{ readTime }}
     </div>
     <div>
-      <span class="i-mdi:eye mr-1" /> 阅读量：<CountUp :value="article.view_count" />
+      <template v-if="capabilities.liveStats">
+        <span class="i-mdi:eye mr-1" /> 阅读量：<CountUp :value="article.view_count" />
+      </template>
       <template v-if="capabilities.comment">
-        <span class="px-2">|</span>
+        <!-- 这一行阅读量在前; 不展示阅读量时评论数打头, 不留悬空的分隔符 -->
+        <span v-if="capabilities.liveStats" class="px-2">|</span>
         <button
           type="button" class="inline-flex items-center transition-colors hover:text-primary"
           aria-label="跳到评论区"

@@ -9,6 +9,8 @@
 这里只能用相对路径 import, 不能用 @/ 别名和 import.meta.env: 构建脚本直接用 Node 跑。
 */
 
+import { toPlainText } from '../query.js'
+
 const PAGE_SIZE = 50
 
 /** 文件名: 详情页一篇一个文件, 首屏只拉列表 */
@@ -74,11 +76,11 @@ export async function buildSnapshot(fetcher) {
     [FILES.articles]: articles,
     [FILES.archive]: archive,
     [FILES.hot]: hot,
-    // 搜索在浏览器里做: 只留匹配和展示要用的字段
+    // 搜索在浏览器里做: 只留匹配和展示要用的字段, 正文转成纯文本 (代码块、图片地址搜不到也没法展示)
     [FILES.search]: details.map(d => ({
       id: d.id,
       title: d.title,
-      content: d.content ?? '',
+      content: toPlainText(d.content),
       created_at: d.created_at,
       // 搜索结果只展示分类名, 不带整个分类对象
       category: d.category ? { id: d.category.id, name: d.category.name } : null,

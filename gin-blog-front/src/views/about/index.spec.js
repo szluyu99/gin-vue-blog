@@ -6,6 +6,9 @@ import api from '@/api'
 import { useAppStore } from '@/store'
 import AboutPage from './index.vue'
 
+const caps = vi.hoisted(() => ({ liveStats: true, feed: true, scopedFeed: true, feedUrl: '/rss.xml' }))
+vi.mock('@/data/capabilities', async importOriginal => ({ ...await importOriginal(), capabilities: caps }))
+
 vi.mock('@/api', () => ({
   default: { about: vi.fn() },
 }))
@@ -225,5 +228,33 @@ describe('关于我', () => {
     await flushPromises()
 
     expect(document.title).toBe('别的页面')
+  })
+})
+
+// 静态站的访问量是导出时的快照, 不展示; 剩下三项排成三列
+describe('关于页的访问量', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    api.about.mockReset().mockResolvedValue({ code: 0, data: '正文' })
+  })
+
+  it('静态站不显示访问量', async () => {
+    caps.liveStats = false
+    try {
+      const wrapper = mountPage()
+      await flushPromises()
+      expect(wrapper.text()).not.toContain('访问')
+      expect(wrapper.find('.grid-cols-3').exists()).toBe(true)
+    }
+    finally {
+      caps.liveStats = true
+    }
+  })
+
+  it('正常部署显示访问量', async () => {
+    const wrapper = mountPage()
+    await flushPromises()
+    expect(wrapper.text()).toContain('访问')
+    expect(wrapper.find('.grid-cols-4').exists()).toBe(true)
   })
 })

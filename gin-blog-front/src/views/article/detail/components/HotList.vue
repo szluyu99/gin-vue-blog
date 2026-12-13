@@ -3,6 +3,7 @@ import { onMounted } from 'vue'
 
 import { useHotArticles } from '@/composables/useHotArticles'
 import { hasReadHistory } from '@/composables/useReadHistory'
+import { capabilities } from '@/data/capabilities'
 
 /*
 热门文章: 拿不到(新部署没有阅读数据 / 接口失败)就整块不渲染, 侧栏少一个卡片不影响阅读。
@@ -36,7 +37,8 @@ onMounted(load)
             class="i-mdi:check-circle-outline shrink-0 text-sm text-primary"
             role="img" aria-label="已读"
           />
-          <span class="flex shrink-0 items-center gap-0.5 text-xs text-muted" :aria-label="`${item.view_count} 次阅读`">
+          <!-- 静态站的阅读数停在导出那一刻, 只保留排名 -->
+          <span v-if="capabilities.liveStats" class="flex shrink-0 items-center gap-0.5 text-xs text-muted" :aria-label="`${item.view_count} 次阅读`">
             <span class="i-mdi:eye-outline" aria-hidden="true" />
             {{ item.view_count }}
           </span>

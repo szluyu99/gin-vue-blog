@@ -21,7 +21,7 @@ const startYear = computed(() => {
 const record = computed(() => blogInfo.value.blog_config?.website_record)
 
 // RSS 由后端按数据库生成, 只有真部署才有; mock 构建托管在 GitHub Pages,
-// 点过去是 404, 干脆不显示 (能力开关见 src/data/capabilities.js)
+// 点过去是 404, 干脆不显示; 静态站配置了站点地址时由导出脚本生成 (见 src/data/capabilities.js)
 const showFeed = capabilities.feed
 </script>
 
@@ -48,7 +48,7 @@ const showFeed = capabilities.feed
         </RouterLink>
         <a
           v-if="showFeed"
-          href="/rss.xml" type="application/rss+xml"
+          :href="capabilities.feedUrl" type="application/rss+xml"
           class="inline-flex items-center gap-1 transition-opacity hover:opacity-80"
           aria-label="RSS 订阅"
         >

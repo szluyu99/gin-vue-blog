@@ -10,6 +10,9 @@ import { clearPosition, savePosition } from '@/utils/readingProgress'
 
 import SeriesPage from './index.vue'
 
+const caps = vi.hoisted(() => ({ scopedFeed: true, feed: true, liveStats: true, feedUrl: '/rss.xml' }))
+vi.mock('@/data', async importOriginal => ({ ...await importOriginal(), capabilities: caps }))
+
 vi.mock('@/api', () => ({
   default: {
     getSeriesList: vi.fn(),
@@ -208,5 +211,33 @@ describe('专栏页', () => {
     await wrapper.findAll('button').find(b => b.text() === '重新加载').trigger('click')
     await vi.waitFor(() => expect(wrapper.vm.loadError).toBe(false))
     expect(wrapper.text()).toContain('Go 进阶')
+  })
+})
+
+// 范围订阅只有后端能生成: 静态站上不给入口, 也不改写页面上的全站订阅声明
+describe('专栏页的订阅', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    route.query = { name: 'Go 进阶' }
+    document.head.innerHTML = '<link rel="alternate" type="application/rss+xml" title="RSS" href="/blog/rss.xml">'
+    api.getSeriesList.mockReset().mockResolvedValue({ code: 0, data: [] })
+    api.getSeriesPage.mockReset().mockResolvedValue({ code: 0, data: { name: 'Go 进阶', articles: [] } })
+  })
+
+  it('没有范围订阅时不显示入口, 也不动全站订阅声明', async () => {
+    caps.scopedFeed = false
+    try {
+      const wrapper = mountPage()
+      await vi.waitFor(() => expect(api.getSeriesPage).toHaveBeenCalled())
+      await flushPromises()
+      expect(wrapper.find('a[href*="rss.xml"]').exists()).toBe(false)
+      const feed = () => document.head.querySelector('link[rel="alternate"][type="application/rss+xml"]')
+      expect(feed()?.getAttribute('href')).toBe('/blog/rss.xml')
+      wrapper.unmount()
+      expect(feed()?.getAttribute('href')).toBe('/blog/rss.xml')
+    }
+    finally {
+      caps.scopedFeed = true
+    }
   })
 })

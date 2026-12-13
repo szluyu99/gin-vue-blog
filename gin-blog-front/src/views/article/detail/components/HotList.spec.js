@@ -6,6 +6,9 @@ import { resetHotArticlesCache } from '@/composables/useHotArticles'
 import { clearReadHistory, recordReadHistory } from '@/composables/useReadHistory'
 import HotList from './HotList.vue'
 
+const caps = vi.hoisted(() => ({ liveStats: true, feed: true, scopedFeed: true, feedUrl: '/rss.xml' }))
+vi.mock('@/data/capabilities', async importOriginal => ({ ...await importOriginal(), capabilities: caps }))
+
 vi.mock('@/api', () => ({
   default: { getHotArticles: vi.fn() },
 }))
@@ -86,5 +89,26 @@ describe('热门文章', () => {
 
     expect(wrapper.find('.card-view').exists()).toBe(false)
     spy.mockRestore()
+  })
+})
+
+// 静态站的阅读数停在导出那一刻: 只保留排名, 不显示数字
+describe('热门文章的阅读数', () => {
+  beforeEach(() => {
+    resetHotArticlesCache()
+    api.getHotArticles.mockReset().mockResolvedValue({ code: 0, data: hotList })
+  })
+
+  it('静态站只显示排名, 不显示阅读数', async () => {
+    caps.liveStats = false
+    try {
+      const wrapper = mountList()
+      await vi.waitFor(() => expect(wrapper.findAll('li')).toHaveLength(2))
+      expect(wrapper.find('[aria-label$="次阅读"]').exists()).toBe(false)
+      expect(wrapper.findAll('li')[0].text()).toContain('三十次')
+    }
+    finally {
+      caps.liveStats = true
+    }
   })
 })

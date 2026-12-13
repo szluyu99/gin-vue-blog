@@ -4,24 +4,35 @@
 用法:
   node scripts/export-static-data.mjs --mock --out dist/data
   node scripts/export-static-data.mjs --api https://example.com/api --out dist/data
+  node scripts/export-static-data.mjs --mock --out dist/data --site-url https://example.com/blog/
 
 --mock 用前端内置的演示数据, 不需要后端; --api 从已部署的后端拉公开内容。
 一般在 vite build --mode static 之后执行, 输出到产物目录的 data/ 下。
+
+--site-url 是站点的完整地址, 不传时读 .env.static (或环境变量) 里的 VITE_SITE_URL,
+和页面构建用同一个配置。有站点地址才生成 rss.xml / sitemap.xml / robots.txt
+(放在 data/ 的上一级, 即站点根目录): RSS 里的链接必须是绝对地址。
 */
 import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import process from 'node:process'
 
+import { loadEnv } from 'vite'
+
+import { buildFeeds } from '../src/data/static/feed.js'
 import { buildSnapshot } from '../src/data/static/snapshot.js'
 
 function parseArgs(argv) {
-  const args = { out: 'dist/data', api: '', mock: false }
+  const args = { out: 'dist/data', api: '', mock: false, siteUrl: '' }
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--mock') {
       args.mock = true
     }
     else if (argv[i] === '--api') {
       args.api = argv[++i] ?? ''
+    }
+    else if (argv[i] === '--site-url') {
+      args.siteUrl = argv[++i] ?? ''
     }
     else if (argv[i] === '--out') {
       args.out = argv[++i] ?? args.out
@@ -77,6 +88,18 @@ async function main() {
   // 命令行脚本, 输出就是给人看的
   // eslint-disable-next-line no-console
   console.log(`已导出 ${Object.keys(files).length} 个文件到 ${out}`)
+
+  const siteUrl = args.siteUrl || loadEnv('static', process.cwd(), 'VITE_').VITE_SITE_URL
+  if (!siteUrl) {
+    console.warn('没有配置站点地址 (--site-url 或 VITE_SITE_URL), 跳过 rss.xml / sitemap.xml / robots.txt')
+    return
+  }
+  const root = dirname(out)
+  for (const [name, text] of Object.entries(buildFeeds(files, siteUrl))) {
+    await writeFile(join(root, name), text)
+  }
+  // eslint-disable-next-line no-console
+  console.log(`已生成 rss.xml / sitemap.xml / robots.txt 到 ${root}`)
 }
 
 main().catch((err) => {

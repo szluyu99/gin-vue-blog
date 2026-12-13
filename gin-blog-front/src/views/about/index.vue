@@ -7,6 +7,7 @@ import BannerPage from '@/components/BannerPage.vue'
 import ContentImageZoom from '@/components/content/ContentImageZoom.vue'
 import LoadFailed from '@/components/ui/LoadFailed.vue'
 import { useContentImageZoom } from '@/composables/useContentImageZoom'
+import { capabilities } from '@/data/capabilities'
 import { useAppStore } from '@/store'
 import { avatarUrl } from '@/utils'
 import { enhanceContentImagesInHtml, lazyLoadImagesInHtml, wrapWideTablesInHtml } from '@/utils/article-content'
@@ -123,7 +124,7 @@ onBeforeUnmount(() => latest())
       </div>
 
       <!-- 统计: 三项各自链到对应页面, 访问量没有对应页面所以不做链接 -->
-      <div class="grid grid-cols-4 mt-6 max-w-md w-full gap-2 text-center">
+      <div class="grid mt-6 max-w-md w-full gap-2 text-center" :class="capabilities.liveStats ? 'grid-cols-4' : 'grid-cols-3'">
         <RouterLink to="/archives" class="transition-300 hover:text-primary">
           <p class="text-xl font-bold">
             {{ appStore.articleCount }}
@@ -148,7 +149,8 @@ onBeforeUnmount(() => latest())
             标签
           </p>
         </RouterLink>
-        <div>
+        <!-- 静态站的访问量是导出时的快照, 不展示 -->
+        <div v-if="capabilities.liveStats">
           <p class="text-xl font-bold">
             {{ appStore.viewCount }}
           </p>
