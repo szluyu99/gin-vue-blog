@@ -1,3 +1,4 @@
+import { archiveYears, filterArticles, paginate, searchIndex } from '../data/query.js'
 // 无后端 Mock 适配器: 通过替换 axios 的 adapter 拦截所有请求
 // 开启方式: .env.development 中设置 VITE_USE_MOCK = true
 import {
@@ -115,22 +116,6 @@ function toTalk(t) {
   }
 }
 
-function paginate(list, { page_num = 1, page_size = 10 } = {}) {
-  const num = Number(page_num) || 1
-  const size = Number(page_size) || 10
-  return {
-    page_num: num,
-    page_size: size,
-    total: list.length,
-    page_data: list.slice((num - 1) * size, num * size),
-  }
-}
-
-// 搜索: 与后端一致, 命中关键字用 span 高亮
-function highlight(text, keyword) {
-  return text.replaceAll(keyword, `<mark>${keyword}</mark>`)
-}
-
 // 点赞/取消点赞: 同时维护当前用户的点赞集合与目标的点赞数
 function toggleLike(set, target) {
   const idx = set.indexOf(target.id)
@@ -142,6 +127,15 @@ function toggleLike(set, target) {
     set.push(target.id)
     target.like_count++
   }
+}
+
+// 搜索: 索引在演示数据上是原始文章, 分类是 join 出来的, 同样现算
+function searchArticles(keyword) {
+  const index = state.articles.map(article => ({
+    ...article,
+    category: categories.find(c => c.id === article.category_id) ?? null,
+  }))
+  return searchIndex(index, keyword)
 }
 
 // 路由表: [method, 路径正则, 处理函数(params, body, 正则捕获组)]
@@ -166,15 +160,8 @@ const handlers = [
   })],
 
   ['GET', /^\/front\/article\/list$/, (params) => {
-    let list = state.articles
-    if (params.category_id) {
-      list = list.filter(e => e.category_id === Number(params.category_id))
-    }
-    if (params.tag_id) {
-      list = list.filter(e => e.tag_ids.includes(Number(params.tag_id)))
-    }
     // 与后端一致: 返回分页结构, 前台靠 total 渲染分页器
-    const page = paginate(list, params)
+    const page = paginate(filterArticles(state.articles, params), params)
     return ok({ ...page, page_data: page.page_data.map(toListItem) })
   }],
 
@@ -184,22 +171,8 @@ const handlers = [
   }],
 
   ['GET', /^\/front\/article\/archive\/years$/, (params) => {
-    const size = Number(params.page_size) || 50
     const list = [...state.articles].sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
-    const counts = new Map()
-    for (const article of list) {
-      const year = String(new Date(article.created_at).getFullYear())
-      counts.set(year, (counts.get(year) ?? 0) + 1)
-    }
-    let newer = 0
-    const years = [...counts.entries()]
-      .sort((a, b) => Number(b[0]) - Number(a[0]))
-      .map(([year, count]) => {
-        const item = { year, count, page_num: Math.floor(newer / size) + 1 }
-        newer += count
-        return item
-      })
-    return ok(years)
+    return ok(archiveYears(list, params.page_size))
   }],
 
   ['GET', /^\/front\/article\/random$/, () => {
@@ -218,36 +191,11 @@ const handlers = [
   }],
 
   ['GET', /^\/front\/article\/search$/, (params) => {
-    const keyword = (params.keyword ?? '').trim()
-    if (!keyword) {
-      return ok([])
-    }
-    return ok(state.articles
-      .filter(e => e.title.includes(keyword) || e.content.includes(keyword))
-      .map(e => ({
-        id: e.id,
-        title: highlight(e.title, keyword),
-        content: highlight(e.content, keyword),
-        created_at: e.created_at,
-        category: categories.find(c => c.id === e.category_id) ?? null,
-      })))
+    return ok(searchArticles(params.keyword))
   }],
 
   ['GET', /^\/front\/article\/search\/page$/, (params) => {
-    const keyword = (params.keyword ?? '').trim()
-    if (!keyword) {
-      return ok(paginate([], params))
-    }
-    const list = state.articles
-      .filter(e => e.title.includes(keyword) || e.content.includes(keyword))
-      .map(e => ({
-        id: e.id,
-        title: highlight(e.title, keyword),
-        content: highlight(e.content, keyword),
-        created_at: e.created_at,
-        category: categories.find(c => c.id === e.category_id) ?? null,
-      }))
-    return ok(paginate(list, params))
+    return ok(paginate(searchArticles(params.keyword), params))
   }],
 
   ['POST', /^\/front\/article\/like\/(\d+)$/, (params, body, [id]) => {

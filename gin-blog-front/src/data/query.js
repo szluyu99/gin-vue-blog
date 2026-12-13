@@ -61,6 +61,27 @@ export function toPlainText(markdown) {
     .trim()
 }
 
+/**
+ * 按分类 / 标签筛选文章列表。演示数据是原始文章 (category_id / tag_ids),
+ * 静态站导出的列表项已经是 category / tags 对象, 两种形状都认
+ * @param {any[]} list
+ * @param {{ category_id?: number | string, tag_id?: number | string }} params
+ */
+export function filterArticles(list, { category_id, tag_id } = {}) {
+  const categoryId = Number(category_id) || 0
+  const tagId = Number(tag_id) || 0
+  return list.filter((article) => {
+    if (categoryId && (article.category_id ?? article.category?.id) !== categoryId) {
+      return false
+    }
+    if (tagId) {
+      const tagIds = article.tag_ids ?? (article.tags ?? []).map(tag => tag.id)
+      return tagIds.includes(tagId)
+    }
+    return true
+  })
+}
+
 /** 与后端一致: 命中的关键字用 mark 包起来 */
 export function highlight(text, keyword) {
   return String(text ?? '').replaceAll(keyword, `<mark>${keyword}</mark>`)

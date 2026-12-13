@@ -1,4 +1,4 @@
-import { archiveYears, paginate, searchIndex } from '../query'
+import { archiveYears, filterArticles, paginate, searchIndex } from '../query'
 import { FILES } from '../static/snapshot'
 
 /*
@@ -54,16 +54,7 @@ export function createStaticSource(base, fetchImpl = (...args) => fetch(...args)
     getAlbumCollections: () => site('albumCollections'),
 
     async getArticles(params = {}) {
-      let list = await load(FILES.articles)
-      const categoryId = Number(params.category_id) || 0
-      const tagId = Number(params.tag_id) || 0
-      if (categoryId) {
-        list = list.filter(e => e.category?.id === categoryId)
-      }
-      if (tagId) {
-        list = list.filter(e => (e.tags ?? []).some(t => t.id === tagId))
-      }
-      return ok(paginate(list, params))
+      return ok(paginate(filterArticles(await load(FILES.articles), params), params))
     },
     async getRandomArticle() {
       const list = await load(FILES.articles)
