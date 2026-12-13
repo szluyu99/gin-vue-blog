@@ -1,0 +1,4 @@
+[
+  { "name": "Vue", "avatar": "", "address": "https://cn.vuejs.org", "intro": "渐进式 JavaScript 框架" },
+  { "name": "Vite", "avatar": "", "address": "https://cn.vitejs.dev", "intro": "下一代前端工具链" }
+]
