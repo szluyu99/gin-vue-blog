@@ -49,6 +49,15 @@ describe('静态站订阅与站点地图', () => {
   })
 
   // 标题里的 & 和 < 不转义会让整份 XML 解析失败, 阅读器直接报订阅源损坏
+  // history 路由的站点用真实路径: 搜索引擎不认 # 后面的部分, 链接里不能再有 #
+  it('history 路由下链接是真实路径, 查询串跟着拼', () => {
+    const { 'rss.xml': rss, 'sitemap.xml': sitemap } = buildFeeds(snapshot(), 'https://example.com/blog', { routes: 'history' })
+    expect(rss).toContain('<link>https://example.com/blog/article/25</link>')
+    expect(rss).not.toContain('#/')
+    expect(sitemap).toContain('<loc>https://example.com/blog/article/25</loc>')
+    expect(sitemap).toContain('<loc>https://example.com/blog/series?name=Go+%E8%BF%9B%E9%98%B6</loc>')
+  })
+
   it('标题转义, 摘要为空时用标题代替', () => {
     const { 'rss.xml': rss } = buildFeeds(snapshot(), 'https://example.com/')
     expect(rss).toContain('<title>Tom &amp; Jerry &lt;新&gt;</title>')

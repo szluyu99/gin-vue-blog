@@ -368,10 +368,11 @@ ReturnSuccess(c, list)
 
 - 导出：`node scripts/export-static-data.mjs --mock|--api <后端地址> --out <目录>`，
   文章详情一篇一个文件，首屏只拉列表；分页接口按 total 翻到底，不受后端每页上限影响
-- 构建：`pnpm build:static`（hash 路由，产物在 `dist-static/`，CI 会跑）
+- 构建：`pnpm build:static`（history 路由，产物在 `dist-static/`，CI 会跑）；
+  导出脚本为每条路由生成 `index.html`，直接打开 `/article/1` 这类地址不需要服务器回退
 - 对照测试：同一组参数下静态源与 mock 后端返回的数据逐个比对
 
-**验证（演示数据构建到 `/blog/` 子路径，用普通静态服务器跑）**：首页、详情、搜索、归档、
+**验证（演示数据构建到 `/blog/static/` 子路径，用普通静态服务器跑）**：首页、详情、搜索、归档、
 分类 / 标签及其列表、专栏、说说、相册、友链、关于、留言、稍后读都能正常显示；
 不存在的文章跳 404。
 
@@ -384,9 +385,10 @@ ReturnSuccess(c, list)
   演示数据上 search.json 从 11262 字节降到 9578 字节（-15%，演示文章代码很少，真实技术文章降得更多）；
   文章上千篇时再换分词索引（minisearch 之类）
 - [x] 静态站没有 RSS / sitemap —— 配置 `VITE_SITE_URL`（或 `--site-url`）后导出脚本在站点根生成
-  `rss.xml` / `sitemap.xml` / `robots.txt`，格式与后端一致（最新 20 篇、atom:link self），链接走 hash 路由；
+  `rss.xml` / `sitemap.xml` / `robots.txt`，格式与后端一致（最新 20 篇、atom:link self），链接是真实路径；
   页脚 RSS 入口与页面的订阅声明指向部署目录。分类 / 标签 / 专栏的范围订阅只有后端能做，静态站不显示。
-  注意：搜索引擎不认 `#/` 后面的部分，hash 路由的站点地图对收录帮助有限；`robots.txt` 只有部署在域名根时才会被爬虫读取
+  注意：`robots.txt` 只有在域名根目录才会被爬虫读取；路径式地址对收录友好，但正文仍由 JS 渲染，
+  要求更高的 SEO 再考虑预渲染
 - [x] 阅读数是导出时的快照，不会增长 —— 静态站不展示阅读量 / 访问量（`capabilities.liveStats`），热门文章只保留排名
 
 ## 当前状态（2026-12-13）

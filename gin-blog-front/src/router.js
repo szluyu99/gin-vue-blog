@@ -257,11 +257,21 @@ function restorePosition(position) {
   })
 }
 
-export const router = createRouter({
-  // 静态托管（如 GitHub Pages）下直接访问子路径会 404, 故 mock 构建走 hash 路由
-  history: import.meta.env.VITE_USE_HASH_ROUTER === 'true'
+/**
+ * 路由模式: 演示站托管在 GitHub Pages, 直接访问子路径没有回退, 走 hash 路由;
+ * 静态站由导出脚本为每条路由生成 index.html, 用 history 路由, 地址可被搜索引擎收录。
+ * history 的基路径必须跟构建的 --base 一致 (import.meta.env.BASE_URL),
+ * 否则部署到 /blog/static/ 之后路由一条都匹配不到
+ * @param {Record<string, string | undefined>} env
+ */
+export function createHistory(env = import.meta.env) {
+  return env.VITE_USE_HASH_ROUTER === 'true'
     ? createWebHashHistory()
-    : createWebHistory(import.meta.env.VITE_PUBLIC_PATH || '/'),
+    : createWebHistory(env.BASE_URL || '/')
+}
+
+export const router = createRouter({
+  history: createHistory(),
   routes: basicRoutes,
   // 带 ?comment= 的跳转是站内通知定位到某条评论, 位置交给评论组件自己滚 ——
   // 这里再返回 top: 0 会把它刚滚到的位置拉回顶部(同一篇文章内点通知时尤其明显)。

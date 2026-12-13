@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { applyRouteMeta, backendOnlyRedirect, prefetchLink, prefetchRoute, router } from './router'
+import { applyRouteMeta, backendOnlyRedirect, createHistory, prefetchLink, prefetchRoute, router } from './router'
 
 describe('路由滚动行为', () => {
   const scrollBehavior = (to, from = {}) => router.options.scrollBehavior(to, from, null)
@@ -187,5 +187,19 @@ describe('静态站的路由', () => {
 
   it('动态站不拦', () => {
     expect(backendOnlyRedirect(resolve('/user'), { auth: true })).toBeUndefined()
+  })
+})
+
+// 静态站部署在子路径 (/blog/static/) 时, history 路由的基路径必须跟 --base 一致,
+// 否则地址里的 /blog/static 会被当成业务路径, 一条路由都匹配不到
+describe('路由模式', () => {
+  it('history 路由使用构建的 BASE_URL', () => {
+    const history = createHistory({ BASE_URL: '/blog/static/' })
+    expect(history.base).toBe('/blog/static')
+  })
+
+  it('演示站仍是 hash 路由', () => {
+    const history = createHistory({ VITE_USE_HASH_ROUTER: 'true', BASE_URL: '/blog/' })
+    expect(history.base).toBe('/#')
   })
 })

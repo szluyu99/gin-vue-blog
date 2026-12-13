@@ -4,7 +4,7 @@
 用法:
   node scripts/export-static-data.mjs --mock --out dist/data
   node scripts/export-static-data.mjs --api https://example.com/api --out dist/data
-  node scripts/export-static-data.mjs --mock --out dist/data --site-url https://example.com/blog/
+  node scripts/export-static-data.mjs --mock --out dist/data --site-url https://example.com/blog/ --routes history
 
 --mock 用前端内置的演示数据, 不需要后端; --api 从已部署的后端拉公开内容。
 一般在 vite build --mode static 之后执行, 输出到产物目录的 data/ 下。
@@ -13,17 +13,18 @@
 和页面构建用同一个配置。有站点地址才生成 rss.xml / sitemap.xml / robots.txt
 (放在 data/ 的上一级, 即站点根目录): RSS 里的链接必须是绝对地址。
 */
-import { mkdir, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import process from 'node:process'
 
 import { loadEnv } from 'vite'
 
 import { buildFeeds } from '../src/data/static/feed.js'
+import { routePaths } from '../src/data/static/routes.js'
 import { buildSnapshot } from '../src/data/static/snapshot.js'
 
 function parseArgs(argv) {
-  const args = { out: 'dist/data', api: '', mock: false, siteUrl: '' }
+  const args = { out: 'dist/data', api: '', mock: false, siteUrl: '', routes: '' }
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--mock') {
       args.mock = true
@@ -33,6 +34,9 @@ function parseArgs(argv) {
     }
     else if (argv[i] === '--site-url') {
       args.siteUrl = argv[++i] ?? ''
+    }
+    else if (argv[i] === '--routes') {
+      args.routes = argv[++i] ?? ''
     }
     else if (argv[i] === '--out') {
       args.out = argv[++i] ?? args.out
@@ -89,13 +93,27 @@ async function main() {
   // eslint-disable-next-line no-console
   console.log(`已导出 ${Object.keys(files).length} 个文件到 ${out}`)
 
-  const siteUrl = args.siteUrl || loadEnv('static', process.cwd(), 'VITE_').VITE_SITE_URL
+  const env = loadEnv('static', process.cwd(), 'VITE_')
+  // history 路由 (静态站默认) 要为每条路由生成 index.html, 否则刷新 / 直达会 404
+  const routes = args.routes || (env.VITE_USE_HASH_ROUTER === 'true' ? 'hash' : 'history')
+  const root = dirname(out)
+  if (routes === 'history') {
+    const index = await readFile(join(root, 'index.html'), 'utf-8')
+    const paths = routePaths(files)
+    for (const path of paths) {
+      await mkdir(join(root, path), { recursive: true })
+      await writeFile(join(root, path, 'index.html'), index)
+    }
+    // eslint-disable-next-line no-console
+    console.log(`已为 ${paths.length} 条路由生成 index.html (history 路由)`)
+  }
+
+  const siteUrl = args.siteUrl || env.VITE_SITE_URL
   if (!siteUrl) {
     console.warn('没有配置站点地址 (--site-url 或 VITE_SITE_URL), 跳过 rss.xml / sitemap.xml / robots.txt')
     return
   }
-  const root = dirname(out)
-  for (const [name, text] of Object.entries(buildFeeds(files, siteUrl))) {
+  for (const [name, text] of Object.entries(buildFeeds(files, siteUrl, { routes }))) {
     await writeFile(join(root, name), text)
   }
   // eslint-disable-next-line no-console
