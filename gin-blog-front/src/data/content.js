@@ -32,6 +32,37 @@ export const CONTENT_METHODS = Object.freeze([
   'locateComment',
 ])
 
+/*
+必须有后端的交互接口: 登录注册、发表删除、点赞收藏、通知、个人资料。
+和内容契约一样显式列出, 门面按名字转发, 不依赖模块的加载顺序。
+*/
+export const INTERACTION_METHODS = Object.freeze([
+  'login',
+  'register',
+  'forgotPassword',
+  'resetPassword',
+  'logout',
+  'sendCode',
+  'report',
+  'getMyComments',
+  'deleteMyComment',
+  'getUser',
+  'updateUser',
+  'changePassword',
+  'saveMessage',
+  'saveComment',
+  'saveLikeComment',
+  'saveLikeArticle',
+  'saveFavorite',
+  'removeFavorite',
+  'getFavorites',
+  'getLikedArticles',
+  'getNotifications',
+  'getUnreadNotificationCount',
+  'readNotifications',
+  'deleteNotifications',
+])
+
 /**
  * 校验一个内容源实现了契约里的全部方法, 缺了就在启动时报错,
  * 而不是等用户点到某个页面才发现空白

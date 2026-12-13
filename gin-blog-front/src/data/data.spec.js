@@ -6,7 +6,8 @@ import { describe, expect, it } from 'vitest'
 import api from '@/api'
 
 import { resolveCapabilities } from './capabilities'
-import { assertContentSource, CONTENT_METHODS } from './content'
+import { assertContentSource, CONTENT_METHODS, INTERACTION_METHODS } from './content'
+import { offlineInteractions } from './index'
 import interactions from './interactions'
 import remote from './sources/remote'
 
@@ -37,6 +38,7 @@ describe('数据源契约', () => {
   // 内容和交互不能重叠: 一个接口要么能静态化, 要么必须有后端, 不能两边都有
   it('内容与交互接口互不重叠, 合起来就是 api 的全部接口', () => {
     const interactionNames = Object.keys(interactions)
+    expect([...interactionNames].sort()).toEqual([...INTERACTION_METHODS].sort())
     expect(interactionNames.filter(name => CONTENT_METHODS.includes(name))).toEqual([])
     expect(Object.keys(api).sort()).toEqual([...CONTENT_METHODS, ...interactionNames].sort())
   })
@@ -58,6 +60,16 @@ describe('数据源契约', () => {
   })
 })
 
+// 静态站: 交互一律拒绝 (页面按能力开关隐藏入口), 访客上报静默成功, 不在控制台刷错误
+describe('静态站的交互接口', () => {
+  it('访客上报直接成功, 其他交互拒绝', async () => {
+    const offline = offlineInteractions()
+    expect(Object.keys(offline).sort()).toEqual([...INTERACTION_METHODS].sort())
+    await expect(offline.report()).resolves.toMatchObject({ code: 0 })
+    await expect(offline.saveComment({ content: 'hi' })).rejects.toMatchObject({ code: 403 })
+  })
+})
+
 describe('站点能力开关', () => {
   it('正常部署全部能力可用', () => {
     const caps = resolveCapabilities({})
@@ -74,6 +86,12 @@ describe('站点能力开关', () => {
   })
 
   // 业务代码不该再直接判断 VITE_USE_MOCK 决定显示什么, 统一问能力开关
+  // 静态站没有后端: 评论、点赞、登录、通知、RSS 都要关掉
+  it('静态站关闭所有依赖后端的能力', () => {
+    const caps = resolveCapabilities({ VITE_DATA_SOURCE: 'static', VITE_USE_MOCK: 'true' })
+    expect(caps).toMatchObject({ source: 'static', backend: false, auth: false, comment: false, reaction: false, notification: false, feed: false })
+  })
+
   it('页面和组件不直接读 VITE_USE_MOCK', () => {
     const allowed = ['data/capabilities.js', 'utils/http.js', 'utils/error-report.js', 'mock/index.js']
     const offenders = sourceFiles(SRC)
