@@ -6,11 +6,26 @@ import api from '@/api'
 import { useAppStore, useUserStore } from '@/store'
 import Reward from './Reward.vue'
 
+// 能力开关: 默认是有后端的动态站, 单条用例切成静态站
+const caps = vi.hoisted(() => ({ auth: true, comment: true, reaction: true }))
+vi.mock('@/data', async importOriginal => ({ ...await importOriginal(), capabilities: caps }))
+function asStatic(fn) {
+  Object.assign(caps, { auth: false, comment: false, reaction: false })
+  return Promise.resolve().then(fn).finally(() => Object.assign(caps, { auth: true, comment: true, reaction: true }))
+}
+
 vi.mock('@/api', () => ({
   default: { saveLikeArticle: vi.fn() },
 }))
 
 describe('文章点赞', () => {
+  // 点赞要后端记账, 静态站只留打赏
+  it('没有点赞能力时只显示打赏', () => asStatic(() => {
+    const wrapper = mount(Reward, { props: { articleId: 3, likeCount: 5 } })
+    expect(wrapper.find('button[aria-pressed]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('打赏')
+  }))
+
   beforeEach(() => {
     setActivePinia(createPinia())
     useUserStore().userInfo.id = 1

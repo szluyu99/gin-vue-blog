@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 import UDrawer from '@/components/ui/UDrawer.vue'
 import { resetSkipUnsavedGuard, skipUnsavedGuard } from '@/composables/useUnsavedGuard'
+import { capabilities } from '@/data'
 import { useAppStore, useNotificationStore, useUserStore } from '@/store'
 import { avatarUrl } from '@/utils'
 
@@ -97,8 +98,8 @@ async function logout() {
           <span class="ml-5"> {{ item.text }} </span>
         </RouterLink>
       </div>
-      <!-- 登录 -->
-      <div>
+      <!-- 登录: 静态站没有账号体系, 不给入口 -->
+      <div v-if="capabilities.auth">
         <template v-if="!userStore.loggedIn">
           <div class="m-2">
             <button type="button" class="w-full flex items-center p-1 text-left" @click="openLogin">

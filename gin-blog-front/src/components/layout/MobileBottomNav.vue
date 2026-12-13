@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 
+import { capabilities } from '@/data'
 import { useNotificationStore } from '@/store'
 
 /*
@@ -22,17 +23,20 @@ const unreadText = computed(() => {
   return count > 99 ? '99+' : String(count)
 })
 
-const items = [
+const items = computed(() => [
   { text: '首页', icon: 'i-mdi:home-variant-outline', path: '/', match: ['Home', 'Article', 'CategoryArticles', 'TagArticles'] },
   { text: '归档', icon: 'i-mdi:archive-outline', path: '/archives', match: ['Archive', 'Category', 'Tag', 'Series'] },
   { text: '说说', icon: 'i-mdi:message-text-outline', path: '/talks', match: ['Talk', 'TalkDetail'] },
   { text: '相册', icon: 'i-mdi:image-multiple-outline', path: '/albums', match: ['Album'] },
-  { text: '我的', icon: 'i-mdi:account-outline', path: '/user', match: ['User', 'MyComments', 'MyLikes', 'Notification', 'ResetPassword'] },
-]
+  // 静态站没有账号, 「我的」换成只存在本地的稍后读
+  capabilities.auth
+    ? { text: '我的', icon: 'i-mdi:account-outline', path: '/user', match: ['User', 'MyComments', 'MyLikes', 'Notification', 'ResetPassword'] }
+    : { text: '稍后读', icon: 'i-mdi:bookmark-outline', path: '/later', match: ['ReadLater'] },
+])
 
 // 文章详情 / 说说详情这类子页面也把对应的一级入口点亮
 const activePath = computed(() => {
-  const active = items.find(item => item.match.includes(route.name))
+  const active = items.value.find(item => item.match.includes(route.name))
   return active?.path ?? ''
 })
 </script>

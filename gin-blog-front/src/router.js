@@ -1,6 +1,7 @@
 import NProgress from 'nprogress'
 import { createRouter, createWebHashHistory, createWebHistory } from 'vue-router'
 
+import { capabilities } from '@/data/capabilities'
 import { reloadOnChunkError } from '@/utils/chunk-reload'
 import { setPageMeta } from '@/utils/meta'
 import { shouldSkipPrefetch } from '@/utils/network'
@@ -153,6 +154,8 @@ const basicRoutes = [
     path: '/user',
     component: () => import('@/views/user/index.vue'),
     meta: {
+      // 依赖后端账号, 静态站上直接回首页
+      requiresBackend: true,
       title: '个人中心',
       robots: 'noindex',
     },
@@ -162,6 +165,8 @@ const basicRoutes = [
     path: '/my/comments',
     component: () => import('@/views/user/Comments.vue'),
     meta: {
+      // 依赖后端账号, 静态站上直接回首页
+      requiresBackend: true,
       title: '我的评论',
       description: '我发表过的文章评论与回复',
       robots: 'noindex',
@@ -172,6 +177,8 @@ const basicRoutes = [
     path: '/my/likes',
     component: () => import('@/views/user/Likes.vue'),
     meta: {
+      // 依赖后端账号, 静态站上直接回首页
+      requiresBackend: true,
       title: '我赞过的',
       description: '我点过赞的文章',
       robots: 'noindex',
@@ -193,6 +200,8 @@ const basicRoutes = [
     path: '/notifications',
     component: () => import('@/views/notification/index.vue'),
     meta: {
+      // 依赖后端账号, 静态站上直接回首页
+      requiresBackend: true,
       title: '站内通知',
       robots: 'noindex',
     },
@@ -203,6 +212,8 @@ const basicRoutes = [
     path: '/reset-password',
     component: () => import('@/views/user/ResetPassword.vue'),
     meta: {
+      // 依赖后端账号, 静态站上直接回首页
+      requiresBackend: true,
       title: '重置密码',
       robots: 'noindex',
       plainNav: true,
@@ -353,6 +364,17 @@ router.afterEach((to, from) => {
 })
 
 NProgress.configure({ showSpinner: false })
+
+/**
+ * 静态站没有账号体系: 个人中心、通知这类页面打开也只会一直报错, 直接回首页
+ * @param {import('vue-router').RouteLocationNormalized} to
+ * @param {{ auth: boolean }} caps
+ */
+export function backendOnlyRedirect(to, caps = capabilities) {
+  return to.meta?.requiresBackend && !caps.auth ? { path: '/', replace: true } : undefined
+}
+
+router.beforeEach(to => backendOnlyRedirect(to))
 
 // 路由组件是懒加载的, 进度条要跟着导航结束(afterEach / onError)收尾。
 // 以前是 start() 之后固定 setTimeout 300ms 就 done(), 网速慢时进度条早走完了 chunk 还在下载

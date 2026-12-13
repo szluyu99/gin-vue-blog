@@ -6,6 +6,14 @@ import api from '@/api'
 import { useAppStore, useUserStore } from '@/store'
 import Favorite from './Favorite.vue'
 
+// 能力开关: 默认是有后端的动态站, 单条用例切成静态站
+const caps = vi.hoisted(() => ({ auth: true, comment: true, reaction: true }))
+vi.mock('@/data', async importOriginal => ({ ...await importOriginal(), capabilities: caps }))
+function asStatic(fn) {
+  Object.assign(caps, { auth: false, comment: false, reaction: false })
+  return Promise.resolve().then(fn).finally(() => Object.assign(caps, { auth: true, comment: true, reaction: true }))
+}
+
 vi.mock('@/api', () => ({
   default: {
     saveFavorite: vi.fn(),
@@ -18,6 +26,11 @@ function mountButton(props = {}) {
 }
 
 describe('文章收藏按钮', () => {
+  // 收藏存在账号下, 静态站没有账号
+  it('没有收藏能力时不渲染按钮', () => asStatic(() => {
+    expect(mountButton().find('button').exists()).toBe(false)
+  }))
+
   beforeEach(() => {
     setActivePinia(createPinia())
     api.saveFavorite.mockReset().mockResolvedValue({ code: 0 })

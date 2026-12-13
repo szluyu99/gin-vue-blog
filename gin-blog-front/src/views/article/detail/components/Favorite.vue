@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 
 import api from '@/api'
+import { capabilities } from '@/data'
 import { useAppStore, useUserStore } from '@/store'
 
 /*
@@ -69,7 +70,9 @@ const label = computed(() => (saved.value ? '取消收藏' : '收藏'))
 </script>
 
 <template>
+  <!-- 收藏存在账号下, 静态站没有账号; 本地的「稍后读」不受影响 -->
   <button
+    v-if="capabilities.reaction"
     type="button"
     class="inline-flex items-center gap-1 border border-line rounded-full px-4 py-1.5 text-sm transition-colors hover:border-primary hover:text-primary"
     :class="saved ? 'text-primary' : 'text-main'"

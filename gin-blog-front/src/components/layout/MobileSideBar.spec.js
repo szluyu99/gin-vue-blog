@@ -6,6 +6,14 @@ import api from '@/api'
 import { useAppStore, useUserStore } from '@/store'
 import MobileSideBar from './MobileSideBar.vue'
 
+// 能力开关: 默认是有后端的动态站, 单条用例切成静态站
+const caps = vi.hoisted(() => ({ auth: true, comment: true, reaction: true }))
+vi.mock('@/data', async importOriginal => ({ ...await importOriginal(), capabilities: caps }))
+function asStatic(fn) {
+  Object.assign(caps, { auth: false, comment: false, reaction: false })
+  return Promise.resolve().then(fn).finally(() => Object.assign(caps, { auth: true, comment: true, reaction: true }))
+}
+
 vi.mock('@/api', () => ({
   default: {
     logout: vi.fn(),
@@ -32,6 +40,12 @@ function mountBar() {
 }
 
 describe('手机端侧边栏', () => {
+  it('没有账号能力时侧边栏不显示登录', () => asStatic(() => {
+    const wrapper = mountBar()
+    expect(wrapper.text()).not.toContain('登录')
+    expect(wrapper.text()).toContain('专栏')
+  }))
+
   beforeEach(() => {
     setActivePinia(createPinia())
     push.mockReset()

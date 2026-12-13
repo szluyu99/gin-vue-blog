@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { applyRouteMeta, prefetchLink, prefetchRoute, router } from './router'
+import { applyRouteMeta, backendOnlyRedirect, prefetchLink, prefetchRoute, router } from './router'
 
 describe('路由滚动行为', () => {
   const scrollBehavior = (to, from = {}) => router.options.scrollBehavior(to, from, null)
@@ -167,5 +167,25 @@ describe('站内链接预取', () => {
       link.remove()
       router.removeRoute('PrefetchLinkProbe')
     }
+  })
+})
+
+// 静态站没有账号: 个人中心 / 通知 / 重置密码打开只会一直报错, 直接回首页;
+// 只存在本地的稍后读照常可用
+describe('静态站的路由', () => {
+  const resolve = path => router.resolve(path)
+  const staticCaps = { auth: false }
+
+  it.each(['/user', '/my/comments', '/my/likes', '/notifications', '/reset-password'])('%s 回首页', (path) => {
+    expect(backendOnlyRedirect(resolve(path), staticCaps)).toEqual({ path: '/', replace: true })
+  })
+
+  it('稍后读和普通页面不受影响', () => {
+    expect(backendOnlyRedirect(resolve('/later'), staticCaps)).toBeUndefined()
+    expect(backendOnlyRedirect(resolve('/article/1'), staticCaps)).toBeUndefined()
+  })
+
+  it('动态站不拦', () => {
+    expect(backendOnlyRedirect(resolve('/user'), { auth: true })).toBeUndefined()
   })
 })

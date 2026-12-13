@@ -9,6 +9,14 @@ import { useUnsavedGuard } from '@/composables/useUnsavedGuard'
 import { useAppStore, useNotificationStore, useUserStore } from '@/store'
 import AppHeader from './AppHeader.vue'
 
+// 能力开关: 默认是有后端的动态站, 单条用例切成静态站
+const caps = vi.hoisted(() => ({ auth: true, comment: true, reaction: true }))
+vi.mock('@/data', async importOriginal => ({ ...await importOriginal(), capabilities: caps }))
+function asStatic(fn) {
+  Object.assign(caps, { auth: false, comment: false, reaction: false })
+  return Promise.resolve().then(fn).finally(() => Object.assign(caps, { auth: true, comment: true, reaction: true }))
+}
+
 vi.mock('@/api', () => ({
   default: {
     getUnreadNotificationCount: vi.fn().mockResolvedValue({ code: 0, data: 0 }),
@@ -49,6 +57,13 @@ function mountHeader() {
 }
 
 describe('顶部导航', () => {
+  // 静态站没有账号体系, 顶栏不给登录入口
+  it('没有账号能力时不显示登录', () => asStatic(async () => {
+    const wrapper = mountHeader()
+    await router.isReady()
+    expect(wrapper.text()).not.toContain('登录')
+  }))
+
   beforeEach(() => {
     setActivePinia(createPinia())
     api.getUnreadNotificationCount.mockClear()

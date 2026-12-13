@@ -6,6 +6,14 @@ import api from '@/api'
 import { useAppStore, useUserStore } from '@/store'
 import MessagePage from './index.vue'
 
+// 能力开关: 默认是有后端的动态站, 单条用例切成静态站
+const caps = vi.hoisted(() => ({ auth: true, comment: true, reaction: true }))
+vi.mock('@/data', async importOriginal => ({ ...await importOriginal(), capabilities: caps }))
+function asStatic(fn) {
+  Object.assign(caps, { auth: false, comment: false, reaction: false })
+  return Promise.resolve().then(fn).finally(() => Object.assign(caps, { auth: true, comment: true, reaction: true }))
+}
+
 vi.mock('@/api', () => ({
   default: {
     getMessages: vi.fn(),
@@ -45,6 +53,15 @@ describe('留言板', () => {
     api.saveMessage.mockReset().mockResolvedValue({ code: 0 })
     window.$message = { success: vi.fn(), error: vi.fn(), info: vi.fn() }
   })
+
+  // 静态站只展示留言: 没有输入框和表情, 但已有的留言照样滚动
+  it('没有留言能力时只读展示', () => asStatic(async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.danmus).toHaveLength(2))
+    expect(wrapper.find('input[placeholder="说点什么吧？"]').exists()).toBe(false)
+    expect(wrapper.find('[data-message-emoji]').exists()).toBe(false)
+    expect(wrapper.find('[data-message-readonly]').exists()).toBe(true)
+  }))
 
   it('作者的默认弹幕加上接口返回的留言', async () => {
     const wrapper = mountPage()
