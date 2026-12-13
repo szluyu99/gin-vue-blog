@@ -45,6 +45,17 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm build:mock --base="$BASE"
 
+      # 纯静态站预览 (/static/): 内容在构建期导出成 JSON, 不依赖任何后端,
+      # 用来对比「同一套页面接静态数据」的效果; 主站仍是上面的 mock 演示
+      - name: Build static preview (/static/)
+        working-directory: gin-blog-front
+        env:
+          # 页面构建与导出脚本都要知道站点的完整地址, RSS / sitemap 里用绝对链接
+          VITE_SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/static/
+        run: |
+          npx vite build --mode static --base="${BASE}static/" --outDir dist-static
+          node scripts/export-static-data.mjs --mock --out dist-static/data --site-url "$VITE_SITE_URL"
+
       - name: Build admin (/admin/)
         working-directory: gin-blog-admin
         run: |
@@ -57,6 +68,8 @@ jobs:
           cp -r gin-blog-front/dist/. site/
           mkdir -p site/admin
           cp -r gin-blog-admin/dist/. site/admin/
+          mkdir -p site/static
+          cp -r gin-blog-front/dist-static/. site/static/
           # 产物中存在下划线开头的文件, 禁用 Jekyll 处理避免被忽略
           touch site/.nojekyll
 
