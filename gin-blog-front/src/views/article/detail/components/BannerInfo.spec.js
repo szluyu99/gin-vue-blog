@@ -3,6 +3,14 @@ import { describe, expect, it, vi } from 'vitest'
 
 import BannerInfo from './BannerInfo.vue'
 
+// 能力开关: 默认是有后端的动态站, 单条用例切成静态站
+const caps = vi.hoisted(() => ({ auth: true, comment: true, reaction: true }))
+vi.mock('@/data', async importOriginal => ({ ...await importOriginal(), capabilities: caps }))
+function asStatic(fn) {
+  Object.assign(caps, { auth: false, comment: false, reaction: false })
+  return Promise.resolve().then(fn).finally(() => Object.assign(caps, { auth: true, comment: true, reaction: true }))
+}
+
 const article = {
   id: 1,
   title: '第一篇',
@@ -24,6 +32,14 @@ function mountInfo(props) {
 }
 
 describe('文章详情横幅', () => {
+  // 静态站没有评论区: 评论数和「跳到评论区」都不显示, 阅读量照常
+  it('没有评论能力时不显示评论数', () => asStatic(() => {
+    const wrapper = mountInfo()
+    expect(wrapper.find('button[aria-label="跳到评论区"]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('评论数')
+    expect(wrapper.text()).toContain('阅读量')
+  }))
+
   // 未分类文章 (详情页会把 category 兜底成 {}): 不能留一个空链接点进 /categories/undefined
   it('未分类文章不渲染分类链接', () => {
     const wrapper = mountInfo({ category: null })

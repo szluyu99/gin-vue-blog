@@ -10,6 +10,7 @@ import UEmpty from '@/components/ui/UEmpty.vue'
 // 分页
 import ULoading from '@/components/ui/ULoading.vue'
 
+import { capabilities } from '@/data'
 import { useAppStore, useUserStore } from '@/store'
 
 import { avatarUrl } from '@/utils'
@@ -558,7 +559,8 @@ const isLike = computed(() => id => userStore.commentLikeSet.includes(id))
 </script>
 
 <template>
-  <div>
+  <!-- 静态站没有评论后端: 整块不渲染, 不给一个发不出去的评论框 -->
+  <div v-if="capabilities.comment">
     <p class="flex items-center text-xl font-bold">
       <span class="i-fa:comments mr-3 text-primary" /> 评论
     </p>

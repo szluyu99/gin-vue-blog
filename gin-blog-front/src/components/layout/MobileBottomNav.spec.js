@@ -8,6 +8,14 @@ import { useNotificationStore } from '@/store'
 import MobileBottomNav from './MobileBottomNav.vue'
 
 const routeState = reactive({ name: 'Home' })
+// 能力开关: 默认是有后端的动态站, 单条用例切成静态站
+const caps = vi.hoisted(() => ({ auth: true, comment: true, reaction: true }))
+vi.mock('@/data', async importOriginal => ({ ...await importOriginal(), capabilities: caps }))
+function asStatic(fn) {
+  Object.assign(caps, { auth: false, comment: false, reaction: false })
+  return Promise.resolve().then(fn).finally(() => Object.assign(caps, { auth: true, comment: true, reaction: true }))
+}
+
 vi.mock('vue-router', async importOriginal => ({
   ...await importOriginal(),
   useRoute: () => routeState,
@@ -29,6 +37,14 @@ function links(wrapper) {
 }
 
 describe('手机底部导航', () => {
+  // 静态站没有个人中心, 底栏最后一格换成只存在本地的稍后读
+  it('没有账号能力时「我的」换成稍后读', () => asStatic(() => {
+    const wrapper = mountNav()
+    const targets = links(wrapper).map(a => a.attributes('data-to'))
+    expect(targets).not.toContain('/user')
+    expect(targets).toContain('/later')
+  }))
+
   beforeEach(() => {
     setActivePinia(createPinia())
     routeState.name = 'Home'

@@ -4,6 +4,7 @@ import { onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import CountUp from '@/components/ui/CountUp.vue'
+import { capabilities } from '@/data'
 import { categoryArticlesPath, tagArticlesPath } from '@/utils'
 import { scrollBehavior } from '@/utils/motion'
 import { petEmit } from '@/utils/pet'
@@ -69,14 +70,17 @@ function goComments() {
       <span class="i-mdi:timelapse mr-1 text-lg" /> 阅读时长：{{ readTime }}
       <span class="px-2">|</span>
       <span class="i-mdi:eye mr-1 text-lg" /> 阅读量：<CountUp :value="article.view_count" />
-      <span class="px-2">|</span>
-      <button
-        type="button" class="inline-flex items-center transition-colors hover:text-primary"
-        aria-label="跳到评论区"
-        @click="goComments"
-      >
-        <span class="i-ic:outline-insert-comment mr-1 text-lg" /> 评论数：{{ article.comment_count }}
-      </button>
+      <!-- 静态站没有评论区, 评论数和「跳到评论区」都没有意义 -->
+      <template v-if="capabilities.comment">
+        <span class="px-2">|</span>
+        <button
+          type="button" class="inline-flex items-center transition-colors hover:text-primary"
+          aria-label="跳到评论区"
+          @click="goComments"
+        >
+          <span class="i-ic:outline-insert-comment mr-1 text-lg" /> 评论数：{{ article.comment_count }}
+        </button>
+      </template>
     </div>
   </div>
   <!-- 移动端显示 -->
@@ -107,14 +111,16 @@ function goComments() {
     </div>
     <div>
       <span class="i-mdi:eye mr-1" /> 阅读量：<CountUp :value="article.view_count" />
-      <span class="px-2">|</span>
-      <button
-        type="button" class="inline-flex items-center transition-colors hover:text-primary"
-        aria-label="跳到评论区"
-        @click="goComments"
-      >
-        <span class="i-ic:outline-insert-comment mr-1" /> 评论数：{{ article.comment_count }}
-      </button>
+      <template v-if="capabilities.comment">
+        <span class="px-2">|</span>
+        <button
+          type="button" class="inline-flex items-center transition-colors hover:text-primary"
+          aria-label="跳到评论区"
+          @click="goComments"
+        >
+          <span class="i-ic:outline-insert-comment mr-1" /> 评论数：{{ article.comment_count }}
+        </button>
+      </template>
     </div>
   </div>
 </template>

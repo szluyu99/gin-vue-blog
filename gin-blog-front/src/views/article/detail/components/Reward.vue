@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import api from '@/api'
+import { capabilities } from '@/data'
 import { useAppStore, useUserStore } from '@/store'
 import { petEmit } from '@/utils/pet'
 
@@ -78,7 +79,9 @@ function rewardArticle() {
          `isLike ? 'bg-accent' : 'bg-primary'` —— 那样只要 bg-accent 这条 CSS 没生成
          (比如加 accent token 之前启动的 dev server), 按钮就变成白字透明底, 直接消失。
          这么写最差也只是保持蓝色。!important 也免得和 bg-primary 比生成顺序 -->
+    <!-- 点赞要后端记账, 静态站不显示; 打赏只是展示二维码, 照常可用 -->
     <button
+      v-if="capabilities.reaction"
       class="w-[110px] f-c-c rounded-full bg-primary py-1.5 text-sm text-on-primary transition-300 hover:opacity-85"
       :class="[isLike && '!bg-accent !text-on-accent', (!articleId || liking) && 'cursor-not-allowed opacity-60']"
       :disabled="!articleId || liking"

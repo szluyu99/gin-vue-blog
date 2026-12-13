@@ -5,6 +5,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '@/api'
 import TalkPage from './index.vue'
 
+// 能力开关: 默认是有后端的动态站, 单条用例切成静态站
+const caps = vi.hoisted(() => ({ auth: true, comment: true, reaction: true }))
+vi.mock('@/data', async importOriginal => ({ ...await importOriginal(), capabilities: caps }))
+function asStatic(fn) {
+  Object.assign(caps, { auth: false, comment: false, reaction: false })
+  return Promise.resolve().then(fn).finally(() => Object.assign(caps, { auth: true, comment: true, reaction: true }))
+}
+
 vi.mock('@/api', () => ({
   default: {
     getTalks: vi.fn(),
@@ -49,6 +57,14 @@ describe('说说列表页', () => {
       data: { page_data: talks.map(e => ({ ...e })), total: 2 },
     })
   })
+
+  // 静态站没有评论, 「0 条评论」会误导人以为没人评论
+  it('没有评论能力时不显示评论数', () => asStatic(async () => {
+    const wrapper = mountPage()
+    await vi.waitFor(() => expect(wrapper.vm.loading).toBe(false))
+    expect(wrapper.text()).toContain('置顶说说')
+    expect(wrapper.text()).not.toContain('条评论')
+  }))
 
   it('加载并渲染说说, 带评论数和置顶标记', async () => {
     const wrapper = mountPage()

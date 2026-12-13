@@ -8,6 +8,7 @@ import LoadFailed from '@/components/ui/LoadFailed.vue'
 import UEmpty from '@/components/ui/UEmpty.vue'
 import UPagination from '@/components/ui/UPagination.vue'
 import { clampPage, usePageQuery } from '@/composables/usePageQuery'
+import { capabilities } from '@/data'
 import { avatarUrl } from '@/utils'
 import { latestOnly } from '@/utils/latest'
 import { scrollBehavior } from '@/utils/motion'
@@ -101,7 +102,7 @@ onMounted(getTalks)
             {{ talk.content }}
           </p>
 
-          <p class="mt-3 flex items-center gap-1 text-xs color-muted">
+          <p v-if="capabilities.comment" class="mt-3 flex items-center gap-1 text-xs color-muted" data-talk-comments>
             <span class="i-mdi:comment-outline" />
             {{ talk.comment_count || 0 }} 条评论
           </p>

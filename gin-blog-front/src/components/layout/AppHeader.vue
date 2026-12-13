@@ -4,6 +4,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { resetSkipUnsavedGuard, skipUnsavedGuard } from '@/composables/useUnsavedGuard'
+import { capabilities } from '@/data'
 import { useAppStore, useNotificationStore, useUserStore } from '@/store'
 import { avatarUrl, notificationActionText, notificationTarget } from '@/utils'
 import { decodeHtml } from '@/utils/html'
@@ -371,8 +372,8 @@ async function logout() {
                 </li>
               </ul>
             </div>
-            <!-- 登录 -->
-            <div class="menus-item">
+            <!-- 登录: 静态站没有账号体系, 不给入口 -->
+            <div v-if="capabilities.auth" class="menus-item">
               <button v-if="!userStore.loggedIn" type="button" class="menu-btn" @click="appStore.setLoginFlag(true)">
                 <div class="flex items-center">
                   <span class="i-mdi:account text-xl" />

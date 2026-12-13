@@ -6,6 +6,7 @@ import vueDanmaku from 'vue-danmaku'
 import api from '@/api'
 import BannerCover from '@/components/BannerCover.vue'
 import UEmojiPicker from '@/components/ui/UEmojiPicker.vue'
+import { capabilities } from '@/data'
 import { useAppStore, useUserStore } from '@/store'
 import { avatarUrl } from '@/utils'
 import { decodeHtml } from '@/utils/html'
@@ -216,7 +217,11 @@ const coverStyle = computed(() => ({ background: messageBannerGradient }))
       <h1 class="text-2xl font-bold">
         留言板
       </h1>
-      <div class="mt-6 h-9 flex justify-center lg:mt-6">
+      <!-- 静态站只展示已有留言: 没有后端收留言, 不给一个发不出去的输入框 -->
+      <p v-if="!capabilities.comment" class="mt-6 text-sm text-#eee/80" data-message-readonly>
+        这里展示大家的留言，静态站暂不支持发布
+      </p>
+      <div v-if="capabilities.comment" class="mt-6 h-9 flex justify-center lg:mt-6">
         <input
           ref="inputRef"
           v-model="content"
@@ -246,7 +251,7 @@ const coverStyle = computed(() => ({ background: messageBannerGradient }))
         </button>
       </p>
       <!-- 表情入口放在输入行下面: 卡片很窄, 塞进输入行会挤掉输入框 -->
-      <div class="mt-2 flex justify-center" data-message-emoji>
+      <div v-if="capabilities.comment" class="mt-2 flex justify-center" data-message-emoji>
         <UEmojiPicker @select="insertEmoji" />
       </div>
       <!-- 接近 255 字上限时才提示字数, 平时不占位置 -->

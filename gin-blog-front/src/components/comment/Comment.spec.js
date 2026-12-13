@@ -8,6 +8,14 @@ import Comment from './Comment.vue'
 import CommentField from './CommentField.vue'
 import Paging from './Paging.vue'
 
+// 能力开关: 默认是有后端的动态站, 单条用例切成静态站
+const caps = vi.hoisted(() => ({ auth: true, comment: true, reaction: true }))
+vi.mock('@/data', async importOriginal => ({ ...await importOriginal(), capabilities: caps }))
+function asStatic(fn) {
+  Object.assign(caps, { auth: false, comment: false, reaction: false })
+  return Promise.resolve().then(fn).finally(() => Object.assign(caps, { auth: true, comment: true, reaction: true }))
+}
+
 vi.mock('@/api', () => ({
   default: {
     getComments: vi.fn(),
@@ -56,6 +64,13 @@ async function mountComment(comments) {
 }
 
 describe('前台评论列表', () => {
+  // 静态站没有评论后端: 整个评论区不渲染, 不给一个发不出去的评论框
+  it('没有评论能力时不渲染评论区', () => asStatic(async () => {
+    const wrapper = await mountComment([makeComment(1)])
+    expect(wrapper.text()).not.toContain('评论 1')
+    expect(wrapper.find('textarea').exists()).toBe(false)
+  }))
+
   // 每个组件都在 watch route.query: 用例之间不卸载的话, 后面改 query 会同时
   // 触发前面用例留下的组件去定位, 请求都记在同一个 api mock 上
   enableAutoUnmount(afterEach)
