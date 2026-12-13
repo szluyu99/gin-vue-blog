@@ -9,6 +9,7 @@ import BannerPage from '@/components/BannerPage.vue'
 import LoadFailed from '@/components/ui/LoadFailed.vue'
 import UEmpty from '@/components/ui/UEmpty.vue'
 import { hasReadHistory } from '@/composables/useReadHistory'
+import { capabilities } from '@/data'
 import { useAppStore } from '@/store'
 import { imageUrl } from '@/utils'
 import { latestOnly } from '@/utils/latest'
@@ -34,7 +35,7 @@ const coverLabel = computed(() =>
 const name = computed(() => String(route.query.name ?? '').trim())
 
 // 单专栏 RSS 由后端生成, mock 演示站点过去是 404
-const showFeed = import.meta.env.VITE_USE_MOCK !== 'true'
+const showFeed = capabilities.feed
 
 const loading = ref(true)
 const loadError = ref(false)

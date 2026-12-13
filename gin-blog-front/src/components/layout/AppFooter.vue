@@ -3,6 +3,7 @@ import { storeToRefs } from 'pinia'
 import { computed } from 'vue'
 
 import { readLaterItems } from '@/composables/useReadLater'
+import { capabilities } from '@/data'
 import { useAppStore } from '@/store'
 
 const { blogInfo, blogConfig } = storeToRefs(useAppStore())
@@ -20,8 +21,8 @@ const startYear = computed(() => {
 const record = computed(() => blogInfo.value.blog_config?.website_record)
 
 // RSS 由后端按数据库生成, 只有真部署才有; mock 构建托管在 GitHub Pages,
-// 点过去是 404, 干脆不显示
-const showFeed = import.meta.env.VITE_USE_MOCK !== 'true'
+// 点过去是 404, 干脆不显示 (能力开关见 src/data/capabilities.js)
+const showFeed = capabilities.feed
 </script>
 
 <template>
