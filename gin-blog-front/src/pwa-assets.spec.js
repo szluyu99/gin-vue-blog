@@ -17,8 +17,22 @@ describe('添加到主屏幕', () => {
     expect(existsSync(publicFile('/icons/apple-touch-icon.png'))).toBe(true)
   })
 
+  // 地址都相对 manifest 自身解析: 部署在子路径 (GitHub Pages 的 /gin-vue-blog/、静态站) 时,
+  // 写成 /icons/... 会去站点根目录找, 图标 404, 主屏打开也跳到别人的根目录
+  it('manifest 里的地址都是相对路径, 子路径部署也能用', () => {
+    expect(manifest.start_url).toBe('./')
+    expect(manifest.scope).toBe('./')
+    const urls = [
+      ...manifest.icons.map(icon => icon.src),
+      ...manifest.shortcuts.flatMap(shortcut => [shortcut.url, ...(shortcut.icons ?? []).map(icon => icon.src)]),
+    ]
+    for (const url of urls) {
+      expect(url.startsWith('/'), url).toBe(false)
+      expect(/^[a-z]+:/i.test(url), url).toBe(false)
+    }
+  })
+
   it('manifest 是独立窗口模式且覆盖安卓要求的两种图标尺寸', () => {
-    expect(manifest.start_url).toBe('/')
     expect(manifest.display).toBe('standalone')
     expect(manifest.theme_color).toBe('#f4f8fd')
 
@@ -37,7 +51,7 @@ describe('添加到主屏幕', () => {
     expect(manifest.shortcuts).toHaveLength(3)
     for (const shortcut of manifest.shortcuts) {
       expect(shortcut.name).toBeTruthy()
-      expect(shortcut.url.startsWith('/')).toBe(true)
+      expect(shortcut.url.startsWith('./')).toBe(true)
       for (const icon of shortcut.icons ?? []) {
         expect(existsSync(publicFile(icon.src)), icon.src).toBe(true)
       }

@@ -87,6 +87,17 @@ describe('友链列表', () => {
     expect(wrapper.find('img[alt="暂无友情链接"]').exists()).toBe(true)
   })
 
+  // 部署在子路径时空状态插图不能去站点根目录找
+  it('空状态插图跟随构建的 base', () => {
+    vi.stubEnv('BASE_URL', '/blog/')
+    try {
+      expect(mount(LinkList).find('img[alt="暂无友情链接"]').attributes('src')).toBe('/blog/images/empty_friend_link.svg')
+    }
+    finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
   it('默认 props 为空数组, 不传也不会崩', () => {
     const wrapper = mount(LinkList)
     expect(wrapper.text()).toContain('暂无友情链接')

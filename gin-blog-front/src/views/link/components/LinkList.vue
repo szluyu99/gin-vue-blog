@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue'
-import { avatarUrl } from '@/utils'
+import { avatarUrl, publicAsset } from '@/utils'
 import { safeUrl } from '@/utils/html'
 
 const props = defineProps({
@@ -86,7 +86,7 @@ function openRandomLink() {
 
     <!-- 友链数量为 0 -->
     <div v-else class="text-center">
-      <img class="inline h-[260px]" src="/images/empty_friend_link.svg" alt="暂无友情链接" loading="lazy">
+      <img class="inline h-[260px]" :src="publicAsset('images/empty_friend_link.svg')" alt="暂无友情链接" loading="lazy">
       <div class="mt-1 space-y-1">
         <p class="text-3xl">
           暂无友情链接

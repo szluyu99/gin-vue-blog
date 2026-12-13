@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import BannerPage from '@/components/BannerPage.vue'
+import { publicAsset } from '@/utils'
 import { openRandomArticle } from '@/utils/random-article'
 
 const router = useRouter()
@@ -44,7 +45,7 @@ async function goRandom() {
         页面可能被删除了，或者地址写错了。
       </p>
       <div class="flex justify-center">
-        <img class="w-50" src="/images/404.svg" alt="页面不存在">
+        <img class="w-50" :src="publicAsset('images/404.svg')" alt="页面不存在">
       </div>
       <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
         <button type="button" class="border border-line rounded-full px-5 py-2 transition-colors hover:border-primary/40 hover:text-primary" @click="goBack">

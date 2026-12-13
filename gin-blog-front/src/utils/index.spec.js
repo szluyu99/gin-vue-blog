@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { apiUrl, avatarUrl, categoryArticlesPath, convertImgUrl, coverUrl, imageUrl, IMG_PLACEHOLDER, notificationActionText, notificationTarget, stripMarkdown, tagArticlesPath } from '@/utils'
+import { apiUrl, avatarUrl, categoryArticlesPath, convertImgUrl, coverUrl, imageUrl, IMG_PLACEHOLDER, notificationActionText, notificationTarget, publicAsset, stripMarkdown, tagArticlesPath } from '@/utils'
 import { hasMath } from '@/utils/mathjax'
 
 describe('convertImgUrl', () => {
@@ -21,6 +21,28 @@ describe('convertImgUrl', () => {
     // 拼上 localhost 后从别的机器访问页面时图片会裂
     expect(convertImgUrl('public/uploaded/a.png')).toBe('/public/uploaded/a.png')
     expect(convertImgUrl('/public/uploaded/a.png')).toBe('/public/uploaded/a.png')
+  })
+})
+
+// 子路径部署 (GitHub Pages 的 /gin-vue-blog/、静态站的 /blog/): 前端自带的图片要拼上构建的 base,
+// 写死 /images/... 会去站点根目录找, 默认头像、页面头图全部 404
+describe('前端自带资源跟随构建的 base', () => {
+  afterEach(() => vi.unstubAllEnvs())
+
+  it('publicAsset 拼上 base, 根目录部署时不变', () => {
+    expect(publicAsset('images/404.svg')).toBe('/images/404.svg')
+    vi.stubEnv('BASE_URL', '/blog/')
+    expect(publicAsset('images/404.svg')).toBe('/blog/images/404.svg')
+    expect(publicAsset('/images/404.svg')).toBe('/blog/images/404.svg')
+  })
+
+  it('默认头像这类 /images/ 地址跟随 base, 后端上传的图片仍走站点根', () => {
+    vi.stubEnv('BASE_URL', '/blog/')
+    expect(convertImgUrl('/images/config/user_avatar.webp')).toBe('/blog/images/config/user_avatar.webp')
+    expect(avatarUrl('/images/config/user_avatar.webp')).toBe('/blog/images/config/user_avatar.webp')
+    // 上传文件由 nginx 转发给后端, 不在前端的 base 下
+    expect(convertImgUrl('public/uploaded/a.png')).toBe('/public/uploaded/a.png')
+    expect(convertImgUrl('https://a.com/images/x.png')).toBe('https://a.com/images/x.png')
   })
 })
 
