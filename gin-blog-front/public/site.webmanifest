@@ -3,20 +3,20 @@
   "short_name": "阵、雨",
   "description": "一个用 Go + Vue 搭的个人博客",
   "lang": "zh-CN",
-  "start_url": "/",
-  "scope": "/",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "background_color": "#f4f8fd",
   "theme_color": "#f4f8fd",
   "icons": [
     {
-      "src": "/icons/icon-192.png",
+      "src": "icons/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icons/icon-512.png",
+      "src": "icons/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
@@ -26,10 +26,10 @@
     {
       "name": "搜索文章",
       "short_name": "搜索",
-      "url": "/search",
+      "url": "./search",
       "icons": [
         {
-          "src": "/icons/icon-192.png",
+          "src": "icons/icon-192.png",
           "sizes": "192x192",
           "type": "image/png"
         }
@@ -38,12 +38,12 @@
     {
       "name": "归档",
       "short_name": "归档",
-      "url": "/archives"
+      "url": "./archives"
     },
     {
       "name": "相册",
       "short_name": "相册",
-      "url": "/albums"
+      "url": "./albums"
     }
   ]
 }

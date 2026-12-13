@@ -77,4 +77,15 @@ describe('404 页面', () => {
     expect(api.getRandomArticle).toHaveBeenCalledTimes(1)
     expect(push).toHaveBeenCalledWith('/article/12')
   })
+
+  // 部署在子路径时插图不能去站点根目录找
+  it('插图跟随构建的 base', () => {
+    vi.stubEnv('BASE_URL', '/blog/')
+    try {
+      expect(mountPage().find('img[alt="页面不存在"]').attributes('src')).toBe('/blog/images/404.svg')
+    }
+    finally {
+      vi.unstubAllEnvs()
+    }
+  })
 })

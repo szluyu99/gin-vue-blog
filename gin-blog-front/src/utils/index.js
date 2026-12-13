@@ -44,6 +44,17 @@ export function installImageFallback(target = document) {
 //   不能拼 VITE_BACKEND_URL: 那里写的是 localhost, 从别的机器访问页面时
 //   localhost 指的是浏览器所在的机器, 图片必然裂开
 /**
+ * 前端 public 目录里随构建发布的静态资源地址 (默认头像、页面头图、空状态插图)。
+ * 要拼上构建的 base: 部署在子路径 (GitHub Pages 的 /gin-vue-blog/、静态站的 /blog/) 时,
+ * 写死 /images/... 会去站点根目录找, 必然 404
+ * @param {string} path 相对 public 的路径, 如 images/404.svg
+ */
+export function publicAsset(path) {
+  const base = import.meta.env.BASE_URL || '/'
+  return `${base.replace(/\/+$/, '')}/${String(path).replace(/^\/+/, '')}`
+}
+
+/**
  * 将相对地址转换为可访问的图片路径
  * @param {string} imgUrl
  * @returns {string} 图片路径
@@ -56,8 +67,14 @@ export function convertImgUrl(imgUrl) {
   if (/^(?:https?:)?\/\//i.test(imgUrl)) {
     return imgUrl
   }
+  const path = imgUrl.replace(/^\/+/, '')
+  // 前端自带的图片 (public/images, 如默认头像): 跟随构建的 base, 子路径部署时不去根目录找。
+  // 登录过的用户本地存着旧的 /images/... 默认头像, 也在这里一起纠正
+  if (path.startsWith('images/')) {
+    return publicAsset(path)
+  }
   // 后端服务器资源: /public/uploaded/xxx.jpg
-  return `/${imgUrl.replace(/^\/+/, '')}`
+  return `/${path}`
 }
 
 /**
