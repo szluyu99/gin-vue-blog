@@ -123,3 +123,16 @@ describe('站点能力开关', () => {
     expect(offenders).toEqual([])
   })
 })
+
+// 演示站和静态站的查询语义 (分页 / 筛选 / 归档年份 / 搜索) 只该有一份实现,
+// 各写一份的话两边迟早对不上, 演示站也就不能用来对照静态站
+describe('查询逻辑共用', () => {
+  it('演示数据与静态源都用 query.js, 不自己再写一份', () => {
+    const mock = readFileSync(resolve(__dirname, '../mock/index.js'), 'utf-8')
+    const statics = readFileSync(resolve(__dirname, 'sources/static.js'), 'utf-8')
+    for (const src of [mock, statics]) {
+      expect(src).toMatch(/from '\.\.\/query'|from '\.\.\/data\/query\.js'/)
+      expect(src).not.toMatch(/function (?:paginate|highlight)\b/)
+    }
+  })
+})
