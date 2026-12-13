@@ -397,8 +397,9 @@ ReturnSuccess(c, list)
 `main` 的 PR CI 与每个 tag 的多架构镜像（Docker + Pull GHCR）都全绿。
 
 **测试**：后端 11 个包；前台 135 个文件 1538 条；后台 57 个文件 555 条；
-e2e 14 条在 compose 起的整站上跑（首页/详情、JSON-LD、登录 cookie、点赞 POST、
-后台导出、后台登录、移动端顶栏与目录、安全响应头、sitemap/RSS/robots）。
+e2e 动态站 14 条在 compose 起的整站上跑（首页/详情、JSON-LD、登录 cookie、点赞 POST、
+后台导出、后台登录、移动端顶栏与目录、安全响应头、sitemap/RSS/robots），
+静态站 8 条在 CI 构建的静态产物上跑（直达 / 刷新、交互入口隐藏、搜索、RSS、逐篇直达地址）。
 `pnpm audit --prod` 前台剩 gh-pages→globby→glob 一条 moderate；后台剩 exceljs 的
 `uuid` / `glob` 两条 moderate（都不在调用路径上，强升会破坏 archiver）；
 `govulncheck` 模块级清零。

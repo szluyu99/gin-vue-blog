@@ -186,6 +186,75 @@ jobs:
   #   - 根 Dockerfile(在容器里 pnpm install + build 两个前端)由 deploy job 走 bootstrap.sh 覆盖,
   #     这里再来一遍纯属重复, 是整条流水线里最贵的一步
   #   - 顺带把 `bootstrap.sh dev` 用的这个 Dockerfile 也纳入验证, 之前没人测过
+  # 静态站冒烟: 构建期导出的 JSON 产物放到 /blog/static/ 子路径, 用普通静态服务器跑,
+  # 在真实浏览器里校验直达地址、站内跳转、搜索、交互入口隐藏、RSS / sitemap。
+  # 单测和构建都发现不了「产物能构建但页面打不开」这类问题
+  static-smoke:
+    name: Static site (smoke)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 11
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: gin-blog-front/pnpm-lock.yaml
+
+      - name: Build static (subpath)
+        working-directory: gin-blog-front
+        env:
+          VITE_SITE_URL: http://127.0.0.1:4173/blog/static/
+        run: |
+          pnpm install --frozen-lockfile --prefer-offline
+          npx vite build --mode static --base=/blog/static/ --outDir dist-static
+          node scripts/export-static-data.mjs --mock --out dist-static/data --site-url "$VITE_SITE_URL"
+
+      - name: Serve static site
+        run: |
+          mkdir -p staging/blog/static
+          cp -r gin-blog-front/dist-static/. staging/blog/static/
+          python3 -m http.server 4173 --bind 127.0.0.1 --directory staging > /tmp/static-serve.log 2>&1 &
+          for i in $(seq 30); do
+            curl -sf http://127.0.0.1:4173/blog/static/ > /dev/null && break
+            sleep 1
+          done
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('e2e/package-lock.json') }}
+
+      - name: Install e2e deps
+        working-directory: e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium || {
+            echo "::warning::安装系统依赖失败, 退回只下载 chromium"
+            npx playwright install chromium
+          }
+
+      - name: Static e2e
+        working-directory: e2e
+        run: npm run test:static
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report-static
+          path: e2e/playwright-report-static
+          retention-days: 7
+
   docker:
     name: Docker
     runs-on: ubuntu-latest

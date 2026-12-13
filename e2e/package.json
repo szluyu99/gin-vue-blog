@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "playwright test"
+    "test": "playwright test",
+    "test:static": "playwright test --config=playwright.static.config.js"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2"

@@ -144,7 +144,7 @@ cd gin-blog-front  && pnpm test       # 前台: vitest, 135 个文件 1538 条
 cd gin-blog-admin  && pnpm test       # 后台: vitest, 57 个文件 555 条
 ```
 
-浏览器冒烟测试在 [e2e/](./e2e)，需要先起整站（`./dev.sh` 或 `deploy/bootstrap.sh`），覆盖 14 条：首页 → 文章详情、文章 JSON-LD、爬虫 HTML 快照、前台登录 cookie、点赞只接受 POST、后台批量导出、后台登录、移动端顶栏与目录抽屉、前后台主题切换与刷新保持、安全响应头、sitemap / RSS / robots。
+浏览器冒烟测试在 [e2e/](./e2e)，分两组：动态站 14 条，需要先起整站（`./dev.sh` 或 `deploy/bootstrap.sh`），覆盖首页 → 文章详情、文章 JSON-LD、爬虫 HTML 快照、前台登录 cookie、点赞只接受 POST、后台批量导出、后台登录、移动端顶栏与目录抽屉、前后台主题切换与刷新保持、安全响应头、sitemap / RSS / robots；静态站 8 条（`npm run test:static`），CI 自己构建并起静态服务器，覆盖首页卡片、直达 / 刷新详情、交互入口隐藏、归档 / 分类 / 标签 / 专栏 / 说说、浏览器内搜索、留言板只读、RSS / 站点地图、每篇文章的直达地址。
 
 前端测试以回归为主：每条都验证过「把修复回退后会变红」，覆盖的具体缺陷见 [code_audit.md](./code_audit.md) 的「组件测试」一节。
 
