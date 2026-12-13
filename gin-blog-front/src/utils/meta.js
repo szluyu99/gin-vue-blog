@@ -69,6 +69,23 @@ export function setFeedLink(href, title = 'RSS') {
   el.setAttribute('title', title)
 }
 
+/**
+ * 启动时按站点能力校正 index.html 里的全站订阅声明:
+ * 没有 RSS 时 (演示站 / 未配置站点地址的静态站) 删掉, 免得阅读器自动发现一个 404;
+ * 静态站的 RSS 跟着部署目录走, 不在站点根
+ * @param {{ feed: boolean, feedUrl: string }} caps
+ */
+export function syncSiteFeedLink(caps) {
+  const el = document.head.querySelector('link[rel="alternate"][type="application/rss+xml"]')
+  if (!caps.feed) {
+    el?.remove()
+    return
+  }
+  if (caps.feedUrl !== '/rss.xml') {
+    setFeedLink(caps.feedUrl, el?.getAttribute('title') || 'RSS')
+  }
+}
+
 export function absoluteUrl(url) {
   if (!url) {
     return ''

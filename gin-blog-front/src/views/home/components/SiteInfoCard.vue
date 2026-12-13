@@ -5,6 +5,7 @@ import { storeToRefs } from 'pinia'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 
 import CountUp from '@/components/ui/CountUp.vue'
+import { capabilities } from '@/data/capabilities'
 import { useAppStore } from '@/store'
 import { avatarUrl } from '@/utils'
 
@@ -114,7 +115,8 @@ function addToFavorites() {
         <span class="color-muted">运行时间</span>
         <span>{{ runTime }}</span>
       </p>
-      <p class="flex justify-between text-sm">
+      <!-- 静态站的访问量是导出时的快照, 不展示 -->
+      <p v-if="capabilities.liveStats" class="flex justify-between text-sm">
         <span class="color-muted">总访问量</span>
         <CountUp :value="viewCount" />
       </p>

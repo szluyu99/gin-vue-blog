@@ -76,12 +76,13 @@ describe('静态内容源', () => {
     expect((await staticSource().getHotArticles({ limit: 99 })).data).toHaveLength(Math.min(20, files['hot.json'].length))
   })
 
-  // 分类只保留展示要用的 id 和名称
+  // 静态索引的正文是纯文本 (去掉了代码块、图片和 Markdown 记号), 结果里的正文和后端不逐字相同;
+  // 命中哪些文章、顺序、标题和分类 (只留 id 与名称) 要和后端一致
   it.each([
     ['searchArticles', { keyword: 'Vue' }, '/front/article/search'],
     ['searchArticlesPage', { keyword: 'Go', page_num: 1, page_size: 2 }, '/front/article/search/page'],
   ])('%s(%j) 与后端返回一致', async (method, params, path) => {
-    const pick = list => list.map(e => ({ ...e, category: e.category && { id: e.category.id, name: e.category.name } }))
+    const pick = list => list.map(({ content, ...e }) => ({ ...e, category: e.category && { id: e.category.id, name: e.category.name } }))
     const expected = (await mockGet(path, params)).data
     const actual = (await staticSource()[method](params)).data
     if (Array.isArray(expected)) {
@@ -92,6 +93,14 @@ describe('静态内容源', () => {
       expect(expected.total).toBeGreaterThan(0)
       expect({ ...actual, page_data: pick(actual.page_data) }).toEqual({ ...expected, page_data: pick(expected.page_data) })
     }
+  })
+
+  it('搜索结果的正文是纯文本, 命中处高亮', async () => {
+    const results = (await staticSource().searchArticles({ keyword: 'Vue' })).data
+    for (const item of results) {
+      expect(item.content).not.toMatch(/```|!\[|^#{1,6}\s/m)
+    }
+    expect(results.some(e => e.content.includes('<mark>Vue</mark>'))).toBe(true)
   })
 
   it('空关键字不返回结果', async () => {

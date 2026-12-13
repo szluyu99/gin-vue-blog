@@ -42,6 +42,25 @@ export function archiveYears(list, pageSize = 50) {
     })
 }
 
+/**
+ * Markdown 正文转成用于搜索的纯文本: 去掉代码块、图片、HTML 标签和排版记号,
+ * 链接只留文字。静态站的搜索索引要整份下载, 这些内容搜不到也显示不了, 只占体积
+ * @param {string} markdown
+ */
+export function toPlainText(markdown) {
+  return String(markdown ?? '')
+    // 围栏写成三个以上的 ` / ~ 时, 多出来的部分落在后面的 [^\n]* 里, 一样能配上
+    .replace(/^(`{3}|~{3})[^\n]*\n[\s\S]*?^\1[^\n]*$/gm, ' ')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/`([^`]*)`/g, '$1')
+    .replace(/^\s{0,3}(?:#{1,6}|[>\-*+]|\d+\.)\s+/gm, '')
+    .replace(/(\*{1,3}|_{2,3}|~~)(\S[\s\S]*?)\1/g, '$2')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
 /** 与后端一致: 命中的关键字用 mark 包起来 */
 export function highlight(text, keyword) {
   return String(text ?? '').replaceAll(keyword, `<mark>${keyword}</mark>`)

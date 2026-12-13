@@ -1,10 +1,13 @@
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { clearReadLater, toggleReadLater } from '@/composables/useReadLater'
 import { useAppStore } from '@/store'
 import AppFooter from './AppFooter.vue'
+
+const caps = vi.hoisted(() => ({ liveStats: true, feed: true, scopedFeed: true, feedUrl: '/rss.xml' }))
+vi.mock('@/data', async importOriginal => ({ ...await importOriginal(), capabilities: caps }))
 
 function mountFooter() {
   return mount(AppFooter, {
@@ -90,5 +93,24 @@ describe('页脚', () => {
     toggleReadLater({ id: 2, title: '第二篇' })
     const withItems = mountFooter()
     expect(withItems.find('a[href="/later"]').text()).toContain('2')
+  })
+})
+
+// RSS 入口按站点能力显示; 静态站的 RSS 由导出脚本生成在部署目录下, 不在站点根
+describe('页脚 RSS 入口', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    Object.assign(caps, { feed: true, feedUrl: '/rss.xml' })
+  })
+
+  it('静态站的订阅地址跟着部署目录', () => {
+    caps.feedUrl = '/blog/rss.xml'
+    const wrapper = mountFooter()
+    expect(wrapper.find('a[aria-label="RSS 订阅"]').attributes('href')).toBe('/blog/rss.xml')
+  })
+
+  it('没有 RSS 时不显示入口', () => {
+    caps.feed = false
+    expect(mountFooter().find('a[aria-label="RSS 订阅"]').exists()).toBe(false)
   })
 })

@@ -29,8 +29,17 @@ export function resolveCapabilities(env = {}) {
     reaction: backend,
     /** 站内通知 */
     notification: backend,
-    /** 后端按数据库生成的 rss.xml / sitemap.xml */
-    feed: source === 'remote',
+    /**
+     * 全站 RSS: 动态站由后端按数据库生成; 静态站由导出脚本生成,
+     * 但 RSS 里的链接必须是绝对地址, 只有配置了 VITE_SITE_URL 才会导出
+     */
+    feed: source === 'remote' || (source === 'static' && !!env.VITE_SITE_URL),
+    /** 分类 / 标签 / 专栏的范围订阅: 只有后端能按查询参数现生成 */
+    scopedFeed: source === 'remote',
+    /** 全站 RSS 地址: 后端由 nginx 在站点根输出; 静态站跟着部署目录走 */
+    feedUrl: source === 'static' ? `${env.BASE_URL || '/'}rss.xml` : '/rss.xml',
+    /** 阅读量 / 访问量会实时增长; 静态站的数字是导出那一刻的快照, 不展示 */
+    liveStats: source !== 'static',
   })
 }
 

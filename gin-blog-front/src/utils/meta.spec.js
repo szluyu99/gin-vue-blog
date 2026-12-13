@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { setFeedLink, setPageMeta } from './meta'
+import { setFeedLink, setPageMeta, syncSiteFeedLink } from './meta'
 
 function feedLink() {
   return document.head.querySelector('link[rel="alternate"][type="application/rss+xml"]')
@@ -30,6 +30,29 @@ describe('setFeedLink', () => {
 
     expect(feedLink()?.getAttribute('href')).toBe('/rss.xml?category_id=3')
     expect(feedLink()?.getAttribute('title')).toBe('RSS')
+  })
+})
+
+// index.html 里写死了 /rss.xml: 没有 RSS 的构建要删掉, 静态站要指向部署目录下的文件
+describe('syncSiteFeedLink', () => {
+  beforeEach(() => {
+    document.head.innerHTML = '<link rel="alternate" type="application/rss+xml" title="RSS" href="/rss.xml">'
+  })
+
+  it('没有 RSS 时删掉订阅声明, 阅读器不会自动发现一个 404', () => {
+    syncSiteFeedLink({ feed: false, feedUrl: '/rss.xml' })
+    expect(feedLink()).toBeNull()
+  })
+
+  it('静态站的订阅指向部署目录', () => {
+    syncSiteFeedLink({ feed: true, feedUrl: '/blog/rss.xml' })
+    expect(feedLink()?.getAttribute('href')).toBe('/blog/rss.xml')
+    expect(feedLink()?.getAttribute('title')).toBe('RSS')
+  })
+
+  it('正常部署保持原样', () => {
+    syncSiteFeedLink({ feed: true, feedUrl: '/rss.xml' })
+    expect(feedLink()?.getAttribute('href')).toBe('/rss.xml')
   })
 })
 

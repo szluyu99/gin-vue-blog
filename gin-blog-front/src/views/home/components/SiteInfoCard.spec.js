@@ -6,6 +6,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAppStore } from '@/store'
 import SiteInfoCard from './SiteInfoCard.vue'
 
+const caps = vi.hoisted(() => ({ liveStats: true, feed: true, scopedFeed: true, feedUrl: '/rss.xml' }))
+vi.mock('@/data/capabilities', async importOriginal => ({ ...await importOriginal(), capabilities: caps }))
+
 function mountCard() {
   return mount(SiteInfoCard, {
     global: { stubs: { RouterLink: { template: '<a><slot /></a>' } } },
@@ -123,5 +126,26 @@ describe('侧边信息卡', () => {
     const store = useAppStore()
     store.blog_config = { ...store.blog_config, website_createtime: dayjs().subtract(10, 'day').toISOString() }
     await vi.waitFor(() => expect(wrapper.vm.runTime).toMatch(/^(9|10) 天/))
+  })
+})
+
+// 静态站的访问量是导出时的快照, 不展示
+describe('侧边信息卡的访问量', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+  })
+
+  it('静态站不显示总访问量', async () => {
+    caps.liveStats = false
+    try {
+      fillStore()
+      const wrapper = mountCard()
+      await wrapper.vm.$nextTick()
+      expect(wrapper.text()).not.toContain('总访问量')
+      expect(wrapper.text()).toContain('运行时间')
+    }
+    finally {
+      caps.liveStats = true
+    }
   })
 })

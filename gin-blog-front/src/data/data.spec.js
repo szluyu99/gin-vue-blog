@@ -86,6 +86,28 @@ describe('站点能力开关', () => {
   })
 
   // 业务代码不该再直接判断 VITE_USE_MOCK 决定显示什么, 统一问能力开关
+  it('正常部署: 全站与范围订阅都有, 订阅在站点根, 阅读量实时', () => {
+    expect(resolveCapabilities({ BASE_URL: '/blog/' })).toMatchObject({ feed: true, scopedFeed: true, feedUrl: '/rss.xml', liveStats: true })
+  })
+
+  // 静态站的 RSS 由导出脚本生成, 链接要绝对地址: 只有配了站点地址才有; 范围订阅只有后端能做
+  it('静态站配置了站点地址才有全站订阅, 订阅跟着部署目录走, 没有范围订阅', () => {
+    const base = { VITE_DATA_SOURCE: 'static', BASE_URL: '/blog/' }
+    expect(resolveCapabilities(base)).toMatchObject({ feed: false, scopedFeed: false })
+    expect(resolveCapabilities({ ...base, VITE_SITE_URL: 'https://example.com/blog/' }))
+      .toMatchObject({ feed: true, scopedFeed: false, feedUrl: '/blog/rss.xml' })
+  })
+
+  // 快照里的阅读量不会再涨, 展示出来是假数字
+  it('静态站不展示阅读量 / 访问量', () => {
+    expect(resolveCapabilities({ VITE_DATA_SOURCE: 'static' }).liveStats).toBe(false)
+    expect(resolveCapabilities({ VITE_USE_MOCK: 'true' }).liveStats).toBe(true)
+  })
+
+  it('演示站没有任何订阅', () => {
+    expect(resolveCapabilities({ VITE_USE_MOCK: 'true', VITE_SITE_URL: 'https://x/' })).toMatchObject({ feed: false, scopedFeed: false })
+  })
+
   // 静态站没有后端: 评论、点赞、登录、通知、RSS 都要关掉
   it('静态站关闭所有依赖后端的能力', () => {
     const caps = resolveCapabilities({ VITE_DATA_SOURCE: 'static', VITE_USE_MOCK: 'true' })
