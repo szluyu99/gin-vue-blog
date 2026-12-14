@@ -14,7 +14,7 @@
   "dependencies": {
     "@codemirror/view": "^6.44.2",
     "@iconify/vue": "^5.0.5",
-    "@vueuse/core": "^14.4.0",
+    "@vueuse/core": "^15.1.0",
     "axios": "^1.22.0",
     "dayjs": "^1.11.23",
     "exceljs": "^4.4.0",
