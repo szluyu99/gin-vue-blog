@@ -54,7 +54,7 @@ jobs:
       # swag 每次都要从源码编译, 单独缓存二进制
       - name: Cache swag
         id: cache-swag
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/go/bin/swag
           key: swag-v1.16.6-${{ runner.os }}
@@ -239,7 +239,7 @@ jobs:
           node-version: 22
 
       - name: Cache Playwright browsers
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('e2e/package-lock.json') }}
@@ -628,7 +628,7 @@ jobs:
           node-version: 22
 
       - name: Cache Playwright browsers
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('e2e/package-lock.json') }}
