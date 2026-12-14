@@ -298,7 +298,7 @@ jobs:
           test -f deploy/build/web/dist_admin/index.html
 
       - name: Build web image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: deploy/build/web
           tags: gvb-web:ci
@@ -307,7 +307,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=web
 
       - name: Build server image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: gin-blog-server
           tags: gvb-server:ci
